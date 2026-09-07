@@ -1,0 +1,11 @@
+# Сборки Rojo
+/build/
+
+# Слепки места из Studio (большие бинарники, лежат в папке, но не в git)
+/place/
+
+# Служебное
+/*.rbxlx.lock
+/*.rbxl.lock
+sourcemap.json
+.DS_Store
