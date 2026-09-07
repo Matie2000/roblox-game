@@ -8,31 +8,29 @@ local Bugs = {}
 type Bug = {
 	part: BasePart,
 	origin: Vector3,
-	center: Vector3,
-	half: number,
+	minX: number,
+	maxX: number,
+	minZ: number,
+	maxZ: number,
 	target: Vector3,
 	speed: number,
 	pause: number,
-	radius: number,
 }
 
-local WANDER_RADIUS = 26      -- насколько далеко жук отходит от места рождения
-local PLOT_MARGIN   = 14      -- насколько близко к стеклу его пускать
-local ARRIVE_DIST   = 1.5
-local PAUSE_MIN     = 0.4
-local PAUSE_MAX     = 2.6
-local TURN_RATE     = 6
+local WANDER = 16        -- насколько далеко жук отходит от места рождения
+local MARGIN = 8         -- насколько близко к стеклу его пускать
+local ARRIVE = 0.8
+local PAUSE_MIN, PAUSE_MAX = 0.4, 2.6
+local TURN_RATE = 6
 
 -- Цель всегда внутри террариума: сквозь стекло жуки не ходят
 local function pickTarget(bug: Bug, rng: Random): Vector3
 	local angle = rng:NextNumber(0, math.pi * 2)
-	local dist = rng:NextNumber(6, bug.radius)
-	local raw = bug.origin + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
-	local limit = bug.half - PLOT_MARGIN
+	local dist = rng:NextNumber(3, WANDER)
 	return Vector3.new(
-		math.clamp(raw.X, bug.center.X - limit, bug.center.X + limit),
+		math.clamp(bug.origin.X + math.cos(angle) * dist, bug.minX, bug.maxX),
 		bug.origin.Y,
-		math.clamp(raw.Z, bug.center.Z - limit, bug.center.Z + limit)
+		math.clamp(bug.origin.Z + math.sin(angle) * dist, bug.minZ, bug.maxZ)
 	)
 end
 
@@ -48,18 +46,22 @@ function Bugs.start(map: Instance)
 	for _, plot in ipairs(plots:GetChildren()) do
 		local folder = plot:FindFirstChild("Bugs")
 		local center = plot:GetAttribute("Center") :: Vector3?
-		if folder and center then
+		local width = plot:GetAttribute("Width") :: number?
+		local depth = plot:GetAttribute("Depth") :: number?
+		if folder and center and width and depth then
+			local halfX, halfZ = width / 2 - MARGIN, depth / 2 - MARGIN
 			for _, p in ipairs(folder:GetChildren()) do
 				if p:IsA("BasePart") then
 					local bug: Bug = {
 						part = p,
 						origin = p.Position,
-						center = center,
-						half = 65,
+						minX = center.X - halfX,
+						maxX = center.X + halfX,
+						minZ = center.Z - halfZ,
+						maxZ = center.Z + halfZ,
 						target = p.Position,
 						speed = p:GetAttribute("Speed") or 2,
 						pause = rng:NextNumber(0, PAUSE_MAX),
-						radius = WANDER_RADIUS,
 					}
 					bug.target = pickTarget(bug, rng)
 					table.insert(bugs, bug)
@@ -87,17 +89,15 @@ function Bugs.start(map: Instance)
 			local pos = part.Position
 			local flat = Vector3.new(bug.target.X - pos.X, 0, bug.target.Z - pos.Z)
 
-			if flat.Magnitude < ARRIVE_DIST then
+			if flat.Magnitude < ARRIVE then
 				bug.target = pickTarget(bug, rng)
 				bug.pause = rng:NextNumber(PAUSE_MIN, PAUSE_MAX)
 				continue
 			end
 
 			local dir = flat.Unit
-			local step = dir * bug.speed * dt
-			local nextPos = pos + step
+			local nextPos = pos + dir * bug.speed * dt
 
-			-- плавный доворот в сторону движения
 			-- лёгкое покачивание, чтобы движение не выглядело механическим
 			local wobble = math.sin(os.clock() * 9 + bug.origin.X) * 0.1
 			local wanted = CFrame.lookAt(nextPos, nextPos + dir) * CFrame.Angles(0, wobble, 0)
