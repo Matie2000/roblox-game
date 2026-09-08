@@ -62,6 +62,31 @@ function Widgets.studs(props: { [string]: any }): Frame
 	return frame
 end
 
+-- Тёмная фаска по низу блока. Одна полоса, а плоская заливка превращается
+-- в кирпичик: именно объёма не хватало интерфейсу, а не цвета.
+function Widgets.bevel(height: number?): Frame
+	return create("Frame", {
+		Name = "Bevel", Size = UDim2.new(1, 0, 0, height or 5),
+		Position = UDim2.new(0, 0, 1, 0), AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.66,
+		BorderSizePixel = 0, ZIndex = 0,
+	})
+end
+
+-- Гнездо под иконку: тёмный квадрат с тенью сверху, читается вдавленным.
+-- Противоположность фаске, поэтому иконка не сливается с плиткой.
+function Widgets.inset(props: { [string]: any }): Frame
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.panelDeep
+	props.BorderSizePixel = 0
+	return create("Frame", props, {
+		Widgets.outline(3),
+		create("Frame", {
+			Name = "Shade", Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = Theme.color.ink,
+			BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 0,
+		}),
+	})
+end
+
 -- Lighter top half: the plastic-brick shading the reference uses on every
 -- coloured block.
 function Widgets.sheen(height: number?): Frame
@@ -151,6 +176,7 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 		Widgets.outline(),
 		create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }),
 		Widgets.sheen(0.5),
+		Widgets.bevel(6),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 1, BorderSizePixel = 0,
@@ -198,6 +224,7 @@ function Widgets.button(props: { [string]: any }): TextButton
 		Widgets.outline(3),
 		create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }),
 		Widgets.sheen(0.46),
+		Widgets.bevel(4),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 1, BorderSizePixel = 0,

@@ -220,7 +220,8 @@ function Hud.start()
 	})
 
 	-- Speed is bought one step at a time, so the button always shows the next step.
-	local ownedTier = 1
+	-- Ускорения на старте нет, поэтому первая покупка это x2.
+	local ownedTier = 0
 	local nextTier = Theme.speedTiers[ownedTier + 1]
 
 	local leftMenu = makeMenu(gui, -1, {
@@ -238,8 +239,8 @@ function Hud.start()
 		{ glyph = "🌴", label = "Garden",  accent = Theme.color.garden,  panel = Panels.garden },
 	}, host)
 
-	-- the multiplier next to the speed value is the tier already owned
-	local ownedMult = ownedTier > 0 and Theme.speedTiers[ownedTier].mult or 1
+	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
+	local ownedMult = ownedTier > 0 and Theme.speedTiers[ownedTier].mult or 0
 	local statsBox = makeStats(gui, string.format("0 (x%d)", ownedMult))
 
 	-- Each cluster scales around its own anchor so nothing drifts off screen

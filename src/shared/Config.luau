@@ -1,0 +1,81 @@
+--!strict
+-- Every tunable number in the game lives here. Nothing else hardcodes a
+-- duration, a chance or a size: balancing means editing this file only.
+
+local Config = {}
+
+-- Zone cycle ------------------------------------------------------------
+-- A zone refills on a fixed cycle. The HUD timer reads the same number, so
+-- every client shows the same countdown without a single network message.
+Config.zoneCycle = 300
+Config.zoneCloseSeconds = 10
+
+-- Zones -----------------------------------------------------------------
+-- Z bounds match the corridor as it is built in the place. Spot counts climb
+-- with depth: the first three zones stay sparse so the early run is short.
+Config.zones = {
+	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 710,  spots = { 5, 7 } },
+	{ id = 2, theme = "tropics",  z0 = 710,  z1 = 935,  spots = { 5, 7 } },
+	{ id = 3, theme = "jungle",   z0 = 935,  z1 = 1190, spots = { 5, 7 } },
+	{ id = 4, theme = "ocean",    z0 = 1190, z1 = 1480, spots = { 8, 10 } },
+	{ id = 5, theme = "sakura",   z0 = 1480, z1 = 1805, spots = { 8, 10 } },
+	{ id = 6, theme = "mushroom", z0 = 1805, z1 = 2175, spots = { 8, 10 } },
+	{ id = 7, theme = "crystal",  z0 = 2175, z1 = 2595, spots = { 8, 10 } },
+	{ id = 8, theme = "volcano",  z0 = 2595, z1 = 3065, spots = { 8, 10 } },
+}
+
+-- Burrow sizes ----------------------------------------------------------
+-- The size of the crack tells you how big the seed under it is. The mutation
+-- stays hidden until you dig it out, so size is the only thing worth running
+-- across the map for.
+Config.spotSizes = {
+	{ r = 8,  weight = 789, label = "small" },
+	{ r = 12, weight = 200, label = "medium" },
+	{ r = 17, weight = 10,  label = "large" },
+	{ r = 22, weight = 1,   label = "huge" },
+}
+Config.spotTotalWeight = 1000
+
+-- Scatter ---------------------------------------------------------------
+-- Gap is measured between the rims, so two big burrows still stand well
+-- apart. Thirty was too greedy for the meadow: the narrow early zones could
+-- not fit their quota and came out short.
+Config.scatter = {
+	wallMargin = 18,       -- keep clear of the corridor walls
+	edgeMargin = 24,       -- and of the zone seams
+	minGap = 22,           -- between two burrow rims
+	tries = 140,           -- attempts before giving up on one spot
+}
+
+Config.themeSoil = {
+	meadow   = { Color3.fromRGB( 66,  46,  34), Color3.fromRGB( 46,  32,  24) },
+	tropics  = { Color3.fromRGB(122,  98,  66), Color3.fromRGB( 92,  72,  48) },
+	jungle   = { Color3.fromRGB( 54,  42,  30), Color3.fromRGB( 36,  28,  20) },
+	ocean    = { Color3.fromRGB( 96,  92,  76), Color3.fromRGB( 68,  66,  56) },
+	sakura   = { Color3.fromRGB( 88,  74,  70), Color3.fromRGB( 62,  50,  48) },
+	mushroom = { Color3.fromRGB( 62,  48,  62), Color3.fromRGB( 42,  32,  44) },
+	crystal  = { Color3.fromRGB( 74,  72,  88), Color3.fromRGB( 52,  50,  64) },
+	volcano  = { Color3.fromRGB( 48,  40,  40), Color3.fromRGB( 30,  24,  24) },
+}
+
+-- Helpers ---------------------------------------------------------------
+
+function Config.zoneById(id: number)
+	for _, z in ipairs(Config.zones) do
+		if z.id == id then return z end
+	end
+	return nil
+end
+
+-- Rolls one burrow size against the table above.
+function Config.rollSize(rng: Random): number
+	local roll = rng:NextNumber(0, Config.spotTotalWeight)
+	local acc = 0
+	for _, s in ipairs(Config.spotSizes) do
+		acc += s.weight
+		if roll <= acc then return s.r end
+	end
+	return Config.spotSizes[1].r
+end
+
+return Config

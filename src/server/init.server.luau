@@ -1,1 +1,4 @@
-print("Hello world, from server!")
+--!strict
+local Zones = require(script.Zones)
+
+Zones.start()

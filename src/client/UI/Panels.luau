@@ -43,6 +43,11 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
 	})
 	close.Activated:Connect(function() root.Visible = false end)
+	create("Frame", {
+		Name = "Rule", Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 1, 0),
+		AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Theme.color.ink,
+		BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = header,
+	})
 
 	-- тело лежит на студовой плите, как в референсе
 	local plate = Widgets.studs({
@@ -75,29 +80,60 @@ end
 function Panels.shop(): Frame
 	local root, body = shell("SHOP", "🛒", Theme.color.shop)
 	local list = scroller(body)
+	-- ширина ячейки в долях: четыре в ряд при любом размере панели.
+	-- Фиксированные пиксели наезжали друг на друга на узком экране.
 	create("UIGridLayout", {
-		CellSize = UDim2.fromOffset(150, 118), CellPadding = UDim2.fromOffset(10, 10),
+		CellSize = UDim2.new(0.232, 0, 0, 162),
+		CellPadding = UDim2.new(0.019, 0, 0, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
 	})
 
 	local goods = {
-		{ "Bat",        "1,200",   "🏏" },
-		{ "Shovel",     "3,500",   "🪓" },
-		{ "Boots",      "8,000",   "👟" },
-		{ "Backpack+5", "24,000",  "🎒" },
-		{ "Sprinkler",  "60,000",  "🪣" },
-		{ "Lock +30s",  "150,000", "🔒" },
+		{ "Bat",        "1,200",   "🏏", false },
+		{ "Shovel",     "3,500",   "🪓", false },
+		{ "Boots",      "8,000",   "👟", false },
+		{ "Backpack +5","24,000",  "🎒", false },
+		{ "Sprinkler",  "60,000",  "💧", false },
+		{ "Lock +30s",  "150,000", "🔒", false },
+		{ "Watering Can","420,000","🚿", true  },
+		{ "Greenhouse", "1,800,000","🏠", true },
 	}
 	for i, g in ipairs(goods) do
+		local locked = g[4]
 		local cell = Widgets.card({
 			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+		}, { Widgets.sheen(0.26) })
+
+		local slot = Widgets.inset({
+			Size = UDim2.new(1, -20, 0, 62), Position = UDim2.fromOffset(10, 10), Parent = cell,
 		})
-		Widgets.label({ Text = g[3], Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 6),
-			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 42, Shadow = false, Parent = cell })
-		Widgets.label({ Text = g[1], Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 54),
-			TextScaled = true, MaxTextSize = 17, Parent = cell })
-		Widgets.button({ Text = "$ " .. g[2], Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 80),
-			MaxTextSize = 16, Accent = Theme.color.money, Parent = cell })
+		Widgets.label({
+			Text = locked and "🔒" or g[3], Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon,
+			TextScaled = true, MaxTextSize = 44, Shadow = false,
+			TextTransparency = locked and 0.45 or 0, Parent = slot,
+		})
+		Widgets.label({
+			Text = g[1], Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 78),
+			TextScaled = true, MaxTextSize = 18,
+			TextColor3 = locked and Theme.color.locked or Theme.color.text, Parent = cell,
+		})
+		if locked then
+			-- заблокированный товар остаётся видимым, но не кликабельным:
+			-- игрок должен понимать, что его ждёт дальше
+			local tag = Widgets.card({
+				Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 110),
+				BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = cell,
+			})
+			Widgets.label({
+				Text = "LOCKED", Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 16,
+				TextColor3 = Theme.color.locked, Parent = tag,
+			})
+		else
+			Widgets.button({
+				Text = "$ " .. g[2], Size = UDim2.new(1, -20, 0, 36), Position = UDim2.fromOffset(10, 110),
+				MaxTextSize = 18, Accent = Theme.color.money, Parent = cell,
+			})
+		end
 	end
 	return root
 end
@@ -148,7 +184,7 @@ function Panels.index(): Frame
 	})
 	local grid = scroller(gridHost)
 	create("UIGridLayout", {
-		CellSize = UDim2.fromOffset(112, 112), CellPadding = UDim2.fromOffset(8, 8),
+		CellSize = UDim2.new(0.183, 0, 0, 118), CellPadding = UDim2.new(0.018, 0, 0, 10),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid,
 	})
 
@@ -201,19 +237,30 @@ end
 function Panels.speed(): Frame
 	local root, body = shell("SPEED", "⚡", Theme.color.speed)
 
-	local owned = 1   -- placeholder: first step already bought
+	-- ускорения ещё нет: первая покупка это x2 за 8 Robux
+	local owned = 0
 	local next_ = Theme.speedTiers[owned + 1]
 
+	local ownedMult = owned > 0 and Theme.speedTiers[owned].mult or 0
+	local badge = Widgets.card({
+		Size = UDim2.new(0, 150, 0, 62), Position = UDim2.fromScale(0.5, 0.04),
+		AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = body,
+	})
 	Widgets.label({
-		Text = "⚡", Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.02),
-		Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 84, Shadow = false, Parent = body,
+		Text = "NOW", Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 6),
+		TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.textDim, Parent = badge,
+	})
+	Widgets.label({
+		Text = "x" .. ownedMult, Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 22),
+		TextScaled = true, MaxTextSize = 32,
+		TextColor3 = ownedMult > 0 and Theme.color.speed or Theme.color.locked, Parent = badge,
 	})
 
 	if next_ then
 		Widgets.label({
-			Text = string.format("x%d SPEED", next_.mult),
-			Size = UDim2.new(1, 0, 0.16, 0), Position = UDim2.fromScale(0, 0.34),
-			TextScaled = true, MaxTextSize = 40, Parent = body,
+			Text = string.format("NEXT:  x%d", next_.mult),
+			Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.36),
+			TextScaled = true, MaxTextSize = 38, Parent = body,
 		})
 		Widgets.label({
 			Text = "Doubles your run speed. Permanent.",
@@ -350,7 +397,7 @@ function Panels.storage(): Frame
 	local root, body = shell("STORAGE", "🎒", Theme.color.storage)
 	local list = scroller(body)
 	create("UIGridLayout", {
-		CellSize = UDim2.fromOffset(118, 136), CellPadding = UDim2.fromOffset(10, 10),
+		CellSize = UDim2.new(0.232, 0, 0, 148), CellPadding = UDim2.new(0.019, 0, 0, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
 	})
 
