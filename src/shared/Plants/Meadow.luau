@@ -1,54 +1,19 @@
 --!nonstrict
--- Meadow seeds and plants, built from parts.
---
--- Style split, decided after several passes:
---   Seeds  are pixel-forward: a stepped, blocky silhouette over a smooth core.
---   Plants are smooth-forward: overlapping ellipsoids and tapered cylinders,
---          with cubes only where angularity is natural (petals, ribs, grain).
---
--- Each builder receives an empty Model and fills it. Nothing is parented or
--- positioned here: the caller seats the finished model wherever it belongs.
+-- Biome 1: meadow. Deliberately the plainest set — every later biome has to
+-- read as a step up from this one.
 
-local Meadow = {}
+local Common = require(script.Parent.Common)
+local part, pixels = Common.part, Common.pixels
+local C = Common.C
+local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
+local GRASS, WOOD, FABRIC = Common.GRASS, Common.WOOD, Common.FABRIC
+local PEBBLE, SLATE, METAL = Common.PEBBLE, Common.SLATE, Common.METAL
 
-local C = Color3.fromRGB
-local BALL, BLOCK, CYL = Enum.PartType.Ball, Enum.PartType.Block, Enum.PartType.Cylinder
-local GRASS  = Enum.Material.Grass
-local WOOD   = Enum.Material.Wood
-local FABRIC = Enum.Material.Fabric
-local PEBBLE = Enum.Material.Pebble
-local SLATE  = Enum.Material.Slate
-local METAL  = Enum.Material.Metal
+local Meadow = { seeds = {}, plants = {} }
 
-local function part(m, shape, size, cf, color, mat)
-	local p = Instance.new("Part")
-	p.Shape, p.Size, p.CFrame, p.Color = shape, size, cf, color
-	p.Material = mat or Enum.Material.SmoothPlastic
-	p.Anchored, p.CanCollide, p.CastShadow = true, false, false
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.Parent = m
-	return p
-end
+Meadow.name = "Meadow"
 
--- Scatters cubes over the surface of an ellipsoid: breaks a perfect sphere
--- edge into something that reads as chunky without going full voxel.
-local function pixels(m, cx, cy, cz, rx, ry, rz, count, size, colors, seed, mat)
-	local r = Random.new(seed)
-	for _ = 1, count do
-		local a, b = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.9, 0.95)
-		local s = math.sqrt(1 - b * b)
-		local d = size * r:NextNumber(0.7, 1.35)
-		part(m, BLOCK, Vector3.new(d, d, d),
-			CFrame.new(cx + math.cos(a) * s * rx, cy + b * ry, cz + math.sin(a) * s * rz)
-				* CFrame.Angles(0, r:NextNumber(0, 6), 0),
-			colors[r:NextInteger(1, #colors)], mat or GRASS)
-	end
-end
-
-Meadow.seeds = {}
-Meadow.plants = {}
-
--- Slot order on the testbed, and which plant each seed grows into
+-- Slots run from common on the left to rarest on the right.
 Meadow.order = {
 	{ slot = 1, seed = "AppleSeed",      plant = "AppleTree" },
 	{ slot = 2, seed = "CherrySeed",     plant = "CherryTree" },
@@ -1809,36 +1774,6 @@ function Meadow.plants.DaisyCluster(m)
 		petalA,
 		FABRIC
 	)
-end
-
--- Builds one model by name. kind is "seeds" or "plants".
-function Meadow.build(kind, name)
-	local fn = Meadow[kind] and Meadow[kind][name]
-	if not fn then
-		return nil, string.format("no builder for %s.%s", tostring(kind), tostring(name))
-	end
-	local model = Instance.new("Model")
-	model.Name = (kind == "seeds" and "Seed_" or "Plant_") .. name
-	local ok, err = pcall(fn, model)
-	if not ok then
-		model:Destroy()
-		return nil, err
-	end
-	return model
-end
-
--- Drops a model onto a pad by its bounding box. Using PivotTo here would move
--- the PrimaryPart instead of the centre and leave the model hanging in the air.
-function Meadow.seat(model, pad)
-	local cf, size = model:GetBoundingBox()
-	local target = Vector3.new(pad.Position.X, pad.Position.Y + pad.Size.X / 2 + size.Y / 2, pad.Position.Z)
-	local delta = target - cf.Position
-	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") then
-			p.Position = p.Position + delta
-		end
-	end
-	return size
 end
 
 return Meadow
