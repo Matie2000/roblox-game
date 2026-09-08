@@ -1,12 +1,13 @@
 --!strict
--- Мелкие кирпичики интерфейса. Ничего игрового, только форма.
+-- Chunky pixel-style building blocks: flat fills, thick black outlines,
+-- bold white text with a hard shadow. Nothing game-specific lives here.
 
 local TweenService = game:GetService("TweenService")
 local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
 
--- Короткая запись создания инстансов: create("Frame", {...}, { дети })
+-- Short form for building instances: create("Frame", { ... }, { children })
 function Widgets.create(className: string, props: { [string]: any }?, children: { Instance }?): any
 	local inst = Instance.new(className)
 	local parent = nil
@@ -32,12 +33,13 @@ function Widgets.corner(radius: number?): UICorner
 	return create("UICorner", { CornerRadius = UDim.new(0, radius or Theme.corner) })
 end
 
-function Widgets.stroke(color: Color3?, thickness: number?): UIStroke
+-- Black border. Thickness stays in pixels on purpose: ScaledSize combined with
+-- a UIScale on the same subtree blows the stroke up into huge black blobs.
+function Widgets.outline(thickness: number?, color: Color3?): UIStroke
 	return create("UIStroke", {
-		Color = color or Theme.color.stroke,
-		Thickness = thickness or Theme.stroke,
+		Color = color or Theme.color.ink,
+		Thickness = thickness or Theme.outline,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Transparency = 0.15,
 	})
 end
 
@@ -48,106 +50,142 @@ function Widgets.padding(all: number): UIPadding
 	})
 end
 
--- Тёмная плашка со скруглением и обводкой
+-- Bold white text with a hard black edge, the way arcade UI reads.
+function Widgets.label(props: { [string]: any }): TextLabel
+	local shadow = props.Shadow ~= false
+	local maxSize = props.MaxTextSize
+	props.Shadow, props.MaxTextSize = nil, nil
+
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	props.Font = props.Font or Theme.font
+	props.TextColor3 = props.TextColor3 or Theme.color.text
+	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Center
+
+	local lbl = create("TextLabel", props)
+	if shadow then
+		create("UIStroke", { Color = Theme.color.ink, Thickness = 2.4, Parent = lbl })
+	end
+	if props.TextScaled and maxSize then
+		create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 10, Parent = lbl })
+	end
+	return lbl
+end
+
+-- Flat panel with the black border
 function Widgets.card(props: { [string]: any }, children: { Instance }?): Frame
-	local kids = { Widgets.corner(props.Radius), Widgets.stroke(props.StrokeColor, props.StrokeThickness) }
+	local kids = { Widgets.corner(props.Radius), Widgets.outline(props.Outline) }
 	for _, c in ipairs(children or {}) do table.insert(kids, c) end
-	props.Radius, props.StrokeColor, props.StrokeThickness = nil, nil, nil
+	props.Radius, props.Outline = nil, nil
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.panel
 	props.BorderSizePixel = 0
 	return create("Frame", props, kids)
 end
 
--- Текст с обводкой, чтобы читался на любом фоне
-function Widgets.label(props: { [string]: any }): TextLabel
-	props.BackgroundTransparency = props.BackgroundTransparency or 1
-	props.Font = props.Font or Theme.font
-	props.TextColor3 = props.TextColor3 or Theme.color.text
-	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Center
-	local outline = props.Outline ~= false
-	props.Outline = nil
-	local lbl = create("TextLabel", props)
-	if outline then
-		create("UIStroke", { Color = Color3.fromRGB(16, 20, 30), Thickness = 2, Transparency = 0.35, Parent = lbl })
+-- Press feedback that never changes Size: inside a UIListLayout a resize
+-- reflows the column and the button slides out from under the finger.
+local function pressable(button: GuiButton, fill: Frame)
+	local base = fill.BackgroundTransparency
+	local function to(alpha: number, time: number)
+		TweenService:Create(fill, TweenInfo.new(time, Enum.EasingStyle.Quad), { BackgroundTransparency = alpha }):Play()
 	end
-	return lbl
+	button.MouseEnter:Connect(function() to(base + 0.12, 0.1) end)
+	button.MouseLeave:Connect(function() to(base, 0.1) end)
+	button.MouseButton1Down:Connect(function() to(base - 0.18, 0.05) end)
+	button.MouseButton1Up:Connect(function() to(base + 0.12, 0.08) end)
 end
 
--- Квадратная кнопка с иконкой. Иконка пока символ, потом заменится картинкой.
-function Widgets.iconButton(props: { [string]: any }): TextButton
-	local accent = props.Accent or Theme.color.accent
+-- Wide button: colour block, icon on the left, label next to it.
+-- Minimum 44px tall so it stays tappable on phones.
+function Widgets.menuButton(props: { [string]: any }): TextButton
+	local accent = props.Accent or Theme.color.shop
 	local glyph = props.Glyph or "?"
-	props.Accent, props.Glyph = nil, nil
+	local text = props.Label or ""
+	local sub = props.Sub
+	props.Accent, props.Glyph, props.Label, props.Sub = nil, nil, nil, nil
 
-	props.BackgroundColor3 = Theme.color.panelLight
+	props.BackgroundColor3 = accent
 	props.AutoButtonColor = false
 	props.Text = ""
 	props.BorderSizePixel = 0
 
 	local button = create("TextButton", props, {
-		Widgets.corner(Theme.cornerSmall + 2),
-		Widgets.stroke(accent, 2.5),
+		Widgets.corner(),
+		Widgets.outline(),
+		create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }),
+		-- lighter top half, the classic plastic-brick shading
 		create("Frame", {
-			Name = "Tint", Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent,
-			BackgroundTransparency = 0.86, BorderSizePixel = 0,
-		}, { Widgets.corner(Theme.cornerSmall + 2) }),
-		Widgets.label({
-			Name = "Glyph", Size = UDim2.fromScale(1, 1), Text = glyph,
-			Font = Theme.fontIcon, TextScaled = true, ZIndex = 2,
-		}),
+			Name = "Sheen", Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.82, BorderSizePixel = 0,
+		}, { Widgets.corner() }),
+		create("Frame", {
+			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1, BorderSizePixel = 0,
+		}, { Widgets.corner() }),
 	})
 
-	-- Отклик без изменения размера: иначе UIListLayout перекладывает колонку
-	-- и кнопка уезжает из-под курсора ещё до клика.
-	local tint = button:FindFirstChild("Tint") :: Frame
-	local stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke
-	local function react(tintAlpha: number, thickness: number, time: number)
-		TweenService:Create(tint, TweenInfo.new(time, Enum.EasingStyle.Quad), { BackgroundTransparency = tintAlpha }):Play()
-		TweenService:Create(stroke, TweenInfo.new(time, Enum.EasingStyle.Quad), { Thickness = thickness }):Play()
+	Widgets.label({
+		Name = "Glyph", Text = glyph, Font = Theme.fontIcon,
+		Size = UDim2.new(0, 40, 0.72, 0), Position = UDim2.new(0, 8, 0.14, 0),
+		TextScaled = true, MaxTextSize = 34, Shadow = false, Parent = button,
+	})
+	Widgets.label({
+		Name = "Label", Text = text,
+		Size = UDim2.new(1, -56, sub and 0.55 or 1, 0),
+		Position = UDim2.new(0, 52, 0, sub and 4 or 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true, MaxTextSize = 24, Parent = button,
+	})
+	if sub then
+		Widgets.label({
+			Name = "Sub", Text = sub,
+			Size = UDim2.new(1, -56, 0.34, 0), Position = UDim2.new(0, 52, 0.58, 0),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextScaled = true, MaxTextSize = 17, Parent = button,
+		})
 	end
-	button.MouseEnter:Connect(function() react(0.7, 4, 0.12) end)
-	button.MouseLeave:Connect(function() react(0.86, 2.5, 0.12) end)
-	button.MouseButton1Down:Connect(function() react(0.45, 5, 0.06) end)
-	button.MouseButton1Up:Connect(function() react(0.7, 4, 0.08) end)
 
+	pressable(button, button:FindFirstChild("Fill") :: Frame)
 	return button
 end
 
--- Широкая кнопка с подписью
+-- Compact action button (Buy, Close, tabs)
 function Widgets.button(props: { [string]: any }): TextButton
-	local accent = props.Accent or Theme.color.accent
-	props.Accent = nil
+	local accent = props.Accent or Theme.color.shop
+	local maxSize = props.MaxTextSize or 20
+	props.Accent, props.MaxTextSize = nil, nil
 	props.BackgroundColor3 = accent
 	props.AutoButtonColor = false
 	props.Font = Theme.font
-	props.TextColor3 = Color3.fromRGB(20, 26, 36)
+	props.TextColor3 = Theme.color.text
 	props.BorderSizePixel = 0
+	props.TextScaled = props.TextScaled ~= false
+
 	local btn = create("TextButton", props, {
-		Widgets.corner(Theme.cornerSmall),
-		Widgets.stroke(Color3.fromRGB(255, 255, 255), 2),
+		Widgets.corner(),
+		Widgets.outline(3),
+		create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }),
+		create("Frame", {
+			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1, BorderSizePixel = 0,
+		}, { Widgets.corner() }),
 	})
-	btn.MouseEnter:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundColor3 = accent:Lerp(Color3.new(1,1,1), 0.2) }):Play()
-	end)
-	btn.MouseLeave:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.12), { BackgroundColor3 = accent }):Play()
-	end)
+	pressable(btn, btn:FindFirstChild("Fill") :: Frame)
 	return btn
 end
 
--- Полоса прогресса
 function Widgets.bar(props: { [string]: any }): Frame
 	local fill = props.Fill or 0.5
-	local accent = props.Accent or Theme.color.accent
+	local accent = props.Accent or Theme.color.growing
 	props.Fill, props.Accent = nil, nil
 	props.BackgroundColor3 = Theme.color.panelDeep
 	props.BorderSizePixel = 0
 	return create("Frame", props, {
-		Widgets.corner(8),
+		Widgets.corner(6),
+		Widgets.outline(2.5),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(math.clamp(fill, 0, 1), 1),
 			BackgroundColor3 = accent, BorderSizePixel = 0,
-		}, { Widgets.corner(8) }),
+		}, { Widgets.corner(6) }),
 	})
 end
 

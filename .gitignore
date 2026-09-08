@@ -8,4 +8,6 @@
 /*.rbxlx.lock
 /*.rbxl.lock
 sourcemap.json
+roblox.yml
+globalTypes.d.luau
 .DS_Store
