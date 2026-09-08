@@ -12,7 +12,7 @@ local MIN_PANEL = Vector2.new(300, 230)
 local MAX_PANEL = Vector2.new(820, 520)
 
 -- Coloured header, black outline, close button. Returns the root and the body.
-local function shell(title: string, glyph: string, accent: Color3, wide: boolean?): (Frame, Frame)
+local function shell(title: string, glyph: string, accent: Color3, wide: boolean?): (Frame, Frame, Frame)
 	local root = Widgets.card({
 		Name = "Panel",
 		Size = UDim2.fromScale(wide and 0.78 or 0.66, 0.66),
@@ -28,7 +28,7 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 	local header = Widgets.card({
 		Name = "Header", Size = UDim2.new(1, 0, 0, 48),
 		BackgroundColor3 = accent, Outline = 4, Parent = root,
-	})
+	}, { Widgets.sheen(0.44) })
 	Widgets.label({
 		Text = glyph, Font = Theme.fontIcon, Size = UDim2.fromOffset(34, 34),
 		Position = UDim2.fromOffset(12, 7), TextScaled = true, MaxTextSize = 30, Shadow = false, Parent = header,
@@ -44,12 +44,16 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 	})
 	close.Activated:Connect(function() root.Visible = false end)
 
+	-- тело лежит на студовой плите, как в референсе
+	local plate = Widgets.studs({
+		Name = "Body", Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 52), Parent = root,
+	})
+	Widgets.outline(3).Parent = plate
 	local body = create("Frame", {
-		Name = "Body", Size = UDim2.new(1, 0, 1, -48), Position = UDim2.fromOffset(0, 48),
-		BackgroundTransparency = 1, Parent = root,
-	}, { Widgets.padding(12) })
+		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
+	}, { Widgets.padding(10) })
 
-	return root, body
+	return root, body, header
 end
 
 local function scroller(parent: Instance, props: { [string]: any }?): ScrollingFrame
@@ -294,31 +298,46 @@ end
 -- Growing on your plot
 ----------------------------------------------------------------
 function Panels.growing(): Frame
-	local root, body = shell("GROWING", "🌱", Theme.color.growing)
+	local root, body, header = shell("GROWING", "🌱", Theme.color.growing)
+
+	-- вырастить всё разом: покупка за Robux, поэтому кнопка живёт в шапке
+	local growAll = Widgets.button({
+		Name = "GrowAll", Text = "GROW ALL  R$ 99", Size = UDim2.fromOffset(150, 32),
+		Position = UDim2.new(1, -196, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		MaxTextSize = 17, Accent = Theme.color.storage, Parent = header,
+	})
+
 	local list = scroller(body)
-	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
 	local growing = {
-		{ "🍎", "Apple Tree", "Wet",    0.82, "2m 14s" },
-		{ "🍒", "Cherry",     "Normal", 0.45, "9m 07s" },
-		{ "🌻", "Sunflower",  "Golden", 0.13, "27m 40s" },
+		{ "🍎", "Apple Tree",  "Wet",    0.82, "2m 14s" },
+		{ "🍒", "Cherry",      "Normal", 0.45, "9m 07s" },
+		{ "🌻", "Sunflower",   "Golden", 0.13, "27m 40s" },
+		{ "🍍", "Pineapple",   "Normal", 0.61, "6m 02s" },
+		{ "🌸", "Sakura",      "Frozen", 0.28, "18m 55s" },
 	}
 	for i, g in ipairs(growing) do
 		local row = Widgets.card({
-			LayoutOrder = i, Size = UDim2.new(1, -10, 0, 70),
+			LayoutOrder = i, Size = UDim2.new(1, -10, 0, 62),
 			BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+		}, { Widgets.sheen(0.3) })
+		-- гнездо под иконку: тёмный квадрат с обводкой, как в референсе
+		local slot = Widgets.card({
+			Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(7, 7),
+			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = row,
 		})
-		Widgets.label({ Text = g[1], Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(10, 11),
-			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 42, Shadow = false, Parent = row })
-		Widgets.label({ Text = g[2], Size = UDim2.new(0.5, 0, 0, 22), Position = UDim2.fromOffset(66, 8),
+		Widgets.label({ Text = g[1], Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon,
+			TextScaled = true, MaxTextSize = 34, Shadow = false, Parent = slot })
+		Widgets.label({ Text = g[2], Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
 			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row })
-		Widgets.label({ Text = g[3], Size = UDim2.new(0.5, 0, 0, 18), Position = UDim2.fromOffset(66, 30),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 15,
+		Widgets.label({ Text = g[3], Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(63, 27),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
 			TextColor3 = Theme.color.textDim, Parent = row })
-		Widgets.bar({ Size = UDim2.new(1, -180, 0, 12), Position = UDim2.fromOffset(66, 52),
+		Widgets.bar({ Size = UDim2.new(1, -240, 0, 11), Position = UDim2.fromOffset(63, 46),
 			Fill = g[4], Accent = Theme.color.growing, Parent = row })
-		Widgets.label({ Text = g[5], Size = UDim2.fromOffset(96, 28), Position = UDim2.new(1, -104, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 19,
+		Widgets.label({ Text = g[5], Size = UDim2.fromOffset(96, 26), Position = UDim2.new(1, -104, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 18,
 			TextColor3 = Theme.color.growing, Parent = row })
 	end
 	return root
@@ -360,30 +379,60 @@ end
 -- Plants standing on your plot
 ----------------------------------------------------------------
 function Panels.garden(): Frame
-	local root, body = shell("MY GARDEN", "🌴", Theme.color.garden)
-	local list = scroller(body)
-	create("UIGridLayout", {
-		CellSize = UDim2.fromOffset(118, 136), CellPadding = UDim2.fromOffset(10, 10),
-		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
+	local root, body, header = shell("MY GARDEN", "🌴", Theme.color.garden)
+
+	-- сколько мест занято и покупка ещё одного за Robux
+	Widgets.label({
+		Name = "Slots", Text = "11 / 15 ACTIVE", Size = UDim2.fromOffset(150, 28),
+		Position = UDim2.new(1, -320, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		TextScaled = true, MaxTextSize = 19, Parent = header,
+	})
+	Widgets.button({
+		Name = "AddSlot", Text = "+1 SLOT  R$ 149", Size = UDim2.fromOffset(158, 32),
+		Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		MaxTextSize = 16, Accent = Theme.color.storage, Parent = header,
 	})
 
+	local list = scroller(body, { Size = UDim2.new(1, 0, 1, -40) })
+	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+
 	local planted = {
-		{ "🍎", "Apple",     "$1.2K/s" }, { "🌻", "Sunflower", "$640/s"  },
-		{ "🍒", "Cherry",    "$3.4K/s" }, { "🍍", "Pineapple", "$8.1K/s" },
+		{ "🍎", "Apple Tree",  "Wet",    "$1.2K/s"  },
+		{ "🌻", "Sunflower",   "Golden", "$640/s"   },
+		{ "🍒", "Cherry",      "Normal", "$3.4K/s"  },
+		{ "🍍", "Pineapple",   "Frozen", "$8.1K/s"  },
+		{ "🌸", "Sakura",      "Normal", "$24.6K/s" },
+		{ "💎", "Diamond",     "Plasma", "$1.9M/s"  },
 	}
 	for i, p in ipairs(planted) do
-		local cell = Widgets.card({
-			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+		local row = Widgets.card({
+			LayoutOrder = i, Size = UDim2.new(1, -10, 0, 54),
+			BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+		}, { Widgets.sheen(0.3) })
+		local slot = Widgets.card({
+			Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = row,
 		})
-		Widgets.label({ Text = p[1], Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 6),
-			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 40, Shadow = false, Parent = cell })
-		Widgets.label({ Text = p[2], Size = UDim2.new(1, -6, 0, 20), Position = UDim2.fromOffset(3, 52),
-			TextScaled = true, MaxTextSize = 17, Parent = cell })
-		Widgets.label({ Text = p[3], Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 72),
-			TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.money, Parent = cell })
-		Widgets.button({ Text = "STORE", Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 96),
-			MaxTextSize = 17, Accent = Theme.color.danger, Parent = cell })
+		Widgets.label({ Text = p[1], Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon,
+			TextScaled = true, MaxTextSize = 30, Shadow = false, Parent = slot })
+		Widgets.label({ Text = p[2], Size = UDim2.new(1, -230, 0, 20), Position = UDim2.fromOffset(55, 6),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18, Parent = row })
+		Widgets.label({ Text = ("%s   %s"):format(p[3], p[4]), Size = UDim2.new(1, -230, 0, 18),
+			Position = UDim2.fromOffset(55, 27), TextXAlignment = Enum.TextXAlignment.Left,
+			TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.money, Parent = row })
+		Widgets.button({ Text = "INFO", Size = UDim2.fromOffset(62, 32),
+			Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			MaxTextSize = 16, Accent = Theme.color.index, Parent = row })
+		Widgets.button({ Text = "UNEQUIP", Size = UDim2.fromOffset(88, 32),
+			Position = UDim2.new(1, -94, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			MaxTextSize = 15, Accent = Theme.color.danger, Parent = row })
 	end
+
+	Widgets.button({
+		Name = "EquipBest", Text = "EQUIP BEST", Size = UDim2.new(0, 168, 0, 34),
+		Position = UDim2.new(1, -4, 1, -2), AnchorPoint = Vector2.new(1, 1),
+		MaxTextSize = 19, Accent = Theme.color.shop, Parent = body,
+	})
 	return root
 end
 

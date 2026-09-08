@@ -12,6 +12,8 @@ Theme.color = {
 	panel      = Color3.fromRGB( 38,  46,  62),
 	panelDeep  = Color3.fromRGB( 26,  32,  44),
 	panelLight = Color3.fromRGB( 54,  64,  84),
+	stud       = Color3.fromRGB( 44,  50,  64),   -- плита под сеткой студов
+	studLine   = Color3.fromRGB( 96, 106, 130),   -- шов между студами
 	text       = Color3.fromRGB(255, 255, 255),
 	textDim    = Color3.fromRGB(176, 188, 208),
 
@@ -41,7 +43,10 @@ Theme.mutation = {
 	{ id = "electrified", label = "Electrified", color = Color3.fromRGB( 96, 226, 250) },
 }
 
-Theme.corner = 8          -- small radius keeps the blocky feel
+-- Square corners everywhere. The reference HUD has no radius at all, and a
+-- 90 degree corner is what makes a panel read as a stack of bricks.
+Theme.corner = 0
+Theme.stud = 26           -- сторона студа в пикселях
 Theme.outline = 3.5       -- thick black border
 Theme.gap = 8
 

@@ -29,8 +29,47 @@ end
 
 local create = Widgets.create
 
+-- Kept for call sites, but the radius is zero: the HUD has square corners
+-- everywhere on purpose.
 function Widgets.corner(radius: number?): UICorner
 	return create("UICorner", { CornerRadius = UDim.new(0, radius or Theme.corner) })
+end
+
+-- Studded backing plate. The reference HUD lays its panels on a lattice of
+-- seams, and that lattice is what makes a flat frame read as brick. Lines are
+-- built to cover the largest panel and clipped by the parent, so one block
+-- works at any size without measuring.
+function Widgets.studs(props: { [string]: any }): Frame
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.stud
+	props.BorderSizePixel = 0
+	props.ClipsDescendants = true
+	local frame = create("Frame", props)
+	local cell = Theme.stud
+	for i = 1, 36 do
+		create("Frame", {
+			Size = UDim2.new(0, 2, 1, 0), Position = UDim2.fromOffset(i * cell - 1, 0),
+			BackgroundColor3 = Theme.color.studLine, BackgroundTransparency = 0.46,
+			BorderSizePixel = 0, Parent = frame,
+		})
+	end
+	for i = 1, 24 do
+		create("Frame", {
+			Size = UDim2.new(1, 0, 0, 2), Position = UDim2.fromOffset(0, i * cell - 1),
+			BackgroundColor3 = Theme.color.studLine, BackgroundTransparency = 0.46,
+			BorderSizePixel = 0, Parent = frame,
+		})
+	end
+	return frame
+end
+
+-- Lighter top half: the plastic-brick shading the reference uses on every
+-- coloured block.
+function Widgets.sheen(height: number?): Frame
+	return create("Frame", {
+		Name = "Sheen", Size = UDim2.new(1, 0, height or 0.46, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+	})
 end
 
 -- Black border. Thickness stays in pixels on purpose: ScaledSize combined with
@@ -73,7 +112,7 @@ end
 
 -- Flat panel with the black border
 function Widgets.card(props: { [string]: any }, children: { Instance }?): Frame
-	local kids = { Widgets.corner(props.Radius), Widgets.outline(props.Outline) }
+	local kids = { Widgets.outline(props.Outline) }
 	for _, c in ipairs(children or {}) do table.insert(kids, c) end
 	props.Radius, props.Outline = nil, nil
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.panel
@@ -109,18 +148,13 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 	props.BorderSizePixel = 0
 
 	local button = create("TextButton", props, {
-		Widgets.corner(),
 		Widgets.outline(),
 		create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }),
-		-- lighter top half, the classic plastic-brick shading
-		create("Frame", {
-			Name = "Sheen", Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.82, BorderSizePixel = 0,
-		}, { Widgets.corner() }),
+		Widgets.sheen(0.5),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 1, BorderSizePixel = 0,
-		}, { Widgets.corner() }),
+		}),
 	})
 
 	Widgets.label({
@@ -161,13 +195,13 @@ function Widgets.button(props: { [string]: any }): TextButton
 	props.TextScaled = props.TextScaled ~= false
 
 	local btn = create("TextButton", props, {
-		Widgets.corner(),
 		Widgets.outline(3),
 		create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }),
+		Widgets.sheen(0.46),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 1, BorderSizePixel = 0,
-		}, { Widgets.corner() }),
+		}),
 	})
 	pressable(btn, btn:FindFirstChild("Fill") :: Frame)
 	return btn
@@ -180,12 +214,11 @@ function Widgets.bar(props: { [string]: any }): Frame
 	props.BackgroundColor3 = Theme.color.panelDeep
 	props.BorderSizePixel = 0
 	return create("Frame", props, {
-		Widgets.corner(6),
 		Widgets.outline(2.5),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(math.clamp(fill, 0, 1), 1),
 			BackgroundColor3 = accent, BorderSizePixel = 0,
-		}, { Widgets.corner(6) }),
+		}),
 	})
 end
 
