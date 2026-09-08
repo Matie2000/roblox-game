@@ -19,6 +19,12 @@ Plants.seat = Common.seat
 Plants.biomes = {
 	[1] = require(script.Meadow),
 	[2] = require(script.Tropics),
+	[3] = require(script.Jungle),
+	[4] = require(script.Ocean),
+	[5] = require(script.Sakura),
+	[6] = require(script.Mushroom),
+	[7] = require(script.Crystal),
+	[8] = require(script.Volcano),
 }
 
 -- kind is "seeds" or "plants"

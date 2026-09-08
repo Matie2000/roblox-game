@@ -26,12 +26,38 @@ Common.GLASS  = Enum.Material.Glass
 Common.NEON   = Enum.Material.Neon
 Common.SAND   = Enum.Material.Sand
 
+-- A Part whose Shape is Ball ALWAYS renders a round sphere: the engine takes the
+-- smallest axis and throws the other two away. Every flattened petal, leaf,
+-- shell and canopy written as a ball therefore collapsed into a small bead.
+-- An ellipsoid has to be a Block carrying a SpecialMesh of MeshType Sphere,
+-- which does scale on all three axes. Uniform balls stay real balls, since
+-- those are cheaper and need no mesh.
+-- A true triangular wedge. Stacking blocks of falling height to fake a taper
+-- builds a staircase; the engine has a real wedge, so use it. The slope runs
+-- down along +Z, the tall edge sits at -Z.
+function Common.wedge(m, size, cf, color, mat)
+	local p = Instance.new("WedgePart")
+	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Material = mat or Enum.Material.SmoothPlastic
+	p.Anchored, p.CanCollide, p.CastShadow = true, false, false
+	p.Parent = m
+	return p
+end
+
 function Common.part(m, shape, size, cf, color, mat)
 	local p = Instance.new("Part")
-	p.Shape, p.Size, p.CFrame, p.Color = shape, size, cf, color
+	local ellipsoid = shape == Enum.PartType.Ball
+		and (math.abs(size.X - size.Y) > 0.01 or math.abs(size.X - size.Z) > 0.01)
+	p.Shape = ellipsoid and Enum.PartType.Block or shape
+	p.Size, p.CFrame, p.Color = size, cf, color
 	p.Material = mat or Enum.Material.SmoothPlastic
 	p.Anchored, p.CanCollide, p.CastShadow = true, false, false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if ellipsoid then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
 	p.Parent = m
 	return p
 end
@@ -86,6 +112,100 @@ function Common.seat(model, pad)
 		end
 	end
 	return size
+end
+
+-- Rings of cubes riding an egg profile. This is how every seed gets its
+-- stepped, blocky read. Radius shrinks with height so the cubes hug the core
+-- instead of standing off it like a cage.
+-- colorAt(t, lit) receives the normalised height (-1..1) and how lit the
+-- facing is (-1..1, light comes from -X/-Z).
+function Common.husk(m, cy, ry, rx, rz, rows, cube, colorAt, seed, mat)
+	local r = Random.new(seed)
+	for i = 0, rows - 1 do
+		local t = -0.88 + (i / math.max(1, rows - 1)) * 1.76
+		local f = math.sqrt(math.max(0.04, 1 - t * t))
+		local n = math.max(2, math.floor(3 + f * 3))
+		local y = math.max(cy + t * ry, cube * 0.6)
+		for k = 0, n - 1 do
+			local a = i * 0.7 + (k / n) * math.pi * 2 + r:NextNumber(-0.18, 0.18)
+			local d = cube * r:NextNumber(0.82, 1.18)
+			local lit = -(math.cos(a) + math.sin(a)) * 0.7071
+			Common.part(m, Common.BLOCK, Vector3.new(d, d * 0.94, d),
+				CFrame.new(math.cos(a) * f * rx, y, math.sin(a) * f * rz) * CFrame.Angles(0, a * 0.4, 0),
+				colorAt(t, lit), mat or Common.FABRIC)
+		end
+	end
+end
+
+-- Emissive light. Kept behind one call so the per-biome budget stays easy to
+-- see: only the rarest slot of a biome should ever call this.
+function Common.glow(p, color, range, brightness)
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows = color, range or 20, brightness or 1.5, false
+	l.Parent = p
+	return l
+end
+
+-- Overlapping ellipsoids plus a chunky edge. The workhorse for any foliage
+-- mass: reads as rounded, but the silhouette is broken so it is not a ball.
+function Common.canopy(m, cx, cy, cz, rx, ry, tones, blobs, seed, mat)
+	local r = Random.new(seed)
+	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rx * 1.9),
+		CFrame.new(cx, cy, cz), tones[1], mat or Common.GRASS)
+	for i = 1, blobs do
+		local a = (i / blobs) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
+		local d = r:NextNumber(0.55, 0.8)
+		Common.part(m, Common.BALL, Vector3.new(rx * 1.3 * d, ry * 1.5 * d, rx * 1.3 * d),
+			CFrame.new(cx + math.cos(a) * rx * 0.62, cy + r:NextNumber(-ry * 0.4, ry * 0.5), cz + math.sin(a) * rx * 0.62),
+			tones[(i % #tones) + 1], mat or Common.GRASS)
+	end
+	Common.pixels(m, cx, cy, cz, rx * 1.05, ry * 0.95, rx, math.floor(rx * 1.2), rx * 0.28, tones, seed + 1, mat or Common.GRASS)
+end
+
+-- A ring of petals around a face CFrame. Petals overlap at the throat so the
+-- flower never shows a hole in its middle.
+function Common.petals(m, face, n, len, wid, thick, colA, colB, mat)
+	for k = 0, n - 1 do
+		local a = (k / n) * math.pi * 2
+		Common.part(m, Common.BALL, Vector3.new(wid, thick, len),
+			face * CFrame.new(math.cos(a) * len * 0.44, 0, math.sin(a) * len * 0.44)
+				* CFrame.Angles(0, -a, math.rad(-14)),
+			(k % 2 == 0) and colA or colB, mat or Common.FABRIC)
+	end
+end
+
+-- Segmented stem from a to b. Segments overlap, so no seam opens up however
+-- sharply the stem bends.
+function Common.stem(m, from, to, dia, colA, colB, mat, segs)
+	segs = segs or 4
+	for i = 0, segs - 1 do
+		local a = from:Lerp(to, i / segs)
+		local b = from:Lerp(to, (i + 1) / segs)
+		Common.limb(m, a, b, dia, (i % 2 == 0) and colA or colB, mat or Common.GRASS)
+	end
+end
+
+-- A drooping frond: segments bend further down as they go out, leaflets
+-- fanning off both sides. Used by palms, ferns and anything feathery.
+function Common.frond(m, origin, yaw, len, droop, spine, leafA, leafB)
+	local segs = 4
+	local pos = origin
+	local dir = Vector3.new(math.cos(yaw), 0.34, math.sin(yaw)).Unit
+	for i = 1, segs do
+		local nxt = pos + dir * (len / segs)
+		Common.limb(m, pos, nxt, 1.9 - i * 0.22, spine, Common.GRASS)
+		local blade = 5.6 - i * 0.85
+		for _, side in ipairs({ -1, 1 }) do
+			local mid = pos:Lerp(nxt, 0.55)
+			local across = Vector3.new(-math.sin(yaw), 0, math.cos(yaw)) * side
+			Common.part(m, Common.BALL, Vector3.new(blade * 1.5, 1.0, blade),
+				CFrame.new(mid + across * blade * 0.5) * CFrame.Angles(0, -yaw, math.rad(side * -18)),
+				(i % 2 == 0) and leafA or leafB, Common.GRASS)
+		end
+		pos = nxt
+		dir = (dir - Vector3.new(0, droop, 0)).Unit
+	end
+	return pos
 end
 
 return Common

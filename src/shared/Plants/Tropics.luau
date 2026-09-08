@@ -5,6 +5,7 @@
 
 local Common = require(script.Parent.Common)
 local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
+local husk, frond, glow = Common.husk, Common.frond, Common.glow
 local C = Common.C
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, FABRIC = Common.GRASS, Common.WOOD, Common.FABRIC
@@ -29,27 +30,6 @@ Tropics.order = {
 -- Seeds. Stepped blocks over a smooth core; tropics get a second
 -- tone and a stronger lit flank than the meadow did.
 ----------------------------------------------------------------
-
--- Rings of cubes riding an egg profile. Radius shrinks with height so the
--- blocks hug the core instead of standing off it like a cage.
-local function husk(m, cy, ry, rx, rz, rows, cube, colorAt, seed, mat)
-	local r = Random.new(seed)
-	for i = 0, rows - 1 do
-		local t = -0.88 + (i / (rows - 1)) * 1.76
-		local f = math.sqrt(math.max(0.04, 1 - t * t))
-		local n = math.max(2, math.floor(3 + f * 3))
-		local y = math.max(cy + t * ry, cube * 0.6)
-		for k = 0, n - 1 do
-			local a = i * 0.7 + (k / n) * math.pi * 2 + r:NextNumber(-0.18, 0.18)
-			local d = cube * r:NextNumber(0.82, 1.18)
-			local lit = -(math.cos(a) + math.sin(a)) * 0.7071
-			part(m, BLOCK, Vector3.new(d, d * 0.94, d),
-				CFrame.new(math.cos(a) * f * rx, y, math.sin(a) * f * rz)
-					* CFrame.Angles(0, a * 0.4, 0),
-				colorAt(t, lit), mat or FABRIC)
-		end
-	end
-end
 
 function Tropics.seeds.CoconutSeed(m)
 	local FIBRE, FIBRE_D, FIBRE_L = C(126, 84, 52), C(86, 56, 34), C(168, 122, 78)
@@ -231,32 +211,6 @@ end
 -- Plants. Smooth masses, chunky design language, cubes only where
 -- angularity is natural. Taller and more layered than the meadow.
 ----------------------------------------------------------------
-
--- A drooping palm frond: segments bend further down as they go out, with
--- leaflets along both sides. Every segment overlaps the one before it.
-local function frond(m, origin, yaw, len, droop, spine, leafA, leafB)
-	local segs = 4
-	local pos = origin
-	local dir = Vector3.new(math.cos(yaw), 0.34, math.sin(yaw)).Unit
-	for i = 1, segs do
-		local step = len / segs
-		local nxt = pos + dir * step
-		limb(m, pos, nxt, 1.9 - i * 0.22, spine, GRASS)
-		-- leaflets fan off both sides, shorter towards the tip
-		local blade = (5.6 - i * 0.85)
-		for _, side in ipairs({ -1, 1 }) do
-			local mid = pos:Lerp(nxt, 0.55)
-			local across = Vector3.new(-math.sin(yaw), 0, math.cos(yaw)) * side
-			part(m, BALL, Vector3.new(blade * 1.5, 1.0, blade),
-				CFrame.new(mid + across * blade * 0.5)
-					* CFrame.Angles(0, -yaw, math.rad(side * -18)),
-				(i % 2 == 0) and leafA or leafB, GRASS)
-		end
-		pos = nxt
-		dir = (dir - Vector3.new(0, droop, 0)).Unit
-	end
-	return pos
-end
 
 function Tropics.plants.CoconutPalm(m)
 	local BARK, BARK_D, BARK_L = C(158, 124, 84), C(120, 92, 60), C(196, 166, 122)
