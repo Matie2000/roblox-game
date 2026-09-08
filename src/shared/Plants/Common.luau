@@ -208,4 +208,133 @@ function Common.frond(m, origin, yaw, len, droop, spine, leafA, leafB)
 	return pos
 end
 
+----------------------------------------------------------------
+-- Smooth toolkit. Proven on the tropics row and adopted for every plant on
+-- the map: no stepped cubes, no voxel accents, every form an ellipsoid or a
+-- tapered tube following a curve. Seeds keep the pixel language; plants do not.
+----------------------------------------------------------------
+
+-- A tapered tube through a list of points, with a ball at every joint so the
+-- segments read as one continuous stroke instead of a chain of pipes.
+function Common.tube(m, pts, d0, d1, colA, colB, mat)
+	local n = #pts
+	for i = 1, n - 1 do
+		local t = (i - 1) / math.max(1, n - 2)
+		local d = d0 + (d1 - d0) * t
+		local a, b = pts[i], pts[i + 1]
+		local mid = a:Lerp(b, 0.5)
+		Common.part(m, Common.CYL, Vector3.new((b - a).Magnitude + d * 0.15, d, d),
+			CFrame.lookAt(mid, b) * CFrame.Angles(0, math.rad(90), 0),
+			(i % 2 == 0) and colB or colA, mat)
+		Common.part(m, Common.BALL, Vector3.new(d, d, d), CFrame.new(b), (i % 2 == 0) and colB or colA, mat)
+	end
+end
+
+-- The spine of a leaf or frond: rises off the base, arches over, droops at
+-- the tip. Returns the point list so leaflets and laminae can hang off it.
+function Common.arc(base, yaw, len, rise, droop, n, bend)
+	local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	local pts = {}
+	for i = 0, n do
+		local t = i / n
+		pts[i + 1] = base + dir * (t * len)
+			+ Vector3.new(0, rise * math.sin(t * 1.65) - droop * t * t * t, 0)
+			+ side * ((bend or 0) * t * t * len * 0.2)
+	end
+	return pts, dir, side
+end
+
+-- A broad blade: two rows of laminae folded up along the spine, which is what
+-- gives a banana or papaya leaf its channelled cross section.
+function Common.blade(m, pts, wid, fold, colA, colB, colBack, mat)
+	local n = #pts
+	local step = (pts[2] - pts[1]).Magnitude * 2.2
+	for i = 2, n do
+		local t = (i - 1) / (n - 1)
+		local w = wid * math.sin(t * math.pi * 0.94) ^ 0.55
+		local ahead = pts[math.min(i + 1, n)]
+		local at = pts[i]
+		local cf = (ahead - at).Magnitude > 0.01 and CFrame.lookAt(at, ahead) or CFrame.new(at)
+		for s = -1, 1, 2 do
+			Common.part(m, Common.BALL, Vector3.new(w, 1.1, step),
+				cf * CFrame.new(s * w * 0.27, 0, 0) * CFrame.Angles(0, 0, math.rad(s * fold)),
+				(i % 2 == 0) and colA or colB, mat)
+			if colBack then
+				Common.part(m, Common.BALL, Vector3.new(w * 0.78, 0.7, step * 0.85),
+					cf * CFrame.new(s * w * 0.27, -0.75, 0) * CFrame.Angles(0, 0, math.rad(s * fold)),
+					colBack, mat)
+			end
+		end
+	end
+end
+
+-- Palm leaflets: two ranks sweeping back off the spine and hanging down.
+function Common.leaflets(m, pts, yaw, leafLen, colA, colB, mat)
+	local n = #pts
+	for i = 2, n do
+		local t = (i - 1) / (n - 1)
+		local ll = leafLen * math.sin(t * math.pi * 0.96) + 2.5
+		local at = pts[i]
+		for s = -1, 1, 2 do
+			local sweep = yaw + s * 1.06
+			local d = Vector3.new(math.cos(sweep), -0.40 - t * 0.34, math.sin(sweep)).Unit
+			local mid = at + d * (ll * 0.5)
+			Common.part(m, Common.BALL, Vector3.new(3.6, 1.1, ll), CFrame.lookAt(mid, at + d * ll),
+				(i % 2 == 0) and colA or colB, mat)
+		end
+	end
+end
+
+-- Fruit with a lit shoulder and a stalk, so it reads as round rather than flat.
+function Common.fruit(m, at, rx, ry, rz, body, shade, sheen, stalk, stalkTo, mat)
+	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rz * 2), CFrame.new(at), body, mat)
+	Common.part(m, Common.BALL, Vector3.new(rx * 1.5, ry * 1.4, rz * 1.5), CFrame.new(at + Vector3.new(0, -ry * 0.35, 0)), shade, mat)
+	if sheen then
+		Common.part(m, Common.BALL, Vector3.new(rx * 0.9, ry * 0.7, rz * 0.9),
+			CFrame.new(at + Vector3.new(rx * 0.3, ry * 0.5, rz * 0.25)), sheen, mat)
+	end
+	if stalk and stalkTo then
+		Common.tube(m, { at + Vector3.new(0, ry * 0.7, 0), stalkTo }, 1.5, 1.1, stalk, stalk, Common.GRASS)
+	end
+end
+
+-- Smooth ground so nothing sprouts out of thin air.
+function Common.mound(m, rx, tone, tone2, mat)
+	mat = mat or Common.SAND
+	Common.part(m, Common.BALL, Vector3.new(rx * 2, rx * 0.7, rx * 1.85), CFrame.new(0, rx * 0.22, 0), tone, mat)
+	Common.part(m, Common.BALL, Vector3.new(rx * 1.45, rx * 0.5, rx * 1.3),
+		CFrame.new(rx * 0.2, rx * 0.3, -rx * 0.15), tone2 or tone, mat)
+	Common.part(m, Common.BALL, Vector3.new(rx * 1.1, rx * 0.4, rx * 1.0),
+		CFrame.new(-rx * 0.3, rx * 0.26, rx * 0.22), tone, mat)
+end
+
+-- A canopy: overlapping masses with individual leaves laid over the skin of
+-- them. This is what replaces the cube accents the old pixel canopies used —
+-- the silhouette stays soft but the surface reads as foliage, not as a blob.
+function Common.foliage(m, at, rx, ry, tones, blobs, leaves, leafLen, leafWid, seed, mat)
+	mat = mat or Common.GRASS
+	local r = Random.new(seed)
+	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rx * 2), CFrame.new(at), tones[1], mat)
+	for i = 1, blobs do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.3, 0.9)
+		local d = rx * r:NextNumber(0.35, 0.72)
+		Common.part(m, Common.BALL,
+			Vector3.new(rx * r:NextNumber(0.7, 1.05), ry * r:NextNumber(0.7, 1.05), rx * r:NextNumber(0.7, 1.05)),
+			CFrame.new(at + Vector3.new(math.cos(a) * math.cos(e) * d, math.sin(e) * d * 0.7, math.sin(a) * math.cos(e) * d)),
+			tones[(i % #tones) + 1], mat)
+	end
+	for i = 1, leaves do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.45, 1.0)
+		local ce = math.cos(e)
+		local on = at + Vector3.new(math.cos(a) * ce * rx * 1.02, math.sin(e) * ry * 1.02, math.sin(a) * ce * rx * 1.02)
+		local out = Vector3.new(math.cos(a) * ce, math.sin(e) * 0.5 - 0.35, math.sin(a) * ce)
+		local cf = CFrame.lookAt(on, on + out * 6)
+		Common.part(m, Common.BALL, Vector3.new(leafWid, 1.1, leafLen), cf, tones[(i % #tones) + 1], mat)
+		Common.part(m, Common.BALL, Vector3.new(leafWid * 0.72, 0.7, leafLen * 0.8),
+			cf * CFrame.new(0, -0.8, 0), tones[#tones], mat)
+	end
+end
+
+
 return Common

@@ -6,6 +6,8 @@
 local Common = require(script.Parent.Common)
 local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
 local husk, frond, glow = Common.husk, Common.frond, Common.glow
+local tube, arc, blade, leaflets, fruit, mound =
+	Common.tube, Common.arc, Common.blade, Common.leaflets, Common.fruit, Common.mound
 local C = Common.C
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, FABRIC = Common.GRASS, Common.WOOD, Common.FABRIC
@@ -213,97 +215,6 @@ end
 -- Every form here is an ellipsoid or a tapered tube following a curve, and
 -- the part budget is roughly double the neighbouring biomes.
 ----------------------------------------------------------------
-
--- A tapered tube through a list of points, with a ball at every joint so the
--- segments read as one continuous stroke instead of a chain of pipes.
-local function tube(m, pts, d0, d1, colA, colB, mat)
-	local n = #pts
-	for i = 1, n - 1 do
-		local t = (i - 1) / math.max(1, n - 2)
-		local d = d0 + (d1 - d0) * t
-		local a, b = pts[i], pts[i + 1]
-		local mid = a:Lerp(b, 0.5)
-		part(m, CYL, Vector3.new((b - a).Magnitude + d * 0.15, d, d),
-			CFrame.lookAt(mid, b) * CFrame.Angles(0, math.rad(90), 0),
-			(i % 2 == 0) and colB or colA, mat)
-		part(m, BALL, Vector3.new(d, d, d), CFrame.new(b), (i % 2 == 0) and colB or colA, mat)
-	end
-end
-
--- The spine of a leaf or frond: rises off the base, arches over, droops at
--- the tip. Returns the point list so leaflets and laminae can hang off it.
-local function arc(base, yaw, len, rise, droop, n, bend)
-	local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
-	local side = Vector3.new(-dir.Z, 0, dir.X)
-	local pts = {}
-	for i = 0, n do
-		local t = i / n
-		pts[i + 1] = base + dir * (t * len)
-			+ Vector3.new(0, rise * math.sin(t * 1.65) - droop * t * t * t, 0)
-			+ side * ((bend or 0) * t * t * len * 0.2)
-	end
-	return pts, dir, side
-end
-
--- A broad blade: two rows of laminae folded up along the spine, which is what
--- gives a banana or papaya leaf its channelled cross section.
-local function blade(m, pts, wid, fold, colA, colB, colBack, mat)
-	local n = #pts
-	local step = (pts[2] - pts[1]).Magnitude * 2.2
-	for i = 2, n do
-		local t = (i - 1) / (n - 1)
-		local w = wid * math.sin(t * math.pi * 0.94) ^ 0.55
-		local ahead = pts[math.min(i + 1, n)]
-		local at = pts[i]
-		local cf = (ahead - at).Magnitude > 0.01 and CFrame.lookAt(at, ahead) or CFrame.new(at)
-		for s = -1, 1, 2 do
-			part(m, BALL, Vector3.new(w, 1.1, step),
-				cf * CFrame.new(s * w * 0.27, 0, 0) * CFrame.Angles(0, 0, math.rad(s * fold)),
-				(i % 2 == 0) and colA or colB, mat)
-			if colBack then
-				part(m, BALL, Vector3.new(w * 0.78, 0.7, step * 0.85),
-					cf * CFrame.new(s * w * 0.27, -0.75, 0) * CFrame.Angles(0, 0, math.rad(s * fold)),
-					colBack, mat)
-			end
-		end
-	end
-end
-
--- Palm leaflets: two ranks sweeping back off the spine and hanging down.
-local function leaflets(m, pts, yaw, leafLen, colA, colB, mat)
-	local n = #pts
-	for i = 2, n do
-		local t = (i - 1) / (n - 1)
-		local ll = leafLen * math.sin(t * math.pi * 0.96) + 2.5
-		local at = pts[i]
-		for s = -1, 1, 2 do
-			local sweep = yaw + s * 1.06
-			local d = Vector3.new(math.cos(sweep), -0.40 - t * 0.34, math.sin(sweep)).Unit
-			local mid = at + d * (ll * 0.5)
-			part(m, BALL, Vector3.new(3.6, 1.1, ll), CFrame.lookAt(mid, at + d * ll),
-				(i % 2 == 0) and colA or colB, mat)
-		end
-	end
-end
-
--- Fruit with a lit shoulder and a stalk, so it reads as round rather than flat.
-local function fruit(m, at, rx, ry, rz, body, shade, sheen, stalk, stalkTo, mat)
-	part(m, BALL, Vector3.new(rx * 2, ry * 2, rz * 2), CFrame.new(at), body, mat)
-	part(m, BALL, Vector3.new(rx * 1.5, ry * 1.4, rz * 1.5), CFrame.new(at + Vector3.new(0, -ry * 0.35, 0)), shade, mat)
-	if sheen then
-		part(m, BALL, Vector3.new(rx * 0.9, ry * 0.7, rz * 0.9),
-			CFrame.new(at + Vector3.new(rx * 0.3, ry * 0.5, rz * 0.25)), sheen, mat)
-	end
-	if stalk and stalkTo then
-		tube(m, { at + Vector3.new(0, ry * 0.7, 0), stalkTo }, 1.5, 1.1, stalk, stalk, GRASS)
-	end
-end
-
--- Smooth ground so nothing sprouts out of thin air.
-local function mound(m, rx, tone, tone2)
-	part(m, BALL, Vector3.new(rx * 2, rx * 0.7, rx * 1.85), CFrame.new(0, rx * 0.22, 0), tone, SAND)
-	part(m, BALL, Vector3.new(rx * 1.45, rx * 0.5, rx * 1.3), CFrame.new(rx * 0.2, rx * 0.3, -rx * 0.15), tone2 or tone, SAND)
-end
 
 function Tropics.plants.CoconutPalm(m)
 	local BARK, BARK_D, BARK_L = C(150, 122, 88), C(112, 88, 62), C(182, 156, 118)
