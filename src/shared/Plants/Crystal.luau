@@ -9,6 +9,8 @@ local Common = require(script.Parent.Common)
 local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
 local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy, Common.petals, Common.stem
 local C = Common.C
+local tube, arc, blade, mound, foliage =
+	Common.tube, Common.arc, Common.blade, Common.mound, Common.foliage
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, GLASS, NEON, SLATE, METAL, PEBBLE = Common.GRASS, Common.WOOD, Common.GLASS, Common.NEON, Common.SLATE, Common.METAL, Common.PEBBLE
 
@@ -63,17 +65,59 @@ local function spike(m, cf, height, radius, colA, colB, transp, refl)
 	b.Transparency, b.Reflectance = transp or 0, refl or 0
 end
 
--- Cracked stone floor that the crystals grow out of.
+-- Druzy: the sugar crust of tiny crystals that covers a real specimen. Cheap
+-- per part and it is what separates a mineral from a lump of coloured glass.
+local function druzy(m, at, rx, ry, count, colA, colB, seed)
+	local r = Random.new(seed)
+	for _ = 1, count do
+		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-0.7, 1))
+		local ce = math.cos(e)
+		local on = at + Vector3.new(math.cos(a) * ce * rx, math.sin(e) * ry, math.sin(a) * ce * rx)
+		local out = (on - at).Unit
+		local s = r:NextNumber(1.4, 3.4)
+		local g = part(m, BLOCK, Vector3.new(s, s, s * 2.2), CFrame.lookAt(on, on + out),
+			(r:NextNumber() > 0.5) and colA or colB, GLASS)
+		g.Transparency, g.Reflectance = 0.24, 0.36
+	end
+end
+
+-- Motes of crystal dust hanging in the air around a specimen.
+local function motes(m, rx, y0, y1, count, col, seed)
+	local r = Random.new(seed)
+	for _ = 1, count do
+		local s = r:NextNumber(0.9, 2.0)
+		local g = part(m, BLOCK, Vector3.new(s, s, s), CFrame.new(r:NextNumber(-rx, rx), r:NextNumber(y0, y1), r:NextNumber(-rx, rx))
+			* CFrame.Angles(r:NextNumber(0, 3), r:NextNumber(0, 3), r:NextNumber(0, 3)), col, NEON)
+		g.Transparency = 0.5
+	end
+end
+
+-- Cracked stone floor that the crystals grow out of. Rounded boulders, not
+-- stepped voxels: the facet belongs to the crystal, never to the rock.
 local function bedrock(m, rx, seed, veinCol)
-	part(m, BALL, Vector3.new(rx * 2, rx * 0.7, rx * 1.9), CFrame.new(0, rx * 0.24, 0), ROCK, SLATE)
-	pixels(m, 0, rx * 0.3, 0, rx * 0.86, rx * 0.2, rx * 0.86, 14, rx * 0.22, { ROCK_D, C(128, 124, 140) }, seed, SLATE)
+	mound(m, rx, ROCK, ROCK_D, SLATE)
+	local r = Random.new(seed)
+	for _ = 1, 14 do
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(rx * 0.25, rx * 0.95)
+		local s = r:NextNumber(4, 9)
+		part(m, BALL, Vector3.new(s, s * 0.55, s * 0.85),
+			CFrame.new(math.cos(a) * d, rx * 0.32, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
+			(r:NextNumber() > 0.5) and ROCK_D or C(128, 124, 140), SLATE)
+	end
 	if veinCol then
-		local r = Random.new(seed + 7)
-		for _ = 1, 5 do
-			local a = r:NextNumber(0, math.pi * 2)
-			local p = part(m, BLOCK, Vector3.new(rx * r:NextNumber(0.6, 1.3), 0.9, 1.6),
-				CFrame.new(math.cos(a) * rx * 0.4, rx * 0.5, math.sin(a) * rx * 0.4) * CFrame.Angles(0, -a, 0), veinCol, NEON)
-			p.Transparency = 0.35
+		for k = 0, 4 do
+			local a = k * 1.31
+			local pts = {}
+			for i = 0, 4 do
+				local t = i / 4
+				pts[i + 1] = Vector3.new(math.cos(a + t * 0.9) * rx * (0.15 + t * 0.72),
+					rx * 0.46, math.sin(a + t * 0.9) * rx * (0.15 + t * 0.72))
+			end
+			for i = 1, 4 do
+				local seg = part(m, BALL, Vector3.new(2.2, 1.2, (pts[i + 1] - pts[i]).Magnitude + 1.4),
+					CFrame.lookAt(pts[i]:Lerp(pts[i + 1], 0.5), pts[i + 1]), veinCol, NEON)
+				seg.Transparency = 0.32
+			end
 		end
 	end
 end
@@ -229,32 +273,45 @@ function Crystal.plants.QuartzCluster(m)
 	local A, B = C(236, 240, 246), C(198, 210, 226)
 	bedrock(m, 15, 7110)
 	local r = Random.new(7111)
-	local spots = { { 0, 0, 44, 6.0 }, { -12, 8, 30, 4.4 }, { 11, -9, 26, 3.8 }, { 7, 12, 20, 3.2 }, { -14, -8, 17, 2.8 }, { 3, -14, 13, 2.4 } }
+	local spots = { { 0, 0, 46, 6.4 }, { -13, 8, 32, 4.6 }, { 12, -9, 27, 4.0 }, { 7, 13, 21, 3.4 },
+		{ -15, -8, 18, 3.0 }, { 3, -15, 14, 2.6 }, { 16, 6, 12, 2.2 }, { -6, 16, 10, 2.0 }, { 9, -16, 9, 1.8 } }
 	for i, s in ipairs(spots) do
 		local x, z, h, rad = s[1], s[2], s[3], s[4]
 		local lean = r:NextNumber(-0.16, 0.16)
 		shard(m, CFrame.new(x, 4, z) * CFrame.Angles(lean, r:NextNumber(0, 3), lean * 0.7), h, rad, A, B, 0.3, 0.3)
+		if i <= 3 then druzy(m, Vector3.new(x, 4 + h * 0.3, z), rad * 1.5, h * 0.3, 14, A, B, 7130 + i) end
 		-- rubble at the foot so it grows out of stone, not out of nothing
-		pixels(m, x, 5, z, rad * 1.6, 1.8, rad * 1.6, 6, rad * 0.7, { ROCK, ROCK_D }, 7120 + i, SLATE)
+		local rr = Random.new(7120 + i)
+		for _ = 1, 6 do
+			local ra, rd = rr:NextNumber(0, math.pi * 2), rr:NextNumber(rad * 0.6, rad * 1.5)
+			local s = rr:NextNumber(3, 6)
+			part(m, BALL, Vector3.new(s, s * 0.6, s * 0.9),
+				CFrame.new(x + math.cos(ra) * rd, 5, z + math.sin(ra) * rd) * CFrame.Angles(0, rr:NextNumber(0, 3), 0),
+				(rr:NextNumber() > 0.5) and ROCK or ROCK_D, SLATE)
+		end
 	end
 end
+
+function Crystal.plants.QuartzClusterExtra() end
 
 function Crystal.plants.AmethystSpire(m)
 	local A, B, DEEP = C(176, 126, 232), C(120, 74, 182), C(80, 44, 130)
 	bedrock(m, 16, 7210, C(168, 118, 224))
-	shard(m, CFrame.new(0, 4, 0), 66, 8.0, A, B, 0.26, 0.32)
+	shard(m, CFrame.new(0, 4, 0), 68, 8.0, A, B, 0.26, 0.32)
+	druzy(m, Vector3.new(0, 22, 0), 11, 20, 34, A, B, 7220)
 	local r = Random.new(7211)
-	for k = 0, 6 do
-		local a = (k / 7) * math.pi * 2 + 0.3
-		local d = r:NextNumber(9, 14)
-		local h = r:NextNumber(18, 34)
+	for k = 0, 10 do
+		local a = (k / 11) * math.pi * 2 + 0.3
+		local d = r:NextNumber(9, 16)
+		local h = r:NextNumber(16, 36)
 		shard(m, CFrame.new(math.cos(a) * d, 4, math.sin(a) * d)
 			* CFrame.Angles(math.sin(a) * 0.24, -a, math.cos(a) * -0.24), h, r:NextNumber(2.6, 4.4), A, B, 0.28, 0.3)
 	end
+	motes(m, 20, 12, 70, 14, A, 7230)
 	-- darker growths clinging to the main spire halfway up
-	for k = 0, 3 do
-		local a = (k / 4) * math.pi * 2
-		shard(m, CFrame.new(math.cos(a) * 7.4, 26, math.sin(a) * 7.4)
+	for k = 0, 5 do
+		local a = (k / 6) * math.pi * 2
+		shard(m, CFrame.new(math.cos(a) * 7.4, 22 + (k % 3) * 9, math.sin(a) * 7.4)
 			* CFrame.Angles(math.sin(a) * 1.0, -a, math.cos(a) * -1.0), 13, 2.2, B, DEEP, 0.22, 0.34)
 	end
 end
@@ -288,10 +345,12 @@ function Crystal.plants.GeodeBloom(m)
 			end
 		end
 	end
+	druzy(m, Vector3.new(0, 20, -2), 17, 15, 26, A, B, 7350)
+	motes(m, 20, 10, 44, 12, A, 7360)
 	-- a spray of full crystals rising out of the split
-	for k = 0, 4 do
-		local a = (k / 5) * math.pi - math.pi * 0.5
-		shard(m, CFrame.new(0, 30, math.sin(a) * 5) * CFrame.Angles(a * 0.4, 0, math.sin(a) * 0.4),
+	for k = 0, 6 do
+		local a = (k / 7) * math.pi - math.pi * 0.5
+		shard(m, CFrame.new(math.cos(a) * 3, 30, math.sin(a) * 5) * CFrame.Angles(a * 0.4, 0, math.sin(a) * 0.4),
 			11 + (k % 2) * 6, 2.2, A, B, 0.26, 0.3)
 	end
 end
@@ -301,8 +360,8 @@ function Crystal.plants.PrismFern(m)
 	local BAND = { C(238, 96, 96), C(244, 176, 84), C(240, 232, 110), C(126, 216, 132), C(110, 176, 244), C(168, 124, 228) }
 	bedrock(m, 15, 7410)
 	-- fronds made of glass slats, each slat casting a different colour
-	for f = 0, 4 do
-		local yaw = (f / 5) * math.pi * 2
+	for f = 0, 7 do
+		local yaw = (f / 8) * math.pi * 2
 		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
 		local spineTop = Vector3.new(0, 4, 0) + dir * 3
 		local pts = {}
@@ -330,15 +389,18 @@ function Crystal.plants.PrismFern(m)
 			end
 		end
 	end
-	shard(m, CFrame.new(0, 4, 0), 15, 3.4, CLEAR, CLEAR_D, 0.44, 0.34)
+	shard(m, CFrame.new(0, 4, 0), 16, 3.4, CLEAR, CLEAR_D, 0.44, 0.34)
+	druzy(m, Vector3.new(0, 8, 0), 6.4, 6, 16, CLEAR, CLEAR_D, 7440)
+	motes(m, 22, 10, 52, 14, C(196, 216, 244), 7450)
 end
 
 function Crystal.plants.ObsidianShard(m)
 	local A, B, EDGE = C(28, 26, 38), C(56, 50, 74), C(146, 118, 196)
 	bedrock(m, 16, 7510, C(140, 110, 200))
 	-- black glass blades, all leaning the same way like a shattered wave
-	local blades = { { 0, 0, 62, 6.4, 0.10 }, { -13, 7, 42, 4.6, 0.22 }, { 12, -8, 36, 4.0, -0.18 },
-		{ 6, 13, 28, 3.4, 0.28 }, { -9, -12, 24, 3.0, -0.26 }, { 16, 6, 18, 2.6, 0.32 } }
+	local blades = { { 0, 0, 64, 6.4, 0.10 }, { -14, 7, 44, 4.8, 0.22 }, { 13, -8, 38, 4.2, -0.18 },
+		{ 6, 14, 30, 3.6, 0.28 }, { -10, -13, 26, 3.2, -0.26 }, { 17, 6, 20, 2.8, 0.32 },
+		{ -18, 4, 16, 2.4, -0.3 }, { 4, -18, 14, 2.2, 0.24 }, { 12, 15, 11, 2.0, -0.2 } }
 	for i, b in ipairs(blades) do
 		local x, z, h, rad, lean = b[1], b[2], b[3], b[4], b[5]
 		shard(m, CFrame.new(x, 4, z) * CFrame.Angles(lean, i * 0.9, lean * 0.6), h, rad, A, B, 0.04, 0.55)
@@ -346,7 +408,14 @@ function Crystal.plants.ObsidianShard(m)
 		local e = part(m, BLOCK, Vector3.new(0.9, h * 0.7, rad * 0.5),
 			CFrame.new(x, 4, z) * CFrame.Angles(lean, i * 0.9, lean * 0.6) * CFrame.new(rad * 0.9, h * 0.36, 0), EDGE, NEON)
 		e.Transparency = 0.4
-		pixels(m, x, 5, z, rad * 1.6, 1.8, rad * 1.6, 6, rad * 0.7, { A, ROCK_D }, 7520 + i, SLATE)
+		local rr = Random.new(7520 + i)
+		for _ = 1, 6 do
+			local ra, rd = rr:NextNumber(0, math.pi * 2), rr:NextNumber(rad * 0.6, rad * 1.6)
+			local s = rr:NextNumber(3, 7)
+			part(m, BALL, Vector3.new(s, s * 0.6, s * 0.9),
+				CFrame.new(x + math.cos(ra) * rd, 5, z + math.sin(ra) * rd) * CFrame.Angles(0, rr:NextNumber(0, 3), 0),
+				(rr:NextNumber() > 0.5) and A or ROCK_D, SLATE)
+		end
 	end
 end
 
@@ -363,7 +432,7 @@ function Crystal.plants.OpalLotus(m)
 	pool.Transparency, pool.Reflectance = 0.52, 0.4
 
 	-- three rings of glass petals, opening outward as they go down
-	local rings = { { 9, 20, 6.4, 0.7 }, { 8, 15, 9.4, 0.45 }, { 6, 11, 12.4, 0.2 } }
+	local rings = { { 11, 22, 5.4, 0.85 }, { 9, 18, 8.4, 0.6 }, { 8, 14, 11.4, 0.35 }, { 6, 10, 14, 0.12 } }
 	for ri, rg in ipairs(rings) do
 		local n, len, y, tilt = rg[1], rg[2], rg[3], rg[4]
 		for k = 0, n - 1 do
@@ -381,6 +450,8 @@ function Crystal.plants.OpalLotus(m)
 	shard(m, CFrame.new(0, 13, 0), 12, 2.8, BODY, C(240, 244, 248), 0.32, 0.4)
 	local core = part(m, BALL, Vector3.new(7.4, 7.4, 7.4), CFrame.new(0, 14.4, 0), C(198, 238, 244), NEON)
 	core.Transparency = 0.44
+	druzy(m, Vector3.new(0, 8, 0), 19, 4, 22, BODY, BODY_D, 7640)
+	motes(m, 22, 10, 40, 12, C(198, 238, 244), 7650)
 end
 
 function Crystal.plants.SkyshardTree(m)
@@ -399,12 +470,14 @@ function Crystal.plants.SkyshardTree(m)
 		band.Transparency = 0.5
 	end
 	shard(m, CFrame.new(0, 57, 0), 16, 4.0, A, B, 0.28, 0.34)
+	druzy(m, Vector3.new(0, 30, 0), 10, 26, 30, A, B, 7740)
+	motes(m, 30, 10, 74, 20, LIGHT, 7750)
 
 	-- floating shards, each tethered by a beam so nothing looks broken off
 	local r = Random.new(7711)
-	for k = 0, 9 do
-		local a = (k / 10) * math.pi * 2 + 0.2
-		local d = r:NextNumber(15, 26)
+	for k = 0, 15 do
+		local a = (k / 16) * math.pi * 2 + 0.2
+		local d = r:NextNumber(15, 30)
 		local y = r:NextNumber(18, 58)
 		local anchorY = math.clamp(y - 6, 8, 54)
 		local from = Vector3.new(0, anchorY, 0)
@@ -464,9 +537,9 @@ function Crystal.plants.DiamondHeart(m)
 
 	-- satellite shards on beams, and a slow snow of sparks
 	local r = Random.new(7811)
-	for k = 0, 7 do
-		local a = (k / 8) * math.pi * 2 + 0.3
-		local d, y = r:NextNumber(23, 33), r:NextNumber(22, 56)
+	for k = 0, 13 do
+		local a = (k / 14) * math.pi * 2 + 0.3
+		local d, y = r:NextNumber(24, 36), r:NextNumber(20, 60)
 		local from, to = Vector3.new(0, 38, 0), Vector3.new(math.cos(a) * d, y, math.sin(a) * d)
 		local beam = part(m, CYL, Vector3.new((to - from).Magnitude, 1.2, 1.2), CFrame.new(0, 0, 0), LIGHT_W, NEON)
 		beam.CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to) * CFrame.Angles(0, math.rad(90), 0)
@@ -474,7 +547,8 @@ function Crystal.plants.DiamondHeart(m)
 		shard(m, CFrame.new(to) * CFrame.Angles(math.rad(180) + math.sin(a) * 0.6, a, math.cos(a) * 0.6),
 			r:NextNumber(8, 14), r:NextNumber(1.8, 3.2), A, B, 0.22, 0.44)
 	end
-	for _ = 1, 20 do
+	druzy(m, Vector3.new(0, 38, 0), 24, 26, 40, A, B, 7860)
+	for _ = 1, 34 do
 		local d = r:NextNumber(1.2, 2.6)
 		local p = part(m, BLOCK, Vector3.new(d, d, d),
 			CFrame.new(r:NextNumber(-30, 30), r:NextNumber(8, 62), r:NextNumber(-30, 30))

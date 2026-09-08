@@ -9,6 +9,8 @@ local Common = require(script.Parent.Common)
 local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
 local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy, Common.petals, Common.stem
 local C = Common.C
+local tube, arc, blade, leaflets, mound, foliage =
+	Common.tube, Common.arc, Common.blade, Common.leaflets, Common.mound, Common.foliage
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, GLASS, NEON, SLATE, METAL, PEBBLE = Common.GRASS, Common.WOOD, Common.GLASS, Common.NEON, Common.SLATE, Common.METAL, Common.PEBBLE
 
@@ -31,15 +33,29 @@ local LAVA, LAVA_H, LAVA_C = C(255, 122, 40), C(255, 214, 120), C(198, 62, 30)
 
 -- Scorched ground: black crust with lava showing through the cracks.
 local function crustFloor(m, rx, seed, hot)
-	part(m, BALL, Vector3.new(rx * 2, rx * 0.7, rx * 1.9), CFrame.new(0, rx * 0.24, 0), STONE_D, SLATE)
-	pixels(m, 0, rx * 0.3, 0, rx * 0.86, rx * 0.2, rx * 0.86, 16, rx * 0.24, { STONE, STONE_D }, seed, SLATE)
-	local r = Random.new(seed + 11)
-	for _ = 1, hot or 6 do
+	mound(m, rx, STONE_D, STONE, SLATE)
+	local r = Random.new(seed)
+	for _ = 1, 16 do
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(rx * 0.2, rx * 0.95)
+		local s = r:NextNumber(4, 10)
+		part(m, BALL, Vector3.new(s, s * 0.55, s * 0.85),
+			CFrame.new(math.cos(a) * d, rx * 0.32, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
+			(r:NextNumber() > 0.5) and STONE or STONE_D, SLATE)
+	end
+	-- lava runs in a crack that wanders, not in a painted stripe
+	for k = 1, hot or 6 do
 		local a = r:NextNumber(0, math.pi * 2)
-		local p = part(m, BLOCK, Vector3.new(rx * r:NextNumber(0.5, 1.2), 0.8, r:NextNumber(1.4, 3.0)),
-			CFrame.new(math.cos(a) * rx * r:NextNumber(0.2, 0.7), rx * 0.5, math.sin(a) * rx * r:NextNumber(0.2, 0.7))
-			* CFrame.Angles(0, -a, 0), LAVA, NEON)
-		p.Transparency = 0.14
+		local pts = {}
+		for i = 0, 4 do
+			local tt = i / 4
+			pts[i + 1] = Vector3.new(math.cos(a + tt * 1.1) * rx * (0.12 + tt * 0.8), rx * 0.46,
+				math.sin(a + tt * 1.1) * rx * (0.12 + tt * 0.8))
+		end
+		for i = 1, 4 do
+			local seg = part(m, BALL, Vector3.new(r:NextNumber(2.0, 3.4), 1.2, (pts[i + 1] - pts[i]).Magnitude + 1.6),
+				CFrame.lookAt(pts[i]:Lerp(pts[i + 1], 0.5), pts[i + 1]), (i % 2 == 0) and LAVA or LAVA_H, NEON)
+			seg.Transparency = 0.12
+		end
 	end
 end
 
@@ -59,14 +75,27 @@ local function crust(m, cx, cy, cz, rx, ry, rz, plates, seed, core, plateA, plat
 	return c
 end
 
+-- Lava running down a surface and dripping off it.
+local function drip(m, from, to, dia, seed)
+	local pts = { from }
+	local r = Random.new(seed)
+	for i = 1, 4 do
+		local tt = i / 4
+		pts[i + 1] = from:Lerp(to, tt) + Vector3.new(r:NextNumber(-1.4, 1.4), 0, r:NextNumber(-1.4, 1.4))
+	end
+	tube(m, pts, dia, dia * 0.55, LAVA, LAVA_H, NEON)
+	local bead = part(m, BALL, Vector3.new(dia * 0.9, dia * 1.5, dia * 0.9), CFrame.new(to), LAVA_H, NEON)
+	bead.Transparency = 0.08
+end
+
 -- Embers lifting off a plant. Small, hot, never many enough to fog the model.
 local function embers(m, rx, y0, y1, count, seed, colA, colB)
 	local r = Random.new(seed)
 	for i = 1, count do
 		local d = r:NextNumber(1.0, 2.4)
-		local p = part(m, BLOCK, Vector3.new(d, d, d),
+		local p = part(m, BALL, Vector3.new(d, d * 1.5, d),
 			CFrame.new(r:NextNumber(-rx, rx), r:NextNumber(y0, y1), r:NextNumber(-rx, rx))
-			* CFrame.Angles(r:NextNumber(0, 3), r:NextNumber(0, 3), r:NextNumber(0, 3)),
+			* CFrame.Angles(r:NextNumber(-0.4, 0.4), r:NextNumber(0, 3), r:NextNumber(-0.4, 0.4)),
 			(i % 2 == 0) and (colA or LAVA_H) or (colB or LAVA), NEON)
 		p.Transparency = 0.28 + (i % 4) * 0.09
 	end
@@ -218,13 +247,13 @@ function Volcano.plants.EmberShrub(m)
 	crustFloor(m, 15, 8110, 7)
 	-- a low charred bush; the fruit is what still glows
 	local r = Random.new(8111)
-	for b = 0, 4 do
-		local a = (b / 5) * math.pi * 2
+	for b = 0, 6 do
+		local a = (b / 7) * math.pi * 2
 		local base = Vector3.new(math.cos(a) * 3, 3.4, math.sin(a) * 3)
 		local top = base + Vector3.new(math.cos(a) * 8, r:NextNumber(14, 22), math.sin(a) * 8)
 		limb(m, base, top, 3.0, (b % 2 == 0) and C(52, 42, 40) or C(34, 28, 28), WOOD)
-		for tw = 0, 2 do
-			local ta = a + (tw - 1) * 0.7
+		for tw = 0, 3 do
+			local ta = a + (tw - 1.5) * 0.6
 			local tip = top + Vector3.new(math.cos(ta) * 7, r:NextNumber(4, 9), math.sin(ta) * 7)
 			limb(m, top, tip, 1.7, C(44, 36, 34), WOOD)
 			local f = part(m, BALL, Vector3.new(5.4, 5.4, 5.4), CFrame.new(tip), LAVA, NEON)
@@ -233,7 +262,11 @@ function Volcano.plants.EmberShrub(m)
 			part(m, BALL, Vector3.new(2.6, 2.4, 2.6), CFrame.new(tip + Vector3.new(1.2, -0.6, 1.0)), STONE_D, SLATE)
 		end
 	end
-	embers(m, 14, 10, 34, 12, 8112)
+	for k = 0, 5 do
+		local a = (k / 6) * math.pi * 2 + 0.4
+		drip(m, Vector3.new(math.cos(a) * 9, 20, math.sin(a) * 9), Vector3.new(math.cos(a) * 11, 5, math.sin(a) * 11), 2.2, 8113 + k)
+	end
+	embers(m, 16, 10, 42, 20, 8112)
 end
 
 function Volcano.plants.AshPalm(m)
@@ -241,39 +274,32 @@ function Volcano.plants.AshPalm(m)
 	local FROND, FROND_D = C(158, 150, 148), C(112, 106, 106)
 	crustFloor(m, 15, 8210, 5)
 	-- a grey palm with ash-caked fronds; a warm line runs up the trunk
-	local h = 54
-	for seg = 0, 8 do
-		local t = seg / 8
-		local w = 9.0 - t * 4.0
-		part(m, CYL, Vector3.new(h / 8.6, w, w), CFrame.new(math.sin(t * 1.6) * 4, 3 + t * h, math.sin(t * 1.6) * 2)
-			* CFrame.Angles(0, 0, math.rad(90)), (seg % 2 == 0) and BARK or BARK_D, SLATE)
-		local seam = part(m, BLOCK, Vector3.new(1.2, h / 8.6, w * 0.9),
-			CFrame.new(math.sin(t * 1.6) * 4 + w * 0.5, 3 + t * h, math.sin(t * 1.6) * 2) * CFrame.Angles(0, 0, 0), LAVA_C, NEON)
-		seam.Transparency = 0.42
+	local h = 58
+	local spine = {}
+	for seg = 0, 9 do
+		local t = seg / 9
+		spine[seg + 1] = Vector3.new(math.sin(t * 1.6) * 5, 3 + t * h, math.sin(t * 1.1) * 3)
 	end
-	local crown = Vector3.new(math.sin(1.6) * 4, 3 + h, math.sin(1.6) * 2)
-	part(m, BALL, Vector3.new(11, 8, 11), CFrame.new(crown), BARK_D, SLATE)
+	tube(m, spine, 10.4, 5.4, BARK, BARK_D, SLATE)
+	-- the vein of lava spirals with the trunk; a straight slab reads as paint
+	for i = 1, 9 do
+		local a0, a1 = i * 0.9, (i + 1) * 0.9
+		local w0 = (10.4 + (5.4 - 10.4) * ((i - 1) / 9)) * 0.5
+		local w1 = (10.4 + (5.4 - 10.4) * (i / 9)) * 0.5
+		local p0 = spine[i] + Vector3.new(math.cos(a0) * w0, 0, math.sin(a0) * w0)
+		local p1 = spine[i + 1] + Vector3.new(math.cos(a1) * w1, 0, math.sin(a1) * w1)
+		local seam = part(m, BALL, Vector3.new(2.4, 2.0, (p1 - p0).Magnitude + 1.6),
+			CFrame.lookAt(p0:Lerp(p1, 0.5), p1), (i % 2 == 0) and LAVA_C or LAVA, NEON)
+		seam.Transparency = 0.24
+		local collar = part(m, BALL, Vector3.new(w0 * 2 + 1.6, 1.4, w0 * 2 + 1.6), CFrame.new(spine[i]), C(132, 126, 124), SLATE)
+	end
+	local crown = spine[10]
+	part(m, BALL, Vector3.new(13, 9, 13), CFrame.new(crown), BARK_D, SLATE)
 	for f = 0, 7 do
 		local yaw = (f / 8) * math.pi * 2
-		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
-		local pts = {}
-		for s = 0, 6 do
-			local t = s / 6
-			pts[s] = crown + dir * (t * 30) + Vector3.new(0, 7 * math.sin(t * 2.0) - t * t * 20, 0)
-		end
-		for s = 0, 5 do
-			local p = part(m, CYL, Vector3.new((pts[s + 1] - pts[s]).Magnitude + 0.5, 2.2, 2.2), CFrame.new(0, 0, 0), BARK, SLATE)
-			p.CFrame = CFrame.lookAt(pts[s]:Lerp(pts[s + 1], 0.5), pts[s + 1]) * CFrame.Angles(0, math.rad(90), 0)
-		end
-		for s = 1, 5 do
-			local t = s / 6
-			local len = 13 * math.sin(t * math.pi * 0.9) + 3
-			for side = -1, 1, 2 do
-				local perp = Vector3.new(-dir.Z, 0, dir.X) * side
-				part(m, BALL, Vector3.new(len, 1.4, 4.6), CFrame.new(pts[s] + perp * (len * 0.5))
-					* CFrame.Angles(0, -yaw, math.rad(-20 * side)), (s % 2 == 0) and FROND or FROND_D, SLATE)
-			end
-		end
+		local pts = arc(crown, yaw, 32, 11, 26, 8, (f % 2 == 0) and 0.4 or -0.4)
+		tube(m, pts, 2.8, 0.9, BARK, BARK_D, SLATE)
+		leaflets(m, pts, yaw, 12, FROND, FROND_D, SLATE)
 	end
 	local r = Random.new(8211)
 	for i = 1, 16 do
@@ -287,8 +313,9 @@ function Volcano.plants.BasaltColumn(m)
 	local A, B, D = C(56, 52, 62), C(76, 70, 84), C(36, 32, 40)
 	crustFloor(m, 17, 8310, 8)
 	-- hexagonal basalt columns of stepped height, lava in the joints
-	local cols = { { 0, 0, 62, 8.4 }, { -15, 9, 46, 7.0 }, { 14, -10, 52, 7.6 }, { 8, 15, 34, 6.0 },
-		{ -12, -13, 38, 6.4 }, { 19, 7, 26, 5.2 }, { -20, -3, 22, 4.8 } }
+	local cols = { { 0, 0, 64, 8.4 }, { -16, 9, 48, 7.2 }, { 15, -10, 54, 7.6 }, { 8, 16, 36, 6.0 },
+		{ -13, -14, 40, 6.4 }, { 20, 7, 28, 5.2 }, { -21, -3, 24, 4.8 }, { 6, -20, 20, 4.4 },
+		{ -7, 21, 17, 4.0 }, { 23, -14, 14, 3.6 }, { -24, 12, 12, 3.4 } }
 	for ci, cl in ipairs(cols) do
 		local x, z, h, rad = cl[1], cl[2], cl[3], cl[4]
 		local segs = math.floor(h / 8)
@@ -307,9 +334,16 @@ function Volcano.plants.BasaltColumn(m)
 			part(m, BLOCK, Vector3.new(rad * 1.7, 2.6, rad * 1.0),
 				CFrame.new(x + (ci % 2) * 1.2, 3 + h + 1.3, z) * CFrame.Angles(0, (k / 3) * math.pi + ci * 0.35, math.rad(6)), D, SLATE)
 		end
-		pixels(m, x, 5, z, rad * 1.5, 1.8, rad * 1.5, 6, rad * 0.6, { D, A }, 8320 + ci, SLATE)
+		local rr = Random.new(8320 + ci)
+		for _ = 1, 8 do
+			local ra, rd = rr:NextNumber(0, math.pi * 2), rr:NextNumber(rad * 0.9, rad * 2.0)
+			local s = rr:NextNumber(4, 8)
+			part(m, BALL, Vector3.new(s, s * 0.6, s * 0.9),
+				CFrame.new(x + math.cos(ra) * rd, 5, z + math.sin(ra) * rd) * CFrame.Angles(0, rr:NextNumber(0, 3), 0),
+				(rr:NextNumber() > 0.5) and D or A, SLATE)
+		end
 	end
-	embers(m, 18, 12, 44, 10, 8311)
+	embers(m, 22, 12, 52, 20, 8311)
 end
 
 function Volcano.plants.CinderFlower(m)
@@ -317,7 +351,7 @@ function Volcano.plants.CinderFlower(m)
 	local STEMC = C(58, 48, 46)
 	crustFloor(m, 16, 8410, 7)
 	-- three blooms of curled slag with a molten centre
-	local blooms = { { 0, 0, 40, 1.0 }, { -14, 9, 27, 0.72 }, { 12, -11, 22, 0.6 } }
+	local blooms = { { 0, 0, 42, 1.0 }, { -15, 9, 29, 0.72 }, { 13, -12, 24, 0.6 }, { 5, 16, 18, 0.48 } }
 	for bi, b in ipairs(blooms) do
 		local x, z, h, s = b[1], b[2], b[3], b[4]
 		for seg = 0, 4 do
@@ -328,8 +362,8 @@ function Volcano.plants.CinderFlower(m)
 		end
 		local cy = 3 + h
 		-- outer ring curls down, inner ring curls up
-		for ring = 0, 1 do
-			local n, len, tilt = 7 + ring * 2, (16 - ring * 5) * s, ring == 0 and math.rad(52) or math.rad(22)
+		for ring = 0, 2 do
+			local n, len, tilt = 7 + ring * 2, (17 - ring * 4) * s, math.rad(56 - ring * 18)
 			for k = 0, n - 1 do
 				local a = (k / n) * math.pi * 2 + ring * 0.4
 				local p = part(m, BALL, Vector3.new(len, 2.0 * s, len * 0.5),
@@ -371,13 +405,13 @@ function Volcano.plants.SulfurBloom(m)
 	hot.Transparency = 0.24
 	-- needles of sulphur crystal ringing the mouth
 	local r = Random.new(8511)
-	for k = 0, 13 do
-		local a = (k / 14) * math.pi * 2
+	for k = 0, 19 do
+		local a = (k / 20) * math.pi * 2
 		local from = Vector3.new(math.cos(a) * 9.4, 33, math.sin(a) * 9.4)
 		limb(m, from, from + Vector3.new(math.cos(a) * 3, r:NextNumber(6, 13), math.sin(a) * 3), r:NextNumber(1.6, 2.8), C(246, 228, 130), GLASS)
 	end
-	for k = 0, 7 do
-		local a = (k / 8) * math.pi * 2 + 0.4
+	for k = 0, 13 do
+		local a = (k / 14) * math.pi * 2 + 0.4
 		local from = Vector3.new(math.cos(a) * 19, 6, math.sin(a) * 19)
 		limb(m, from, from + Vector3.new(math.cos(a) * 4, r:NextNumber(7, 15), math.sin(a) * 4), r:NextNumber(1.8, 3.2), A, GLASS)
 	end
@@ -416,8 +450,8 @@ function Volcano.plants.MagmaVine(m)
 		end
 	end
 	-- lava fruit hanging in clusters
-	for c = 0, 6 do
-		local a = (c / 7) * math.pi * 2
+	for c = 0, 9 do
+		local a = (c / 10) * math.pi * 2
 		local hang = Vector3.new(math.cos(a) * 13, 44 - (c % 3) * 8, math.sin(a) * 7)
 		limb(m, hang + Vector3.new(0, 5, 0), hang, 1.6, BARK_D, WOOD)
 		for f = 0, 2 do
@@ -429,12 +463,11 @@ function Volcano.plants.MagmaVine(m)
 		end
 	end
 	-- lava dripping off the bottom rung into the crust
-	for k = 0, 4 do
-		local x = -12 + k * 6
-		local d = part(m, CYL, Vector3.new(8.0, 1.8, 1.8), CFrame.new(x, 8, 0) * CFrame.Angles(0, 0, math.rad(90)), LAVA, NEON)
-		d.Transparency = 0.22
+	for k = 0, 6 do
+		local x = -15 + k * 5
+		drip(m, Vector3.new(x, 12, 0), Vector3.new(x + (k % 2) * 2 - 1, 4, (k % 3) - 1), 2.0, 8620 + k)
 	end
-	embers(m, 18, 10, 52, 14, 8612)
+	embers(m, 22, 10, 58, 24, 8612)
 end
 
 function Volcano.plants.PhoenixTree(m)
@@ -451,8 +484,8 @@ function Volcano.plants.PhoenixTree(m)
 	local crown = Vector3.new(math.sin(1.4) * 5, 48, 0)
 	local r = Random.new(8711)
 	local tips = {}
-	for b = 0, 5 do
-		local a = (b / 6) * math.pi * 2 + 0.3
+	for b = 0, 7 do
+		local a = (b / 8) * math.pi * 2 + 0.3
 		local mid = crown + Vector3.new(math.cos(a) * 12, r:NextNumber(6, 11), math.sin(a) * 12)
 		local tip = mid + Vector3.new(math.cos(a) * 13, r:NextNumber(3, 9), math.sin(a) * 13)
 		limb(m, crown, mid, 5.0, BARK, WOOD)
@@ -465,9 +498,9 @@ function Volcano.plants.PhoenixTree(m)
 		core.Transparency = 0.24
 		local hot = part(m, BALL, Vector3.new(11, 10, 11), CFrame.new(tip + Vector3.new(0, 1.4, 0)), FLAME_H, NEON)
 		hot.Transparency = 0.16
-		for k = 0, 4 do
-			local a = (k / 5) * math.pi * 2
-			local lick = part(m, BALL, Vector3.new(4.4, 11, 4.4),
+		for k = 0, 6 do
+			local a = (k / 7) * math.pi * 2
+			local lick = part(m, BALL, Vector3.new(4.4, 12, 4.4),
 				CFrame.new(tip + Vector3.new(math.cos(a) * 6.4, 9.4, math.sin(a) * 6.4))
 				* CFrame.Angles(math.cos(a) * 0.3, 0, math.sin(a) * -0.3), FLAME, NEON)
 			lick.Transparency = 0.36
@@ -484,7 +517,7 @@ function Volcano.plants.PhoenixTree(m)
 	local topHot = part(m, BALL, Vector3.new(13, 13, 13), CFrame.new(crown + Vector3.new(0, 13, 0)), FLAME_H, NEON)
 	topHot.Transparency = 0.14
 	glow(topHot, FLAME_H, 40, 2.2)
-	embers(m, 26, 20, 78, 22, 8712, FLAME_H, GOLD)
+	embers(m, 30, 20, 88, 36, 8712, FLAME_H, GOLD)
 end
 
 function Volcano.plants.HeartOfFire(m)
@@ -496,9 +529,9 @@ function Volcano.plants.HeartOfFire(m)
 	crustFloor(m, 22, 8810, 14)
 
 	-- a caldera of standing stones around the base
-	for k = 0, 11 do
-		local a = (k / 12) * math.pi * 2
-		local h = 14 + (k % 3) * 7
+	for k = 0, 15 do
+		local a = (k / 16) * math.pi * 2
+		local h = 14 + (k % 4) * 7
 		for s = 0, 2 do
 			part(m, BLOCK, Vector3.new(7.4, h / 3, 6.0), CFrame.new(math.cos(a) * 27, 3 + s * h / 3 + h / 6, math.sin(a) * 27)
 				* CFrame.Angles(0, -a, math.rad(-3)), ((k + s) % 2 == 0) and PLATE or PLATE_D, SLATE)
@@ -528,7 +561,7 @@ function Volcano.plants.HeartOfFire(m)
 	mid.Transparency = 0.52
 
 	local r = Random.new(8811)
-	for i = 1, 40 do
+	for i = 1, 64 do
 		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-1, 1))
 		local ce = math.cos(e)
 		local d = r:NextNumber(19, 23)
@@ -545,13 +578,17 @@ function Volcano.plants.HeartOfFire(m)
 	end
 
 	-- eruption plume above, cooling as it rises
-	for i = 1, 9 do
-		local t = i / 9
+	for i = 1, 14 do
+		local t = i / 14
 		local p = part(m, BALL, Vector3.new(26 - t * 10, 16, 26 - t * 10),
 			CFrame.new(math.sin(i * 1.1) * 5, 80 + i * 10, math.cos(i * 1.1) * 5), (i < 4) and HOT or DEEP, NEON)
 		p.Transparency = 0.34 + t * 0.34
 	end
-	embers(m, 34, 14, 110, 34, 8812, WHITE, HOT)
+	for k = 0, 7 do
+		local a = (k / 8) * math.pi * 2 + 0.2
+		drip(m, Vector3.new(math.cos(a) * 15, 30, math.sin(a) * 15), Vector3.new(math.cos(a) * 19, 6, math.sin(a) * 19), 2.6, 8820 + k)
+	end
+	embers(m, 40, 14, 130, 54, 8812, WHITE, HOT)
 end
 
 return Volcano
