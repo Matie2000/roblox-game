@@ -165,14 +165,25 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 			CLAY[r:NextInteger(1, 5)])
 	end
 
-	-- the glow sits inside the throat, narrow enough that the crown still reads
-	local dome = part(m, BALL, Vector3.new(R * 0.94, R * 0.41, R * 0.94), CFrame.new(0, 1.0 * s, 0), LIGHT, NEON)
-	dome.Transparency = 0.04
-	local halo = part(m, BALL, Vector3.new(R * 1.18, R * 0.27, R * 1.18), CFrame.new(0, 1.3 * s, 0), LIGHT, NEON)
-	halo.Transparency = 0.74
-	-- широкий пологий отсвет на земле вокруг: без него свет обрывается по ободу
-	local wash = part(m, BALL, Vector3.new(R * 2.0, R * 0.12, R * 2.0), CFrame.new(0, 0.5 * s, 0), LIGHT, NEON)
-	wash.Transparency = 0.9
+	-- Свет рваным пятном, а не диском. Ровный круг читается лампой, вкрученной
+	-- в землю; пролом даёт неровный контур. Пятно собирается из нескольких
+	-- перекрывающихся эллипсоидов, их объединение и даёт эту неровность.
+	-- Ореол убран совсем: поверх тёмного жерла он читался серым ободком,
+	-- обводящим свет по кругу и выдающим, что это диск. Нижний отсвет тоже
+	-- убран — он лежал внутри диска почвы и не был виден ни разу.
+	-- Долек нужно много и разного размера. Пять ровных даёт мультяшное
+	-- облачко, а не пролом: бугры выходят одинаковые и расставлены по кругу.
+	local NG = math.clamp(math.floor(R * 0.35) + 7, 7, 11)
+	local gr = R * 0.34
+	for k = 0, NG - 1 do
+		local a = (k / NG) * math.pi * 2 + r:NextNumber(-0.42, 0.42)
+		local d = gr * r:NextNumber(0.26, 0.74)
+		local w = gr * r:NextNumber(0.80, 1.60)
+		local g = part(m, BALL, Vector3.new(w, R * 0.36, w * r:NextNumber(0.80, 1.26)),
+			CFrame.new(math.cos(a) * d, 0.98 * s, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
+			LIGHT, NEON)
+		g.Transparency = 0
+	end
 
 	-- a few blades pushing up between the shards
 	local tufts = math.clamp(math.floor(R * 0.5) + 3, 3, lean and 7 or 9)
