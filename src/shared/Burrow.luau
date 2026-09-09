@@ -43,6 +43,26 @@ local function blade(m, x, z, h, w, lean, yaw)
 		base * CFrame.Angles(lean * 0.95, 0, 0) * CFrame.new(0, h * 0.76, 0), GRASS_A, GRASS)
 end
 
+-- Скол на скате внутрь: одна плитка, лежащая на стенке жерла. Снизу её
+-- подсвечивает свечение, поэтому венец читается не силуэтом, а объёмом.
+local function chip(m, at, aim, w, h, d, tilt, roll, col)
+	local base = CFrame.lookAt(at, aim) * CFrame.Angles(tilt, 0, roll)
+	part(m, BLOCK, Vector3.new(w, h, d), base * CFrame.new(0, h * 0.35, 0), col, SLATE)
+end
+
+-- Трещина, разбегающаяся от обода: два сужающихся звена, лежащих плашмя.
+-- Одним звеном выходит нарисованная чёрточка, двумя — разлом.
+local function crack(m, a, from, len, w, y, col)
+	local function seg(d0, d1, ww)
+		local mid = (d0 + d1) / 2
+		local at = Vector3.new(math.cos(a) * mid, y, math.sin(a) * mid)
+		part(m, BLOCK, Vector3.new(ww, y * 1.2, d1 - d0),
+			CFrame.lookAt(at, Vector3.new(0, y, 0)), col, GROUND)
+	end
+	seg(from, from + len * 0.6, w)
+	seg(from + len * 0.58, from + len, w * 0.5)
+end
+
 -- R is the burrow radius. soil is a pair of colours for the biome.
 -- lean = true builds the reduced version used on the live map.
 function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?): Model
@@ -60,8 +80,12 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	part(m, CYL, Vector3.new(1.6 * s, R * 2.55, R * 2.55),
 		CFrame.new(0, 0.8 * s, 0) * CFrame.Angles(0, 0, math.rad(90)), SOIL, GROUND)
 
+	-- средний уступ: кратер получает две ступени вместо одной плоской плиты
+	part(m, CYL, Vector3.new(1.1 * s, R * 1.78, R * 1.78),
+		CFrame.new(0, 1.18 * s, 0) * CFrame.Angles(0, 0, math.rad(90)), SOIL_D, GROUND)
+
 	-- torn soil edge
-	local NE = math.clamp(math.floor(R * 1.1) + 4, lean and 5 or 8, lean and 12 or 20)
+	local NE = math.clamp(math.floor(R * 1.1) + 5, lean and 9 or 12, lean and 16 or 22)
 	for k = 0, NE - 1 do
 		local a = (k / NE) * math.pi * 2 + r:NextNumber(-0.08, 0.08)
 		local d = R * r:NextNumber(1.12, 1.34)
@@ -70,13 +94,31 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 			CFrame.new(math.cos(a) * d, 1.1 * s, math.sin(a) * d) * CFrame.Angles(0, -a + r:NextNumber(-0.5, 0.5), 0),
 			(k % 3 == 0) and SOIL_D or SOIL, GROUND)
 	end
-	if not lean then
-		for _ = 1, 10 do
-			local a, d = r:NextNumber(0, 6.3), r:NextNumber(R * 1.25, R * 1.6)
-			local sz = r:NextNumber(1.6, 3.4) * s
-			part(m, BLOCK, Vector3.new(sz, 1.0 * s, sz * 0.8),
-				CFrame.new(math.cos(a) * d, 0.9 * s, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0), SOIL_D, GROUND)
-		end
+	-- выброшенная крошка: раньше её видел только стенд, но без неё края
+	-- норы обрываются слишком чисто
+	local ND = lean and math.clamp(math.floor(R * 0.6) + 3, 4, 9) or 10
+	for _ = 1, ND do
+		local a, d = r:NextNumber(0, 6.3), r:NextNumber(R * 1.25, R * 1.7)
+		local sz = r:NextNumber(1.6, 3.4) * s
+		part(m, BLOCK, Vector3.new(sz, 1.0 * s, sz * 0.8),
+			CFrame.new(math.cos(a) * d, 0.9 * s, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0), SOIL_D, GROUND)
+	end
+
+	-- трещины от обода наружу
+	local NC = math.clamp(math.floor(R * 0.7) + 4, 5, lean and 9 or 12)
+	for k = 0, NC - 1 do
+		local a = (k / NC) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
+		crack(m, a, R * 1.14, r:NextNumber(4.0, 9.5) * s, r:NextNumber(0.7, 1.2) * s, 0.62 * s, SOIL_D)
+	end
+
+	-- галька вокруг: несколько окатышей, чтобы земля не была пустой
+	local NP = math.clamp(math.floor(R * 0.5) + 2, 3, lean and 7 or 10)
+	for _ = 1, NP do
+		local a, d = r:NextNumber(0, 6.3), R * r:NextNumber(1.35, 2.0)
+		local sz = r:NextNumber(1.2, 2.6) * s
+		part(m, BALL, Vector3.new(sz, sz * r:NextNumber(0.45, 0.7), sz * r:NextNumber(0.8, 1.2)),
+			CFrame.new(math.cos(a) * d, 0.5 * s, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
+			CLAY[r:NextInteger(1, 5)], SLATE)
 	end
 
 	-- dark throat, so the hole reads as depth and not as a decal
@@ -87,7 +129,7 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	-- gives the crown thickness so it does not read as a picket fence.
 	-- shard count follows the size: fourteen shards on a two stud burrow is
 	-- detail nobody will ever see, and it is paid for a hundred times over
-	local N = math.clamp(math.floor(R * (lean and 1.3 or 1.9)) + 4, lean and 5 or 8, lean and 14 or 20)
+	local N = math.clamp(math.floor(R * (lean and 1.3 or 1.9)) + 6, lean and 9 or 12, lean and 18 or 24)
 	for k = 0, N - 1 do
 		local a = (k / N) * math.pi * 2 + r:NextNumber(-0.05, 0.05)
 		local big = (k % 2 == 0)
@@ -111,14 +153,29 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 		end
 	end
 
+	-- сколы на внутренней стенке, подсвеченные снизу
+	local NL = math.clamp(math.floor(R * 0.9) + 4, lean and 6 or 9, lean and 12 or 16)
+	for k = 0, NL - 1 do
+		local a = (k / NL) * math.pi * 2 + r:NextNumber(-0.18, 0.18)
+		local rad = R * r:NextNumber(0.60, 0.76)
+		local at = Vector3.new(math.cos(a) * rad, 0.95 * s, math.sin(a) * rad)
+		chip(m, at, Vector3.new(0, 0.3 * s, 0),
+			r:NextNumber(2.6, 4.2) * s, r:NextNumber(0.9, 1.6) * s, r:NextNumber(2.0, 3.2) * s,
+			math.rad(r:NextNumber(-18, 10)), math.rad(r:NextNumber(-14, 14)),
+			CLAY[r:NextInteger(1, 5)])
+	end
+
 	-- the glow sits inside the throat, narrow enough that the crown still reads
 	local dome = part(m, BALL, Vector3.new(R * 0.94, R * 0.41, R * 0.94), CFrame.new(0, 1.0 * s, 0), LIGHT, NEON)
 	dome.Transparency = 0.04
 	local halo = part(m, BALL, Vector3.new(R * 1.18, R * 0.27, R * 1.18), CFrame.new(0, 1.3 * s, 0), LIGHT, NEON)
 	halo.Transparency = 0.74
+	-- широкий пологий отсвет на земле вокруг: без него свет обрывается по ободу
+	local wash = part(m, BALL, Vector3.new(R * 2.0, R * 0.12, R * 2.0), CFrame.new(0, 0.5 * s, 0), LIGHT, NEON)
+	wash.Transparency = 0.9
 
 	-- a few blades pushing up between the shards
-	local tufts = math.clamp(math.floor(R * 0.6) + 2, 2, lean and 6 or 8)
+	local tufts = math.clamp(math.floor(R * 0.5) + 3, 3, lean and 7 or 9)
 	for k = 0, tufts - 1 do
 		local a = (k / tufts) * math.pi * 2 + r:NextNumber(-0.25, 0.25)
 		local d = R * r:NextNumber(1.02, 1.3)
