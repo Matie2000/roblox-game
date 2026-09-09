@@ -26,6 +26,11 @@ local Garden = {}
 local MIN_GAP = 20          -- между растениями, чтобы кроны не влезали друг в друга
 local SEED_SCALE = 0.42     -- насколько ужимается семечко, пока лежит в грядке
 local PLANT_SCALE = 0.44    -- взрослое растение: в полный рост яблоня 58 студов
+-- Потолок по высоте. Одной доли мало: яблоня в полный рост 58 студов, а
+-- сердце огня 177, и на той же доле оно вымахивает выше стены коридора.
+-- Грядка не должна упираться в небо, поэтому крупные виды ужимаются сильнее.
+local PLANT_MAX_H = 24
+local SEED_MAX_H = 9
 local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
 local SEED_FROM = 0.35      -- с какой доли начинает подрастать семечко
 local RIPE_FROM = 0.30      -- и только что созревшее растение
@@ -100,7 +105,10 @@ local function place(player: Player, entry, ripe: boolean)
 	if not spec then return end
 
 	local old = grown[entry.id]
-	if old and old.model then old.model:Destroy() end
+	if old then
+		if old.model then old.model:Destroy() end
+		if old.anchor then old.anchor:Destroy() end
+	end
 
 	-- Плотность крон срезается вдвое только для грядки: на стенде модели
 	-- остаются в полном виде. Рычаг возвращается сразу, даже если постройка
@@ -118,14 +126,18 @@ local function place(player: Player, entry, ripe: boolean)
 	-- Стартовый масштаб: только что посаженное семечко почти невидимо и
 	-- подрастает по ходу, только что созревшее растение выскакивает из земли
 	-- маленьким и разворачивается за несколько секунд.
-	local base = ripe and PLANT_SCALE or SEED_SCALE
-	model:ScaleTo(base * (ripe and RIPE_FROM or SEED_FROM))
+	local _, natural = model:GetBoundingBox()
+	local cap = (ripe and PLANT_MAX_H or SEED_MAX_H) / math.max(1, natural.Y)
+	local base = math.min(ripe and PLANT_SCALE or SEED_SCALE, cap)
 
+	local soilY = entry.y or 4
 	-- Ставим по габаритной коробке: PivotTo двигает опорную деталь, и модель
-	-- повисает в воздухе, если опорная не в самом низу. Считаем по полному
-	-- размеру, иначе подрастающая модель будет всплывать над землёй.
-	local _, size = model:GetBoundingBox()
-	model:PivotTo(CFrame.new(entry.x, (entry.y or 4) + size.Y / 2, entry.z))
+	-- повисает в воздухе, если опорная не в самом низу.
+	local function settle(scale: number)
+		model:ScaleTo(scale)
+		model:PivotTo(CFrame.new(entry.x, soilY + natural.Y * scale / 2, entry.z))
+	end
+	settle(base * (ripe and RIPE_FROM or SEED_FROM))
 
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -137,15 +149,19 @@ local function place(player: Player, entry, ripe: boolean)
 	local label = tag(model, modelHeight(model) * 0.58 + 2.5)
 	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
 
-	local prompt
+	-- Якорь подсказки живёт СНАРУЖИ модели. Внутри его таскает ScaleTo: на
+	-- сердце огня с масштабом 0.14 он улетал на двадцать студов под землю,
+	-- и урожай нельзя было собрать — до подсказки не дотягивались.
+	local anchor
 	if ripe then
-		local anchor = Instance.new("Part")
-		anchor.Name = "Prompt"
+		anchor = Instance.new("Part")
+		anchor.Name = ("Prompt_%d"):format(entry.id)
 		anchor.Size = Vector3.new(1, 1, 1)
-		anchor.CFrame = CFrame.new(entry.x, (entry.y or 4) + 3, entry.z)
+		anchor.CFrame = CFrame.new(entry.x, soilY + 3, entry.z)
 		anchor.Anchored, anchor.CanCollide, anchor.CanQuery = true, false, false
 		anchor.Transparency = 1
-		anchor.Parent = model
+		anchor.Parent = growFolder(plot)
+		local prompt
 		prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = "Harvest"
 		prompt.ObjectText = ("%s  $%d"):format(info and info.label or "Plant", info and info.sell or 0)
@@ -160,8 +176,9 @@ local function place(player: Player, entry, ripe: boolean)
 	end
 
 	grown[entry.id] = {
-		model = model, ready = ripe, label = label, player = player,
-		base = base, entry = entry, ripeAt = ripe and os.clock() or nil, scale = -1,
+		model = model, anchor = anchor, ready = ripe, label = label, player = player,
+		base = base, natural = natural.Y, soilY = soilY, settle = settle,
+		entry = entry, ripeAt = ripe and os.clock() or nil, scale = -1,
 	}
 end
 
@@ -238,7 +255,10 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 			table.remove(data.garden, i)
 			data.harvested += 1
 			local slot = grown[entryId]
-			if slot and slot.model then slot.model:Destroy() end
+			if slot then
+				if slot.model then slot.model:Destroy() end
+				if slot.anchor then slot.anchor:Destroy() end
+			end
 			grown[entryId] = nil
 			Items.add(player, { kind = "plant", biome = e.biome, slot = e.slot, mutation = e.mutation })
 			Profile.push(player)
@@ -267,6 +287,7 @@ function Garden.clearOf(player: Player)
 	for id, slot in pairs(grown) do
 		if slot.player == player then
 			if slot.model then slot.model:Destroy() end
+			if slot.anchor then slot.anchor:Destroy() end
 			grown[id] = nil
 		end
 	end
@@ -298,7 +319,7 @@ local function tick(dt: number)
 						-- ставится только когда сдвинулся заметно — ScaleTo
 						-- перебирает все детали модели, и звать его каждый такт
 						-- на десяток растений дорого.
-						if slot and slot.model and slot.base then
+						if slot and slot.model and slot.settle then
 							local want
 							if ripe then
 								local t = math.clamp((os.clock() - (slot.ripeAt or 0)) / RIPE_GROW, 0, 1)
@@ -309,7 +330,9 @@ local function tick(dt: number)
 							end
 							if math.abs(want - (slot.scale or -1)) > slot.base * 0.03 then
 								slot.scale = want
-								pcall(function() slot.model:ScaleTo(want) end)
+								-- settle заново сажает модель на почву: расти надо
+								-- вверх, а не раздуваться от центра в обе стороны
+								pcall(slot.settle, want)
 							end
 						end
 						if slot and slot.label then
