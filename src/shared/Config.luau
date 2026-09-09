@@ -29,21 +29,21 @@ Config.zones = {
 -- stays hidden until you dig it out, so size is the only thing worth running
 -- across the map for.
 -- Sizes are given as the outer diameter in studs, measured against the
--- character: a Roblox body is about 4 wide. The smallest burrow is half of
--- that, the next one matches it, and from there each step roughly doubles.
--- Smaller than half a body and the burrow stops reading as a hole you can
--- dig: it turns into a pebble you run past without seeing.
+-- character: a Roblox body is about 4 wide. The smallest burrow is about a
+-- body wide, and from there each step roughly doubles.
+-- Half a body is the floor: below that the burrow stops reading as a hole
+-- you can dig and turns into a pebble you run past without seeing.
 -- The builder works in radius, so r is just d divided by the 2.7 the model
 -- spreads to.
 --
 -- Weights are out of a hundred thousand so the rarest tier can sit at a
 -- thousandth of a percent without rounding away.
 Config.spotSizes = {
-	{ d = 2.6,  r = 0.95,  weight = 78899, label = "tiny",     pct = "78.899%" },
-	{ d = 4.0,  r = 1.45,  weight = 20000, label = "small",    pct = "20%" },
-	{ d = 8.0,  r = 2.90,  weight = 1000,  label = "medium",   pct = "1%" },
-	{ d = 16.0, r = 5.80,  weight = 100,   label = "large",    pct = "0.1%" },
-	{ d = 30.0, r = 10.90, weight = 1,     label = "colossal", pct = "0.001%" },
+	{ d = 3.9,  r = 1.43,  weight = 78899, label = "tiny",     pct = "78.899%" },
+	{ d = 6.0,  r = 2.18,  weight = 20000, label = "small",    pct = "20%" },
+	{ d = 12.0, r = 4.35,  weight = 1000,  label = "medium",   pct = "1%" },
+	{ d = 24.0, r = 8.70,  weight = 100,   label = "large",    pct = "0.1%" },
+	{ d = 45.0, r = 16.35, weight = 1,     label = "colossal", pct = "0.001%" },
 }
 Config.spotTotalWeight = 100000
 
