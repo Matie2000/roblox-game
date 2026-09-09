@@ -71,9 +71,7 @@ function Items.buildModel(item, scaleTo: number?): Model?
 	local _, size = model:GetBoundingBox()
 	local widest = math.max(size.X, size.Y, size.Z)
 	if widest > 0.01 then
-		model.Parent = workspace
 		model:ScaleTo(target / widest)
-		model.Parent = nil
 	end
 	return model
 end

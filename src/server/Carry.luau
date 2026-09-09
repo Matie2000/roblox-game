@@ -36,6 +36,8 @@ local ROOTED_SECONDS = 5
 
 -- userId -> { biome, slot, mutation, size, sproutAt, life }
 local carried: { [number]: any } = {}
+-- кто умер именно от корней: чтобы после возрождения сказать, что случилось
+local rootedDeath: { [number]: boolean } = {}
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -68,6 +70,10 @@ local function mark(character: Model?, slot)
 	character:SetAttribute("CarryMutation", slot and slot.mutation or nil)
 	character:SetAttribute("CarrySproutAt", slot and slot.sproutAt or nil)
 	character:SetAttribute("CarryLife", slot and slot.life or nil)
+	if not slot then
+		character:SetAttribute("Rooted", nil)
+		character:SetAttribute("RootedUntil", nil)
+	end
 end
 
 function Carry.holding(player: Player)
@@ -127,25 +133,37 @@ end
 local function sprouted(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
 	carried[player.UserId] = nil
-	mark(player.Character, nil)
 
 	local character = player.Character
 	local hum = character and character:FindFirstChildWhichIsA("Humanoid")
-	if not hum or hum.Health <= 0 then return end
+	if not character or not hum or hum.Health <= 0 then
+		mark(character, nil)
+		return
+	end
 
+	-- Атрибуты ноши НЕ гасим: по ним клиент подменит семечко взрослым
+	-- растением и вырастит его из-под ног. Всё снимет смерть — иначе пять
+	-- секунд игрок стоит без единого объяснения, почему не идёт.
 	character:SetAttribute("Rooted", true)
+	character:SetAttribute("RootedUntil", workspace:GetServerTimeNow() + ROOTED_SECONDS)
+	rootedDeath[player.UserId] = true
+
 	hum.WalkSpeed = 0
 	hum.JumpPower = 0
 	hum.JumpHeight = 0
+	hum.AutoRotate = false
+	hum.Sit = false
 	hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
-	notify(player, ("%s sprouted in your hands — you are rooted"):format(info and info.label or "The seed"), "bad")
+	hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+	notify(player, ("%s took root in your hands"):format(info and info.label or "The seed"), "bad")
 
+	-- Rooted снимает смерть, а не этот таймер: между снятием атрибута и
+	-- Health = 0 проходит кадр, и в него успевает Carry.refresh из лавки,
+	-- сада или велосипеда — игрок получил бы скорость назад и шагнул.
 	task.delay(ROOTED_SECONDS, function()
-		if character.Parent and hum.Health > 0 then
-			character:SetAttribute("Rooted", nil)
-			hum.Health = 0
-		end
+		if player.Character ~= character then return end
+		if hum.Health > 0 then hum.Health = 0 end
 	end)
 end
 
@@ -199,15 +217,36 @@ function Carry.start()
 			local had = carried[player.UserId] ~= nil
 			carried[player.UserId] = nil
 			mark(character, nil)
-			character:SetAttribute("Rooted", nil)
+			-- Скорость правим сразу, а не после паузы: иначе игрок успевает
+			-- сделать шаг на той, что пришла из настроек места.
+			Carry.refresh(player)
+
+			-- Труп не должен держать растение и корни: гасим по смерти, а не
+			-- по таймеру, чтобы между снятием и смертью не осталось кадра.
+			local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?
+			if hum then
+				hum.Died:Connect(function()
+					carried[player.UserId] = nil
+					mark(character, nil)
+				end)
+			end
+
 			task.wait(0.5)
 			Carry.refresh(player)
-			if had then notify(player, "You dropped the seed", "bad") end
+			if rootedDeath[player.UserId] then
+				rootedDeath[player.UserId] = nil
+				notify(player, "It rooted you where you stood. You woke up at your gate.", "bad")
+			elseif had then
+				notify(player, "You dropped the seed", "bad")
+			end
 		end)
 	end
 	for _, player in ipairs(Players:GetPlayers()) do hook(player) end
 	Players.PlayerAdded:Connect(hook)
-	Players.PlayerRemoving:Connect(function(player) carried[player.UserId] = nil end)
+	Players.PlayerRemoving:Connect(function(player)
+		carried[player.UserId] = nil
+		rootedDeath[player.UserId] = nil
+	end)
 
 	task.spawn(function()
 		while true do

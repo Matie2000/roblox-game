@@ -3,6 +3,20 @@
 -- и обработчики ремоутов не должны отвечать раньше, чем DataStore ответил.
 -- Огороды до сада: сад ищет, кому какая грядка принадлежит.
 
+local Players = game:GetService("Players")
+
+-- Пять секунд корней плюс стандартные пять секунд респавна — это десять
+-- секунд простоя, за которые игрок успевает выйти из игры.
+Players.RespawnTime = 3
+
+-- Базовая скорость принадлежит коду, а не настройке места. В месте стоит 80,
+-- удобное для облёта в режиме создателя, и персонаж рождался быстрым, пока
+-- Carry.refresh не поправит его через полсекунды. Полсекунды на скорости 80
+-- это сорок студов — половина огорода.
+local StarterPlayer = game:GetService("StarterPlayer")
+StarterPlayer.CharacterWalkSpeed = 16
+StarterPlayer.CharacterJumpPower = 50
+
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 Net.init()
 

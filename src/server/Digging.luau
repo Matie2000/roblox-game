@@ -89,6 +89,11 @@ local function arm(model: Model)
 
 	prompt.Triggered:Connect(function(player)
 		if not model.Parent then return end
+		local char = player.Character
+		if char and char:GetAttribute("Rooted") then
+			notify(player, "You cannot move a finger", "bad")
+			return
+		end
 		local data = Profile.get(player)
 		if not data then return end
 		if Carry.holding(player) then

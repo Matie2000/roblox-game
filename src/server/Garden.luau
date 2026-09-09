@@ -174,13 +174,16 @@ end
 function Garden.plant(player: Player): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
+	-- Оплетённый не сажает. Стоять у грядки он физически не может, но ремоут
+	-- зовёт клиент, а клиенту верить нельзя.
+	local char = player.Character
+	if char and char:GetAttribute("Rooted") then return false, "You cannot move a finger" end
 	local item = Items.equipped(player)
 	if not item then return false, "Hold a seed or a plant first" end
 	if #data.garden >= data.slots then return false, "No free slot" end
 
 	local plot = Plots.of(player)
 	if not plot then return false, "You have no garden" end
-	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hrp then return false, "Loading" end
 
@@ -221,6 +224,8 @@ end
 function Garden.harvest(player: Player, entryId: number): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
+	local char = player.Character
+	if char and char:GetAttribute("Rooted") then return false, "You cannot move a finger" end
 	for i, e in ipairs(data.garden) do
 		if e.id == entryId then
 			local info = Seeds.info(e.biome, e.slot, e.mutation)
