@@ -28,13 +28,16 @@ Config.zones = {
 -- The size of the crack tells you how big the seed under it is. The mutation
 -- stays hidden until you dig it out, so size is the only thing worth running
 -- across the map for.
+-- Weights are out of a hundred thousand so the rarest tier can sit at a
+-- thousandth of a percent without rounding away.
 Config.spotSizes = {
-	{ r = 8,  weight = 789, label = "small" },
-	{ r = 12, weight = 200, label = "medium" },
-	{ r = 17, weight = 10,  label = "large" },
-	{ r = 22, weight = 1,   label = "huge" },
+	{ r = 8,  weight = 78899, label = "small",   pct = "78.899%" },
+	{ r = 12, weight = 20000, label = "medium",  pct = "20%" },
+	{ r = 17, weight = 1000,  label = "large",   pct = "1%" },
+	{ r = 22, weight = 100,   label = "huge",    pct = "0.1%" },
+	{ r = 28, weight = 1,     label = "colossal", pct = "0.001%" },
 }
-Config.spotTotalWeight = 1000
+Config.spotTotalWeight = 100000
 
 -- Scatter ---------------------------------------------------------------
 -- Gap is measured between the rims, so two big burrows still stand well

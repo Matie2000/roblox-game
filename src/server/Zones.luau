@@ -14,9 +14,24 @@ local Burrow = require(ReplicatedStorage.Shared.Burrow)
 local Zones = {}
 
 local map = workspace:WaitForChild("Map", 30)
-local spotsRoot: Folder
-local barrierRoot: Folder
 local rng = Random.new(os.clock() * 1e6)
+
+-- Folders are resolved on every use rather than cached at startup. Studio's
+-- console requires a module as its own instance, so anything stashed in an
+-- upvalue by start() is invisible to a call made from the command bar, and
+-- the module would only work in the one context that booted it.
+local function folder(name: string): Folder
+	local f = map:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = map
+	end
+	return f
+end
+
+local function spotsRoot(): Folder return folder("DigSpots") end
+local function barrierRoot(): Folder return folder("ZoneBarriers") end
 
 ----------------------------------------------------------------
 -- Corridor geometry, read from the map rather than hardcoded
@@ -57,7 +72,7 @@ local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function groundY(x: number, z: number): number?
-	groundParams.FilterDescendantsInstances = { spotsRoot, barrierRoot }
+	groundParams.FilterDescendantsInstances = { spotsRoot(), barrierRoot() }
 	local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -140, 0), groundParams)
 	return hit and hit.Position.Y or nil
 end
@@ -66,13 +81,14 @@ end
 -- Scatter
 ----------------------------------------------------------------
 local function scatter(zone)
-	local folder = spotsRoot:FindFirstChild(zone.id .. "_" .. zone.theme)
-	if folder then folder:Destroy() end
-	folder = Instance.new("Folder")
-	folder.Name = zone.id .. "_" .. zone.theme
-	folder:SetAttribute("Zone", zone.id)
-	folder:SetAttribute("Theme", zone.theme)
-	folder.Parent = spotsRoot
+	local root = spotsRoot()
+	local old = root:FindFirstChild(zone.id .. "_" .. zone.theme)
+	if old then old:Destroy() end
+	local bin = Instance.new("Folder")
+	bin.Name = zone.id .. "_" .. zone.theme
+	bin:SetAttribute("Zone", zone.id)
+	bin:SetAttribute("Theme", zone.theme)
+	bin.Parent = root
 
 	local want = rng:NextInteger(zone.spots[1], zone.spots[2])
 	local sc = Config.scatter
@@ -105,7 +121,7 @@ local function scatter(zone)
 				m:SetAttribute("Theme", zone.theme)
 				m:SetAttribute("Radius", R)
 				m:SetAttribute("Index", i)
-				m.Parent = folder
+				m.Parent = bin
 				table.insert(placed, { x = x, z = z, r = R })
 			end
 		end
@@ -128,18 +144,18 @@ local function wallSlab(name: string, cf: CFrame, size: Vector3): Part
 	p.Material = Enum.Material.SmoothPlastic
 	p.Transparency = 0.25
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.Parent = barrierRoot
+	p.Parent = barrierRoot()
 	return p
 end
 
 local function closeZone(zone)
 	local w0, w1 = halfWidth(zone.z0) + 6, halfWidth(zone.z1) + 6
-	local folder = Instance.new("Folder")
-	folder.Name = "Barrier" .. zone.id
-	folder.Parent = barrierRoot
+	local bin = Instance.new("Folder")
+	bin.Name = "Barrier" .. zone.id
+	bin.Parent = barrierRoot()
 	local a = wallSlab("Near", CFrame.new(0, 24, zone.z0), Vector3.new(w0 * 2, 48, 3))
 	local b = wallSlab("Far", CFrame.new(0, 24, zone.z1), Vector3.new(w1 * 2, 48, 3))
-	a.Parent, b.Parent = folder, folder
+	a.Parent, b.Parent = bin, bin
 
 	-- push anyone caught inside back to the near edge, otherwise they would
 	-- watch the reshuffle from the front row
@@ -150,13 +166,14 @@ local function closeZone(zone)
 			hrp.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y, zone.z0 - 10)
 		end
 	end
-	return folder
+	return bin
 end
 
 ----------------------------------------------------------------
 -- Cycle
 ----------------------------------------------------------------
 local function refillAll()
+	if #wallSegments == 0 then readWalls() end
 	local barriers = {}
 	for _, zone in ipairs(Config.zones) do
 		table.insert(barriers, closeZone(zone))
@@ -180,15 +197,9 @@ function Zones.refill(): number
 end
 
 function Zones.start()
-	spotsRoot = map:FindFirstChild("DigSpots") or Instance.new("Folder")
-	spotsRoot.Name = "DigSpots"
-	spotsRoot.Parent = map
-	spotsRoot:ClearAllChildren()
-
-	barrierRoot = Instance.new("Folder")
-	barrierRoot.Name = "ZoneBarriers"
-	barrierRoot.Parent = map
-
+	-- the burrows saved in the place are replaced by the live scatter
+	spotsRoot():ClearAllChildren()
+	barrierRoot():ClearAllChildren()
 	readWalls()
 
 	local first = 0
