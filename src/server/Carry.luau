@@ -1,16 +1,20 @@
 --!nonstrict
--- Перенос семечка из коридора домой. Это самая рискованная часть цикла.
+-- Перенос семечка из коридора домой. Самая рискованная часть цикла.
 --
--- Выкопанное семечко ложится в руки, а не в инвентарь: пока ты его несёшь,
--- оно прорастает, и если проросло по дороге — пропало. Времени тем меньше,
--- чем глубже биом: на луг запас десятикратный, на вулкан полуторный. Именно
--- поэтому за скорость платят.
+-- Выкопанное ложится в руки, а не в инвентарь: пока ты его несёшь, оно
+-- прорастает. Не успел — прорастает прямо в руках, тебя оплетает, пять секунд
+-- ты не можешь шевельнуться, и на этом забег кончается. Времени тем меньше,
+-- чем глубже биом.
 --
--- Порог базы (вход в коридор) — точка спасения. Пересёк его — семечко само
--- уходит из рук в инвентарь обычным Tool-ом и больше не прорастает.
+-- Порог базы — точка спасения. Пересёк — семечко само уходит в инвентарь.
 --
--- В руках всегда одно семечко. Это и делает вылазку вылазкой: набить рюкзак
--- за один заход нельзя, за каждым надо бежать отдельно.
+-- ЗДЕСЬ НЕТ НИ ОДНОЙ ДЕТАЛИ. Сервер держит только состояние и выставляет
+-- атрибуты на персонаже; всё, что видно в руках, рисует клиент. Так было не
+-- всегда: сервер строил модель, приваривал её к торсу и каждые 0.2 секунды
+-- переписывал CFrame ростка. Запись CFrame детали, входящей в физическую
+-- сборку персонажа, тянет за собой всю сборку, а сервер пишет её от своей,
+-- отставшей на пинг, позиции — игрока раз за разом отбрасывало назад,
+-- к месту подбора. Правило простое: сервер не трогает физику персонажа.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,12 +28,13 @@ local Items = require(script.Parent.Items)
 
 local Carry = {}
 
-local TICK = 0.2
+local TICK = 0.25
 local BASE_SPEED = 16
 local TIERS = { 2, 4, 8, 16, 32 }
 local PER_LEVEL = Shops.speedPerLevel
+local ROOTED_SECONDS = 5
 
--- userId -> { biome, slot, mutation, size, bornAt, sproutAt, model, shoot, gui }
+-- userId -> { biome, slot, mutation, size, sproutAt, life }
 local carried: { [number]: any } = {}
 
 local function notify(player: Player, text: string, tone: string?)
@@ -52,74 +57,19 @@ function Carry.sproutSeconds(biome: number): number
 end
 
 ----------------------------------------------------------------
--- Что видно в руках
+-- Состояние на персонаже
 ----------------------------------------------------------------
-local function show(player: Player, slot)
-	local character = player.Character
+-- Клиент рисует ношу по этим атрибутам. Время конца — по общим серверным
+-- часам, чтобы каждый клиент дотикивал сам и без единого сообщения.
+local function mark(character: Model?, slot)
 	if not character then return end
-	local old = character:FindFirstChild("CarriedSeed")
-	if old then old:Destroy() end
-
-	local model = Items.buildModel({ kind = "seed", biome = slot.biome, slot = slot.slot }, 3.4)
-	if not model then return end
-	model.Name = "CarriedSeed"
-	Items.attach(character, model)
-	Items.pose(character, true)
-	slot.model = model
-
-	-- Росток, который лезет из семечка: пока он короткий — всё в порядке,
-	-- вымахал в полный рост — семечко пропало. Часы видно без интерфейса.
-	local anchor = model:FindFirstChildWhichIsA("BasePart", true)
-	if anchor then
-		local shoot = Instance.new("Part")
-		shoot.Name = "Shoot"
-		shoot.Size = Vector3.new(0.22, 0.4, 0.22)
-		shoot.Color = Color3.fromRGB(126, 208, 96)
-		shoot.Material = Enum.Material.Grass
-		shoot.Anchored, shoot.CanCollide, shoot.CanQuery, shoot.Massless = false, false, false, true
-		shoot.CFrame = anchor.CFrame * CFrame.new(0, 1.8, 0)
-		shoot.Parent = model
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = shoot, anchor
-		weld.Parent = shoot
-		slot.shoot = shoot
-		slot.shootBase = anchor
-	end
-
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "CarryClock"
-	gui.Size = UDim2.fromOffset(170, 40)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 120
-	gui.Adornee = character:FindFirstChild("HumanoidRootPart")
-	gui.Parent = character
-	local lbl = Instance.new("TextLabel")
-	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
-	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, Color3.new(1, 1, 1)
-	lbl.Parent = gui
-	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = Color3.fromRGB(8, 12, 18); st.Parent = lbl
-	slot.gui, slot.label = gui, lbl
+	character:SetAttribute("CarryBiome", slot and slot.biome or nil)
+	character:SetAttribute("CarrySlot", slot and slot.slot or nil)
+	character:SetAttribute("CarryMutation", slot and slot.mutation or nil)
+	character:SetAttribute("CarrySproutAt", slot and slot.sproutAt or nil)
+	character:SetAttribute("CarryLife", slot and slot.life or nil)
 end
 
-local function clearVisual(player: Player, slot)
-	local character = player.Character
-	if slot and slot.model then slot.model:Destroy() end
-	if slot and slot.gui then slot.gui:Destroy() end
-	if character then
-		local old = character:FindFirstChild("CarriedSeed")
-		if old then old:Destroy() end
-		local clock = character:FindFirstChild("CarryClock")
-		if clock then clock:Destroy() end
-		if not character:FindFirstChildOfClass("Tool") then
-			Items.pose(character, false)
-		end
-	end
-end
-
-----------------------------------------------------------------
--- Взять и донести
-----------------------------------------------------------------
 function Carry.holding(player: Player)
 	return carried[player.UserId]
 end
@@ -133,12 +83,19 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 	local life = Carry.sproutSeconds(seed.biome)
 	local slot = {
 		biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = seed.size,
-		bornAt = os.clock(), sproutAt = os.clock() + life, life = life,
+		life = life, sproutAt = workspace:GetServerTimeNow() + life,
 	}
 	carried[player.UserId] = slot
-	show(player, slot)
+	mark(player.Character, slot)
 	Carry.refresh(player)
 	return true, ("Carry it home — %ds"):format(math.floor(life))
+end
+
+function Carry.drop(player: Player)
+	if not carried[player.UserId] then return end
+	carried[player.UserId] = nil
+	mark(player.Character, nil)
+	Carry.refresh(player)
 end
 
 -- Порог: коридор начинается на Config.threshold, всё что ближе — уже база.
@@ -150,48 +107,59 @@ end
 
 local function stow(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
-	clearVisual(player, slot)
 	carried[player.UserId] = nil
+	mark(player.Character, nil)
 	local ok = Items.add(player, {
 		kind = "seed", biome = slot.biome, slot = slot.slot, mutation = slot.mutation,
 	})
 	Carry.refresh(player)
-	if ok then
-		notify(player, ("%s is safe — check your backpack"):format(info and info.label or "Seed"), "good")
-	else
-		notify(player, "Backpack full — the seed was lost", "bad")
-	end
+	notify(player, ok
+		and ("%s is safe — check your backpack"):format(info and info.label or "Seed")
+		or "Backpack full — the seed was lost", ok and "good" or "bad")
 end
 
+----------------------------------------------------------------
+-- Проросло в руках
+----------------------------------------------------------------
+-- Пять секунд игрок стоит корнями в земле и ничего не может, потом умирает
+-- и возрождается дома. Морозим скоростью и прыжком, а не PlatformStand:
+-- тот роняет персонажа в тряпичную куклу и выглядит поломкой, а не сюжетом.
 local function sprouted(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
-	clearVisual(player, slot)
 	carried[player.UserId] = nil
-	Carry.refresh(player)
-	notify(player, ("%s sprouted in your hands"):format(info and info.label or "The seed"), "bad")
-end
+	mark(player.Character, nil)
 
-function Carry.drop(player: Player)
-	local slot = carried[player.UserId]
-	if not slot then return end
-	clearVisual(player, slot)
-	carried[player.UserId] = nil
-	Carry.refresh(player)
+	local character = player.Character
+	local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+	if not hum or hum.Health <= 0 then return end
+
+	character:SetAttribute("Rooted", true)
+	hum.WalkSpeed = 0
+	hum.JumpPower = 0
+	hum.JumpHeight = 0
+	hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+	notify(player, ("%s sprouted in your hands — you are rooted"):format(info and info.label or "The seed"), "bad")
+
+	task.delay(ROOTED_SECONDS, function()
+		if character.Parent and hum.Health > 0 then
+			character:SetAttribute("Rooted", nil)
+			hum.Health = 0
+		end
+	end)
 end
 
 ----------------------------------------------------------------
 -- Скорость
 ----------------------------------------------------------------
 -- Тормозит только то, что в руках: сложенное в инвентарь уже не мешает бежать.
--- Иначе полный рюкзак делал бы игру неиграбельной, а риск должен быть в
--- дороге домой, а не в накоплениях.
+-- Риск должен быть в дороге домой, а не в накоплениях.
 function Carry.speed(data, player: Player?): number
 	local mult = data.speedTier > 0 and TIERS[math.min(data.speedTier, #TIERS)] or 1
 	mult *= 1 + (data.speedLevel or 0) * PER_LEVEL
 	local drag = 0
-	if player then
-		local slot = carried[player.UserId]
-		if slot then drag = math.min(0.35, (slot.size or 1) * 0.05) end
+	if player and carried[player.UserId] then
+		drag = math.min(0.35, (carried[player.UserId].size or 1) * 0.05)
 	end
 	return BASE_SPEED * mult * (1 - drag)
 end
@@ -200,6 +168,7 @@ function Carry.refresh(player: Player)
 	local data = Profile.get(player)
 	local character = player.Character
 	if not data or not character then return end
+	if character:GetAttribute("Rooted") then return end
 	local hum = character:FindFirstChildWhichIsA("Humanoid")
 	if hum then hum.WalkSpeed = Carry.speed(data, player) end
 end
@@ -210,26 +179,14 @@ local function tick()
 		local slot = carried[player.UserId]
 		if slot then
 			local character = player.Character
-			if not character or not character:FindFirstChild("HumanoidRootPart") then
+			local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+			if not character or not hum or hum.Health <= 0 then
 				carried[player.UserId] = nil
+				mark(character, nil)
 			elseif crossed(player) then
 				stow(player, slot)
-			elseif os.clock() >= slot.sproutAt then
+			elseif workspace:GetServerTimeNow() >= slot.sproutAt then
 				sprouted(player, slot)
-			else
-				local left = slot.sproutAt - os.clock()
-				local t = 1 - left / slot.life
-				if slot.shoot and slot.shootBase then
-					local h = 0.4 + t * 3.2
-					slot.shoot.Size = Vector3.new(0.22 + t * 0.16, h, 0.22 + t * 0.16)
-					slot.shoot.CFrame = slot.shootBase.CFrame * CFrame.new(0, 1.5 + h / 2, 0)
-				end
-				if slot.label then
-					local s = math.floor(left)
-					slot.label.Text = s >= 60 and ("%dm %02ds"):format(s // 60, s % 60) or ("%ds"):format(s)
-					slot.label.TextColor3 = left < slot.life * 0.25
-						and Color3.fromRGB(238, 110, 110) or Color3.new(1, 1, 1)
-				end
 			end
 		end
 	end
@@ -237,16 +194,15 @@ end
 
 function Carry.start()
 	local function hook(player: Player)
-		player.CharacterAdded:Connect(function()
+		player.CharacterAdded:Connect(function(character)
 			-- Умер с семечком в руках — семечко потеряно. Это и есть цена риска.
-			local slot = carried[player.UserId]
-			if slot then
-				carried[player.UserId] = nil
-				task.wait(0.6)
-				notify(player, "You dropped the seed", "bad")
-			end
-			task.wait(0.4)
+			local had = carried[player.UserId] ~= nil
+			carried[player.UserId] = nil
+			mark(character, nil)
+			character:SetAttribute("Rooted", nil)
+			task.wait(0.5)
 			Carry.refresh(player)
+			if had then notify(player, "You dropped the seed", "bad") end
 		end)
 	end
 	for _, player in ipairs(Players:GetPlayers()) do hook(player) end

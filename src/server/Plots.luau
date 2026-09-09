@@ -147,13 +147,31 @@ function Plots.free(player: Player)
 	label(plot, nil)
 end
 
+-- Возрождение у своей калитки, а не на общем спавне: после смерти в коридоре
+-- игрок должен оказаться дома, откуда начинается следующая вылазка.
+function Plots.sendHome(player: Player)
+	local plot = Plots.of(player)
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if not plot or not hrp then return false end
+	hrp.CFrame = Plots.doorway(plot)
+	return true
+end
+
 function Plots.start()
 	for _, plot in ipairs(Plots.all()) do
 		plot:SetAttribute("Owner", nil)
 		label(plot, nil)
 	end
-	for _, player in ipairs(Players:GetPlayers()) do Plots.assign(player) end
-	Players.PlayerAdded:Connect(function(player) Plots.assign(player) end)
+	local function hook(player: Player)
+		Plots.assign(player)
+		player.CharacterAdded:Connect(function()
+			task.wait(0.35)
+			Plots.sendHome(player)
+		end)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do hook(player) end
+	Players.PlayerAdded:Connect(hook)
 	Players.PlayerRemoving:Connect(function(player) Plots.free(player) end)
 end
 

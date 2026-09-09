@@ -3,10 +3,12 @@
 -- в профиле строкой, а в руках игрока — обычным роблоксовским Tool: его
 -- видно в нижней панели, можно достать и убрать, как меч в любой другой игре.
 --
--- Держать нужно двумя руками, а готовой анимации у нас нет и загрузить её
--- отсюда нельзя. Поэтому поза складывается через Motor6D: плечи довернуты
--- вперёд, предмет приварен к торсу между ладонями. Выглядит как надо и не
--- требует ни одного загруженного ассета.
+-- Здесь только данные и Tool-ы. Геометрию в руках рисует клиент
+-- (src/client/Held.luau): всё, что сервер вешает на персонажа, попадает
+-- в его физическую сборку и ломает движение.
+--
+-- buildModel остался: им пользуется Digging, чтобы показать, как семечко
+-- вылезает из норы. Та модель стоит в мире отдельно и персонажа не касается.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,65 +27,6 @@ local HELD_DETAIL = 0.35                         -- крону в руках р�
 -- шестидесяти двух — то есть буквально вяз на месте. Двенадцать движок
 -- не замечает, а силуэт предмета от них не страдает.
 local HELD_PARTS = 12
-
-----------------------------------------------------------------
--- Поза «несу двумя руками»
-----------------------------------------------------------------
--- Предмет висит перед грудью на высоте ладоней и приварен к торсу: он едет
--- вместе с игроком и читается как ноша, которую несут обеими руками.
---
--- Довернуть сами плечи получается не на всяком персонаже. На старом риге
--- плечо это Motor6D, и его C0 можно крутить; на новом Роблокс перевёл R15
--- на AnimationConstraint, у которого Transform каждый кадр переписывает
--- аниматор — перебить его снаружи нельзя. Настоящая поза рук требует
--- загруженной анимации, а загрузить ассет отсюда невозможно: это делается
--- в редакторе анимаций владельцем места.
---
--- Поэтому: где плечи крутятся — крутим, где нет — предмет всё равно едет
--- перед грудью, и ноша видна. Валиться на новом риге не должно.
-local ARMS_R15 = { { "RightUpperArm", "RightShoulder" }, { "LeftUpperArm", "LeftShoulder" } }
-local ARMS_R6 = { { "Torso", "Right Shoulder" }, { "Torso", "Left Shoulder" } }
-
-local function joints(character: Model)
-	local out = {}
-	for _, set in ipairs({ ARMS_R15, ARMS_R6 }) do
-		for _, pair in ipairs(set) do
-			local limb = character:FindFirstChild(pair[1])
-			local motor = limb and limb:FindFirstChild(pair[2])
-			if motor and motor:IsA("Motor6D") then table.insert(out, motor) end
-		end
-		if #out > 0 then break end
-	end
-	return out
-end
-
--- Исходные позы плеч держим в CFrameValue на самом персонаже: в атрибут
--- CFrame не положишь, а записать уже повёрнутый C0 нельзя — при следующем
--- взятии руки уедут ещё дальше и персонаж сложится пополам.
-function Items.pose(character: Model, holding: boolean)
-	local motors = joints(character)
-	if #motors == 0 then return end
-	local rest = character:FindFirstChild("__ArmRest")
-	if not rest then
-		rest = Instance.new("Folder")
-		rest.Name = "__ArmRest"
-		rest.Parent = character
-		for i, motor in ipairs(motors) do
-			local v = Instance.new("CFrameValue")
-			v.Name = "J" .. i
-			v.Value = motor.C0
-			v.Parent = rest
-		end
-	end
-	for i, motor in ipairs(motors) do
-		local saved = rest:FindFirstChild("J" .. i)
-		if saved then
-			motor.C0 = holding
-				and (saved.Value * CFrame.Angles(math.rad(-72), 0, math.rad(i == 1 and -12 or 12)))
-				or saved.Value
-		end
-	end
-end
 
 ----------------------------------------------------------------
 -- Модель предмета в руках
@@ -135,38 +78,6 @@ function Items.buildModel(item, scaleTo: number?): Model?
 	return model
 end
 
--- Приваривает модель к торсу перед грудью: между ладонями, а не в одной руке.
---
--- Крепим именно к торсу, а не к HumanoidRootPart. К корневой детали привязан
--- контроллер гуманоида, и всё, что к ней приварено, ломает ему определение
--- пола: персонаж уходит в Freefall и вязнет на месте при живой WalkSpeed.
--- Штатные инструменты и аксессуары по той же причине цепляются к конечностям.
-function Items.attach(character: Model, model: Model)
-	local root = (character:FindFirstChild("UpperTorso")
-		or character:FindFirstChild("Torso")
-		or character:FindFirstChild("HumanoidRootPart")) :: BasePart?
-	if not root then return end
-	local anchorPart = model:FindFirstChildWhichIsA("BasePart", true)
-	if not anchorPart then return end
-	-- Перед грудью на высоте ладоней. Ниже — предмет бьёт по коленям, выше —
-	-- закрывает игроку обзор и своё же лицо.
-	model.PrimaryPart = anchorPart
-	model:PivotTo(root.CFrame * CFrame.new(0, -0.35, -2.1))
-	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") then
-			p.Anchored = false
-			p.CanCollide = false
-			p.CanQuery = false
-			p.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = p
-			weld.Part1 = root
-			weld.Parent = p
-		end
-	end
-	model.Parent = character
-end
-
 ----------------------------------------------------------------
 -- Инструменты в инвентаре
 ----------------------------------------------------------------
@@ -188,25 +99,9 @@ local function makeTool(player: Player, item): Tool
 	tool:SetAttribute("Slot", item.slot)
 	tool:SetAttribute("Mutation", item.mutation)
 
-	tool.Equipped:Connect(function()
-		local character = player.Character
-		if not character then return end
-		local old = character:FindFirstChild("HeldItem")
-		if old then old:Destroy() end
-		local model = Items.buildModel(item)
-		if model then
-			model.Name = "HeldItem"
-			Items.attach(character, model)
-		end
-		Items.pose(character, true)
-	end)
-	tool.Unequipped:Connect(function()
-		local character = player.Character
-		if not character then return end
-		local old = character:FindFirstChild("HeldItem")
-		if old then old:Destroy() end
-		Items.pose(character, false)
-	end)
+	-- Модель в руках рисует клиент по этим атрибутам. Сервер не строит
+	-- геометрию на персонаже вообще: всё, что попадает в его физическую
+	-- сборку, ломает движение.
 	return tool
 end
 
@@ -297,9 +192,8 @@ end
 
 function Items.start()
 	local function hook(player: Player)
-		player.CharacterAdded:Connect(function(character)
+		player.CharacterAdded:Connect(function()
 			task.wait(0.6)
-			Items.pose(character, false)
 			Items.sync(player)
 		end)
 		task.spawn(function()
