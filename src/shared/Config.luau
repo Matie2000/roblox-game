@@ -8,7 +8,7 @@ local Config = {}
 -- A zone refills on a fixed cycle. The HUD timer reads the same number, so
 -- every client shows the same countdown without a single network message.
 Config.zoneCycle = 300
-Config.zoneCloseSeconds = 10
+Config.zoneCloseSeconds = 5
 
 -- Zones -----------------------------------------------------------------
 -- Z bounds match the corridor as it is built in the place. Spot counts climb
@@ -28,14 +28,20 @@ Config.zones = {
 -- The size of the crack tells you how big the seed under it is. The mutation
 -- stays hidden until you dig it out, so size is the only thing worth running
 -- across the map for.
+-- Sizes are given as the outer diameter in studs, measured against the
+-- character: a Roblox body is about 4.5 wide. The smallest burrow is a third
+-- of that, the next one half, and from there each step roughly doubles.
+-- The builder works in radius, so r is just d divided by the 2.7 the model
+-- spreads to.
+--
 -- Weights are out of a hundred thousand so the rarest tier can sit at a
 -- thousandth of a percent without rounding away.
 Config.spotSizes = {
-	{ r = 8,  weight = 78899, label = "small",   pct = "78.899%" },
-	{ r = 12, weight = 20000, label = "medium",  pct = "20%" },
-	{ r = 17, weight = 1000,  label = "large",   pct = "1%" },
-	{ r = 22, weight = 100,   label = "huge",    pct = "0.1%" },
-	{ r = 28, weight = 1,     label = "colossal", pct = "0.001%" },
+	{ d = 1.6,  r = 0.60, weight = 78899, label = "tiny",     pct = "78.899%" },
+	{ d = 2.4,  r = 0.90, weight = 20000, label = "small",    pct = "20%" },
+	{ d = 5.0,  r = 1.85, weight = 1000,  label = "medium",   pct = "1%" },
+	{ d = 10.0, r = 3.70, weight = 100,   label = "large",    pct = "0.1%" },
+	{ d = 20.0, r = 7.40, weight = 1,     label = "colossal", pct = "0.001%" },
 }
 Config.spotTotalWeight = 100000
 

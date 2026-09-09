@@ -54,11 +54,14 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	local SOIL = (soil and soil[1]) or C(66, 46, 34)
 	local SOIL_D = (soil and soil[2]) or C(46, 32, 24)
 
-	part(m, CYL, Vector3.new(1.6, R * 2.55, R * 2.55),
-		CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.rad(90)), SOIL, GROUND)
+	-- Толщина диска и его подъём идут через s, как и всё остальное. Абсолютные
+	-- 1.6 и 0.8 верны только для R=12: на мелкой лунке они делали чёрный столбик
+	-- выше, чем сама лунка в ширину.
+	part(m, CYL, Vector3.new(1.6 * s, R * 2.55, R * 2.55),
+		CFrame.new(0, 0.8 * s, 0) * CFrame.Angles(0, 0, math.rad(90)), SOIL, GROUND)
 
 	-- torn soil edge
-	local NE = lean and 10 or 18
+	local NE = math.clamp(math.floor(R * 1.1) + 4, lean and 5 or 8, lean and 12 or 20)
 	for k = 0, NE - 1 do
 		local a = (k / NE) * math.pi * 2 + r:NextNumber(-0.08, 0.08)
 		local d = R * r:NextNumber(1.12, 1.34)
@@ -77,12 +80,14 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	end
 
 	-- dark throat, so the hole reads as depth and not as a decal
-	part(m, CYL, Vector3.new(2.2, R * 1.12, R * 1.12),
-		CFrame.new(0, 1.0, 0) * CFrame.Angles(0, 0, math.rad(90)), C(28, 20, 15), GROUND)
+	part(m, CYL, Vector3.new(2.2 * s, R * 1.12, R * 1.12),
+		CFrame.new(0, 1.0 * s, 0) * CFrame.Angles(0, 0, math.rad(90)), C(28, 20, 15), GROUND)
 
 	-- the crown. Inner ring is taller and tipped further in; the outer ring
 	-- gives the crown thickness so it does not read as a picket fence.
-	local N = math.clamp(math.floor(R * (lean and 0.82 or 1.15)), lean and 9 or 12, lean and 13 or 18)
+	-- shard count follows the size: fourteen shards on a two stud burrow is
+	-- detail nobody will ever see, and it is paid for a hundred times over
+	local N = math.clamp(math.floor(R * (lean and 1.3 or 1.9)) + 4, lean and 5 or 8, lean and 14 or 20)
 	for k = 0, N - 1 do
 		local a = (k / N) * math.pi * 2 + r:NextNumber(-0.05, 0.05)
 		local big = (k % 2 == 0)
@@ -113,7 +118,7 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	halo.Transparency = 0.74
 
 	-- a few blades pushing up between the shards
-	local tufts = lean and 4 or 7
+	local tufts = math.clamp(math.floor(R * 0.6) + 2, 2, lean and 6 or 8)
 	for k = 0, tufts - 1 do
 		local a = (k / tufts) * math.pi * 2 + r:NextNumber(-0.25, 0.25)
 		local d = R * r:NextNumber(1.02, 1.3)

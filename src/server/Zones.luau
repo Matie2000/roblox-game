@@ -71,9 +71,23 @@ end
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 
+-- The sea and the bridge are skipped on purpose: in the ocean zone a burrow
+-- belongs on the seabed, under the water and under the planks, not floating
+-- on the surface where the ray would otherwise stop.
+local function ignoreList(): { Instance }
+	local list: { Instance } = { spotsRoot(), barrierRoot() }
+	local scenery = map:FindFirstChild("Scenery")
+	local sea = scenery and scenery:FindFirstChild("Sea")
+	if sea then table.insert(list, sea) end
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then table.insert(list, player.Character) end
+	end
+	return list
+end
+
 local function groundY(x: number, z: number): number?
-	groundParams.FilterDescendantsInstances = { spotsRoot(), barrierRoot() }
-	local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -140, 0), groundParams)
+	groundParams.FilterDescendantsInstances = ignoreList()
+	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -220, 0), groundParams)
 	return hit and hit.Position.Y or nil
 end
 
@@ -132,41 +146,42 @@ end
 ----------------------------------------------------------------
 -- The wall that shuts a zone while it refills
 ----------------------------------------------------------------
-local function wallSlab(name: string, cf: CFrame, size: Vector3): Part
+-- A solid white block filling the whole zone, not two panes at the ends.
+-- Half the point is that nobody sees where the new burrows land.
+local function closeZone(zone)
+	local w = math.max(halfWidth(zone.z0), halfWidth(zone.z1)) + 10
 	local p = Instance.new("Part")
-	p.Name = name
+	p.Name = "Barrier" .. zone.id
 	p.Anchored = true
 	p.CanCollide = true
 	p.CastShadow = false
-	p.Size = size
-	p.CFrame = cf
-	p.Color = Color3.fromRGB(248, 250, 255)
+	p.Size = Vector3.new(w * 2, 70, zone.z1 - zone.z0)
+	p.CFrame = CFrame.new(0, 33, (zone.z0 + zone.z1) / 2)
+	p.Color = Color3.fromRGB(250, 251, 255)
 	p.Material = Enum.Material.SmoothPlastic
-	p.Transparency = 0.25
+	p.Transparency = 0
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Parent = barrierRoot()
 	return p
 end
 
-local function closeZone(zone)
-	local w0, w1 = halfWidth(zone.z0) + 6, halfWidth(zone.z1) + 6
-	local bin = Instance.new("Folder")
-	bin.Name = "Barrier" .. zone.id
-	bin.Parent = barrierRoot()
-	local a = wallSlab("Near", CFrame.new(0, 24, zone.z0), Vector3.new(w0 * 2, 48, 3))
-	local b = wallSlab("Far", CFrame.new(0, 24, zone.z1), Vector3.new(w1 * 2, 48, 3))
-	a.Parent, b.Parent = bin, bin
-
-	-- push anyone caught inside back to the near edge, otherwise they would
-	-- watch the reshuffle from the front row
+-- Everyone out of the corridor before the block appears, otherwise they end
+-- up sealed inside it. Spawn for now; once plots hand out doors this becomes
+-- "back to your own base".
+local function evacuate()
+	local first = Config.zones[1]
+	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+	local to = spawn and (spawn.Position + Vector3.new(0, 5, 0)) or Vector3.new(0, 8, 0)
+	local moved = 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if hrp and hrp.Position.Z > zone.z0 and hrp.Position.Z < zone.z1 then
-			hrp.CFrame = CFrame.new(hrp.Position.X, hrp.Position.Y, zone.z0 - 10)
+		if hrp and hrp.Position.Z > first.z0 - 6 then
+			hrp.CFrame = CFrame.new(to)
+			moved += 1
 		end
 	end
-	return bin
+	return moved
 end
 
 ----------------------------------------------------------------
@@ -174,6 +189,7 @@ end
 ----------------------------------------------------------------
 local function refillAll()
 	if #wallSegments == 0 then readWalls() end
+	evacuate()
 	local barriers = {}
 	for _, zone in ipairs(Config.zones) do
 		table.insert(barriers, closeZone(zone))
