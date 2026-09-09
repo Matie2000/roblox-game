@@ -48,7 +48,7 @@ function Widgets.studs(props: { [string]: any }): Frame
 	for i = 1, 36 do
 		create("Frame", {
 			Size = UDim2.new(0, 2, 1, 0), Position = UDim2.fromOffset(i * cell - 1, 0),
-			BackgroundColor3 = Theme.color.studLine, BackgroundTransparency = 0.46,
+			BackgroundColor3 = Theme.color.studLine, BackgroundTransparency = 0.38,
 			BorderSizePixel = 0, Parent = frame,
 		})
 	end
@@ -66,9 +66,20 @@ end
 -- в кирпичик: именно объёма не хватало интерфейсу, а не цвета.
 function Widgets.bevel(height: number?): Frame
 	return create("Frame", {
-		Name = "Bevel", Size = UDim2.new(1, 0, 0, height or 5),
+		Name = "Bevel", Size = UDim2.new(1, 0, 0, height or Theme.bevel.height),
 		Position = UDim2.new(0, 0, 1, 0), AnchorPoint = Vector2.new(0, 1),
-		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.66,
+		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = Theme.bevel.alpha,
+		BorderSizePixel = 0, ZIndex = 0,
+	})
+end
+
+-- Светлая кромка по самому верху. Вместе с фаской снизу даёт ту самую
+-- огранку, по которой деталь конструктора отличается от плоского
+-- прямоугольника. Без неё блок читается наклейкой.
+function Widgets.edge(height: number?): Frame
+	return create("Frame", {
+		Name = "Edge", Size = UDim2.new(1, 0, 0, height or Theme.edge.height),
+		BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = Theme.edge.alpha,
 		BorderSizePixel = 0, ZIndex = 0,
 	})
 end
@@ -76,25 +87,47 @@ end
 -- Гнездо под иконку: тёмный квадрат с тенью сверху, читается вдавленным.
 -- Противоположность фаске, поэтому иконка не сливается с плиткой.
 function Widgets.inset(props: { [string]: any }): Frame
-	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.panelDeep
+	local glyph = props.Glyph
+	local maxSize = props.MaxTextSize or 26
+	props.Glyph, props.MaxTextSize = nil, nil
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.well
 	props.BorderSizePixel = 0
-	return create("Frame", props, {
-		Widgets.outline(3),
+	local frame = create("Frame", props, {
+		Widgets.outline(2.5),
 		create("Frame", {
 			Name = "Shade", Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = Theme.color.ink,
-			BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 0,
+			BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 0,
+		}),
+		create("Frame", {
+			Name = "Lip", Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, 0),
+			AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.84, BorderSizePixel = 0, ZIndex = 0,
 		}),
 	})
+	if glyph then
+		Widgets.label({
+			Name = "Glyph", Text = glyph, Font = Theme.fontIcon,
+			Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = maxSize,
+			Shadow = false, Parent = frame,
+		})
+	end
+	return frame
 end
 
 -- Lighter top half: the plastic-brick shading the reference uses on every
 -- coloured block.
 function Widgets.sheen(height: number?): Frame
 	return create("Frame", {
-		Name = "Sheen", Size = UDim2.new(1, 0, height or 0.46, 0),
-		BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.82,
-		BorderSizePixel = 0,
+		Name = "Sheen", Size = UDim2.new(1, 0, height or Theme.sheen.height, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = Theme.sheen.alpha,
+		BorderSizePixel = 0, ZIndex = 0,
 	})
+end
+
+-- Огранка целиком: кромка, блик, фаска. Одним вызовом, чтобы каждый блок
+-- не собирал их вручную и не расходился по толщине.
+function Widgets.facets(): { Instance }
+	return { Widgets.edge(), Widgets.sheen(), Widgets.bevel() }
 end
 
 -- Black border. Thickness stays in pixels on purpose: ScaledSize combined with
@@ -158,8 +191,9 @@ local function pressable(button: GuiButton, fill: Frame)
 	button.MouseButton1Up:Connect(function() to(base + 0.12, 0.08) end)
 end
 
--- Wide button: colour block, icon on the left, label next to it.
--- Minimum 44px tall so it stays tappable on phones.
+-- Кнопка меню: цветной кирпич, иконка в тёмном гнезде слева, подпись рядом.
+-- Гнездо и есть главная правка: эмодзи, лежащий прямо на заливке, читается
+-- наклейкой на плашке, а утопленный в гнездо — деталью интерфейса.
 function Widgets.menuButton(props: { [string]: any }): TextButton
 	local accent = props.Accent or Theme.color.shop
 	local glyph = props.Glyph or "?"
@@ -172,34 +206,32 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 	props.Text = ""
 	props.BorderSizePixel = 0
 
-	local button = create("TextButton", props, {
-		Widgets.outline(),
-		create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }),
-		Widgets.sheen(0.5),
-		Widgets.bevel(6),
-		create("Frame", {
-			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 1, BorderSizePixel = 0,
-		}),
-	})
+	local kids = Widgets.facets()
+	table.insert(kids, Widgets.outline())
+	table.insert(kids, create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }))
+	table.insert(kids, create("Frame", {
+		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+	}))
+	local button = create("TextButton", props, kids)
 
-	Widgets.label({
-		Name = "Glyph", Text = glyph, Font = Theme.fontIcon,
-		Size = UDim2.new(0, 40, 0.72, 0), Position = UDim2.new(0, 8, 0.14, 0),
-		TextScaled = true, MaxTextSize = 34, Shadow = false, Parent = button,
+	Widgets.inset({
+		Name = "Well", Glyph = glyph, MaxTextSize = 30,
+		Size = UDim2.new(0, 42, 1, -16), Position = UDim2.fromOffset(8, 8), Parent = button,
 	})
+	-- Подпись по центру оставшегося места, а не прижата к гнезду. Прижатая
+	-- влево оставляла справа пустую треть, и кнопка читалась строкой списка.
 	Widgets.label({
 		Name = "Label", Text = text,
-		Size = UDim2.new(1, -56, sub and 0.55 or 1, 0),
-		Position = UDim2.new(0, 52, 0, sub and 4 or 0),
-		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -62, sub and 0.52 or 1, 0),
+		Position = UDim2.new(0, 56, 0, sub and 6 or 0),
 		TextScaled = true, MaxTextSize = 24, Parent = button,
 	})
 	if sub then
 		Widgets.label({
 			Name = "Sub", Text = sub,
-			Size = UDim2.new(1, -56, 0.34, 0), Position = UDim2.new(0, 52, 0.58, 0),
-			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -62, 0.32, 0), Position = UDim2.new(0, 56, 0.56, 0),
+			TextColor3 = Theme.color.text,
 			TextScaled = true, MaxTextSize = 17, Parent = button,
 		})
 	end
@@ -220,16 +252,14 @@ function Widgets.button(props: { [string]: any }): TextButton
 	props.BorderSizePixel = 0
 	props.TextScaled = props.TextScaled ~= false
 
-	local btn = create("TextButton", props, {
-		Widgets.outline(3),
-		create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }),
-		Widgets.sheen(0.46),
-		Widgets.bevel(4),
-		create("Frame", {
-			Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 1, BorderSizePixel = 0,
-		}),
-	})
+	local kids = { Widgets.edge(2), Widgets.sheen(0.40), Widgets.bevel(5) }
+	table.insert(kids, Widgets.outline(3))
+	table.insert(kids, create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }))
+	table.insert(kids, create("Frame", {
+		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+	}))
+	local btn = create("TextButton", props, kids)
 	pressable(btn, btn:FindFirstChild("Fill") :: Frame)
 	return btn
 end

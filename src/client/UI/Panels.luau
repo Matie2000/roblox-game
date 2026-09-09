@@ -26,15 +26,17 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 	})
 
 	local header = Widgets.card({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 48),
+		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
 		BackgroundColor3 = accent, Outline = 4, Parent = root,
-	}, { Widgets.sheen(0.44) })
-	Widgets.label({
-		Text = glyph, Font = Theme.fontIcon, Size = UDim2.fromOffset(34, 34),
-		Position = UDim2.fromOffset(12, 7), TextScaled = true, MaxTextSize = 30, Shadow = false, Parent = header,
+	}, { Widgets.edge(2), Widgets.sheen() })
+	-- иконка шапки в таком же гнезде, как на кнопках меню: иначе она одна
+	-- во всём интерфейсе лежит наклейкой прямо на заливке
+	Widgets.inset({
+		Name = "Well", Glyph = glyph, MaxTextSize = 28,
+		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	Widgets.label({
-		Text = title, Size = UDim2.new(1, -110, 1, 0), Position = UDim2.fromOffset(54, 0),
+		Text = title, Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
 	})
 	local close = Widgets.button({
@@ -51,7 +53,7 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 
 	-- тело лежит на студовой плите, как в референсе
 	local plate = Widgets.studs({
-		Name = "Body", Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 52), Parent = root,
+		Name = "Body", Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = root,
 	})
 	Widgets.outline(3).Parent = plate
 	local body = create("Frame", {
