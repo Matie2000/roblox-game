@@ -128,7 +128,7 @@ local function scatter(zone)
 		if x then
 			local gy = groundY(x, z)
 			if gy then
-				local m = Burrow.build(R, rng:NextInteger(1, 1e6), soil, true)
+				local m = Burrow.build(R, rng:NextInteger(1, 1e6), soil, true, zone.style)
 				Burrow.place(m, x, gy + 0.1, z)
 				m.Name = "Spot" .. i
 				m:SetAttribute("Zone", zone.id)

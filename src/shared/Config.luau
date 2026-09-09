@@ -13,15 +13,17 @@ Config.zoneCloseSeconds = 5
 -- Zones -----------------------------------------------------------------
 -- Z bounds match the corridor as it is built in the place. Spot counts climb
 -- with depth: the first three zones stay sparse so the early run is short.
+-- style — ключ венца из BurrowStyles. Базовая форма норы везде одна,
+-- меняется только обод и то, что насыпано вокруг.
 Config.zones = {
-	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 710,  spots = { 5, 7 } },
-	{ id = 2, theme = "tropics",  z0 = 710,  z1 = 935,  spots = { 5, 7 } },
-	{ id = 3, theme = "jungle",   z0 = 935,  z1 = 1190, spots = { 5, 7 } },
-	{ id = 4, theme = "ocean",    z0 = 1190, z1 = 1480, spots = { 8, 10 } },
-	{ id = 5, theme = "sakura",   z0 = 1480, z1 = 1805, spots = { 8, 10 } },
-	{ id = 6, theme = "mushroom", z0 = 1805, z1 = 2175, spots = { 8, 10 } },
-	{ id = 7, theme = "crystal",  z0 = 2175, z1 = 2595, spots = { 8, 10 } },
-	{ id = 8, theme = "volcano",  z0 = 2595, z1 = 3065, spots = { 8, 10 } },
+	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 710,  spots = { 5, 7 },  style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  z0 = 710,  z1 = 935,  spots = { 5, 7 },  style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   z0 = 935,  z1 = 1190, spots = { 5, 7 },  style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    z0 = 1190, z1 = 1480, spots = { 8, 10 }, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   z0 = 1480, z1 = 1805, spots = { 8, 10 }, style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", z0 = 1805, z1 = 2175, spots = { 8, 10 }, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  z0 = 2175, z1 = 2595, spots = { 8, 10 }, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  z0 = 2595, z1 = 3065, spots = { 8, 10 }, style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
