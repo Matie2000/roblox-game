@@ -1,0 +1,319 @@
+--!nonstrict
+-- Сад: посадка, рост, доход и сбор.
+--
+-- Сажать можно в любой точке открытого яруса — фиксированных лунок нет.
+-- Сервер проверяет три вещи: точка внутри твоего яруса, ярус открыт, и рядом
+-- не стоит другое растение. Клиент присылает только «хочу посадить»: свои
+-- координаты он не передаёт, их берут с персонажа, иначе посадить можно было
+-- бы куда угодно с подделанного клиента.
+--
+-- Пока растёт — в земле лежит модель семечка, созрело — на её месте вырастает
+-- растение. Над каждым висит табличка с остатком времени или ценой.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Plants = require(ReplicatedStorage.Shared.Plants)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Profile = require(script.Parent.Profile)
+local Plots = require(script.Parent.Plots)
+local Carry = require(script.Parent.Carry)
+
+local Garden = {}
+
+local MIN_GAP = 20          -- между растениями, чтобы кроны не влезали друг в друга
+local SEED_SCALE = 0.42     -- насколько ужимается семечко, пока лежит в грядке
+local PLANT_SCALE = 0.44    -- взрослое растение: в полный рост яблоня 58 студов
+local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
+local TICK = 1
+
+-- entryId -> { model, ready, player }
+local grown: { [number]: any } = {}
+
+local function notify(player: Player, text: string, tone: string?)
+	Net.event("Notify"):FireClient(player, text, tone or "info")
+end
+
+local function entryOf(biome: number, slot: number)
+	local set = Plants.biomes[biome]
+	for _, e in ipairs(set and set.order or {}) do
+		if e.slot == slot then return e end
+	end
+	return nil
+end
+
+local function growFolder(plot: Instance): Folder
+	local f = plot:FindFirstChild("Growing")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "Growing"
+		f.Parent = plot
+	end
+	return f
+end
+
+----------------------------------------------------------------
+-- Табличка над растением
+----------------------------------------------------------------
+local function tag(model: Model, height: number): TextLabel?
+	local anchor = model:FindFirstChildWhichIsA("BasePart", true)
+	if not anchor then return nil end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Tag"
+	gui.Size = UDim2.fromOffset(190, 44)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 200
+	gui.Parent = anchor
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.TextScaled = true
+	lbl.Font = Enum.Font.FredokaOne
+	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.Text = ""
+	lbl.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(8, 12, 18)
+	stroke.Parent = lbl
+	return lbl
+end
+
+local function modelHeight(model: Model): number
+	local _, size = model:GetBoundingBox()
+	return size.Y
+end
+
+----------------------------------------------------------------
+-- Построить то, что стоит в земле сейчас
+----------------------------------------------------------------
+local function place(player: Player, entry, ripe: boolean)
+	local plot = Plots.of(player)
+	if not plot then return end
+	local spec = entryOf(entry.biome, entry.slot)
+	if not spec then return end
+
+	local old = grown[entry.id]
+	if old and old.model then old.model:Destroy() end
+
+	-- Плотность крон срезается вдвое только для грядки: на стенде модели
+	-- остаются в полном виде. Рычаг возвращается сразу, даже если постройка
+	-- упала, иначе он испортит следующую модель.
+	local prevDetail = Plants.Common.detail
+	Plants.Common.detail = ripe and PLANT_DETAIL or 1
+	local okBuild, model = pcall(Plants.build, entry.biome, ripe and "plants" or "seeds", ripe and spec.plant or spec.seed)
+	Plants.Common.detail = prevDetail
+	if not okBuild or not model then return end
+	model.Name = ("Grown_%d"):format(entry.id)
+	model:SetAttribute("EntryId", entry.id)
+	model:SetAttribute("Owner", player.UserId)
+	model.Parent = growFolder(plot)
+
+	model:ScaleTo(ripe and PLANT_SCALE or SEED_SCALE)
+
+	-- Ставим по габаритной коробке: PivotTo двигает опорную деталь, и модель
+	-- повисает в воздухе, если опорная не в самом низу.
+	local _, size = model:GetBoundingBox()
+	model:PivotTo(CFrame.new(entry.x, (entry.y or 4) + size.Y / 2, entry.z))
+
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+		end
+	end
+
+	local label = tag(model, modelHeight(model) * 0.58 + 2.5)
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+
+	local prompt
+	if ripe then
+		local anchor = Instance.new("Part")
+		anchor.Name = "Prompt"
+		anchor.Size = Vector3.new(1, 1, 1)
+		anchor.CFrame = CFrame.new(entry.x, (entry.y or 4) + 3, entry.z)
+		anchor.Anchored, anchor.CanCollide, anchor.CanQuery = true, false, false
+		anchor.Transparency = 1
+		anchor.Parent = model
+		prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Harvest"
+		prompt.ObjectText = ("%s  $%d"):format(info and info.label or "Plant", info and info.sell or 0)
+		prompt.HoldDuration = 0.5
+		prompt.MaxActivationDistance = 14
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = anchor
+		prompt.Triggered:Connect(function(who)
+			if who ~= player then return end
+			Garden.harvest(player, entry.id)
+		end)
+	end
+
+	grown[entry.id] = { model = model, ready = ripe, label = label, player = player }
+end
+
+----------------------------------------------------------------
+-- Посадка
+----------------------------------------------------------------
+function Garden.plant(player: Player): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	if #data.backpack == 0 then return false, "Nothing to plant" end
+	if #data.garden >= data.slots then return false, "No free slot" end
+
+	local plot = Plots.of(player)
+	if not plot then return false, "You have no garden" end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return false, "Loading" end
+
+	local x, z = hrp.Position.X, hrp.Position.Z
+	local tier = Plots.tierAt(plot, x, z)
+	if not tier then return false, "Stand on an open tier" end
+
+	for _, e in ipairs(data.garden) do
+		if (Vector2.new(e.x - x, e.z - z)).Magnitude < MIN_GAP then
+			return false, "Too close to another plant"
+		end
+	end
+
+	local seed = table.remove(data.backpack)
+	local entry = {
+		id = Profile.nextId(),
+		biome = seed.biome, slot = seed.slot, mutation = seed.mutation,
+		tier = tier:GetAttribute("Tier"),
+		x = x, z = z, y = Plots.bounds(tier).soilTop,
+		planted = os.time(),
+	}
+	table.insert(data.garden, entry)
+	place(player, entry, false)
+	Profile.push(player)
+	Carry.refresh(player)
+
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+	return true, ("Planted %s"):format(info and info.label or "seed")
+end
+
+----------------------------------------------------------------
+-- Сбор
+----------------------------------------------------------------
+function Garden.harvest(player: Player, entryId: number): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	for i, e in ipairs(data.garden) do
+		if e.id == entryId then
+			local info = Seeds.info(e.biome, e.slot, e.mutation)
+			if not info then return false, "Unknown plant" end
+			if os.time() - e.planted < info.grow then return false, "Not ready yet" end
+			-- Собранное идёт на склад, а не сразу в деньги: продают его в лавке
+			-- на площади, и дорога туда — часть цикла.
+			table.remove(data.garden, i)
+			table.insert(data.storage, { biome = e.biome, slot = e.slot, mutation = e.mutation })
+			data.harvested += 1
+			local slot = grown[entryId]
+			if slot and slot.model then slot.model:Destroy() end
+			grown[entryId] = nil
+			Profile.push(player)
+			notify(player, ("Harvested %s — sell it at the market"):format(info.label), "good")
+			return true, "Harvested"
+		end
+	end
+	return false, "Nothing there"
+end
+
+----------------------------------------------------------------
+-- Восстановление после входа и такт роста
+----------------------------------------------------------------
+function Garden.restore(player: Player)
+	local data = Profile.wait(player, 12)
+	if not data then return end
+	local now = os.time()
+	for _, e in ipairs(data.garden) do
+		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		place(player, e, info and (now - e.planted >= info.grow) or false)
+	end
+	Profile.push(player)
+end
+
+function Garden.clearOf(player: Player)
+	for id, slot in pairs(grown) do
+		if slot.player == player then
+			if slot.model then slot.model:Destroy() end
+			grown[id] = nil
+		end
+	end
+end
+
+local function tick(dt: number)
+	local now = os.time()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local data = Profile.get(player)
+		if data then
+			local earned = 0
+			for _, e in ipairs(data.garden) do
+				local info = Seeds.info(e.biome, e.slot, e.mutation)
+				if info then
+					local age = now - e.planted
+					local slot = grown[e.id]
+					local ripe = age >= info.grow
+					if ripe then
+						earned += info.income * dt
+					end
+					if slot then
+						-- модель меняется ровно один раз, в момент созревания
+						if ripe and not slot.ready then
+							place(player, e, true)
+							slot = grown[e.id]
+						end
+						if slot and slot.label then
+							slot.label.Text = ripe
+								and ("READY  $%d"):format(info.sell)
+								or ("%s  %s"):format(info.label, Garden.clock(info.grow - age))
+							slot.label.TextColor3 = ripe and Color3.fromRGB(140, 240, 130) or Color3.new(1, 1, 1)
+						end
+					end
+				end
+			end
+			if earned > 0 then
+				data.money += earned
+				Profile.push(player)
+			end
+		end
+	end
+end
+
+function Garden.clock(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	if s >= 60 then return ("%dm %02ds"):format(s // 60, s % 60) end
+	return ("%ds"):format(s)
+end
+
+function Garden.start()
+	Net.fn("PlantSeed").OnServerInvoke = function(player)
+		local ok, msg = Garden.plant(player)
+		notify(player, msg, ok and "good" or "bad")
+		return ok, msg
+	end
+	Net.fn("CollectPlant").OnServerInvoke = function(player, entryId)
+		if type(entryId) ~= "number" then return false, "bad request" end
+		return Garden.harvest(player, entryId)
+	end
+
+	local function hook(player: Player)
+		task.spawn(Garden.restore, player)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do hook(player) end
+	Players.PlayerAdded:Connect(hook)
+	Players.PlayerRemoving:Connect(function(player) Garden.clearOf(player) end)
+
+	task.spawn(function()
+		while true do
+			local dt = task.wait(TICK)
+			local ok, err = pcall(tick, dt)
+			if not ok then warn("[Garden] " .. tostring(err)) end
+		end
+	end)
+end
+
+return Garden

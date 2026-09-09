@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Burrow = require(ReplicatedStorage.Shared.Burrow)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
 
 local Zones = {}
 
@@ -110,7 +111,8 @@ local function scatter(zone)
 	local placed: { { x: number, z: number, r: number } } = {}
 
 	for i = 1, want do
-		local R = Config.rollSize(rng)
+		local pick, sizeIndex = Config.rollSpot(rng)
+		local R = pick.r
 		local x, z
 		for _ = 1, sc.tries do
 			local tz = rng:NextNumber(zone.z0 + sc.edgeMargin, zone.z1 - sc.edgeMargin)
@@ -135,6 +137,12 @@ local function scatter(zone)
 				m:SetAttribute("Theme", zone.theme)
 				m:SetAttribute("Radius", R)
 				m:SetAttribute("Index", i)
+				-- Начинка решается здесь, при раскладке, а не при выкапывании:
+				-- сервер должен знать, что лежит в норе, до того как к ней подойдут.
+				m:SetAttribute("Size", sizeIndex)
+				local seed = Seeds.roll(zone.id, sizeIndex, rng)
+				m:SetAttribute("Slot", seed.slot)
+				m:SetAttribute("Mutation", seed.mutation)
 				m.Parent = bin
 				table.insert(placed, { x = x, z = z, r = R })
 			end
@@ -166,18 +174,20 @@ local function closeZone(zone)
 end
 
 -- Everyone out of the corridor before the block appears, otherwise they end
--- up sealed inside it. Spawn for now; once plots hand out doors this becomes
--- "back to your own base".
+-- up sealed inside it. Каждого возвращает к его собственному огороду, и только
+-- бездомного — на общий спавн.
 local function evacuate()
 	local first = Config.zones[1]
 	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	local to = spawn and (spawn.Position + Vector3.new(0, 5, 0)) or Vector3.new(0, 8, 0)
+	local fallback = spawn and CFrame.new(spawn.Position + Vector3.new(0, 5, 0)) or CFrame.new(0, 8, 0)
+	local Plots = require(script.Parent.Plots)
 	local moved = 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if hrp and hrp.Position.Z > first.z0 - 6 then
-			hrp.CFrame = CFrame.new(to)
+			local plot = Plots.of(player)
+			hrp.CFrame = plot and Plots.doorway(plot) or fallback
 			moved += 1
 		end
 	end

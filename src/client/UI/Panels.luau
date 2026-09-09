@@ -4,9 +4,30 @@
 
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
+local State = require(script.Parent.State)
 local create = Widgets.create
 
 local Panels = {}
+
+-- Своего значка у каждого из 64 видов нет и не будет до своей художки,
+-- поэтому строка опознаётся по биому: этого хватает, чтобы отличить
+-- вулканическое от лугового одним взглядом.
+local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🪸", "🌸", "🍄", "💎", "🌋" }
+local RARITY_COLOR = {
+	Common = Theme.color.textDim,
+	Uncommon = Color3.fromRGB(126, 220, 128),
+	Rare = Color3.fromRGB(104, 186, 250),
+	Epic = Color3.fromRGB(206, 132, 250),
+	Legendary = Color3.fromRGB(250, 196, 72),
+}
+
+local function money(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+Panels.money = money
+Panels.biomeGlyph = BIOME_GLYPH
 
 local MIN_PANEL = Vector2.new(300, 230)
 local MAX_PANEL = Vector2.new(820, 520)
@@ -350,83 +371,205 @@ function Panels.growing(): Frame
 	local root, body, header = shell("GROWING", "🌱", Theme.color.growing)
 
 	-- вырастить всё разом: покупка за Robux, поэтому кнопка живёт в шапке
-	local growAll = Widgets.button({
+	Widgets.button({
 		Name = "GrowAll", Text = "GROW ALL  R$ 99", Size = UDim2.fromOffset(150, 32),
 		Position = UDim2.new(1, -196, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		MaxTextSize = 17, Accent = Theme.color.storage, Parent = header,
+	})
+	local count = Widgets.label({
+		Name = "Count", Text = "0 / 3", Size = UDim2.fromOffset(80, 24),
+		Position = UDim2.new(1, -284, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		TextScaled = true, MaxTextSize = 18, Parent = header,
 	})
 
 	local list = scroller(body)
 	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
-	local growing = {
-		{ "🍎", "Apple Tree",  "Wet",    0.82, "2m 14s" },
-		{ "🍒", "Cherry",      "Normal", 0.45, "9m 07s" },
-		{ "🌻", "Sunflower",   "Golden", 0.13, "27m 40s" },
-		{ "🍍", "Pineapple",   "Normal", 0.61, "6m 02s" },
-		{ "🌸", "Sakura",      "Frozen", 0.28, "18m 55s" },
-	}
-	for i, g in ipairs(growing) do
-		local row = Widgets.card({
-			LayoutOrder = i, Size = UDim2.new(1, -10, 0, 62),
-			BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
-		}, { Widgets.sheen(0.3) })
-		-- гнездо под иконку: тёмный квадрат с обводкой, как в референсе
-		local slot = Widgets.card({
-			Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(7, 7),
-			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = row,
-		})
-		Widgets.label({ Text = g[1], Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon,
-			TextScaled = true, MaxTextSize = 34, Shadow = false, Parent = slot })
-		Widgets.label({ Text = g[2], Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row })
-		Widgets.label({ Text = g[3], Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(63, 27),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
-			TextColor3 = Theme.color.textDim, Parent = row })
-		Widgets.bar({ Size = UDim2.new(1, -240, 0, 11), Position = UDim2.fromOffset(63, 46),
-			Fill = g[4], Accent = Theme.color.growing, Parent = row })
-		Widgets.label({ Text = g[5], Size = UDim2.fromOffset(96, 26), Position = UDim2.new(1, -104, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 18,
-			TextColor3 = Theme.color.growing, Parent = row })
+	local empty = Widgets.label({
+		Name = "Empty", Text = "Nothing planted.\nDig a seed, stand on your plot and press E.",
+		Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 20),
+		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
+	})
+
+	local rows: { any } = {}
+
+	local function rebuild()
+		for _, r in ipairs(rows) do r.row:Destroy() end
+		table.clear(rows)
+		local snap = State.get()
+		count.Text = ("%d / %d"):format(#snap.garden, snap.slots)
+		empty.Visible = #snap.garden == 0
+
+		for i, g in ipairs(snap.garden) do
+			local row = Widgets.card({
+				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 62),
+				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+			}, { Widgets.edge(2), Widgets.sheen(0.3) })
+			Widgets.inset({
+				Glyph = BIOME_GLYPH[g.biome] or "🌱", MaxTextSize = 30,
+				Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(7, 7), Parent = row,
+			})
+			Widgets.label({ Text = g.label, Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row })
+			local sub = (g.mutation and g.mutation ~= "none") and (g.rarity .. " · " .. g.mutation) or g.rarity
+			Widgets.label({ Text = sub, Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(63, 27),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
+				TextColor3 = RARITY_COLOR[g.rarity] or Theme.color.textDim, Parent = row })
+			local bar = Widgets.bar({ Size = UDim2.new(1, -240, 0, 11), Position = UDim2.fromOffset(63, 46),
+				Fill = 0, Accent = Theme.color.growing, Parent = row })
+			local clock = Widgets.label({ Text = "", Size = UDim2.fromOffset(96, 26), Position = UDim2.new(1, -104, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 18,
+				TextColor3 = Theme.color.growing, Parent = row })
+			table.insert(rows, { row = row, bar = bar, clock = clock, entry = g })
+		end
 	end
+
+	-- Полоски дотикивают локально: сервер шлёт слепок только когда что-то
+	-- меняется, а между посылками таймер должен идти.
+	local function ticker()
+		for _, r in ipairs(rows) do
+			local age = State.age(r.entry)
+			local grow = math.max(1, r.entry.grow)
+			local left = grow - age
+			r.bar.Fill.Size = UDim2.fromScale(math.clamp(age / grow, 0, 1), 1)
+			if left <= 0 then
+				r.clock.Text = "$ " .. money(r.entry.sell)
+				r.clock.TextColor3 = Color3.fromRGB(140, 240, 130)
+				r.bar.Fill.BackgroundColor3 = Color3.fromRGB(140, 240, 130)
+			else
+				local s = math.floor(left)
+				r.clock.Text = s >= 60 and ("%dm %02ds"):format(s // 60, s % 60) or ("%ds"):format(s)
+			end
+		end
+	end
+
+	rebuild()
+	State.changed:Connect(rebuild)
+	task.spawn(function()
+		while root.Parent do
+			ticker()
+			task.wait(0.25)
+		end
+	end)
 	return root
 end
 
 ----------------------------------------------------------------
 -- Storage: plants that did not fit on the plot
 ----------------------------------------------------------------
-function Panels.storage(): Frame
-	local root, body = shell("STORAGE", "🎒", Theme.color.storage)
+function Panels.backpack(): Frame
+	local root, body, header = shell("BACKPACK", "🎒", Theme.color.storage)
+	local count = Widgets.label({
+		Name = "Count", Text = "0 / 5", Size = UDim2.fromOffset(90, 26),
+		Position = UDim2.new(1, -152, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		TextScaled = true, MaxTextSize = 20, Parent = header,
+	})
+
 	local list = scroller(body)
 	create("UIGridLayout", {
 		CellSize = UDim2.new(0.232, 0, 0, 148), CellPadding = UDim2.new(0.019, 0, 0, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
 	})
+	local empty = Widgets.label({
+		Name = "Empty", Text = "Backpack is empty.\nGo dig up a seed.",
+		Size = UDim2.new(1, -20, 0, 70), Position = UDim2.fromOffset(10, 24),
+		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
+	})
 
-	local stock = {
-		{ "🍎", "Apple",  "Large"  }, { "🍇", "Grape",  "Wet"    },
-		{ "🌵", "Cactus", "Normal" }, { "🍄", "Shroom", "Glowing"},
-		{ "🌴", "Palm",   "Giant"  }, { "🪸", "Coral",  "Rainbow"},
-	}
-	for i, s in ipairs(stock) do
-		local cell = Widgets.card({
-			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
-		})
-		Widgets.label({ Text = s[1], Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 6),
-			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 40, Shadow = false, Parent = cell })
-		Widgets.label({ Text = s[2], Size = UDim2.new(1, -6, 0, 20), Position = UDim2.fromOffset(3, 52),
-			TextScaled = true, MaxTextSize = 17, Parent = cell })
-		Widgets.label({ Text = s[3], Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 72),
-			TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.textDim, Parent = cell })
-		Widgets.button({ Text = "TAKE", Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 96),
-			MaxTextSize = 17, Accent = Theme.color.storage, Parent = cell })
+	local cells: { Instance } = {}
+	local function rebuild()
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+		local snap = State.get()
+		count.Text = ("%d / %d"):format(snap.bagUsed, snap.bagSize)
+		empty.Visible = snap.bagUsed == 0
+
+		for i, s in ipairs(snap.backpack) do
+			local cell = Widgets.card({
+				LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+			}, { Widgets.edge(2), Widgets.sheen(0.3) })
+			Widgets.inset({
+				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 38,
+				Size = UDim2.new(1, -22, 0, 52), Position = UDim2.fromOffset(11, 8), Parent = cell,
+			})
+			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 22), Position = UDim2.fromOffset(3, 64),
+				TextScaled = true, MaxTextSize = 17, Parent = cell })
+			Widgets.label({ Text = s.rarity, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 86),
+				TextScaled = true, MaxTextSize = 14,
+				TextColor3 = RARITY_COLOR[s.rarity] or Theme.color.textDim, Parent = cell })
+			local mut = (s.mutation and s.mutation ~= "none") and s.mutation or "—"
+			Widgets.label({ Text = mut, Size = UDim2.new(1, -6, 0, 15), Position = UDim2.fromOffset(3, 103),
+				TextScaled = true, MaxTextSize = 13, TextColor3 = Theme.color.textDim, Parent = cell })
+			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 24),
+				Position = UDim2.fromOffset(8, 119), TextScaled = true, MaxTextSize = 17,
+				TextColor3 = Theme.color.money, Parent = cell })
+			table.insert(cells, cell)
+		end
 	end
+
+	rebuild()
+	State.changed:Connect(rebuild)
 	return root
 end
 
 ----------------------------------------------------------------
 -- Plants standing on your plot
 ----------------------------------------------------------------
+-- Склад: то, что уже собрано с грядок и ждёт продажи в лавке на площади.
+-- Отдельно от рюкзака намеренно: в рюкзаке семечки, которые сажают, здесь
+-- растения, которые продают. Одна куча из них читалась бы кашей.
+function Panels.storage(): Frame
+	local root, body, header = shell("STORAGE", "📦", Theme.color.money)
+	local worth = Widgets.label({
+		Name = "Worth", Text = "$ 0", Size = UDim2.fromOffset(150, 26),
+		Position = UDim2.new(1, -212, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		TextScaled = true, MaxTextSize = 20, TextColor3 = Theme.color.money, Parent = header,
+	})
+
+	local list = scroller(body)
+	create("UIGridLayout", {
+		CellSize = UDim2.new(0.232, 0, 0, 130), CellPadding = UDim2.new(0.019, 0, 0, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
+	})
+	local empty = Widgets.label({
+		Name = "Empty", Text = "Nothing harvested yet.\nGrow something, then sell it at the MARKET on the plaza.",
+		Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 20),
+		TextScaled = true, MaxTextSize = 17, TextColor3 = Theme.color.textDim, Parent = body,
+	})
+
+	local cells: { Instance } = {}
+	local function rebuild()
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+		local snap = State.get()
+		worth.Text = "$ " .. money(snap.storageWorth or 0)
+		empty.Visible = #(snap.storage or {}) == 0
+		for i, s in ipairs(snap.storage or {}) do
+			local cell = Widgets.card({
+				LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+			}, { Widgets.edge(2), Widgets.sheen(0.3) })
+			Widgets.inset({
+				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 36,
+				Size = UDim2.new(1, -22, 0, 48), Position = UDim2.fromOffset(11, 8), Parent = cell,
+			})
+			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 21), Position = UDim2.fromOffset(3, 60),
+				TextScaled = true, MaxTextSize = 17, Parent = cell })
+			local sub = (s.mutation and s.mutation ~= "none") and (s.rarity .. " · " .. s.mutation) or s.rarity
+			Widgets.label({ Text = sub, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 81),
+				TextScaled = true, MaxTextSize = 13,
+				TextColor3 = RARITY_COLOR[s.rarity] or Theme.color.textDim, Parent = cell })
+			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 24),
+				Position = UDim2.fromOffset(8, 100), TextScaled = true, MaxTextSize = 18,
+				TextColor3 = Theme.color.money, Parent = cell })
+			table.insert(cells, cell)
+		end
+	end
+
+	rebuild()
+	State.changed:Connect(rebuild)
+	return root
+end
+
 function Panels.garden(): Frame
 	local root, body, header = shell("MY GARDEN", "🌴", Theme.color.garden)
 

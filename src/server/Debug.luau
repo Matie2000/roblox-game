@@ -1,0 +1,141 @@
+--!nonstrict
+-- Отладочный вход для Studio. Живёт как BindableFunction в ServerStorage,
+-- потому что консоль требует модуль своим экземпляром: у того экземпляра свой
+-- live, и живой профиль оттуда не достать никак. _G тоже не годится — у
+-- команды из консоли он свой.
+--
+-- В боевой сборке не поднимается: RunService:IsStudio() ложно на настоящем
+-- сервере, и BindableFunction просто не появляется.
+--
+-- Как звать:
+--   local d = game.ServerStorage.Debug
+--   d:Invoke("money", 50000)          деньги первому игроку
+--   d:Invoke("seed", 8, 8, 5)         биом, слот, сколько штук в рюкзак
+--   d:Invoke("speed", 12)             уровень скорости
+--   d:Invoke("bike", 3)               выдать велосипед
+--   d:Invoke("grow")                  досрочно дорастить всё посаженное
+--   d:Invoke("state")                 сводка
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Profile = require(script.Parent.Profile)
+local Carry = require(script.Parent.Carry)
+local Bikes = require(script.Parent.Bikes)
+
+local Debug = {}
+
+local function who(name: string?): Player?
+	if name then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p.Name:lower():find(name:lower(), 1, true) then return p end
+		end
+		return nil
+	end
+	return Players:GetPlayers()[1]
+end
+
+local COMMANDS = {}
+
+function COMMANDS.money(player, amount)
+	local data = Profile.get(player)
+	data.money = tonumber(amount) or 0
+	Profile.push(player)
+	return ("деньги: %d"):format(data.money)
+end
+
+function COMMANDS.seed(player, biome, slot, count)
+	local data = Profile.get(player)
+	local rng = Random.new(os.clock() * 1e6)
+	local n = tonumber(count) or 1
+	for _ = 1, n do
+		if #data.backpack >= data.bagSize then break end
+		table.insert(data.backpack, {
+			biome = tonumber(biome) or 1,
+			slot = tonumber(slot) or 1,
+			mutation = Seeds.rollMutation(rng),
+			size = 1,
+		})
+	end
+	Profile.push(player)
+	Carry.refresh(player)
+	return ("в рюкзаке: %d/%d"):format(#data.backpack, data.bagSize)
+end
+
+function COMMANDS.speed(player, level)
+	local data = Profile.get(player)
+	data.speedLevel = tonumber(level) or 0
+	Profile.push(player)
+	Carry.refresh(player)
+	return ("уровень скорости %d, ходьба %.1f"):format(data.speedLevel, Carry.speed(data))
+end
+
+function COMMANDS.bike(player, id)
+	local data = Profile.get(player)
+	data.bike = tonumber(id) or 1
+	Profile.push(player)
+	Bikes.give(player)
+	return ("велосипед %d выдан"):format(data.bike)
+end
+
+function COMMANDS.grow(player)
+	local data = Profile.get(player)
+	local n = 0
+	for _, e in ipairs(data.garden) do
+		e.planted = os.time() - 100000
+		n += 1
+	end
+	Profile.push(player)
+	return ("дорощено: %d"):format(n)
+end
+
+function COMMANDS.sell(player)
+	require(script.Parent.Shops).sellAll(player)
+	return COMMANDS.state(player)
+end
+
+function COMMANDS.buyspeed(player)
+	require(script.Parent.Shops).buySpeed(player)
+	return COMMANDS.state(player)
+end
+
+function COMMANDS.buybike(player)
+	require(script.Parent.Shops).buyBike(player)
+	return COMMANDS.state(player)
+end
+
+function COMMANDS.state(player)
+	local data = Profile.get(player)
+	return ("деньги %d | рюкзак %d/%d | склад %d | сад %d/%d | скорость Lv%d x%s | велосипед %d"):format(
+		math.floor(data.money), #data.backpack, data.bagSize, #data.storage,
+		#data.garden, data.slots, data.speedLevel, tostring(data.speedTier), data.bike)
+end
+
+function Debug.start()
+	if not RunService:IsStudio() then return end
+	local old = ServerStorage:FindFirstChild("Debug")
+	if old then old:Destroy() end
+	local fn = Instance.new("BindableFunction")
+	fn.Name = "Debug"
+	fn.Parent = ServerStorage
+	fn.OnInvoke = function(command, a, b, c)
+		local player = who(typeof(a) == "string" and a or nil)
+		if not player then return "игрока нет" end
+		local handler = COMMANDS[command]
+		if not handler then
+			local names = {}
+			for k in pairs(COMMANDS) do table.insert(names, k) end
+			table.sort(names)
+			return "команды: " .. table.concat(names, ", ")
+		end
+		if not Profile.get(player) then return "профиль ещё грузится" end
+		local ok, res = pcall(handler, player, a, b, c)
+		return ok and res or ("упало: " .. tostring(res))
+	end
+	print("[Debug] ServerStorage.Debug поднят")
+end
+
+return Debug

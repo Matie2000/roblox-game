@@ -1,0 +1,160 @@
+--!nonstrict
+-- Раздача огородов. Шесть штук в Workspace.Map.Plots, по одному на игрока.
+--
+-- Владение живёт в атрибуте Owner на самом огороде, а не в таблице модуля:
+-- так его видно в Explorer при отладке, и оно переживает перезагрузку скрипта.
+-- Табличка с именем над воротами ставится здесь же.
+
+local Players = game:GetService("Players")
+
+local Plots = {}
+
+local map = workspace:WaitForChild("Map", 30)
+
+local function root(): Folder?
+	return map:FindFirstChild("Plots")
+end
+
+function Plots.all(): { Instance }
+	local f = root()
+	if not f then return {} end
+	local out = {}
+	for _, plot in ipairs(f:GetChildren()) do
+		if plot:GetAttribute("Index") then table.insert(out, plot) end
+	end
+	table.sort(out, function(a, b) return a:GetAttribute("Index") < b:GetAttribute("Index") end)
+	return out
+end
+
+function Plots.of(player: Player): Instance?
+	for _, plot in ipairs(Plots.all()) do
+		if plot:GetAttribute("Owner") == player.UserId then return plot end
+	end
+	return nil
+end
+
+function Plots.owner(plot: Instance): Player?
+	local id = plot:GetAttribute("Owner")
+	if not id then return nil end
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.UserId == id then return player end
+	end
+	return nil
+end
+
+----------------------------------------------------------------
+-- Ярусы
+----------------------------------------------------------------
+-- Границы посадки берутся из атрибутов яруса, а не считаются по геометрии:
+-- ярусы расставлены руками в Studio, и код не должен угадывать, где они.
+function Plots.tiers(plot: Instance): { Instance }
+	local f = plot:FindFirstChild("Tiers")
+	if not f then return {} end
+	local out = {}
+	for _, tier in ipairs(f:GetChildren()) do
+		if tier:GetAttribute("Tier") then table.insert(out, tier) end
+	end
+	table.sort(out, function(a, b) return a:GetAttribute("Tier") < b:GetAttribute("Tier") end)
+	return out
+end
+
+function Plots.bounds(tier: Instance)
+	return {
+		minX = tier:GetAttribute("MinX"), maxX = tier:GetAttribute("MaxX"),
+		minZ = tier:GetAttribute("MinZ"), maxZ = tier:GetAttribute("MaxZ"),
+		soilTop = tier.Parent.Parent:GetAttribute("SoilTop") or 3.8,
+	}
+end
+
+-- В каком ярусе стоит точка. nil, если ни в одном или ярус ещё заколочен.
+function Plots.tierAt(plot: Instance, x: number, z: number): Instance?
+	for _, tier in ipairs(Plots.tiers(plot)) do
+		if tier:GetAttribute("Unlocked") then
+			local b = Plots.bounds(tier)
+			if b.minX and x >= b.minX and x <= b.maxX and z >= b.minZ and z <= b.maxZ then
+				return tier
+			end
+		end
+	end
+	return nil
+end
+
+function Plots.center(plot: Instance): Vector3
+	local c = plot:GetAttribute("Center")
+	if typeof(c) == "Vector3" then return c end
+	return Vector3.new(0, 0, 0)
+end
+
+-- Куда ставить игрока, когда его возвращают домой. Чуть перед первым ярусом,
+-- лицом вглубь огорода.
+function Plots.doorway(plot: Instance): CFrame
+	local c = Plots.center(plot)
+	local side = plot:GetAttribute("Side") or 1
+	local depth = plot:GetAttribute("Depth") or 90
+	local at = Vector3.new(c.X + side * (plot:GetAttribute("Width") or 150) * 0.42, (plot:GetAttribute("SoilTop") or 3.8) + 4, c.Z)
+	return CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z))
+end
+
+----------------------------------------------------------------
+-- Раздача
+----------------------------------------------------------------
+local function label(plot: Instance, text: string?)
+	local gate = plot:FindFirstChild("Gate")
+	local anchor = gate and gate:FindFirstChildWhichIsA("BasePart") or plot:FindFirstChildWhichIsA("BasePart")
+	if not anchor then return end
+	local old = anchor:FindFirstChild("PlotTag")
+	if old then old:Destroy() end
+	if not text then return end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "PlotTag"
+	gui.Size = UDim2.fromOffset(260, 60)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 14, 0)
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = 260
+	gui.Parent = anchor
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.TextScaled = true
+	lbl.Font = Enum.Font.FredokaOne
+	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.Text = text
+	lbl.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(8, 12, 18)
+	stroke.Parent = lbl
+end
+
+function Plots.assign(player: Player): Instance?
+	local mine = Plots.of(player)
+	if mine then return mine end
+	for _, plot in ipairs(Plots.all()) do
+		if not plot:GetAttribute("Owner") then
+			plot:SetAttribute("Owner", player.UserId)
+			label(plot, player.DisplayName .. "'s Garden")
+			return plot
+		end
+	end
+	warn(("[Plots] свободных огородов нет, %s остался без своего"):format(player.Name))
+	return nil
+end
+
+function Plots.free(player: Player)
+	local plot = Plots.of(player)
+	if not plot then return end
+	plot:SetAttribute("Owner", nil)
+	label(plot, nil)
+end
+
+function Plots.start()
+	for _, plot in ipairs(Plots.all()) do
+		plot:SetAttribute("Owner", nil)
+		label(plot, nil)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do Plots.assign(player) end
+	Players.PlayerAdded:Connect(function(player) Plots.assign(player) end)
+	Players.PlayerRemoving:Connect(function(player) Plots.free(player) end)
+end
+
+return Plots

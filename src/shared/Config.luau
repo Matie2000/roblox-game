@@ -81,14 +81,21 @@ function Config.zoneById(id: number)
 end
 
 -- Rolls one burrow size against the table above.
-function Config.rollSize(rng: Random): number
+-- Бросок размера. Отдаёт всю запись вместе с её номером: по номеру
+-- решается, какой редкости семечко лежит в норе, поэтому одного радиуса мало.
+function Config.rollSpot(rng: Random)
 	local roll = rng:NextNumber(0, Config.spotTotalWeight)
 	local acc = 0
-	for _, s in ipairs(Config.spotSizes) do
+	for i, s in ipairs(Config.spotSizes) do
 		acc += s.weight
-		if roll <= acc then return s.r end
+		if roll <= acc then return s, i end
 	end
-	return Config.spotSizes[1].r
+	return Config.spotSizes[1], 1
+end
+
+function Config.rollSize(rng: Random): number
+	local s = Config.rollSpot(rng)
+	return s.r
 end
 
 return Config

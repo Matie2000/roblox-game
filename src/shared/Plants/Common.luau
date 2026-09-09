@@ -26,6 +26,20 @@ Common.GLASS  = Enum.Material.Glass
 Common.NEON   = Enum.Material.Neon
 Common.SAND   = Enum.Material.Sand
 
+-- Плотность крон. Единица — витрина: столько долек и листьев задумано автором
+-- модели. Меньше единицы — то, что растёт на грядке: силуэт тот же, деталей
+-- вдвое меньше. Рычаг общий, потому что шесть игроков с полными огородами
+-- дают под сотню растений, и в полной детализации это десятки тысяч деталей.
+--
+-- Ставится перед постройкой и возвращается назад: строители чистые, своего
+-- состояния не держат, и забытый рычаг испортил бы следующую модель.
+Common.detail = 1
+
+local function dense(n: number, floor: number?): number
+	if Common.detail >= 1 then return n end
+	return math.max(floor or 2, math.floor(n * Common.detail + 0.5))
+end
+
 -- A Part whose Shape is Ball ALWAYS renders a round sphere: the engine takes the
 -- smallest axis and throws the other two away. Every flattened petal, leaf,
 -- shell and canopy written as a ball therefore collapsed into a small bead.
@@ -66,6 +80,7 @@ end
 -- edge into something chunky without going full voxel. Keep counts low on
 -- plants: this is an accent, not the body.
 function Common.pixels(m, cx, cy, cz, rx, ry, rz, count, size, colors, seed, mat)
+	count = dense(count, 4)
 	local r = Random.new(seed)
 	for _ = 1, count do
 		local a, b = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.9, 0.95)
@@ -152,6 +167,7 @@ function Common.canopy(m, cx, cy, cz, rx, ry, tones, blobs, seed, mat)
 	local r = Random.new(seed)
 	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rx * 1.9),
 		CFrame.new(cx, cy, cz), tones[1], mat or Common.GRASS)
+	blobs = dense(blobs, 3)
 	for i = 1, blobs do
 		local a = (i / blobs) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
 		local d = r:NextNumber(0.55, 0.8)
@@ -165,6 +181,7 @@ end
 -- A ring of petals around a face CFrame. Petals overlap at the throat so the
 -- flower never shows a hole in its middle.
 function Common.petals(m, face, n, len, wid, thick, colA, colB, mat)
+	n = dense(n, 4)
 	for k = 0, n - 1 do
 		local a = (k / n) * math.pi * 2
 		Common.part(m, Common.BALL, Vector3.new(wid, thick, len),
@@ -316,6 +333,7 @@ function Common.foliage(m, at, rx, ry, tones, blobs, leaves, leafLen, leafWid, s
 	mat = mat or Common.GRASS
 	local r = Random.new(seed)
 	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rx * 2), CFrame.new(at), tones[1], mat)
+	blobs, leaves = dense(blobs, 3), dense(leaves, 4)
 	for i = 1, blobs do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.3, 0.9)
 		local d = rx * r:NextNumber(0.35, 0.72)

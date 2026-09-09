@@ -4,11 +4,15 @@
 
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Net = require(ReplicatedStorage.Shared.Net)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local Panels = require(script.Parent.Panels)
 local Responsive = require(script.Parent.Responsive)
+local State = require(script.Parent.State)
 local create = Widgets.create
 
 local Hud = {}
@@ -87,7 +91,7 @@ end
 ----------------------------------------------------------------
 type Entry = { glyph: string, label: string, sub: string?, accent: Color3, panel: () -> Frame }
 
-local function makeMenu(parent: Instance, side: number, entries: { Entry }, host: Frame): Frame
+local function makeMenu(parent: Instance, side: number, entries: { Entry }, host: Frame): (Frame, { TextButton })
 	local left = side < 0
 	local width = COL_W + GAP + ARROW_W
 	local height = #entries * (BTN_H + GAP) + 14
@@ -131,6 +135,7 @@ local function makeMenu(parent: Instance, side: number, entries: { Entry }, host
 		}),
 	})
 
+	local buttons: { TextButton } = {}
 	for i, entry in ipairs(entries) do
 		local panel = entry.panel()
 		panel.Parent = host
@@ -140,6 +145,7 @@ local function makeMenu(parent: Instance, side: number, entries: { Entry }, host
 			Accent = entry.accent, Parent = list,
 		})
 		-- Activated covers mouse, touch and gamepad in one event
+		buttons[i] = btn
 		btn.Activated:Connect(function()
 			local wasVisible = panel.Visible
 			for _, other in ipairs(host:GetChildren()) do
@@ -189,7 +195,50 @@ local function makeMenu(parent: Instance, side: number, entries: { Entry }, host
 		end
 	end)
 
-	return container
+	return container, buttons
+end
+
+----------------------------------------------------------------
+-- Всплывающая строка обратной связи: выкопал, посадил, не влезло.
+-- Стопка под таймером, каждая гаснет сама.
+----------------------------------------------------------------
+local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110) }
+
+local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
+	local stack = create("Frame", {
+		Name = "Toasts", Size = UDim2.fromOffset(300, 160),
+		Position = UDim2.new(0.5, 0, 0, 76), AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1, Parent = parent,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	local order = 0
+	return function(text: string, tone: string?)
+		order += 1
+		local card = Widgets.card({
+			LayoutOrder = order, Size = UDim2.fromOffset(300, 34),
+			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = stack,
+		}, { Widgets.edge(2), Widgets.bevel(4) })
+		Widgets.label({
+			Text = text, Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 19,
+			TextColor3 = TONE[tone or ""] or Theme.color.text, Parent = card,
+		})
+		task.delay(2.4, function()
+			if not card.Parent then return end
+			local fade = TweenInfo.new(0.35, Enum.EasingStyle.Quad)
+			TweenService:Create(card, fade, { BackgroundTransparency = 1 }):Play()
+			for _, d in ipairs(card:GetDescendants()) do
+				if d:IsA("TextLabel") then TweenService:Create(d, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play() end
+				if d:IsA("UIStroke") then TweenService:Create(d, fade, { Transparency = 1 }):Play() end
+				if d:IsA("Frame") then TweenService:Create(d, fade, { BackgroundTransparency = 1 }):Play() end
+			end
+			task.wait(0.4)
+			card:Destroy()
+		end)
+	end
 end
 
 ----------------------------------------------------------------
@@ -274,7 +323,7 @@ function Hud.start()
 	local ownedTier = 0
 	local nextTier = Theme.speedTiers[ownedTier + 1]
 
-	local leftMenu = makeMenu(gui, -1, {
+	local leftMenu, leftButtons = makeMenu(gui, -1, {
 		{ glyph = "🛒", label = "Shop",     accent = Theme.color.shop,     panel = Panels.shop },
 		{ glyph = "📖", label = "Index",    accent = Theme.color.index,    panel = Panels.index },
 		{ glyph = "⚡", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
@@ -283,15 +332,17 @@ function Hud.start()
 		{ glyph = "⚙", label = "Settings", accent = Theme.color.settings, panel = Panels.settings },
 	}, host)
 
-	local rightMenu = makeMenu(gui, 1, {
-		{ glyph = "🌱", label = "Growing", accent = Theme.color.growing, panel = Panels.growing },
-		{ glyph = "🎒", label = "Storage", accent = Theme.color.storage, panel = Panels.storage },
-		{ glyph = "🌴", label = "Garden",  accent = Theme.color.garden,  panel = Panels.garden },
+	local rightMenu, rightButtons = makeMenu(gui, 1, {
+		{ glyph = "🌱", label = "Growing",  sub = "0 / 3", accent = Theme.color.growing, panel = Panels.growing },
+		{ glyph = "🎒", label = "Backpack", sub = "0 / 5", accent = Theme.color.storage, panel = Panels.backpack },
+		{ glyph = "📦", label = "Storage",  sub = "$ 0",   accent = Theme.color.money,   panel = Panels.storage },
+		{ glyph = "🌴", label = "Garden",   accent = Theme.color.garden,  panel = Panels.garden },
 	}, host)
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
 	local ownedMult = ownedTier > 0 and Theme.speedTiers[ownedTier].mult or 0
-	local statsBox = makeStats(gui, string.format("0 (x%d)", ownedMult))
+	local statsBox, speedValue, moneyValue = makeStats(gui, string.format("0 (x%d)", ownedMult))
+	local toast = makeToasts(gui)
 
 	-- Each cluster scales around its own anchor so nothing drifts off screen
 	Responsive.attach(timerBar)
@@ -299,6 +350,61 @@ function Hud.start()
 	Responsive.attach(rightMenu)
 	Responsive.attach(statsBox)
 	Responsive.start(gui)
+
+	----------------------------------------------------------------
+	-- Живые данные
+	----------------------------------------------------------------
+	State.start()
+	Net.event("Notify").OnClientEvent:Connect(function(text, tone)
+		toast(tostring(text), tone)
+	end)
+
+	local function paint()
+		local snap = State.get()
+		moneyValue.Text = "$ " .. Panels.money(snap.money)
+		local mult = snap.speedTier > 0 and Theme.speedTiers[snap.speedTier].mult or 1
+		speedValue.Text = string.format("Lv %d  (x%d)", snap.speedLevel or 0, mult)
+		local growSub = rightButtons[1] and rightButtons[1]:FindFirstChild("Sub")
+		if growSub then (growSub :: TextLabel).Text = ("%d / %d"):format(#snap.garden, snap.slots) end
+		local bagSub = rightButtons[2] and rightButtons[2]:FindFirstChild("Sub")
+		if bagSub then (bagSub :: TextLabel).Text = ("%d / %d"):format(snap.bagUsed, snap.bagSize) end
+		local storeSub = rightButtons[3] and rightButtons[3]:FindFirstChild("Sub")
+		if storeSub then (storeSub :: TextLabel).Text = "$ " .. Panels.money(snap.storageWorth or 0) end
+		-- следующая ступень скорости, которую можно купить
+		local nextStep = Theme.speedTiers[snap.speedTier + 1]
+		local speedBtn = leftButtons[3]
+		if speedBtn then
+			local lbl = speedBtn:FindFirstChild("Label") :: TextLabel?
+			local s = speedBtn:FindFirstChild("Sub") :: TextLabel?
+			if lbl then lbl.Text = nextStep and ("x%d Speed"):format(nextStep.mult) or "Max Speed" end
+			if s then s.Text = nextStep and ("R$ %d"):format(nextStep.robux) or "" end
+		end
+	end
+	paint()
+	State.changed:Connect(paint)
+
+	----------------------------------------------------------------
+	-- Посадка: клавиша F, а на телефоне своя кнопка от ContextActionService.
+	--
+	-- Не E: на E сидят все подсказки — копать, собирать, торговать, — а
+	-- ContextActionService забирает клавишу себе и перебивает их все. С E тут
+	-- переставали работать и нора, и прилавок.
+	--
+	-- Координаты клиент не шлёт — сервер берёт их с персонажа, иначе посадить
+	-- можно было бы куда угодно.
+	----------------------------------------------------------------
+	local planting = false
+	ContextActionService:BindAction("PlantSeed", function(_, inputState)
+		if inputState ~= Enum.UserInputState.Begin or planting then return end
+		planting = true
+		task.spawn(function()
+			pcall(function() Net.fn("PlantSeed"):InvokeServer() end)
+			task.wait(0.25)
+			planting = false
+		end)
+	end, true, Enum.KeyCode.F)
+	ContextActionService:SetTitle("PlantSeed", "PLANT")
+	ContextActionService:SetPosition("PlantSeed", UDim2.new(1, -140, 1, -150))
 
 	-- One clock for everyone: server time modulo the period, no networking
 	task.spawn(function()
