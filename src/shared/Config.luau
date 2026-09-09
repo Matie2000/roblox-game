@@ -31,14 +31,14 @@ Config.carryMarginMin = 6
 -- style — ключ венца из BurrowStyles. Базовая форма норы везде одна,
 -- меняется только обод и то, что насыпано вокруг.
 Config.zones = {
-	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 710,  spots = { 5, 7 },  style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  z0 = 710,  z1 = 935,  spots = { 5, 7 },  style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   z0 = 935,  z1 = 1190, spots = { 5, 7 },  style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    z0 = 1190, z1 = 1480, spots = { 8, 10 }, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   z0 = 1480, z1 = 1805, spots = { 8, 10 }, style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", z0 = 1805, z1 = 2175, spots = { 8, 10 }, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  z0 = 2175, z1 = 2595, spots = { 8, 10 }, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  z0 = 2595, z1 = 3065, spots = { 8, 10 }, style = "volcano_columns" },
+	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 760,  spots = { 5, 7 },  style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  z0 = 760,  z1 = 1041, spots = { 5, 7 },  style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   z0 = 1041, z1 = 1360, spots = { 5, 7 },  style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    z0 = 1360, z1 = 1723, spots = { 8, 10 }, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   z0 = 1723, z1 = 2129, spots = { 8, 10 }, style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", z0 = 2129, z1 = 2591, spots = { 8, 10 }, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  z0 = 2591, z1 = 3116, spots = { 8, 10 }, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  z0 = 3116, z1 = 3704, spots = { 8, 10 }, style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
