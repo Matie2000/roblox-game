@@ -13,6 +13,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
+local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
 local Bikes = require(script.Parent.Bikes)
 
@@ -87,8 +88,31 @@ end
 
 -- Прилавок стоит спиной к коридору и лицом к огородам: игрок выходит из своей
 -- калитки и видит вывески, а не их изнанку.
+-- Продавец за прилавком. Блочный человечек без Humanoid: он не должен ни
+-- ходить, ни падать, ни попадать под урон — это часть декорации, которая
+-- показывает, что лавка живая.
+local function keeper(parent: Model, base: CFrame, accent: Color3)
+	local SKIN = Color3.fromRGB(238, 200, 158)
+	local CLOTH = Color3.fromRGB(58, 62, 78)
+	local function bit(size, cf, color, mat)
+		local p = part(parent, size, cf, color, mat)
+		p.CanCollide = false
+		return p
+	end
+	bit(Vector3.new(2.6, 3.0, 1.6), base * CFrame.new(0, 1.5, 0), CLOTH, Enum.Material.Fabric)
+	bit(Vector3.new(2.8, 0.9, 1.8), base * CFrame.new(0, 3.2, 0), accent)
+	bit(Vector3.new(1.9, 1.9, 1.9), base * CFrame.new(0, 4.6, 0), SKIN)
+	bit(Vector3.new(2.1, 0.7, 2.1), base * CFrame.new(0, 5.6, 0), accent)          -- кепка
+	bit(Vector3.new(2.1, 0.28, 1.0), base * CFrame.new(0, 5.3, -1.1), accent)      -- козырёк
+	for side = -1, 1, 2 do
+		bit(Vector3.new(0.42, 0.42, 0.42), base * CFrame.new(side * 0.45, 4.75, -0.98), Color3.fromRGB(24, 26, 34))
+		bit(Vector3.new(0.8, 2.4, 0.8), base * CFrame.new(side * 1.75, 1.9, -0.2)
+			* CFrame.Angles(math.rad(-24), 0, 0), SKIN)
+	end
+end
+
 local function buildStand(parent: Folder, spec)
-	local y = groundY(spec.x, spec.z)
+	local y = ShopList.slotY
 	local model = Instance.new("Model")
 	model.Name = spec.id
 	model.Parent = parent
@@ -107,6 +131,7 @@ local function buildStand(parent: Folder, spec)
 	part(model, Vector3.new(26, 9, 0.4), face * CFrame.new(0, 16.6, -1.7), spec.accent)                    -- рамка вывески
 
 	local subLabel = sign(board, spec.title, spec.sub, spec.accent)
+	keeper(model, face * CFrame.new(0, 0, -3.2), spec.accent)
 
 	local anchor = Instance.new("Part")
 	anchor.Name = "Prompt"
@@ -130,23 +155,48 @@ end
 ----------------------------------------------------------------
 -- Сделки
 ----------------------------------------------------------------
+-- Продаются только собранные растения. Семечки лавка не берёт: их несут
+-- сажать, и случайно спустить весь запас одной кнопкой было бы обидно.
 function Shops.sellAll(player: Player)
 	local data = Profile.get(player)
 	if not data then return end
-	if #data.storage == 0 then
-		notify(player, "Storage is empty", "bad")
+	local total, count = 0, 0
+	for i = #data.items, 1, -1 do
+		local s = data.items[i]
+		if s.kind == "plant" then
+			local info = Seeds.info(s.biome, s.slot, s.mutation)
+			total += info and info.sell or 0
+			count += 1
+			table.remove(data.items, i)
+		end
+	end
+	if count == 0 then
+		notify(player, "Nothing to sell — grow something first", "bad")
 		return
 	end
-	local total, count = 0, #data.storage
-	for _, s in ipairs(data.storage) do
-		local info = Seeds.info(s.biome, s.slot, s.mutation)
-		total += info and info.sell or 0
-	end
-	table.clear(data.storage)
 	data.money += total
 	data.sold += count
+	Items.sync(player)
 	Profile.push(player)
 	notify(player, ("Sold %d for $%s"):format(count, money(total)), "good")
+end
+
+function Shops.buyBag(player: Player)
+	local data = Profile.get(player)
+	if not data then return end
+	if data.bagSize >= ShopList.bagMax then
+		notify(player, "Backpack is maxed", "bad")
+		return
+	end
+	local cost = ShopList.bagCost(data.bagSize)
+	if data.money < cost then
+		notify(player, ("Need $%s for +%d slots"):format(money(cost), ShopList.bagStep), "bad")
+		return
+	end
+	data.money -= cost
+	data.bagSize += ShopList.bagStep
+	Profile.push(player)
+	notify(player, ("Backpack: %d slots  (-$%s)"):format(data.bagSize, money(cost)), "good")
 end
 
 function Shops.buySpeed(player: Player)
@@ -187,8 +237,8 @@ function Shops.buyBike(player: Player)
 	notify(player, ("Bought the %s"):format(next.name), "good")
 end
 
-local HANDLERS = { market = Shops.sellAll, speed = Shops.buySpeed, bikes = Shops.buyBike }
-local ACTION = { market = "Sell All", speed = "Buy Speed", bikes = "Buy Bike" }
+local HANDLERS = { market = Shops.sellAll, bag = Shops.buyBag, speed = Shops.buySpeed, bikes = Shops.buyBike }
+local ACTION = { market = "Sell All", bag = "Buy Slots", speed = "Buy Speed", bikes = "Buy Bike" }
 
 function Shops.start()
 	local old = map:FindFirstChild("Shops")
@@ -199,6 +249,7 @@ function Shops.start()
 
 	for _, spec in ipairs(ShopList.stands) do
 		spec.action = ACTION[spec.id]
+		spec.z = ShopList.slotZ
 		local _, prompt = buildStand(folder, spec)
 		local handler = HANDLERS[spec.id]
 		prompt.Triggered:Connect(function(player)

@@ -10,6 +10,18 @@ local Config = {}
 Config.zoneCycle = 300
 Config.zoneCloseSeconds = 5
 
+-- Порог базы: всё, что ближе этого Z, уже дом. Пересёк его с семечком
+-- в руках — оно спасено и само уходит в инвентарь.
+Config.threshold = 510
+
+-- Сколько времени даётся на дорогу с семечком в руках. Считается от
+-- фактического пути до порога, а запас тает с глубиной: на луг он
+-- десятикратный, на вулкан полуторный. Отсюда и берётся смысл платить
+-- за скорость.
+Config.carryBase = 25
+Config.carryMargin = 2.6
+Config.carryMarginDrop = 0.16
+
 -- Zones -----------------------------------------------------------------
 -- Z bounds match the corridor as it is built in the place. Spot counts climb
 -- with depth: the first three zones stay sparse so the early run is short.

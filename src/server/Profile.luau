@@ -32,14 +32,15 @@ local nextEntryId = 1
 local function defaults()
 	return {
 		money = 0,
-		bagSize = 5,
+		bagSize = 50,
 		slots = 3,
 		speedTier = 0,      -- ступень за Robux, множитель
 		speedLevel = 0,     -- уровни, накрученные на велосипеде и в лавке
 		speedProgress = 0,  -- дробный остаток до следующего уровня
 		bike = 0,           -- какой велосипед куплен
-		backpack = {},      -- семечки, которые несёшь сажать
-		storage = {},       -- собранные растения, которые несёшь продавать
+		-- Одна куча предметов вместо двух списков: и семечко, и собранное
+		-- растение это Tool в инвентаре, различаются только полем kind.
+		items = {},
 		garden = {},
 		dug = 0,
 		harvested = 0,
@@ -55,9 +56,24 @@ local function heal(data)
 	for key, value in pairs(base) do
 		if data[key] == nil then data[key] = value end
 	end
-	if type(data.backpack) ~= "table" then data.backpack = {} end
-	if type(data.storage) ~= "table" then data.storage = {} end
+	if type(data.items) ~= "table" then data.items = {} end
 	if type(data.garden) ~= "table" then data.garden = {} end
+	-- Перенос со старой раскладки: два списка слились в один. Записи, лежащие
+	-- в DataStore со вчерашней версии, не должны валить вход.
+	for _, old in ipairs(data.backpack or {}) do
+		old.kind = "seed"
+		table.insert(data.items, old)
+	end
+	for _, old in ipairs(data.storage or {}) do
+		old.kind = "plant"
+		table.insert(data.items, old)
+	end
+	data.backpack, data.storage = nil, nil
+	for _, item in ipairs(data.items) do
+		item.kind = item.kind or "seed"
+		item.uid = item.uid or nextEntryId
+		nextEntryId = math.max(nextEntryId, item.uid + 1)
+	end
 	for _, entry in ipairs(data.garden) do
 		entry.id = entry.id or nextEntryId
 		nextEntryId = math.max(nextEntryId, entry.id + 1)
@@ -91,21 +107,18 @@ end
 -- счётчики и списки. Чем уже слепок, тем меньше шансов, что интерфейс
 -- начнёт считать себя источником правды.
 function Profile.snapshot(data)
-	local bag = {}
-	for i, s in ipairs(data.backpack) do
+	-- Клиенту куча приходит уже разложенной на две: семечки отдельно,
+	-- собранные растения отдельно. Панели рисуют их по-разному, и делить
+	-- на стороне интерфейса значит повторять эту развилку в двух местах.
+	local bag, store = {}, {}
+	for _, s in ipairs(data.items) do
 		local info = Seeds.info(s.biome, s.slot, s.mutation)
-		bag[i] = info and {
-			biome = s.biome, slot = s.slot, mutation = s.mutation,
-			label = info.label, rarity = info.rarity, sell = info.sell,
-		} or nil
-	end
-	local store = {}
-	for i, s in ipairs(data.storage) do
-		local info = Seeds.info(s.biome, s.slot, s.mutation)
-		store[i] = info and {
-			biome = s.biome, slot = s.slot, mutation = s.mutation,
-			label = info.label, rarity = info.rarity, sell = info.sell,
-		} or nil
+		if info then
+			table.insert(s.kind == "plant" and store or bag, {
+				uid = s.uid, kind = s.kind, biome = s.biome, slot = s.slot, mutation = s.mutation,
+				label = info.label, rarity = info.rarity, sell = info.sell,
+			})
+		end
 	end
 	local garden = {}
 	local now = os.time()
@@ -127,7 +140,7 @@ function Profile.snapshot(data)
 	return {
 		money = math.floor(data.money),
 		bagSize = data.bagSize,
-		bagUsed = #data.backpack,
+		bagUsed = #data.items,
 		slots = data.slots,
 		speedTier = data.speedTier,
 		speedLevel = data.speedLevel,

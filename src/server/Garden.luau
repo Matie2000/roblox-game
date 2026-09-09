@@ -18,6 +18,7 @@ local Plants = require(ReplicatedStorage.Shared.Plants)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 local Plots = require(script.Parent.Plots)
+local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
 
 local Garden = {}
@@ -26,6 +27,9 @@ local MIN_GAP = 20          -- между растениями, чтобы кр�
 local SEED_SCALE = 0.42     -- насколько ужимается семечко, пока лежит в грядке
 local PLANT_SCALE = 0.44    -- взрослое растение: в полный рост яблоня 58 студов
 local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
+local SEED_FROM = 0.35      -- с какой доли начинает подрастать семечко
+local RIPE_FROM = 0.30      -- и только что созревшее растение
+local RIPE_GROW = 5         -- за сколько секунд растение разворачивается
 local TICK = 1
 
 -- entryId -> { model, ready, player }
@@ -111,10 +115,15 @@ local function place(player: Player, entry, ripe: boolean)
 	model:SetAttribute("Owner", player.UserId)
 	model.Parent = growFolder(plot)
 
-	model:ScaleTo(ripe and PLANT_SCALE or SEED_SCALE)
+	-- Стартовый масштаб: только что посаженное семечко почти невидимо и
+	-- подрастает по ходу, только что созревшее растение выскакивает из земли
+	-- маленьким и разворачивается за несколько секунд.
+	local base = ripe and PLANT_SCALE or SEED_SCALE
+	model:ScaleTo(base * (ripe and RIPE_FROM or SEED_FROM))
 
 	-- Ставим по габаритной коробке: PivotTo двигает опорную деталь, и модель
-	-- повисает в воздухе, если опорная не в самом низу.
+	-- повисает в воздухе, если опорная не в самом низу. Считаем по полному
+	-- размеру, иначе подрастающая модель будет всплывать над землёй.
 	local _, size = model:GetBoundingBox()
 	model:PivotTo(CFrame.new(entry.x, (entry.y or 4) + size.Y / 2, entry.z))
 
@@ -150,16 +159,23 @@ local function place(player: Player, entry, ripe: boolean)
 		end)
 	end
 
-	grown[entry.id] = { model = model, ready = ripe, label = label, player = player }
+	grown[entry.id] = {
+		model = model, ready = ripe, label = label, player = player,
+		base = base, entry = entry, ripeAt = ripe and os.clock() or nil, scale = -1,
+	}
 end
 
 ----------------------------------------------------------------
 -- Посадка
 ----------------------------------------------------------------
+-- Сажается то, что сейчас в руках. Не «первое из рюкзака»: у игрока может
+-- лежать полсотни семечек, и выбирать за него — значит закопать не то.
+-- Растение в руках сажается уже взрослым: так работает пересадка.
 function Garden.plant(player: Player): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
-	if #data.backpack == 0 then return false, "Nothing to plant" end
+	local item = Items.equipped(player)
+	if not item then return false, "Hold a seed or a plant first" end
 	if #data.garden >= data.slots then return false, "No free slot" end
 
 	local plot = Plots.of(player)
@@ -178,21 +194,25 @@ function Garden.plant(player: Player): (boolean, string)
 		end
 	end
 
-	local seed = table.remove(data.backpack)
+	local taken = Items.take(player, item.uid)
+	if not taken then return false, "Nothing in your hands" end
+	local ripe = taken.kind == "plant"
+	local info = Seeds.info(taken.biome, taken.slot, taken.mutation)
 	local entry = {
 		id = Profile.nextId(),
-		biome = seed.biome, slot = seed.slot, mutation = seed.mutation,
+		biome = taken.biome, slot = taken.slot, mutation = taken.mutation,
 		tier = tier:GetAttribute("Tier"),
 		x = x, z = z, y = Plots.bounds(tier).soilTop,
-		planted = os.time(),
+		-- пересаженное взрослое считается посаженным давно, иначе оно
+		-- начнёт расти заново и на минуту исчезнет из сада
+		planted = ripe and (os.time() - (info and info.grow or 0) - 5) or os.time(),
 	}
 	table.insert(data.garden, entry)
-	place(player, entry, false)
+	place(player, entry, ripe)
 	Profile.push(player)
 	Carry.refresh(player)
 
-	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
-	return true, ("Planted %s"):format(info and info.label or "seed")
+	return true, ("%s %s"):format(ripe and "Replanted" or "Planted", info and info.label or "seed")
 end
 
 ----------------------------------------------------------------
@@ -206,16 +226,18 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 			local info = Seeds.info(e.biome, e.slot, e.mutation)
 			if not info then return false, "Unknown plant" end
 			if os.time() - e.planted < info.grow then return false, "Not ready yet" end
-			-- Собранное идёт на склад, а не сразу в деньги: продают его в лавке
-			-- на площади, и дорога туда — часть цикла.
+			-- Собранное становится предметом в инвентаре: его можно достать
+			-- в руки, показать, продать в лавке или пересадить в другое место.
+			-- Сразу в деньги оно не превращается — дорога до лавки часть цикла.
+			if #data.items >= data.bagSize then return false, "Backpack full" end
 			table.remove(data.garden, i)
-			table.insert(data.storage, { biome = e.biome, slot = e.slot, mutation = e.mutation })
 			data.harvested += 1
 			local slot = grown[entryId]
 			if slot and slot.model then slot.model:Destroy() end
 			grown[entryId] = nil
+			Items.add(player, { kind = "plant", biome = e.biome, slot = e.slot, mutation = e.mutation })
 			Profile.push(player)
-			notify(player, ("Harvested %s — sell it at the market"):format(info.label), "good")
+			notify(player, ("Picked up %s — sell it or replant it"):format(info.label), "good")
 			return true, "Harvested"
 		end
 	end
@@ -265,6 +287,25 @@ local function tick(dt: number)
 						if ripe and not slot.ready then
 							place(player, e, true)
 							slot = grown[e.id]
+						end
+						-- Рост виден: семечко подрастает всю дорогу, созревшее
+						-- растение разворачивается за пять секунд. Масштаб
+						-- ставится только когда сдвинулся заметно — ScaleTo
+						-- перебирает все детали модели, и звать его каждый такт
+						-- на десяток растений дорого.
+						if slot and slot.model and slot.base then
+							local want
+							if ripe then
+								local t = math.clamp((os.clock() - (slot.ripeAt or 0)) / RIPE_GROW, 0, 1)
+								want = slot.base * (RIPE_FROM + (1 - RIPE_FROM) * t)
+							else
+								local t = math.clamp(age / info.grow, 0, 1)
+								want = slot.base * (SEED_FROM + (1 - SEED_FROM) * t)
+							end
+							if math.abs(want - (slot.scale or -1)) > slot.base * 0.03 then
+								slot.scale = want
+								pcall(function() slot.model:ScaleTo(want) end)
+							end
 						end
 						if slot and slot.label then
 							slot.label.Text = ripe

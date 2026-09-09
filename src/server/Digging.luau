@@ -17,6 +17,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
+local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
 
 local Digging = {}
@@ -24,10 +25,39 @@ local Digging = {}
 local map = workspace:WaitForChild("Map", 30)
 
 local SIZE_LABEL = { "Tiny", "Small", "Medium", "Large", "Colossal" }
-local HOLD = { 0.8, 1.2, 2.0, 3.0, 4.2 }
+-- Две секунды — нижняя граница на любой размер: за меньшее время игрок
+-- не успевает почувствовать, что он копает, а не просто нажал кнопку.
+local HOLD = { 2.0, 2.5, 3.2, 4.0, 5.2 }
+local EMERGE = 0.55         -- сколько семечко вылезает из норы
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
+end
+
+-- Семечко вылезает из норы: копия модели поднимается над жерлом и гаснет,
+-- а настоящее в этот момент уже ложится в руки. Без этого выкапывание
+-- выглядит так, будто нора просто исчезла.
+local function emerge(at: Vector3, biome: number, slot: number)
+	local model = Items.buildModel({ kind = "seed", biome = biome, slot = slot }, 3.0)
+	if not model then return end
+	model.Name = "Emerging"
+	model.Parent = workspace
+	model:PivotTo(CFrame.new(at + Vector3.new(0, -1.4, 0)))
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored, p.CanCollide, p.CanQuery = true, false, false
+		end
+	end
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < EMERGE and model.Parent do
+			local t = (os.clock() - t0) / EMERGE
+			model:PivotTo(CFrame.new(at + Vector3.new(0, -1.4 + t * 4.0, 0))
+				* CFrame.Angles(0, t * 4.5, 0))
+			task.wait()
+		end
+		model:Destroy()
+	end)
 end
 
 -- Одна нора: невидимый якорь в центре и подсказка на нём. Якорь нужен потому,
@@ -61,7 +91,11 @@ local function arm(model: Model)
 		if not model.Parent then return end
 		local data = Profile.get(player)
 		if not data then return end
-		if #data.backpack >= data.bagSize then
+		if Carry.holding(player) then
+			notify(player, "Your hands are full — take that one home first", "bad")
+			return
+		end
+		if #data.items >= data.bagSize then
 			notify(player, "Backpack full", "bad")
 			return
 		end
@@ -69,19 +103,27 @@ local function arm(model: Model)
 		local mutation = model:GetAttribute("Mutation")
 		if not slot then return end
 
-		-- нора гаснет сразу: иначе двое дожимают её одновременно и получают
-		-- по семечку с одного места
-		model:Destroy()
+		-- Нора гаснет сразу: иначе двое дожимают её одновременно и получают
+		-- по семечку с одного места. Подсказка отключается первой, чтобы
+		-- модель успела доиграть выход семечка.
+		prompt.Enabled = false
+		local at = model:GetPivot().Position
+		task.spawn(function()
+			task.wait(EMERGE)
+			if model.Parent then model:Destroy() end
+		end)
+		emerge(at, biome, slot)
 
-		table.insert(data.backpack, {
+		data.dug += 1
+		local ok, msg = Carry.pickUp(player, {
 			biome = biome, slot = slot, mutation = mutation, size = size,
 		})
-		data.dug += 1
 		local info = Seeds.info(biome, slot, mutation)
 		Profile.push(player)
-		Carry.refresh(player)
 		local suffix = (mutation and mutation ~= "none") and (" · " .. Seeds.mutation(mutation).label) or ""
-		notify(player, ("+ %s%s"):format(info and info.label or "Seed", suffix), "good")
+		notify(player, ok
+			and ("%s%s — %s"):format(info and info.label or "Seed", suffix, msg)
+			or msg, ok and "good" or "bad")
 	end)
 end
 

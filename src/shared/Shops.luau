@@ -52,14 +52,36 @@ function Shops.nextBike(owned: number?)
 end
 
 ----------------------------------------------------------------
+-- Рюкзак
+----------------------------------------------------------------
+-- Пятьдесят мест на старте, дальше по десять за раз. Цена растёт круче
+-- скорости: место в рюкзаке это запас, а не прирост, и покупать его должно
+-- быть выгодно не сразу.
+Shops.bagStart = 50
+Shops.bagStep = 10
+Shops.bagMax = 250
+Shops.bagBase = 3500
+Shops.bagGrowth = 1.55
+
+function Shops.bagCost(size: number): number
+	local steps = math.max(0, math.floor((size - Shops.bagStart) / Shops.bagStep))
+	return math.floor(Shops.bagBase * (Shops.bagGrowth ^ steps))
+end
+
+----------------------------------------------------------------
 -- Где стоят лавки
 ----------------------------------------------------------------
--- Площадь между последним огородом и входом в коридор: Z 400..500.
--- Игрок проходит мимо всех трёх и по дороге за семечками, и обратно.
+-- Площадка размечена в самом месте: шесть готовых постаментов 34×26 на Z=424
+-- по X −180, −125, −70, 70, 125, 180, верх на Y=2.9. Лавки садятся ровно на
+-- них, а не на выдуманные координаты — иначе прилавок висит над плиткой.
+-- Два постамента оставлены пустыми под то, что появится дальше.
+Shops.slotZ = 424
+Shops.slotY = 2.9
 Shops.stands = {
-	{ id = "market", title = "MARKET",     sub = "Sell your harvest", x = -142, z = 452, accent = Color3.fromRGB( 96, 200,  44), glyph = "💰" },
-	{ id = "speed",  title = "SPEED SHOP", sub = "Faster legs",       x =    0, z = 452, accent = Color3.fromRGB(246, 176,  28), glyph = "⚡" },
-	{ id = "bikes",  title = "BIKE SHOP",  sub = "Train while you sit", x =  142, z = 452, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
+	{ id = "market", title = "MARKET",     sub = "Sell your harvest",    x = -180, accent = Color3.fromRGB( 96, 200,  44), glyph = "💰" },
+	{ id = "bag",    title = "BACKPACK",   sub = "+10 slots",            x =  -70, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
+	{ id = "speed",  title = "SPEED SHOP", sub = "Faster legs",          x =   70, accent = Color3.fromRGB(246, 176,  28), glyph = "⚡" },
+	{ id = "bikes",  title = "BIKE SHOP",  sub = "Train while you sit",  x =  180, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
 }
 
 return Shops

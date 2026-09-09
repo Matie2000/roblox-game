@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
+local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
 local Bikes = require(script.Parent.Bikes)
 
@@ -50,19 +51,38 @@ end
 function COMMANDS.seed(player, biome, slot, count)
 	local data = Profile.get(player)
 	local rng = Random.new(os.clock() * 1e6)
-	local n = tonumber(count) or 1
-	for _ = 1, n do
-		if #data.backpack >= data.bagSize then break end
-		table.insert(data.backpack, {
+	for _ = 1, tonumber(count) or 1 do
+		Items.add(player, {
+			kind = "seed",
 			biome = tonumber(biome) or 1,
 			slot = tonumber(slot) or 1,
 			mutation = Seeds.rollMutation(rng),
 			size = 1,
 		})
 	end
-	Profile.push(player)
 	Carry.refresh(player)
-	return ("в рюкзаке: %d/%d"):format(#data.backpack, data.bagSize)
+	return ("в инвентаре: %d/%d"):format(#data.items, data.bagSize)
+end
+
+function COMMANDS.plant(player, biome, slot, count)
+	local data = Profile.get(player)
+	local rng = Random.new(os.clock() * 1e6)
+	for _ = 1, tonumber(count) or 1 do
+		Items.add(player, {
+			kind = "plant",
+			biome = tonumber(biome) or 1,
+			slot = tonumber(slot) or 1,
+			mutation = Seeds.rollMutation(rng),
+		})
+	end
+	return ("в инвентаре: %d/%d"):format(#data.items, data.bagSize)
+end
+
+function COMMANDS.bag(player, size)
+	local data = Profile.get(player)
+	data.bagSize = tonumber(size) or 50
+	Profile.push(player)
+	return ("рюкзак: %d мест"):format(data.bagSize)
 end
 
 function COMMANDS.speed(player, level)
@@ -107,10 +127,21 @@ function COMMANDS.buybike(player)
 	return COMMANDS.state(player)
 end
 
+function COMMANDS.buybag(player)
+	require(script.Parent.Shops).buyBag(player)
+	return COMMANDS.state(player)
+end
+
 function COMMANDS.state(player)
 	local data = Profile.get(player)
-	return ("деньги %d | рюкзак %d/%d | склад %d | сад %d/%d | скорость Lv%d x%s | велосипед %d"):format(
-		math.floor(data.money), #data.backpack, data.bagSize, #data.storage,
+	local seeds, plants = 0, 0
+	for _, it in ipairs(data.items) do
+		if it.kind == "plant" then plants += 1 else seeds += 1 end
+	end
+	local held = require(script.Parent.Carry).holding(player)
+	return ("деньги %d | инвентарь %d/%d (семечек %d, растений %d) | в руках %s | сад %d/%d | скорость Lv%d x%s | велосипед %d"):format(
+		math.floor(data.money), #data.items, data.bagSize, seeds, plants,
+		held and ("биом %d слот %d"):format(held.biome, held.slot) or "пусто",
 		#data.garden, data.slots, data.speedLevel, tostring(data.speedTier), data.bike)
 end
 
