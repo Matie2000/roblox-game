@@ -39,15 +39,16 @@ end
 ----------------------------------------------------------------
 -- Сколько времени есть на дорогу
 ----------------------------------------------------------------
--- Считается от фактического пути до порога, а не от номера биома: коридор
--- расширяется неравномерно, и вулкан вдвое дальше сакуры при разнице в три
--- биома. Запас тает с глубиной, поэтому дальнее семечко нести труднее вдвойне.
+-- Дорога меряется от ДАЛЬНЕГО края локации, а не от её середины: лунка может
+-- лечь где угодно, и считать надо худший случай. Кто копал у входа, получает
+-- фору бесплатно. Запас поверх дороги тает с глубиной.
 function Carry.sproutSeconds(biome: number): number
 	local zone = Config.zoneById(biome)
-	local centre = zone and (zone.z0 + zone.z1) / 2 or 700
-	local run = math.max(0, centre - Config.threshold) / BASE_SPEED
-	local margin = math.max(1.2, Config.carryMargin - biome * Config.carryMarginDrop)
-	return (Config.carryBase + run) * margin
+	local far = zone and zone.z1 or 710
+	local run = math.max(0, far - Config.threshold) / BASE_SPEED
+	local margin = math.max(Config.carryMarginMin,
+		Config.carryMargin - (biome - 1) * Config.carryMarginDrop)
+	return run + margin
 end
 
 ----------------------------------------------------------------

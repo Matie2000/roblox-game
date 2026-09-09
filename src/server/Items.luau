@@ -18,7 +18,13 @@ local Profile = require(script.Parent.Profile)
 local Items = {}
 
 local HELD_SIZE = { seed = 3.2, plant = 5.4 }   -- габарит предмета в руках
-local HELD_DETAIL = 0.5                          -- крону в руках режем вдвое
+local HELD_DETAIL = 0.35                         -- крону в руках режем сильно
+-- Потолок деталей в руках. Это не про красоту, а про физику: каждая деталь,
+-- приваренная к персонажу, входит в его сборку и считается каждый кадр.
+-- На сорока семи деталях персонаж проходил шестнадцать студов вместо
+-- шестидесяти двух — то есть буквально вяз на месте. Двенадцать движок
+-- не замечает, а силуэт предмета от них не страдает.
+local HELD_PARTS = 12
 
 ----------------------------------------------------------------
 -- Поза «несу двумя руками»
@@ -90,16 +96,33 @@ local function speciesEntry(biome: number, slot: number)
 	return nil
 end
 
+-- Оставляет только самые крупные детали. Силуэт держится на них, а мелочь
+-- в трёх студах всё равно не читается — зато каждая стоит кадра физики.
+local function trim(model: Model, maxParts: number)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	if #parts <= maxParts then return end
+	table.sort(parts, function(a, b)
+		return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+	end)
+	for i = maxParts + 1, #parts do
+		parts[i]:Destroy()
+	end
+end
+
 function Items.buildModel(item, scaleTo: number?): Model?
 	local spec = speciesEntry(item.biome, item.slot)
 	if not spec then return nil end
 	local prev = Plants.Common.detail
-	Plants.Common.detail = item.kind == "plant" and HELD_DETAIL or 1
+	Plants.Common.detail = HELD_DETAIL
 	local ok, model = pcall(Plants.build, item.biome,
 		item.kind == "plant" and "plants" or "seeds",
 		item.kind == "plant" and spec.plant or spec.seed)
 	Plants.Common.detail = prev
 	if not ok or not model then return nil end
+	trim(model, HELD_PARTS)
 
 	local target = scaleTo or HELD_SIZE[item.kind] or 3.2
 	local _, size = model:GetBoundingBox()
@@ -113,8 +136,15 @@ function Items.buildModel(item, scaleTo: number?): Model?
 end
 
 -- Приваривает модель к торсу перед грудью: между ладонями, а не в одной руке.
+--
+-- Крепим именно к торсу, а не к HumanoidRootPart. К корневой детали привязан
+-- контроллер гуманоида, и всё, что к ней приварено, ломает ему определение
+-- пола: персонаж уходит в Freefall и вязнет на месте при живой WalkSpeed.
+-- Штатные инструменты и аксессуары по той же причине цепляются к конечностям.
 function Items.attach(character: Model, model: Model)
-	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local root = (character:FindFirstChild("UpperTorso")
+		or character:FindFirstChild("Torso")
+		or character:FindFirstChild("HumanoidRootPart")) :: BasePart?
 	if not root then return end
 	local anchorPart = model:FindFirstChildWhichIsA("BasePart", true)
 	if not anchorPart then return end

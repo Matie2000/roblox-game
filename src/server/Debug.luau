@@ -78,6 +78,19 @@ function COMMANDS.plant(player, biome, slot, count)
 	return ("в инвентаре: %d/%d"):format(#data.items, data.bagSize)
 end
 
+-- Взять семечко в руки, минуя нору: без этого проверять перенос можно только
+-- бегом до коридора, а семечко успевает прорасти между двумя командами.
+function COMMANDS.carry(player, biome, slot)
+	local Carry = require(script.Parent.Carry)
+	local ok, msg = Carry.pickUp(player, {
+		biome = tonumber(biome) or 1,
+		slot = tonumber(slot) or 1,
+		mutation = "none",
+		size = 1,
+	})
+	return ("%s — %s"):format(tostring(ok), tostring(msg))
+end
+
 function COMMANDS.bag(player, size)
 	local data = Profile.get(player)
 	data.bagSize = tonumber(size) or 50
