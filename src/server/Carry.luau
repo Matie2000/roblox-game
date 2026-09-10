@@ -19,8 +19,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Audio = require(ReplicatedStorage.Shared.Audio)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Plants = require(ReplicatedStorage.Shared.Plants)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Shops = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
@@ -30,14 +32,31 @@ local Carry = {}
 
 local TICK = 0.25
 local BASE_SPEED = 16
-local TIERS = { 2, 4, 8, 16, 32 }
-local PER_LEVEL = Shops.speedPerLevel
 local ROOTED_SECONDS = 5
+-- Сколько стоит дерево, проросшее из погибшего. Дольше, чем сама смерть:
+-- игрок должен УВИДЕТЬ, во что превратился, уже с респауна, и остальные
+-- тоже — это единственная витрина цены проигрыша.
+local WRECK_SECONDS = 10
+local WRECK_RISE = 1.6      -- за сколько секунд разворачивается
+local WRECK_MAX_H = 22
+local WRECK_DETAIL = 0.4
+-- Дерево живёт десять секунд и реплицируется всем. Триста деталей на каждого
+-- павшего — это до восемнадцати сотен на шестерых, поэтому силуэт держим
+-- на самых крупных, как в руках: мелочь на дереве в пятнадцать студов
+-- всё равно не читается, а стоит по детали за штуку.
+local WRECK_MAX_PARTS = 150
 
 -- userId -> { biome, slot, mutation, size, sproutAt, life }
 local carried: { [number]: any } = {}
 -- кто умер именно от корней: чтобы после возрождения сказать, что случилось
 local rootedDeath: { [number]: boolean } = {}
+
+-- Разряды в числе очков: «+456656 SPEED» читается кашей.
+local function comma(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -49,13 +68,19 @@ end
 -- Дорога меряется от ДАЛЬНЕГО края локации, а не от её середины: лунка может
 -- лечь где угодно, и считать надо худший случай. Кто копал у входа, получает
 -- фору бесплатно. Запас поверх дороги тает с глубиной.
-function Carry.sproutSeconds(biome: number): number
+-- Срок считается по ОПОРНОЙ скорости локации, а не по той, с какой игрок
+-- бежит. Раньше в обеих формулах стояла одна и та же база, поэтому запас
+-- всюду равнялся плоскому margin: 91% на лугу против 3% на вулкане. Скорость
+-- при этом не была воротами вообще — любая купленная уходила в излишек.
+--
+-- Теперь запас одинаков на опорной скорости своей локации: пришёл медленнее —
+-- не донёс, быстрее — можешь рискнуть биомом глубже. Это и есть лестница.
+function Carry.sproutSeconds(biome: number, size: number?): number
 	local zone = Config.zoneById(biome)
 	local far = zone and zone.z1 or 710
-	local run = math.max(0, far - Config.threshold) / BASE_SPEED
-	local margin = math.max(Config.carryMarginMin,
-		Config.carryMargin - (biome - 1) * Config.carryMarginDrop)
-	return run + margin
+	local ref = (zone and zone.ref) or BASE_SPEED
+	local run = math.max(0, far - Config.threshold) / (ref * (1 - Carry.drag(size)))
+	return run * Config.carrySlack + Config.carryFlat
 end
 
 ----------------------------------------------------------------
@@ -70,6 +95,9 @@ local function mark(character: Model?, slot)
 	character:SetAttribute("CarryMutation", slot and slot.mutation or nil)
 	character:SetAttribute("CarrySproutAt", slot and slot.sproutAt or nil)
 	character:SetAttribute("CarryLife", slot and slot.life or nil)
+	-- Размер норы. Без него клиент рисует любую добычу одинаковой,
+	-- и бежать за колоссальной лункой через полкарты нет смысла.
+	character:SetAttribute("CarrySize", slot and slot.size or nil)
 	if not slot then
 		character:SetAttribute("Rooted", nil)
 		character:SetAttribute("RootedUntil", nil)
@@ -84,9 +112,14 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 	if carried[player.UserId] then return false, "Your hands are full" end
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
-	if #data.items >= data.bagSize then return false, "Backpack full" end
+	-- Место меряется по СЕМЕЧКАМ: собранные растения лежат на складе и не
+	-- должны мешать копать.
+	if not Items.room(player, "seed") then
+		return false, ("Backpack full — %d/%d seeds"):format(
+			Items.countKind(player, "seed"), Items.cap(data, "seed"))
+	end
 
-	local life = Carry.sproutSeconds(seed.biome)
+	local life = Carry.sproutSeconds(seed.biome, seed.size)
 	local slot = {
 		biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = seed.size,
 		life = life, sproutAt = workspace:GetServerTimeNow() + life,
@@ -97,11 +130,32 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 	return true, ("Carry it home — %ds"):format(math.floor(life))
 end
 
+-- Подвинуть часы ноши. Нужно только отладке: ждать по тридцать секунд
+-- на каждую проверку прорастания — это полчаса на десяток заходов.
+-- Клиент пересчитает долю сам, атрибуты для него и есть часы.
+function Carry.hurry(player: Player, seconds: number?): boolean
+	local slot = carried[player.UserId]
+	if not slot then return false end
+	slot.sproutAt = workspace:GetServerTimeNow() + (seconds or 1)
+	mark(player.Character, slot)
+	return true
+end
+
 function Carry.drop(player: Player)
 	if not carried[player.UserId] then return end
 	carried[player.UserId] = nil
 	mark(player.Character, nil)
 	Carry.refresh(player)
+end
+
+-- Потерять ношу с объяснением. Молча исчезнувшее семечко читается поломкой,
+-- а не правилом: за ним бежали через полкарты.
+function Carry.lose(player: Player, why: string)
+	local slot = carried[player.UserId]
+	if not slot then return end
+	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
+	Carry.drop(player)
+	notify(player, ("%s — %s"):format(info and info.label or "The seed", why), "bad")
 end
 
 -- Порог: коридор начинается на Config.threshold, всё что ближе — уже база.
@@ -115,9 +169,28 @@ local function stow(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
 	carried[player.UserId] = nil
 	mark(player.Character, nil)
+	-- Ложится в панель BACKPACK, а не в нижние слоты: хотбар наполняется
+	-- только явным EQUIP. Текст уведомления это и так говорил.
+	-- Размер переживает дорогу домой: без него семечко из колоссальной норы
+	-- лежало бы в рюкзаке неотличимо от мелкого.
 	local ok = Items.add(player, {
 		kind = "seed", biome = slot.biome, slot = slot.slot, mutation = slot.mutation,
+		size = slot.size, stored = true,
 	})
+	-- Очки за ДОСТАВКУ, и только здесь. Не при выкапывании: иначе выгодно
+	-- было бы копать и бросать. Это главный источник скорости — игра платит
+	-- за дорогу с добычей, а велосипед остаётся полом для отошедших.
+	local data = Profile.get(player)
+	if ok and data then
+		local gain = Shops.deliverPoints(slot.biome, slot.size)
+		data.speedPoints = (data.speedPoints or 0) + gain
+		notify(player, ("+%s SPEED"):format(comma(gain)), "good")
+		-- Три ступени по величине награды: мелкое луговое и колоссальное
+		-- вулканическое не имеют права звучать одинаково.
+		Net.event("Sound"):FireClient(player,
+			gain >= 100000 and "deliver_big" or "deliver",
+			gain >= 5000 and 1.0 or 1.12)
+	end
 	Carry.refresh(player)
 	notify(player, ok
 		and ("%s is safe — check your backpack"):format(info and info.label or "Seed")
@@ -130,6 +203,71 @@ end
 -- Пять секунд игрок стоит корнями в земле и ничего не может, потом умирает
 -- и возрождается дома. Морозим скоростью и прыжком, а не PlatformStand:
 -- тот роняет персонажа в тряпичную куклу и выглядит поломкой, а не сюжетом.
+-- Дерево на месте гибели. Строит СЕРВЕР, а не клиент: персонаж исчезает
+-- через пять секунд, а вместе с ним исчезли бы и все атрибуты, по которым
+-- клиент его рисует. К тому же это должны видеть все, а не только погибший.
+--
+-- Правило «сервер не трогает физику персонажа» здесь не нарушается: модель
+-- ставится в мир и к персонажу не крепится ничем.
+local function wreck(slot, at: Vector3)
+	local set = Plants.biomes[slot.biome]
+	local spec
+	for _, e in ipairs(set and set.order or {}) do
+		if e.slot == slot.slot then spec = e end
+	end
+	if not spec then return end
+
+	local prev = Plants.Common.detail
+	Plants.Common.detail = WRECK_DETAIL
+	local ok, model = pcall(Plants.build, slot.biome, "plants", spec.plant)
+	Plants.Common.detail = prev
+	if not ok or typeof(model) ~= "Instance" then return end
+
+	model.Name = "Wreck"
+
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+			d.CastShadow = false
+			table.insert(parts, d)
+		end
+	end
+	if #parts > WRECK_MAX_PARTS then
+		table.sort(parts, function(a, b)
+			return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+		end)
+		for i = WRECK_MAX_PARTS + 1, #parts do parts[i]:Destroy() end
+	end
+
+	-- Масштаб считается от ОРИГИНАЛА, а не от нынешнего вида: строители
+	-- растений кое-где применили ScaleTo сами, и «поделить цель на нынешний
+	-- габарит» промахивается тем сильнее, чем мельче цель.
+	local g0 = math.max(0.001, model:GetScale())
+	local _, box0 = model:GetBoundingBox()
+	local full = math.min(0.44, WRECK_MAX_H / math.max(1, box0.Y / g0))
+	model.Parent = workspace
+
+	-- Растёт из земли, а не появляется целиком: пять секунд игрок стоит
+	-- оплетённым и смотрит, как оно из него лезет. После КАЖДОГО ScaleTo
+	-- модель садится на землю заново — иначе она то висит в воздухе,
+	-- то уходит под неё.
+	local born = os.clock()
+	task.spawn(function()
+		while model.Parent do
+			local t = math.clamp((os.clock() - born) / WRECK_RISE, 0, 1)
+			model:ScaleTo(full * (0.12 + 0.88 * t))
+			local pivot, box = model:GetBoundingBox()
+			local bottom = pivot.Position.Y - box.Y / 2
+			model:PivotTo(model:GetPivot() + Vector3.new(
+				at.X - pivot.Position.X, at.Y - bottom, at.Z - pivot.Position.Z))
+			if t >= 1 then break end
+			task.wait(0.05)
+		end
+	end)
+	task.delay(WRECK_SECONDS, function() model:Destroy() end)
+end
+
 local function sprouted(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
 	carried[player.UserId] = nil
@@ -157,6 +295,17 @@ local function sprouted(player: Player, slot)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
 	notify(player, ("%s took root in your hands"):format(info and info.label or "The seed"), "bad")
+	-- Треск корней слышат все вокруг: чужая гибель предупреждает остальных,
+	-- что здесь уже кто-то не донёс.
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if torso then Audio.world("root_grab", torso :: BasePart) end
+
+	-- Из-под ног лезет ровно то растение, чьё семечко нёс.
+	local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hrp then
+		local foot = hrp.Position - Vector3.new(0, (hum.HipHeight or 2) + hrp.Size.Y / 2, 0)
+		task.spawn(wreck, slot, foot)
+	end
 
 	-- Rooted снимает смерть, а не этот таймер: между снятием атрибута и
 	-- Health = 0 проходит кадр, и в него успевает Carry.refresh из лавки,
@@ -172,14 +321,21 @@ end
 ----------------------------------------------------------------
 -- Тормозит только то, что в руках: сложенное в инвентарь уже не мешает бежать.
 -- Риск должен быть в дороге домой, а не в накоплениях.
+-- Насколько тормозит ноша. Одно место на модуль: то же число нужно и расчёту
+-- времени до прорастания, а два места, считающих одно, разъедутся.
+function Carry.drag(size: number?): number
+	return math.min(0.35, (size or 1) * 0.05)
+end
+
 function Carry.speed(data, player: Player?): number
-	local mult = data.speedTier > 0 and TIERS[math.min(data.speedTier, #TIERS)] or 1
-	mult *= 1 + (data.speedLevel or 0) * PER_LEVEL
+	-- Кривая живёт в общем модуле: то же число рисует счётчик в углу экрана,
+	-- а два места, считающих одно, разъезжаются.
+	local base = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier))
 	local drag = 0
 	if player and carried[player.UserId] then
-		drag = math.min(0.35, (carried[player.UserId].size or 1) * 0.05)
+		drag = Carry.drag(carried[player.UserId].size)
 	end
-	return BASE_SPEED * mult * (1 - drag)
+	return base * (1 - drag)
 end
 
 function Carry.refresh(player: Player)

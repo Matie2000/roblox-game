@@ -24,17 +24,47 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 
 local Held = {}
 
-local CARRY_SIZE = 3.0
-local ITEM_SIZE = { seed = 2.8, plant = 4.6 }
-local ROOT_SIZE = 9.0        -- проросшее из-под ног: оно уже взрослое
-local ROOT_RISE = 0.9        -- за сколько секунд вылезает
+-- Габарит ноши берётся из общей таблицы по размеру норы: 2.4 у мелкой,
+-- 7.0 у колоссальной. Одной константой на всё семечко из огромной лунки
+-- выглядело так же, как из крошечной, и бежать за ней было незачем.
+-- Габарит семечка в руках задаёт размер норы, растения — формула ниже.
+-- Число для растения здесь только запасное: настоящую высоту считает
+-- plantHeight уже в build, когда известен natural модели.
+local ITEM_SIZE = { seed = 2.8, plant = 6.5 }
+
+-- Растение в руках повторяет пропорцию грядки. На грядке высота считается
+-- как min(0.44 * natural, 24) — то есть всё крупное встаёт ровно на 24 студа.
+-- В руках берём от неё чуть больше четверти: полные 24 студа перед грудью
+-- физически непригодны, при обычном зуме камера оказывается ВНУТРИ кроны.
+local GARDEN_SCALE, GARDEN_MAX = 0.44, 24
+local HELD_SHARE = 0.27
+local HELD_MIN, HELD_MAX = 3.2, 7.0
+
+local function plantHeight(naturalY: number): number
+	local garden = math.min(GARDEN_SCALE * naturalY, GARDEN_MAX)
+	return math.clamp(garden * HELD_SHARE, HELD_MIN, HELD_MAX)
+end
+-- Собранное растение размера не наследует: оно уже выросло, и его величина
+-- решается видом, а не тем, из какой ямы вынули семечко.
+local function carrySize(index: number?): number
+	local s = Config.spotSizes[math.clamp(tonumber(index) or 1, 1, #Config.spotSizes)]
+	return s and s.carry or 2.4
+end
 local DETAIL = 0.35
+-- Ноша Held в физическую сборку персонажа НЕ входит: детали заякорены,
+-- лежат в workspace и живут только на своём клиенте. Старое правило
+-- «дюжина деталей» написано про серверную приварку к торсу, той эпохи
+-- больше нет. Потолок теперь рендерный, и у растения он выше: силуэт
+-- дерева на двадцати восьми деталях не собирается.
 local MAX_PARTS = 14
+local MAX_PARTS_PLANT = 60
 -- Перед грудью на высоте ладоней. Выше — закрывает плечо и обзор, ниже —
 -- бьёт по коленям.
 local OFFSET = CFrame.new(0, -1.05, -2.2)
@@ -121,11 +151,34 @@ local function build(kind: string, biome: number, slot: number, size: number): M
 		kind == "plant" and spec.plant or spec.seed)
 	Plants.Common.detail = prev
 	if not ok or not model then return nil end
-	trim(model, kind == "plant" and MAX_PARTS * 2 or MAX_PARTS)
+	trim(model, kind == "plant" and MAX_PARTS_PLANT or MAX_PARTS)
 
-	local _, box = model:GetBoundingBox()
-	local widest = math.max(box.X, box.Y, box.Z)
-	if widest > 0.01 then model:ScaleTo(size / widest) end
+	-- Подгонка по ВЫСОТЕ, а не по широчайшей оси. Раньше делили на
+	-- max(X, Y, Z): у яблони самая широкая сторона — крона, поэтому дерево
+	-- в руках выходило 4.6 в ширину и 4.4 в высоту, приплюснутым комком,
+	-- а сердце огня наоборот сливером. На грядке же потолок стоит по высоте.
+	-- Отсюда и ощущение «в руках не как на огороде»: дело было не в числе,
+	-- а в том, какую сторону им меряли.
+	--
+	-- Итерациями, а не одним делением: `Model:ScaleTo` считает масштаб
+	-- ОТ ОРИГИНАЛА, а не от нынешнего состояния, и строители растений
+	-- кое-где уже применили его сами.
+	local target = size
+	if kind == "plant" then
+		local _, box0 = model:GetBoundingBox()
+		target = plantHeight(box0.Y / math.max(0.001, model:GetScale()))
+	end
+	for _ = 1, 4 do
+		local _, box = model:GetBoundingBox()
+		if box.Y < 0.01 then break end
+		local k = target / box.Y
+		-- Крона не должна расползаться шире полутора высот: у яблони ширина
+		-- больше высоты, и без потолка она закрыла бы игроку весь экран.
+		local wide = math.max(box.X, box.Z)
+		if wide > 0.01 then k = math.min(k, (target * 1.5) / wide) end
+		if math.abs(k - 1) < 0.01 then break end
+		model:ScaleTo(model:GetScale() * k)
+	end
 
 	-- Заякорено и без коллизий: это картинка, а не тело. В сборку персонажа
 	-- она не входит, поэтому и не может ничего утянуть.
@@ -159,18 +212,31 @@ local function wanted(character: Model)
 	local biome = character:GetAttribute("CarryBiome")
 	local slot = character:GetAttribute("CarrySlot")
 	if biome and slot and character:GetAttribute("Rooted") then
-		return { mode = "root", kind = "plant", biome = biome, slot = slot, size = ROOT_SIZE }
+		-- Ни вида, ни размера: дерево на месте гибели строит СЕРВЕР
+		-- (Carry.wreck), и оно должно пережить смерть персонажа. Клиенту
+		-- здесь остаются только часы обратного отсчёта; лозы вьёт Vines.
+		-- Пока клиент строил своё, деревьев вырастало два.
+		return { mode = "root" }
 	end
 	if biome and slot then
-		return { mode = "carry", kind = "seed", biome = biome, slot = slot, size = CARRY_SIZE }
+		local index = character:GetAttribute("CarrySize")
+		return {
+			mode = "carry", kind = "seed", biome = biome, slot = slot,
+			size = carrySize(index), index = index,
+		}
 	end
 	local tool = character:FindFirstChildOfClass("Tool")
 	if tool and tool:GetAttribute("Kind") then
 		local k = tool:GetAttribute("Kind")
+		local index = tool:GetAttribute("Size")
+		-- Семечко в руках сохраняет размер норы и после того, как легло
+		-- в рюкзак: достал — оно всё то же. У растения размер свой.
+		local size = ITEM_SIZE[k] or 3.0
+		if k == "seed" then size = carrySize(index) end
 		return {
 			mode = "item", kind = k,
 			biome = tool:GetAttribute("Biome"), slot = tool:GetAttribute("Slot"),
-			size = ITEM_SIZE[k] or 3.0,
+			size = size, index = index,
 		}
 	end
 	return nil
@@ -178,7 +244,12 @@ end
 
 local function keyOf(w): string
 	if not w then return "" end
-	return ("%s:%s:%s:%s"):format(w.mode, w.kind, tostring(w.biome), tostring(w.slot))
+	-- Размер обязан быть в ключе. Полосы редкости перекрываются: слот 2
+	-- падает и из мелкой норы, и из средней. Без размера ключ у них один,
+	-- ensure выходит по совпадению, и второе семечко остаётся в масштабе
+	-- первого — молча, без единого предупреждения.
+	return ("%s:%s:%s:%s:%s"):format(w.mode, w.kind,
+		tostring(w.biome), tostring(w.slot), tostring(w.index))
 end
 
 local function ensure(character: Model)
@@ -189,18 +260,25 @@ local function ensure(character: Model)
 	clear(character)
 	if not w then return end
 
-	local model = build(w.kind, w.biome, w.slot, w.size)
+	local model = w.kind and build(w.kind, w.biome, w.slot, w.size) or nil
 	-- Запоминаем ключ даже при неудаче. Иначе вид, которого нет в реестре,
 	-- заставлял бы строить модель каждый кадр — гарантированный фриз.
-	if not model then
+	if not model and w.mode ~= "root" then
 		shown[character] = { key = key, mode = w.mode }
 		return
 	end
-	model.Name = "HeldVisual"
-	model.Parent = bin
-	local _, box = model:GetBoundingBox()
+	local half = 0
+	if model then
+		model.Name = "HeldVisual"
+		model.Parent = bin
+		local _, box = model:GetBoundingBox()
+		half = box.Y / 2
+	end
 
-	slot = { model = model, key = key, mode = w.mode, half = box.Y / 2, bornAt = os.clock() }
+	slot = {
+		model = model, key = key, mode = w.mode, half = half,
+		bornAt = os.clock(), size = w.size,
+	}
 	shown[character] = slot
 	pose(character, w.mode ~= "root")
 
@@ -209,7 +287,10 @@ local function ensure(character: Model)
 		gui.Name = "CarryClock"
 		gui.Size = UDim2.fromOffset(190, 40)
 		gui.StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0)
-		gui.AlwaysOnTop = true
+		-- AlwaysOnTop НЕ ставим: с ним билборд в этом месте не рисуется вовсе.
+		-- Часы над головой из-за этого молча пропали, и забег с семечком шёл
+		-- вслепую. Проверено пробой 2x2 в живой сессии.
+		gui.AlwaysOnTop = false
 		gui.MaxDistance = 160
 		gui.Adornee = character:FindFirstChild("HumanoidRootPart")
 		gui.Parent = character
@@ -248,12 +329,31 @@ local function drawCarry(character: Model, slot, torso: BasePart, now: number)
 	local left = ends and (ends - now) or 0
 	local t = math.clamp(1 - left / math.max(1, life), 0, 1)
 	if slot.shoot then
-		-- Росток растёт от макушки семечка и в его масштабе. Раньше он
-		-- ставился от случайной детали модели с абсолютным отступом и вымахал
-		-- вдвое выше самого семечка.
-		local h = 0.3 + t * 1.3
-		slot.shoot.Size = Vector3.new(0.18 + t * 0.12, h, 0.18 + t * 0.12)
-		slot.shoot.CFrame = cf * CFrame.new(0, slot.half + h / 2 - 0.15, 0)
+		-- Росток растёт из макушки семечка и В ЕГО масштабе. Числа заданы
+		-- для семечка в три студа и умножаются на долю фактического: иначе
+		-- на мелком семечке росток в полтора студа торчит выше самой добычи
+		-- и съедает всю разницу между крошечной норой и колоссальной.
+		--
+		-- Макушка ищется по самим деталям, в МИРОВЫХ осях. Считать её через
+		-- пивот нельзя: строители растений оставляют пивот где придётся и
+		-- вдобавок повёрнутым, так что «плюс Y от пивота» — не вертикаль,
+		-- и росток уезжал под семечко.
+		local k = (slot.size or 3.0) / 3.0
+		local h = (0.3 + t * 1.3) * k
+		local w = (0.18 + t * 0.12) * k
+		local top, sx, sz, n = -math.huge, 0, 0, 0
+		for _, c in ipairs(slot.model:GetDescendants()) do
+			if c:IsA("BasePart") and c ~= slot.shoot then
+				top = math.max(top, c.Position.Y + c.Size.Y / 2)
+				sx += c.Position.X
+				sz += c.Position.Z
+				n += 1
+			end
+		end
+		slot.shoot.Size = Vector3.new(w, h, w)
+		if n > 0 then
+			slot.shoot.CFrame = CFrame.new(sx / n, top + h / 2 - 0.18 * k, sz / n)
+		end
 	end
 	if slot.label then
 		local s = math.max(0, math.floor(left))
@@ -262,21 +362,115 @@ local function drawCarry(character: Model, slot, torso: BasePart, now: number)
 	end
 end
 
--- Проросло: растение лезет из-под ног и разворачивается за девять десятых
--- секунды. Заякорено и без коллизий — сквозь него можно пробежать.
-local function drawRoot(character: Model, slot, torso: BasePart, now: number)
-	local hum = character:FindFirstChildWhichIsA("Humanoid")
-	local feetY = torso.Position.Y - (hum and hum.HipHeight or 2) - torso.Size.Y / 2
-	local t = math.clamp((os.clock() - slot.bornAt) / ROOT_RISE, 0, 1)
-	local y = feetY + slot.half - slot.half * 2 * (1 - t)
-	slot.model:PivotTo(CFrame.new(torso.Position.X, y, torso.Position.Z)
-		* CFrame.Angles(0, t * 5.0, 0))
+-- Проросло: пять секунд корней. Само дерево из-под ног строит сервер
+-- (Carry.wreck) — оно обязано пережить смерть персонажа и стоять десять
+-- секунд после неё, а клиентская косметика умирает вместе с атрибутами.
+-- Здесь остаётся только отсчёт над головой.
+local function drawRoot(character: Model, slot, now: number)
 	if slot.label then
 		local until_ = character:GetAttribute("RootedUntil")
 		local left = until_ and math.max(0, until_ - now) or 0
 		slot.label.Text = ("ROOTED  %ds"):format(math.ceil(left))
 		slot.label.TextColor3 = RED
 	end
+end
+
+----------------------------------------------------------------
+-- Тренировка на велосипеде
+----------------------------------------------------------------
+-- Отдельная таблица, а не поле в shown: shown пересобирается по ключу ноши
+-- и уничтожается при каждой смене предмета в руках, так что подвешенный
+-- к нему счётчик мигал бы от любого экипирования.
+--
+-- Сервер ставит на персонаже два атрибута: TrainGain (очков в секунду)
+-- и TrainLevel. Первый — пока сидишь, второй меняется в момент, когда
+-- уровень набежал; по его смене вылетает всплывающее число.
+local trainers: { [Model]: any } = {}
+local GOLD = Color3.fromRGB(250, 196, 72)
+
+-- Разряды: «+456656» читается кашей, «+456,656» — числом.
+local function comma(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function trainGui(character: Model, torso: BasePart)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "TrainMeter"
+	gui.Size = UDim2.fromOffset(190, 34)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+	-- AlwaysOnTop НЕ ставим: с ним билборд в этом месте не рисуется вовсе.
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = 120
+	gui.Adornee = torso
+	gui.Parent = character
+	local lbl = Instance.new("TextLabel")
+	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
+	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, GOLD
+	lbl.Text = ""
+	lbl.Parent = gui
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize, cap.MinTextSize = 22, 9
+	cap.Parent = lbl
+	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = Color3.fromRGB(8, 12, 18); st.Parent = lbl
+	return gui, lbl
+end
+
+-- Всплывающее «+1 SPEED»: поднимается и тает. Живёт своей жизнью и убирает
+-- себя сам, поэтому в trainers не попадает.
+local function popup(character: Model, torso: BasePart, text: string)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "TrainPop"
+	gui.Size = UDim2.fromOffset(170, 30)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 5.4, 0)
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = 120
+	gui.Adornee = torso
+	gui.Parent = character
+	local lbl = Instance.new("TextLabel")
+	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
+	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, Color3.fromRGB(140, 240, 130)
+	lbl.Text = text
+	lbl.Parent = gui
+	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = Color3.fromRGB(8, 12, 18); st.Parent = lbl
+	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(0, 8.2, 0) }):Play()
+	TweenService:Create(lbl, info, { TextTransparency = 1 }):Play()
+	TweenService:Create(st, info, { Transparency = 1 }):Play()
+	task.delay(1.0, function() gui:Destroy() end)
+end
+
+local function drawTrain(character: Model, torso: BasePart)
+	local gain = character:GetAttribute("TrainGain")
+	local level = character:GetAttribute("TrainLevel")
+	local slot = trainers[character]
+
+	if not gain then
+		if slot then
+			if slot.gui then slot.gui:Destroy() end
+			trainers[character] = nil
+		end
+		return
+	end
+
+	if not slot then
+		local gui, lbl = trainGui(character, torso)
+		slot = { gui = gui, label = lbl, level = level, pulse = os.clock() }
+		trainers[character] = slot
+	end
+	slot.label.Text = ("+%s / s"):format(comma(gain))
+	-- Число вылетает КАЖДУЮ секунду, пока крутишь педали, а не при новом
+	-- уровне: уровней больше нет, есть очки, и без ежесекундной прибавки
+	-- сидение на велосипеде выглядит так, будто ничего не происходит.
+	--
+	-- Такт отсчитывает сам клиент: он знает прибавку из атрибута, и гонять
+	-- ради этого сообщение с сервера раз в секунду на каждого игрока незачем.
+	if os.clock() - (slot.pulse or 0) >= 1 then
+		slot.pulse = os.clock()
+		popup(character, torso, ("+%s"):format(comma(gain)))
+	end
+	slot.level = level
 end
 
 local function step()
@@ -286,16 +480,17 @@ local function step()
 		if character and character.Parent then
 			ensure(character)
 			local slot = shown[character]
-			local torso = slot and slot.model
-				and (character:FindFirstChild("UpperTorso")
-					or character:FindFirstChild("Torso")
-					or character:FindFirstChild("HumanoidRootPart"))
-			if slot and slot.model and torso then
+			local body = character:FindFirstChild("UpperTorso")
+				or character:FindFirstChild("Torso")
+				or character:FindFirstChild("HumanoidRootPart")
+			if body then drawTrain(character, body :: BasePart) end
+			local torso = body
+			if slot and torso then
 				if slot.mode == "root" then
-					drawRoot(character, slot, torso, now)
-				elseif slot.mode == "carry" then
+					drawRoot(character, slot, now)
+				elseif slot.model and slot.mode == "carry" then
 					drawCarry(character, slot, torso, now)
-				else
+				elseif slot.model then
 					slot.model:PivotTo(torso.CFrame * OFFSET)
 				end
 			end
@@ -308,6 +503,12 @@ local function step()
 			if s.gui then s.gui:Destroy() end
 			shown[character] = nil
 			arms[character] = nil
+		end
+	end
+	for character, s in pairs(trainers) do
+		if not character.Parent then
+			if s.gui then s.gui:Destroy() end
+			trainers[character] = nil
 		end
 	end
 end
