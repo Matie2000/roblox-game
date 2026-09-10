@@ -52,11 +52,6 @@ local carried: { [number]: any } = {}
 local rootedDeath: { [number]: boolean } = {}
 
 -- Разряды в числе очков: «+456656 SPEED» читается кашей.
-local function comma(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -197,7 +192,7 @@ local function stow(player: Player, slot)
 		-- перепрыгивать локацию. Пишется здесь, а не при выкапывании, ровно
 		-- по тому же правилу, что и очки.
 		data.deepest = math.max(data.deepest or 1, slot.biome)
-		notify(player, ("+%s SPEED"):format(comma(gain)), "good")
+		notify(player, ("+%s SPEED"):format(Seeds.count(gain)), "good")
 		-- Три ступени по величине награды: мелкое луговое и колоссальное
 		-- вулканическое не имеют права звучать одинаково.
 		Net.event("Sound"):FireClient(player,

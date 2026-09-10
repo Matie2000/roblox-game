@@ -46,11 +46,6 @@ local function today(): number
 	return os.time() // DAY
 end
 
-local function comma(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -157,11 +152,11 @@ function Daily.claim(player: Player): (boolean, string)
 		-- Парой, как во всех трёх остальных местах: без earned доска
 		-- TOP EARNED разойдётся с кошельком, и понять почему будет нечем.
 		data.earned = (data.earned or 0) + prize.money
-		table.insert(said, "$" .. comma(prize.money))
+		table.insert(said, "$" .. Seeds.cash(prize.money))
 	end
 	if prize.points then
 		data.speedPoints = (data.speedPoints or 0) + prize.points
-		table.insert(said, comma(prize.points) .. " SPEED")
+		table.insert(said, Seeds.count(prize.points) .. " SPEED")
 	end
 	if prize.seedBand then
 		local seed = Seeds.roll(data.deepest or 1, prize.seedBand, rng)

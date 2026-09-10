@@ -475,15 +475,19 @@ function Hud.start()
 	local function paintSpeed()
 		local snap = State.get()
 		local ws = snap.walkSpeed or 16
-		speedValue.Text = ("%s\n%.1f studs/s"):format(Panels.money(livePoints()), ws)
+		-- Очки пишутся ЦЕЛИКОМ, в отличие от денег. Это счётчик рекорда,
+		-- и в нём важен каждый разряд: «12,021» читается как достижение,
+		-- «12.0K» — как округление.
+		speedValue.Text = ("%s\n%.1f studs/s"):format(Panels.count(livePoints()), ws)
 	end
 
 	local function paint()
 		local snap = State.get()
 		shownPoints, shownAt = snap.speedPoints or 0, os.clock()
 		moneyValue.Text = "$ " .. Panels.money(snap.money)
-		-- Тот же формат, что на табличке над грядкой: Panels.money округляет
-		-- до целого, и первое выращенное растение показывало честный ноль.
+		-- Тот же формат, что на табличке над грядкой: Seeds.rate держит три
+		-- значащих цифры, а Panels.money округлил бы первое выращенное
+		-- растение до честного нуля.
 		incomeValue.Text = "+$ " .. Seeds.rate(snap.income or 0) .. " /s"
 		paintSpeed()
 		-- Кнопка награды говорит, есть ли что забрать. Левая колонка задвинута

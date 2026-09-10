@@ -52,12 +52,13 @@ local function isKnown(kind): boolean
 	return kind ~= "seed"
 end
 
-local function money(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
-Panels.money = money
+-- Деньги пишутся коротко: «$2.45M», а не «$2,450,000». Полное прохождение
+-- теперь стоит около тридцати миллиардов, и тринадцать знаков с запятыми
+-- в ячейке склада TextScaled ужимает до нечитаемой полоски. Правило и сам
+-- форматтер живут в Seeds — одно место на весь проект.
+local money = Seeds.cash
+Panels.money = money   -- деньги, коротко: $2.45M
+Panels.count = Seeds.count   -- очки и счётчики, целиком: 44,778,552
 Panels.biomeGlyph = BIOME_GLYPH
 
 local MIN_PANEL = Vector2.new(300, 230)
@@ -1424,7 +1425,7 @@ local function dailyCard(day: number, snap)
 	end
 	if points then
 		local n = math.floor(points * ShopList.deliverPoints(biome, 1))
-		return { glyph = "speedup", accent = Theme.color.speed, gain = Panels.money(n) .. " SPEED",
+		return { glyph = "speedup", accent = Theme.color.speed, gain = Panels.count(n) .. " SPEED",
 			note = ("x%d delivery"):format(points) }
 	end
 	if seed then

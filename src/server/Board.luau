@@ -28,6 +28,7 @@ local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
 
 local Shops = require(ReplicatedStorage.Shared.Shops)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 
 local Board = {}
@@ -73,11 +74,6 @@ local seen: { [number]: any } = {}
 local live = true                      -- доступен ли API вообще
 local offline = false                  -- рисуем ли по своему серверу
 
-local function comma(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
 
 ----------------------------------------------------------------
 -- Имена
@@ -345,10 +341,10 @@ local function paint()
 				if kind.key == "speed" then
 					-- Обе цифры, как в углу экрана: крупно очки, следом
 					-- студы в секунду. Иначе доска и HUD разъедутся.
-					r.value.Text = ("%s · %.1f st/s"):format(comma(e.value),
+					r.value.Text = ("%s · %.1f st/s"):format(Seeds.count(e.value),
 						Shops.walkSpeed(e.value, 1))
 				else
-					r.value.Text = "$" .. comma(e.value)
+					r.value.Text = "$" .. Seeds.cash(e.value)
 				end
 			else
 				-- Пустая строка — прочерк, а не чёрная плашка: свежий стор

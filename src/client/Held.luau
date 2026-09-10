@@ -28,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Options = require(script.Parent.Options)
 
 local Held = {}
@@ -402,11 +403,6 @@ local trainers: { [Model]: any } = {}
 local GOLD = Color3.fromRGB(250, 196, 72)
 
 -- Разряды: «+456656» читается кашей, «+456,656» — числом.
-local function comma(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
 
 local function trainGui(character: Model, torso: BasePart)
 	local gui = Instance.new("BillboardGui")
@@ -472,7 +468,7 @@ local function drawTrain(character: Model, torso: BasePart)
 		slot = { gui = gui, label = lbl, level = level, pulse = os.clock() }
 		trainers[character] = slot
 	end
-	slot.label.Text = ("+%s / s"):format(comma(gain))
+	slot.label.Text = ("+%s / s"):format(Seeds.count(gain))
 	-- Число вылетает КАЖДУЮ секунду, пока крутишь педали, а не при новом
 	-- уровне: уровней больше нет, есть очки, и без ежесекундной прибавки
 	-- сидение на велосипеде выглядит так, будто ничего не происходит.
@@ -481,7 +477,7 @@ local function drawTrain(character: Model, torso: BasePart)
 	-- ради этого сообщение с сервера раз в секунду на каждого игрока незачем.
 	if os.clock() - (slot.pulse or 0) >= 1 then
 		slot.pulse = os.clock()
-		popup(character, torso, ("+%s"):format(comma(gain)))
+		popup(character, torso, ("+%s"):format(Seeds.count(gain)))
 	end
 	slot.level = level
 end

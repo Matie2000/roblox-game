@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 
 local Codes = {}
@@ -38,11 +39,6 @@ local last: { [number]: number } = {}
 local fails: { [number]: number } = {}
 local lock: { [number]: number } = {}
 
-local function money(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -123,7 +119,7 @@ function Codes.redeem(player: Player, raw: any): (boolean, string)
 		-- всех и раздаваемый в соцсетях. Пустить его в доску значит
 		-- премировать за подписку, а не за игру. У ежедневной награды
 		-- решение обратное и по той же причине: её зарабатывают заходами.
-		table.insert(said, "$" .. money(spec.money))
+		table.insert(said, "$" .. Seeds.cash(spec.money))
 	end
 
 	Profile.push(player)

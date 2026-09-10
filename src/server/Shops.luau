@@ -35,11 +35,6 @@ local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
 end
 
-local function money(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
 
 local function part(parent, size, cf, color, material)
 	local p = Instance.new("Part")
@@ -220,7 +215,7 @@ function Shops.sellAll(player: Player)
 	Items.sync(player)
 	Profile.push(player)
 	Net.event("Sound"):FireClient(player, total >= 100000 and "sell_big" or "sell")
-	notify(player, ("Sold %d for $%s"):format(count, money(total)), "good")
+	notify(player, ("Sold %d for $%s"):format(count, Seeds.cash(total)), "good")
 end
 
 -- Продать ВЫБРАННОЕ. Клиент присылает список номеров и больше ничего:
@@ -251,7 +246,7 @@ function Shops.sellPicked(player: Player, uids: { number }): (boolean, string)
 	Items.sync(player)
 	Profile.push(player)
 	Net.event("Sound"):FireClient(player, total >= 100000 and "sell_big" or "sell")
-	notify(player, ("Sold %d for $%s"):format(count, money(total)), "good")
+	notify(player, ("Sold %d for $%s"):format(count, Seeds.cash(total)), "good")
 	return true, ("Sold %d"):format(count)
 end
 
@@ -264,14 +259,14 @@ function Shops.buyBag(player: Player)
 	end
 	local cost = ShopList.bagCost(data.bagSize)
 	if data.money < cost then
-		notify(player, ("Need $%s for +%d slots"):format(money(cost), ShopList.bagStep), "bad")
+		notify(player, ("Need $%s for +%d slots"):format(Seeds.cash(cost), ShopList.bagStep), "bad")
 		return
 	end
 	data.money -= cost
 	data.bagSize = math.min(ShopList.bagMax, data.bagSize + ShopList.bagStep)
 	Profile.push(player)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Backpack: %d slots  (-$%s)"):format(data.bagSize, money(cost)), "good")
+	notify(player, ("Backpack: %d slots  (-$%s)"):format(data.bagSize, Seeds.cash(cost)), "good")
 end
 
 -- Склад. Отдельная куча и отдельный потолок: полный рюкзак запрещает копать,
@@ -286,14 +281,14 @@ function Shops.buyStore(player: Player)
 	end
 	local cost = ShopList.storeCost(size)
 	if data.money < cost then
-		notify(player, ("Need $%s for +%d storage slots"):format(money(cost), ShopList.storeStep), "bad")
+		notify(player, ("Need $%s for +%d storage slots"):format(Seeds.cash(cost), ShopList.storeStep), "bad")
 		return
 	end
 	data.money -= cost
 	data.storeSize = math.min(ShopList.storeMax, size + ShopList.storeStep)
 	Profile.push(player)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Storage: %d slots  (-$%s)"):format(data.storeSize, money(cost)), "good")
+	notify(player, ("Storage: %d slots  (-$%s)"):format(data.storeSize, Seeds.cash(cost)), "good")
 end
 
 -- Скорость напрямую больше не продаётся. Продаётся трейл — множитель к тому,
@@ -308,7 +303,7 @@ function Shops.buyTrail(player: Player)
 		return
 	end
 	if data.money < next.cost then
-		notify(player, ("Need $%s for the %s"):format(money(next.cost), next.name), "bad")
+		notify(player, ("Need $%s for the %s"):format(Seeds.cash(next.cost), next.name), "bad")
 		return
 	end
 	data.money -= next.cost
@@ -330,14 +325,14 @@ function Shops.buySlot(player: Player)
 	end
 	local cost = ShopList.slotCost(data.slots)
 	if data.money < cost then
-		notify(player, ("Need $%s for the next spot"):format(money(cost)), "bad")
+		notify(player, ("Need $%s for the next spot"):format(Seeds.cash(cost)), "bad")
 		return
 	end
 	data.money -= cost
 	data.slots += 1
 	Profile.push(player)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Garden: %d spots  (-$%s)"):format(data.slots, money(cost)), "good")
+	notify(player, ("Garden: %d spots  (-$%s)"):format(data.slots, Seeds.cash(cost)), "good")
 end
 
 function Shops.buyBike(player: Player)
@@ -349,7 +344,7 @@ function Shops.buyBike(player: Player)
 		return
 	end
 	if data.money < next.cost then
-		notify(player, ("Need $%s for the %s"):format(money(next.cost), next.name), "bad")
+		notify(player, ("Need $%s for the %s"):format(Seeds.cash(next.cost), next.name), "bad")
 		return
 	end
 	data.money -= next.cost
