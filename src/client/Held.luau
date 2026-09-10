@@ -74,8 +74,6 @@ local WHITE = Color3.new(1, 1, 1)
 
 -- character -> { model, key, mode, shoot, base, gui, label, half, bornAt }
 local shown: { [Model]: any } = {}
--- character -> { { motor, c0 }, ... }
-local arms: { [Model]: any } = {}
 
 local bin = Instance.new("Folder")
 bin.Name = "HeldVisuals"
@@ -83,39 +81,15 @@ bin.Name = "HeldVisuals"
 ----------------------------------------------------------------
 -- Поза «несу двумя руками»
 ----------------------------------------------------------------
--- На новом риге Roblox плечо это AnimationConstraint, чей Transform каждый
--- кадр переписывает аниматор, и снаружи его не перебить. Там это тихо ничего
--- не делает — ноша всё равно едет перед грудью и читается.
-local ARMS_R15 = { { "RightUpperArm", "RightShoulder" }, { "LeftUpperArm", "LeftShoulder" } }
-local ARMS_R6 = { { "Torso", "Right Shoulder" }, { "Torso", "Left Shoulder" } }
-
-local function motorsOf(character: Model)
-	if arms[character] then return arms[character] end
-	local out = {}
-	for _, set in ipairs({ ARMS_R15, ARMS_R6 }) do
-		for _, pair in ipairs(set) do
-			local limb = character:FindFirstChild(pair[1])
-			local motor = limb and limb:FindFirstChild(pair[2])
-			if motor and motor:IsA("Motor6D") then
-				table.insert(out, { motor = motor, c0 = motor.C0 })
-			end
-		end
-		if #out > 0 then break end
-	end
-	-- конечности могли ещё не прийти: пустой список не кешируем
-	if #out == 0 then return out end
-	arms[character] = out
-	return out
-end
-
-local function pose(character: Model, holding: boolean)
-	for i, j in ipairs(motorsOf(character)) do
-		j.motor.C0 = holding
-			and (j.c0 * CFrame.Angles(math.rad(-72), 0, math.rad(i == 1 and -12 or 12)))
-			or j.c0
-	end
-end
-
+-- Позы рук здесь БОЛЬШЕ НЕТ. Она искала плечевой сустав через
+-- IsA("Motor6D") и доворачивала его C0 — и умерла молча, когда место
+-- переехало на Avatar Joint Upgrade: в персонаже теперь ноль Motor6D
+-- и пятнадцать AnimationConstraint, список выходил пустым, поза не
+-- применялась. Ни ошибки, ни варнинга.
+--
+-- Теперь руки на ноше держит IKControl из src/server/Pose.luau. Он
+-- серверный намеренно: инстанс, созданный на клиенте, до соседей не
+-- доезжает, и позу видел бы только сам владелец.
 ----------------------------------------------------------------
 -- Постройка
 ----------------------------------------------------------------
@@ -200,7 +174,6 @@ local function clear(character: Model)
 	if slot.model then slot.model:Destroy() end
 	if slot.gui then slot.gui:Destroy() end
 	shown[character] = nil
-	pose(character, false)
 end
 
 ----------------------------------------------------------------
@@ -280,7 +253,6 @@ local function ensure(character: Model)
 		bornAt = os.clock(), size = w.size,
 	}
 	shown[character] = slot
-	pose(character, w.mode ~= "root")
 
 	if w.mode == "carry" or w.mode == "root" then
 		local gui = Instance.new("BillboardGui")
@@ -502,7 +474,6 @@ local function step()
 			if s.model then s.model:Destroy() end
 			if s.gui then s.gui:Destroy() end
 			shown[character] = nil
-			arms[character] = nil
 		end
 	end
 	for character, s in pairs(trainers) do
