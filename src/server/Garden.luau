@@ -490,6 +490,12 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 			data.harvested += 1
 			local key = slotKey(player, entryId)
 			local slot = grown[key]
+			-- Точку снимаем ДО того, как снесём якорь: звук сбора ставился
+			-- на slot.anchor, а его уничтожали четырнадцатью строками выше.
+			-- Ссылка в таблице переживает Destroy, проверка `IsA("BasePart")`
+			-- проходит — и звук молча не звучал ни у кого, потому что деталь
+			-- уже вне DataModel.
+			local at = slot and slot.anchor and slot.anchor.Position
 			if slot then
 				if slot.model then slot.model:Destroy() end
 				if slot.anchor then slot.anchor:Destroy() end
@@ -505,10 +511,10 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 			-- Базовый звук сбора один на все виды, редкость НАДСТРАИВАЕТСЯ
 			-- поверх: иначе восемь мутаций пришлось бы искать и менять
 			-- по одному звуку.
-			if slot and slot.anchor then
-				Audio.world("harvest", slot.anchor)
+			if at then
+				Audio.world("harvest", at)
 				if e.mutation and e.mutation ~= "none" then
-					Audio.world("mutation", slot.anchor,
+					Audio.world("mutation", at,
 						{ volume = 0.5 + Seeds.mutation(e.mutation).mult * 0.02 })
 				end
 			end
