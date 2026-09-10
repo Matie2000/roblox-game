@@ -43,6 +43,14 @@ Icons.list = {
 	bike     = { id = "rbxassetid://83113950380721",  color = Color3.fromRGB( 79, 184, 240) },
 	leaf     = { id = "rbxassetid://140326503431168", color = Color3.fromRGB( 79, 175,  63) },
 	lock     = { id = "rbxassetid://93767049138182",  color = Color3.fromRGB(138, 147, 166) },
+
+	-- Товары панели SHOP. Сама панель пока макет с выдуманным набором,
+	-- и когда набор станет настоящим, часть этих строк уедет вместе с ним.
+	bat         = { id = "rbxassetid://71282852991824",  color = Color3.fromRGB(216, 164, 106) },
+	shovel      = { id = "rbxassetid://130986499050197", color = Color3.fromRGB(200, 210, 224) },
+	sprinkler   = { id = "rbxassetid://71667147569563",  color = Color3.fromRGB( 95, 200, 255) },
+	wateringcan = { id = "rbxassetid://77110281495151",  color = Color3.fromRGB(127, 212, 192) },
+	greenhouse  = { id = "rbxassetid://72221157803245",  color = Color3.fromRGB(143, 216, 112) },
 }
 
 -- Есть ли такая иконка. По этому же признаку кирпичики отличают имя иконки

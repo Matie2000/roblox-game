@@ -124,14 +124,14 @@ function Panels.shop(): Frame
 	})
 
 	local goods = {
-		{ "Bat",        "1,200",   "🏏", false },
-		{ "Shovel",     "3,500",   "🪓", false },
-		{ "Boots",      "8,000",   "👟", false },
-		{ "Backpack +5","24,000",  "🎒", false },
-		{ "Sprinkler",  "60,000",  "💧", false },
-		{ "Lock +30s",  "150,000", "🔒", false },
-		{ "Watering Can","420,000","🚿", true  },
-		{ "Greenhouse", "1,800,000","🏠", true },
+		{ "Bat",        "1,200",   "bat", false },
+		{ "Shovel",     "3,500",   "shovel", false },
+		{ "Boots",      "8,000",   "speed", false },
+		{ "Backpack +5","24,000",  "bag", false },
+		{ "Sprinkler",  "60,000",  "sprinkler", false },
+		{ "Lock +30s",  "150,000", "lock", false },
+		{ "Watering Can","420,000","wateringcan", true  },
+		{ "Greenhouse", "1,800,000","greenhouse", true },
 	}
 	for i, g in ipairs(goods) do
 		local locked = g[4]
@@ -139,14 +139,21 @@ function Panels.shop(): Frame
 			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
 		}, { Widgets.sheen(0.26) })
 
+		-- Значок кладём через Glyph самого гнезда: оно само отличит имя
+		-- иконки от эмодзи и построит нужное. Отдельная подпись поверх
+		-- гнезда, как было раньше, картинку не покажет вовсе.
 		local slot = Widgets.inset({
+			Glyph = locked and "lock" or g[3], MaxTextSize = 44,
 			Size = UDim2.new(1, -20, 0, 62), Position = UDim2.fromOffset(10, 10), Parent = cell,
 		})
-		Widgets.label({
-			Text = locked and "🔒" or g[3], Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon,
-			TextScaled = true, MaxTextSize = 44, Shadow = false,
-			TextTransparency = locked and 0.45 or 0, Parent = slot,
-		})
+		local mark = slot:FindFirstChild("Glyph")
+		if mark and locked then
+			if mark:IsA("ImageLabel") then
+				mark.ImageTransparency = 0.45
+			else
+				(mark :: TextLabel).TextTransparency = 0.45
+			end
+		end
 		Widgets.label({
 			Text = g[1], Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 78),
 			TextScaled = true, MaxTextSize = 18,
