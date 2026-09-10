@@ -122,7 +122,9 @@ local function arm(model: Model)
 		-- колоссальная должна доноситься из-за поворота коридора.
 		Audio.world("dig_pop", at, {
 			pitch = ({ 1.25, 1.10, 0.95, 0.80, 0.62 })[size] or 1,
-			volume = 0.55 + size * 0.09,
+			-- множитель, а не абсолют: громче с размером норы, но общая
+			-- громкость всё равно живёт в одной строке Audio.ids
+			volume = 0.63 + size * 0.14,
 			rolloff = 40 + size * 36,
 		})
 		if mutation and mutation ~= "none" then

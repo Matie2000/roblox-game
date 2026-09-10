@@ -38,7 +38,10 @@ local Audio = {}
 ----------------------------------------------------------------
 -- volume — на месте вызова его нет намеренно: плейсхолдер почти всегда громче
 -- или тише настоящего звука, и если громкость размазать по коду, замена одной
--- строки превратится в обход десяти файлов.
+-- строки превратится в обход десяти файлов. Там, где звук обязан быть громче
+-- по обстоятельствам (колоссальная нора, редкая мутация), место вызова шлёт
+-- МНОЖИТЕЛЬ, а не абсолют: иначе такой вызов проходит мимо таблицы, и общая
+-- правка громкости его не трогает.
 --
 -- jitter — разброс PlaybackSpeed в долях. Обязателен всему, что звучит часто:
 -- щелчок кнопки, тик, монета. Одинаковый повтор через десять раз читается
@@ -47,47 +50,47 @@ local S = "rbxasset://sounds/"
 
 Audio.ids = {
 	-- интерфейс
-	ui_click  = { id = S .. "clickfast.wav",           volume = 0.35, pitch = 1.00, jitter = 0.05 },
-	ui_open   = { id = S .. "switch3.wav",             volume = 0.40, pitch = 1.10 },
-	ui_close  = { id = S .. "switch3.wav",             volume = 0.32, pitch = 0.82 },
+	ui_click  = { id = S .. "clickfast.wav",           volume = 0.14, pitch = 1.00, jitter = 0.05 },
+	ui_open   = { id = S .. "switch3.wav",             volume = 0.16, pitch = 1.10 },
+	ui_close  = { id = S .. "switch3.wav",             volume = 0.13, pitch = 0.82 },
 
 	-- обратная связь: тон уведомления. Одна правка озвучивает половину игры.
-	good      = { id = S .. "electronicpingshort.wav", volume = 0.45, pitch = 1.15, jitter = 0.04 },
-	bad       = { id = S .. "hit.wav",                 volume = 0.40, pitch = 0.72 },
-	info      = { id = S .. "snap.wav",                volume = 0.30, pitch = 1.00, jitter = 0.05 },
+	good      = { id = S .. "electronicpingshort.wav", volume = 0.18, pitch = 1.15, jitter = 0.04 },
+	bad       = { id = S .. "hit.wav",                 volume = 0.16, pitch = 0.72 },
+	info      = { id = S .. "snap.wav",                volume = 0.12, pitch = 1.00, jitter = 0.05 },
 
 	-- копание
-	dig_loop  = { id = S .. "collide.wav",             volume = 0.55, pitch = 1.35, looped = true, rolloff = 70 },
-	dig_pop   = { id = S .. "splat.wav",               volume = 0.80, pitch = 1.00, rolloff = 120 },
+	dig_loop  = { id = S .. "collide.wav",             volume = 0.22, pitch = 1.35, looped = true, rolloff = 70 },
+	dig_pop   = { id = S .. "splat.wav",               volume = 0.32, pitch = 1.00, rolloff = 120 },
 
 	-- ноша в руках
-	carry_tick = { id = S .. "snap.wav",               volume = 0.28, pitch = 1.00, jitter = 0.03 },
-	deliver    = { id = S .. "victory.wav",            volume = 0.55, pitch = 1.00 },
-	deliver_big = { id = S .. "victory.wav",           volume = 0.75, pitch = 0.88 },
+	carry_tick = { id = S .. "snap.wav",               volume = 0.11, pitch = 1.00, jitter = 0.03 },
+	deliver    = { id = S .. "victory.wav",            volume = 0.22, pitch = 1.00 },
+	deliver_big = { id = S .. "victory.wav",           volume = 0.30, pitch = 0.88 },
 
 	-- оплетение
-	root_grab = { id = S .. "unsheath.wav",            volume = 0.85, pitch = 0.55, rolloff = 90 },
-	root_hum  = { id = S .. "action_falling.ogg",      volume = 0.32, pitch = 0.50, looped = true },
+	root_grab = { id = S .. "unsheath.wav",            volume = 0.34, pitch = 0.55, rolloff = 90 },
+	root_hum  = { id = S .. "action_falling.ogg",      volume = 0.13, pitch = 0.50, looped = true },
 
 	-- огород
-	plant     = { id = S .. "splat.wav",               volume = 0.45, pitch = 0.90, rolloff = 60 },
-	ripe      = { id = S .. "electronicpingshort.wav", volume = 0.40, pitch = 1.32, jitter = 0.03 },
-	harvest   = { id = S .. "snap.wav",                volume = 0.50, pitch = 1.10, rolloff = 70 },
+	plant     = { id = S .. "splat.wav",               volume = 0.18, pitch = 0.90, rolloff = 60 },
+	ripe      = { id = S .. "electronicpingshort.wav", volume = 0.16, pitch = 1.32, jitter = 0.03 },
+	harvest   = { id = S .. "snap.wav",                volume = 0.20, pitch = 1.10, rolloff = 70 },
 	-- Мутация НЕ подменяет звук сбора, а ложится поверх: иначе восемь
 	-- вариантов пришлось бы искать и менять по одному.
-	mutation  = { id = S .. "electronicpingshort.wav", volume = 0.70, pitch = 1.65, rolloff = 90 },
+	mutation  = { id = S .. "electronicpingshort.wav", volume = 0.28, pitch = 1.65, rolloff = 90 },
 
 	-- лавки
-	buy       = { id = S .. "bass.wav",                volume = 0.45, pitch = 1.15 },
-	sell      = { id = S .. "clickfast.wav",           volume = 0.45, pitch = 1.45, jitter = 0.06 },
-	sell_big  = { id = S .. "victory.wav",             volume = 0.60, pitch = 1.10 },
+	buy       = { id = S .. "bass.wav",                volume = 0.18, pitch = 1.15 },
+	sell      = { id = S .. "clickfast.wav",           volume = 0.18, pitch = 1.45, jitter = 0.06 },
+	sell_big  = { id = S .. "victory.wav",             volume = 0.24, pitch = 1.10 },
 
 	-- велосипед
-	pedal     = { id = S .. "action_footsteps_plastic.mp3", volume = 0.22, pitch = 1.40, looped = true, rolloff = 45 },
+	pedal     = { id = S .. "action_footsteps_plastic.mp3", volume = 0.09, pitch = 1.40, looped = true, rolloff = 45 },
 
 	-- перераскладка зон
-	zone_warn = { id = S .. "electronicpingshort.wav", volume = 0.50, pitch = 0.92 },
-	zone_shut = { id = S .. "impact_explosion_03.mp3", volume = 0.55, pitch = 0.70 },
+	zone_warn = { id = S .. "electronicpingshort.wav", volume = 0.20, pitch = 0.92 },
+	zone_shut = { id = S .. "impact_explosion_03.mp3", volume = 0.22, pitch = 0.70 },
 }
 
 ----------------------------------------------------------------
@@ -108,7 +111,8 @@ local busy = 0
 local function shape(spec, opts)
 	local sound = Instance.new("Sound")
 	sound.SoundId = spec.id
-	sound.Volume = (opts and opts.volume or spec.volume or 0.5)
+	-- opts.volume — МНОЖИТЕЛЬ к табличной громкости, не замена ей.
+	sound.Volume = (spec.volume or 0.5) * (opts and opts.volume or 1)
 	local pitch = (opts and opts.pitch or spec.pitch or 1)
 	local jitter = spec.jitter or 0
 	if jitter > 0 then
