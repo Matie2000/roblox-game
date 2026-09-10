@@ -26,6 +26,9 @@ local FUNCTIONS = {
 	"StowItem",         -- client -> server: из слотов обратно в панель
 	"ShopBuy",          -- client -> server: купить у прилавка, возле которого стою
 	"SellItems",        -- client -> server: продать выбранное, списком номеров
+	"ClaimDaily",       -- client -> server: забрать ежедневную награду, без аргументов
+	"RedeemCode",       -- client -> server: строка кода, ответ (ok, причина)
+	"SetOption",        -- client -> server: одна настройка, имя из белого списка
 }
 
 local Net = {}

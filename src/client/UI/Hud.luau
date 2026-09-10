@@ -8,6 +8,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
+local ClientOptions = require(script.Parent.Parent.Options)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
@@ -341,6 +342,7 @@ function Hud.start()
 		{ glyph = "⚡", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
 		  sub = nextTier and string.format("R$ %d", nextTier.robux) or nil,
 		  accent = Theme.color.speed,    panel = Panels.speed },
+		{ glyph = "🎁", label = "Daily", accent = Theme.color.growing, panel = Panels.daily },
 		{ glyph = "⚙", label = "Settings", accent = Theme.color.settings, panel = Panels.settings },
 	}, host)
 
@@ -484,6 +486,21 @@ function Hud.start()
 		-- до целого, и первое выращенное растение показывало честный ноль.
 		incomeValue.Text = "+$ " .. Seeds.rate(snap.income or 0) .. " /s"
 		paintSpeed()
+		-- Кнопка награды говорит, есть ли что забрать. Левая колонка задвинута
+		-- по умолчанию, поэтому одной подписи мало — при входе сервер шлёт
+		-- ещё и тост, и вот он до игрока доходит всегда.
+		local daily = snap.daily or {}
+		local dailyBtn = leftButtons[4]
+		if dailyBtn then
+			local lbl = dailyBtn:FindFirstChild("Label") :: TextLabel?
+			local sub = dailyBtn:FindFirstChild("Sub") :: TextLabel?
+			if lbl then lbl.Text = ("Daily %d/7"):format(daily.day or 1) end
+			if sub then
+				sub.Text = daily.claimable and "READY" or "claimed"
+				sub.TextColor3 = daily.claimable and Theme.color.money or Theme.color.textDim
+			end
+		end
+		ClientOptions.adopt(snap)
 		local growSub = rightButtons[1] and rightButtons[1]:FindFirstChild("Sub")
 		if growSub then (growSub :: TextLabel).Text = ("%d / %d"):format(#snap.garden, snap.slots) end
 		local bagSub = rightButtons[2] and rightButtons[2]:FindFirstChild("Sub")

@@ -35,6 +35,15 @@ local nextEntryId = 1
 -- Профили, которые нельзя записывать: чтение упало, и в памяти лежат
 -- умолчания. Записать их — значит стереть настоящий профиль игрока.
 local readonly: { [number]: boolean } = {}
+
+-- Спросить снаружи, живой ли профиль. Флаг был файл-локальным, и любой,
+-- кто хотел проверить, физически не мог: Profile.get отдаёт совершенно
+-- настоящую на вид таблицу умолчаний, а Kick не прерывает выполнение
+-- и не убирает игрока мгновенно. В это окно выдача награды ушла бы
+-- в пустоту — вместе с отметкой дня.
+function Profile.readonly(player: Player): boolean
+	return readonly[player.UserId] == true
+end
 local READ_TRIES = 4
 
 local function defaults()
@@ -59,6 +68,25 @@ local function defaults()
 		dug = 0,
 		harvested = 0,
 		sold = 0,
+		-- Ежедневные награды. dailyDay — номер СУТОК UTC последнего забора
+		-- (os.time() // 86400), а не отметка времени: целое сравнивается
+		-- между серверами без двусмысленности, и точка сброса стоит на месте
+		-- всю жизнь профиля.
+		dailyDay = 0,
+		dailyStreak = 0,
+		dailyBest = 0,
+		-- Самый глубокий биом, из которого игрок ДОНЁС семечко. Не выкопал:
+		-- иначе добежал бы до вулкана, погиб от прорастания — и всю жизнь
+		-- получал вулканические подарки, ни разу ничего не донеся. Правило
+		-- «очки только в Carry.stow» уже записано кровью, deepest живёт по нему.
+		deepest = 1,
+		-- Настройки. Клиентского хранилища в Roblox нет вообще, третьего
+		-- пути не существует: либо профиль, либо настройки не переживают
+		-- перезаход.
+		options = { sfx = 1, shadows = true, detail = 1, names = true },
+		-- Введённые коды. Словарь, а не массив: поиск без перебора, дубль
+		-- невозможен по построению. Значение — когда ввели.
+		codes = {},
 	}
 end
 
@@ -72,6 +100,7 @@ local function heal(data)
 	-- от «поле равно умолчанию» уже нечем.
 	local hadStore = data.storeSize ~= nil
 	local hadEarned = data.earned ~= nil
+	local hadDeepest = data.deepest ~= nil
 	for key, value in pairs(base) do
 		if data[key] == nil then data[key] = value end
 	end
@@ -93,6 +122,21 @@ local function heal(data)
 	data.speedPoints = math.max(0, tonumber(data.speedPoints) or 0)
 	if type(data.items) ~= "table" then data.items = {} end
 	if type(data.garden) ~= "table" then data.garden = {} end
+	if type(data.codes) ~= "table" then data.codes = {} end
+	if type(data.options) ~= "table" then data.options = {} end
+	for key, value in pairs(base.options) do
+		if data.options[key] == nil then data.options[key] = value end
+	end
+
+	-- Профиль приезжает из DataStore, который писали другие серверы, поэтому
+	-- числа дейлика чистятся так же, как speedPoints выше.
+	data.dailyDay = math.max(0, math.floor(tonumber(data.dailyDay) or 0))
+	-- Зажим ИЗ БУДУЩЕГО, и это не паранойя: две машины Roblox расходятся
+	-- на секунды, а профиль с dailyDay на день вперёд запер бы игрока
+	-- без наград навсегда и молча.
+	data.dailyDay = math.min(data.dailyDay, os.time() // 86400)
+	data.dailyStreak = math.clamp(math.floor(tonumber(data.dailyStreak) or 0), 0, 3650)
+	data.dailyBest = math.max(math.floor(tonumber(data.dailyBest) or 0), data.dailyStreak)
 	-- Перенос со старой раскладки: два списка слились в один. Записи, лежащие
 	-- в DataStore со вчерашней версии, не должны валить вход.
 	for _, old in ipairs(data.backpack or {}) do
@@ -119,6 +163,17 @@ local function heal(data)
 		local it = data.items[i]
 		if not Seeds.info(it.biome, it.slot, it.mutation) then table.remove(data.items, i) end
 	end
+
+	-- Глубина у старого профиля не записана, а поставить ей единицу — враньё:
+	-- он уже ходил в вулкан. Выводим по тому, что у него на руках, и делаем
+	-- это ПОСЛЕ чистки реестра — иначе биом снятой записи протащит её вверх.
+	if not hadDeepest then
+		local d = 1
+		for _, it in ipairs(data.items) do d = math.max(d, tonumber(it.biome) or 1) end
+		for _, e in ipairs(data.garden) do d = math.max(d, tonumber(e.biome) or 1) end
+		data.deepest = d
+	end
+	data.deepest = math.clamp(math.floor(tonumber(data.deepest) or 1), 1, Seeds.biomeCount)
 
 	-- Идентификаторы живут одну сессию сервера и выдаются заново. В DataStore
 	-- они бессмысленны: два профиля с разных серверов приносят одинаковые
@@ -232,6 +287,20 @@ function Profile.snapshot(data)
 		storageWorth = worth,
 		garden = garden,
 		income = income,
+		options = data.options,
+		-- Панель наград рисуется целиком отсюда: ни одного нового ремоута
+		-- ради семи карточек. codes в слепок НЕ кладутся намеренно — по ним
+		-- ничего не рисуется, а состав введённого клиенту знать незачем.
+		daily = {
+			day = ((math.max(1, data.dailyStreak) - 1) % 7) + 1,
+			streak = data.dailyStreak,
+			best = data.dailyBest,
+			claimable = data.dailyDay < (os.time() // 86400),
+			-- Полночь UTC следующих суток. Обратный отсчёт клиент дотикивает
+			-- сам, сообщений на это не нужно.
+			nextAt = (data.dailyDay + 1) * 86400,
+			deepest = data.deepest,
+		},
 	}
 end
 

@@ -8,9 +8,11 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local SpotSizes = require(ReplicatedStorage.Shared.Config).spotSizes
+local DailyPlan = require(ReplicatedStorage.Shared.Config).daily
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
+local ClientOptions = require(script.Parent.Parent.Options)
 local create = Widgets.create
 
 local Panels = {}
@@ -345,32 +347,227 @@ end
 ----------------------------------------------------------------
 -- Settings
 ----------------------------------------------------------------
+-- Настройки. Раньше здесь лежал макет: пять строк, у каждой тумблер
+-- из двух Widgets.card — то есть из Frame, а Frame не нажимается вовсе.
+-- Ни одного обработчика, ни одного живого значения.
+--
+-- Из тех пяти строк выжили не все, и это честнее, чем оставить нарисованное:
+--   Music        снят — в игре ноль музыкальных треков, он крутил бы тишину
+--   Low graphics стал LOW DETAIL — настоящее качество рендера нам не
+--                принадлежит, `Lighting.Technology` и `SavedQualityLevel`
+--                закрыты от игровых скриптов; зато наша косметика — наша
+--   Sound, Shadows, Show names — работают.
+--
+-- Громкость ступенями, а не ползунком и не тумблером. Ползунок на тач-экране
+-- требует точности, которой там нет, и тянет за собой перетаскивание; тумблер
+-- «вкл/выкл» грубее, чем нужно. Четыре кнопки уже несут огранку, обводку,
+-- гашение и звук нажатия даром — и это ровно тот же приём, которым сделана
+-- сортировка на рынке.
+local STEPS = { { "OFF", 0 }, { "LOW", 0.35 }, { "MID", 0.7 }, { "FULL", 1 } }
+local ROW_H = 64
+
 function Panels.settings(): Frame
 	local root, body = shell("SETTINGS", "⚙", Theme.color.settings)
 	local list = scroller(body)
 	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
-	local options = { { "Music", true }, { "Sound", true }, { "Shadows", true }, { "Low graphics", false }, { "Show names", true } }
-	for i, o in ipairs(options) do
-		local row = Widgets.card({
-			LayoutOrder = i, Size = UDim2.new(1, -10, 0, 46),
+	local painters: { () -> () } = {}
+
+	local function row(order: number, title: string, note: string?): Frame
+		local card = Widgets.card({
+			LayoutOrder = order, Size = UDim2.new(1, -10, 0, ROW_H),
 			BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
-		})
+		}, { Widgets.edge(2) })
 		Widgets.label({
-			Text = o[1], Size = UDim2.new(1, -110, 1, 0), Position = UDim2.fromOffset(14, 0),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row,
+			Text = title, Size = UDim2.new(0.44, -14, 0, 26), Position = UDim2.fromOffset(14, 8),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = card,
 		})
-		local on = o[2]
-		local track = Widgets.card({
-			Size = UDim2.fromOffset(72, 30), Position = UDim2.new(1, -86, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5), Radius = 15, Outline = 3,
-			BackgroundColor3 = on and Theme.color.shop or Theme.color.panelDeep, Parent = row,
-		})
-		Widgets.card({
-			Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(on and 44 or 4, 3),
-			Radius = 12, Outline = 2.5, BackgroundColor3 = Theme.color.text, Parent = track,
-		})
+		if note then
+			Widgets.label({
+				Text = note, Size = UDim2.new(0.44, -14, 0, 20), Position = UDim2.fromOffset(14, 34),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
+				TextColor3 = Theme.color.textDim, Parent = card,
+			})
+		end
+		return card
 	end
+
+	-- Ступенчатый переключатель. Кнопки пересоздаются на каждой перерисовке:
+	-- у Widgets.button погашенное состояние печётся при постройке, и менять
+	-- его на живой кнопке значит городить второй путь для тех же трёх полос
+	-- огранки. Ровно так же поступает витрина прилавка.
+	local function steps(card: Frame, name: string, choices, accent: Color3)
+		local holder = create("Frame", {
+			Name = "Steps", Size = UDim2.new(0.56, -14, 0, 46),
+			Position = UDim2.new(0.44, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundTransparency = 1, Parent = card,
+		}, {
+			create("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+		local function paint()
+			holder:ClearAllChildren()
+			create("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder, Parent = holder,
+			})
+			local now = ClientOptions.get(name)
+			for i, choice in ipairs(choices) do
+				local on = math.abs((tonumber(now) or 0) - choice[2]) < 0.01
+				local btn = Widgets.button({
+					Text = choice[1], LayoutOrder = i, Enabled = not on,
+					Size = UDim2.new(1 / #choices, -5, 1, 0), MaxTextSize = 15,
+					Accent = accent, Parent = holder,
+				})
+				-- Выбранная ступень ГОРИТ, остальные притушены. Widgets.button
+				-- красит погашенную в locked, и без этой правки читалось бы
+				-- наоборот: активной выглядела бы любая, кроме нынешней.
+				if on then
+					btn.BackgroundColor3 = accent
+					btn.TextColor3 = Theme.color.text
+				else
+					btn.BackgroundColor3 = Theme.color.panelDeep
+					btn.TextColor3 = Theme.color.textDim
+				end
+				if not on then
+					btn.Activated:Connect(function()
+						ClientOptions.set(name, choice[2])
+						for _, f in ipairs(painters) do f() end
+					end)
+				end
+			end
+		end
+		table.insert(painters, paint)
+		paint()
+	end
+
+	-- Тумблер. Widgets.card отдаёт Frame, поэтому поверх кладётся прозрачная
+	-- кнопка во всю площадь — тот же приём, которым нажимаются карточки рынка.
+	-- Скругления нет намеренно: Widgets.card его и так выбрасывает, а прямой
+	-- угол — это язык интерфейса, «пилюля» сразу уводит панель в мобильное
+	-- приложение.
+	local function toggle(card: Frame, name: string, accent: Color3)
+		local track = Widgets.card({
+			Name = "Track", Size = UDim2.fromOffset(86, 36),
+			Position = UDim2.new(1, -100, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundColor3 = Theme.color.well, Outline = 3, Parent = card,
+		}, { Widgets.bevel(4) })
+		local knob = Widgets.card({
+			Name = "Knob", Size = UDim2.fromOffset(38, 28),
+			Position = UDim2.fromOffset(4, 4), BackgroundColor3 = accent, Outline = 2, Parent = track,
+		}, { Widgets.edge(2), Widgets.sheen(0.45) })
+		local function paint()
+			local on = ClientOptions.get(name) == true
+			knob.Position = UDim2.fromOffset(on and 44 or 4, 4)
+			knob.BackgroundColor3 = on and accent or Theme.color.locked
+		end
+		table.insert(painters, paint)
+		paint()
+		local hit = create("TextButton", {
+			Name = "Hit", Text = "", Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 4, Parent = card,
+		})
+		hit.Activated:Connect(function()
+			ClientOptions.set(name, not (ClientOptions.get(name) == true))
+			paint()
+		end)
+	end
+
+	steps(row(1, "SOUND", "Everything the game plays"), "sfx", STEPS, Theme.color.shop)
+	steps(row(2, "DETAIL", "Draw other players' vines and load"), "detail",
+		{ { "LOW", 0 }, { "FULL", 1 } }, Theme.color.index)
+	toggle(row(3, "SHADOWS"), "shadows", Theme.color.speed)
+	toggle(row(4, "PLAYER NAMES"), "names", Theme.color.garden)
+
+	-- Мёртвая строка оставлена ВИДИМОЙ и честно подписанной. Убрать её
+	-- совсем — значит однажды забыть, что музыки нет; нарисовать рабочей —
+	-- соврать. Погашена в locked, как заблокированный товар на витрине.
+	local dead = row(5, "MUSIC", "No music in the game yet")
+	dead.BackgroundColor3 = Theme.color.panelDeep
+	Widgets.label({
+		Text = "—", Size = UDim2.fromOffset(86, 36), Position = UDim2.new(1, -100, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 22,
+		TextColor3 = Theme.color.locked, Parent = dead,
+	})
+
+	----------------------------------------------------------------
+	-- Коды: секция ВНИЗУ того же списка, а не вкладка
+	----------------------------------------------------------------
+	-- Вкладка на две позиции в узкой панели съедает 44 пикселя высоты
+	-- и прячет половину содержимого за нажатием. Разделитель и заголовок
+	-- стоят дешевле и показывают всё сразу — и просили именно «снизу
+	-- под всеми настройками».
+	create("Frame", {
+		Name = "Rule", LayoutOrder = 90, Size = UDim2.new(1, -10, 0, 4),
+		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.45,
+		BorderSizePixel = 0, Parent = list,
+	})
+	Widgets.label({
+		Text = "REDEEM CODE", LayoutOrder = 91, Size = UDim2.new(1, -10, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18,
+		TextColor3 = Theme.color.textDim, Parent = list,
+	})
+
+	local codeRow = create("Frame", {
+		Name = "Code", LayoutOrder = 92, Size = UDim2.new(1, -10, 0, 52),
+		BackgroundTransparency = 1, Parent = list,
+	})
+	local well = Widgets.inset({
+		Name = "Field", Size = UDim2.new(1, -124, 1, 0), Parent = codeRow,
+	})
+	local box = create("TextBox", {
+		Name = "Box", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		Font = Theme.font, TextSize = 18, TextColor3 = Theme.color.text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		PlaceholderText = "Enter code", PlaceholderColor3 = Theme.color.textDim,
+		Text = "", ClearTextOnFocus = false, MultiLine = false,
+		ClipsDescendants = true, Parent = well,
+	}, { Widgets.padding(10) })
+	-- У TextBox нет свойства длины вообще: зажимаем руками. Рекурсии нет,
+	-- второй проход видит длину в пределах и выходит.
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if #box.Text > 24 then box.Text = box.Text:sub(1, 24) end
+	end)
+
+	local send = Widgets.button({
+		Name = "Redeem", Text = "GO", Size = UDim2.fromOffset(114, 52),
+		Position = UDim2.new(1, -114, 0, 0), MaxTextSize = 20,
+		Accent = Theme.color.shop, Parent = codeRow,
+	})
+
+	local busy = false
+	local function submit()
+		if busy then return end
+		local text = box.Text
+		if text == "" then return end
+		busy = true
+		send.Text = "..."
+		task.spawn(function()
+			local ok = false
+			pcall(function() ok = Net.fn("RedeemCode"):InvokeServer(text) end)
+			-- Поле чистим ТОЛЬКО на успехе: после отказа игрок правит
+			-- опечатку, а не набирает всё заново.
+			if ok then box.Text = "" end
+			task.wait(0.25)
+			send.Text = "GO"
+			busy = false
+		end)
+	end
+	-- Только по enterPressed: иначе каждый клик мимо поля жёг бы попытку.
+	box.FocusLost:Connect(function(enterPressed)
+		if enterPressed then submit() end
+	end)
+	send.Activated:Connect(submit)
+	-- Клавиатура на телефоне закрывает низ прокрутки, а поле стоит внизу.
+	box.Focused:Connect(function()
+		list.CanvasPosition = Vector2.new(0, list.AbsoluteCanvasSize.Y)
+	end)
+
+	State.changed:Connect(function()
+		for _, f in ipairs(painters) do f() end
+	end)
 	return root
 end
 
@@ -1032,6 +1229,176 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 	end)
 
 	return root, show, hide
+end
+
+----------------------------------------------------------------
+-- Ежедневная награда: неделя одним рядом
+----------------------------------------------------------------
+-- Своя панель, а не ветка витрины прилавка. Семь карточек не влезают
+-- в её габариты: при минимуме 560 на ячейку остаётся 67 пикселей, гнездо
+-- иконки ужимается до 33, а собственное правило темы — тач-цель не меньше
+-- сорока четырёх. Плюс у витрины намертво зашит вызов ShopBuy и плитка
+-- цены, которой у награды нет вовсе. Прецедент отдельного минимума
+-- в проекте уже есть: рюкзаку и складу задан свой по той же причине.
+local DAILY_MIN = Vector2.new(700, 330)
+local DAILY_MAX = Vector2.new(900, 372)
+
+local function dailyLeft(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	if s >= 3600 then return ("%dh %dm"):format(s // 3600, (s % 3600) // 60) end
+	if s >= 60 then return ("%dm %02ds"):format(s // 60, s % 60) end
+	return ("%ds"):format(s)
+end
+
+-- Что показывает карточка дня. Ровно те же числа, по которым сервер
+-- и выдаёт: Config.daily — общий модуль, и два места, считающие одно,
+-- разъехаться не могут.
+local function dailyCard(day: number, snap)
+	local d = snap.daily or {}
+	local money = DailyPlan.money[day]
+	local points = DailyPlan.points[day]
+	local seed = DailyPlan.seed[day]
+	local income = snap.income or 0
+	local biome = d.deepest or 1
+	if money then
+		local n = math.floor(math.max(money.pol, income * money.sec))
+		return { glyph = "💰", accent = Theme.color.money, gain = "$" .. Panels.money(n),
+			note = ("floor $%s"):format(Panels.money(money.pol)) }
+	end
+	if points then
+		local n = math.floor(points * ShopList.deliverPoints(biome, 1))
+		return { glyph = "⚡", accent = Theme.color.speed, gain = Panels.money(n) .. " SPEED",
+			note = ("x%d delivery"):format(points) }
+	end
+	if seed then
+		local band = SpotSizes[math.clamp(seed, 1, #SpotSizes)]
+		return { glyph = BIOME_GLYPH[biome] or "🌱", accent = Theme.color.growing,
+			gain = (band and band.label:upper() or "SEED") .. " SEED",
+			note = "from your deepest zone" }
+	end
+	return { glyph = "🎁", accent = Theme.color.panel, gain = "—", note = "" }
+end
+
+function Panels.daily(): Frame
+	local root, body = shell("DAILY REWARD", "🎁", Theme.color.growing, true, DAILY_MIN)
+	local size = root:FindFirstChildWhichIsA("UISizeConstraint")
+	if size then size.MaxSize = DAILY_MAX end
+
+	local row = create("Frame", {
+		Name = "Week", Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, Parent = body,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	local foot = Widgets.card({
+		Name = "Foot", Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 1, -52),
+		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+	}, { Widgets.edge(2) })
+	local streakLbl = Widgets.label({
+		Text = "", Size = UDim2.new(1, -180, 1, 0), Position = UDim2.fromOffset(12, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18,
+		TextColor3 = Theme.color.textDim, Parent = foot,
+	})
+	local claimHolder = create("Frame", {
+		Name = "Action", Size = UDim2.fromOffset(160, 42),
+		Position = UDim2.new(1, -170, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundTransparency = 1, Parent = foot,
+	})
+
+	local busy = false
+	local cells: { Instance } = {}
+	local claim: TextButton? = nil
+
+	local function paint()
+		local snap = State.get()
+		local d = snap.daily or {}
+		local today = d.day or 1
+		local ready = d.claimable == true
+
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+
+		for day = 1, 7 do
+			-- Три состояния, и они не про покупку: сегодняшний ждёт нажатия,
+			-- пройденные отмечены, будущие ждут своей очереди.
+			local state = day == today and (ready and "ready" or "done")
+				or (day < today and "done" or "soon")
+			local dim = state ~= "ready"
+			local info = dailyCard(day, snap)
+			local cell = Widgets.card({
+				LayoutOrder = day, Size = UDim2.new(1 / 7, -6, 1, 0),
+				BackgroundColor3 = dim and Theme.color.panelDeep or Theme.color.panel,
+				Outline = state == "ready" and 4 or 3, Parent = row,
+			}, { Widgets.edge(2), Widgets.sheen(dim and 0.6 or 0.3) })
+			Widgets.label({
+				Text = "DAY " .. day, Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 8),
+				TextScaled = true, MaxTextSize = 15,
+				TextColor3 = dim and Theme.color.textDim or Theme.color.text, Parent = cell,
+			})
+			Widgets.inset({
+				Glyph = info.glyph, MaxTextSize = 30,
+				BackgroundColor3 = info.accent:Lerp(Theme.color.well, dim and 0.85 or 0.55),
+				Size = UDim2.new(1, -22, 0, 48), Position = UDim2.fromOffset(11, 32), Parent = cell,
+			})
+			Widgets.label({
+				Text = info.gain, Size = UDim2.new(1, -8, 0, 32), Position = UDim2.fromOffset(4, 86),
+				TextWrapped = true, TextScaled = false, TextSize = 14,
+				TextColor3 = dim and Theme.color.textDim or info.accent, Parent = cell,
+			})
+			-- Пояснение сразу под наградой, а не прижато к низу: иначе между
+			-- ними зияет дыра во всю свободную высоту карточки.
+			Widgets.label({
+				Text = info.note, Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 118),
+				TextWrapped = true, TextScaled = false, TextSize = 12,
+				TextColor3 = Theme.color.textDim, Parent = cell,
+			})
+			-- Состояние внизу отдельной строкой: это не про награду, а про то,
+			-- взял ты её или нет.
+			Widgets.label({
+				Text = state == "done" and "CLAIMED" or (state == "ready" and "TODAY" or ""),
+				Size = UDim2.new(1, -8, 0, 20), Position = UDim2.new(0, 4, 1, -26),
+				TextScaled = true, MaxTextSize = 13,
+				TextColor3 = state == "ready" and Theme.color.money or Theme.color.locked,
+				Parent = cell,
+			})
+			table.insert(cells, cell)
+		end
+
+		streakLbl.Text = ("Streak %d  ·  best %d"):format(d.streak or 0, d.best or 0)
+
+		if claim then claim:Destroy() end
+		claim = Widgets.button({
+			Text = ready and "CLAIM" or dailyLeft((d.nextAt or 0) - os.time()),
+			Enabled = ready, Size = UDim2.fromScale(1, 1), MaxTextSize = 20,
+			Accent = Theme.color.growing, Parent = claimHolder,
+		})
+		if ready and claim then
+			claim.Activated:Connect(function()
+				if busy then return end
+				busy = true
+				task.spawn(function()
+					pcall(function() Net.fn("ClaimDaily"):InvokeServer() end)
+					task.wait(0.3)
+					busy = false
+				end)
+			end)
+		end
+	end
+
+	State.changed:Connect(function() if root.Visible then paint() end end)
+	-- Обратный отсчёт на кнопке тикает сам: слепок ради секунды гонять
+	-- незачем, а «можно забрать» всё равно приезжает с сервера.
+	task.spawn(function()
+		while root.Parent == nil do task.wait(0.2) end
+		while root.Parent do
+			if root.Visible and not (State.get().daily or {}).claimable then paint() end
+			task.wait(1)
+		end
+	end)
+	paint()
+	return root
 end
 
 ----------------------------------------------------------------

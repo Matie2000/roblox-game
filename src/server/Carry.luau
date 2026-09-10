@@ -184,6 +184,11 @@ local function stow(player: Player, slot)
 	if ok and data then
 		local gain = Shops.deliverPoints(slot.biome, slot.size)
 		data.speedPoints = (data.speedPoints or 0) + gain
+		-- Глубина, из которой игрок УЖЕ доносил. По ней ежедневная награда
+		-- решает, из какого биома дарить семечко: подарок никогда не должен
+		-- перепрыгивать локацию. Пишется здесь, а не при выкапывании, ровно
+		-- по тому же правилу, что и очки.
+		data.deepest = math.max(data.deepest or 1, slot.biome)
 		notify(player, ("+%s SPEED"):format(comma(gain)), "good")
 		-- Три ступени по величине награды: мелкое луговое и колоссальное
 		-- вулканическое не имеют права звучать одинаково.
