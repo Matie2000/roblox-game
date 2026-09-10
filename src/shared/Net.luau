@@ -8,17 +8,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EVENTS = {
 	"ProfileChanged",   -- server -> client: money, speed tier, slots
+	"MoneyChanged",     -- server -> client: только деньги, раз в секунду
 	"GardenChanged",    -- server -> client: what is growing and what is mature
 	"CarryChanged",     -- server -> client: the seed in your hands, or nil
 	"DigProgress",      -- server -> client: 0..1 while digging
 	"Notify",           -- server -> client: one line of feedback
+	"Sound",            -- server -> client: имя плоского звука из Audio.ids
 }
 
 local FUNCTIONS = {
 	"BeginDig",         -- client -> server: I want to dig this spot
 	"CancelDig",
-	"PlantSeed",        -- client -> server: put what I carry into this tier
+	"PlantSeed",        -- client -> server: посадить: без аргумента то, что в руках,
+	                    -- с uid — предмет прямо из панели
 	"CollectPlant",     -- client -> server: take a mature plant to storage
+	"EquipItem",        -- client -> server: из панели в нижние слоты
+	"StowItem",         -- client -> server: из слотов обратно в панель
+	"ShopBuy",          -- client -> server: купить у прилавка, возле которого стою
+	"SellItems",        -- client -> server: продать выбранное, списком номеров
 }
 
 local Net = {}
