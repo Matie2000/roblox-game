@@ -62,14 +62,11 @@ local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
 end
 
--- Как называть ношу игроку. Неоткрытую породу вслух не произносим нигде.
-local function callIt(player: Player, slot): string
-	local data = Profile.get(player)
-	if Profile.knows(data, slot.biome, slot.slot) then
-		local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
-		return info and info.label or "The seed"
-	end
-	return "The seed"
+-- Как называть ношу игроку. В руках всегда семечко, поэтому породу
+-- вслух не произносим — правило и его причина живут в Seeds.callIt.
+-- Обёртка нужна ради артикля: три тоста переноса начинают им предложение.
+local function callIt(): string
+	return "The " .. Seeds.callIt("seed"):lower()
 end
 
 
@@ -164,7 +161,7 @@ end
 function Carry.lose(player: Player, why: string)
 	local slot = carried[player.UserId]
 	if not slot then return end
-	local name = callIt(player, slot)
+	local name = callIt()
 	Carry.drop(player)
 	notify(player, ("%s — %s"):format(name, why), "bad")
 end
@@ -209,7 +206,7 @@ local function stow(player: Player, slot)
 	end
 	Carry.refresh(player)
 	notify(player, ok
-		and ("%s is safe — check your backpack"):format(callIt(player, slot))
+		and ("%s is safe — check your backpack"):format(callIt())
 		or "Backpack full — the seed was lost", ok and "good" or "bad")
 end
 
@@ -310,7 +307,7 @@ local function sprouted(player: Player, slot)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
-	notify(player, ("%s took root in your hands"):format(callIt(player, slot)), "bad")
+	notify(player, ("%s took root in your hands"):format(callIt()), "bad")
 	-- Треск корней слышат все вокруг: чужая гибель предупреждает остальных,
 	-- что здесь уже кто-то не донёс.
 	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")

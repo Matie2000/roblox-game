@@ -45,13 +45,11 @@ function Profile.readonly(player: Player): boolean
 	return readonly[player.UserId] == true
 end
 
--- Открыл ли игрок эту породу. Семечко в рюкзаке — загадка, и называть его
--- вслух нельзя нигде: ни на карточке, ни в тосте при выкапывании. Иначе
--- «???» на карточке становится украшением, а не механикой.
-function Profile.knows(data, biome: number?, slot: number?): boolean
-	if type(data) ~= "table" or type(data.known) ~= "table" then return false end
-	return data.known[("%s:%s"):format(tostring(biome), tostring(slot))] == true
-end
+-- Спрашивать «открыта ли порода» больше некому и незачем: имя семечка
+-- закрыто ВСЕГДА, а имя растения открыто всегда. Словарь data.known жив
+-- и нужен, но ровно одному читателю — индексу, и тот берёт его из слепка
+-- напрямую. Функция Profile.knows удалена, чтобы её случайно не позвали
+-- откуда-нибудь ещё и не открыли имя раньше срока.
 local READ_TRIES = 4
 
 local function defaults()

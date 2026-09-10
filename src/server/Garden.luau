@@ -212,7 +212,10 @@ local function tagText(info, ripe: boolean, left: number): (string, Color3)
 	if ripe then
 		return ("$%s /s"):format(Seeds.rate(info.income)), READY_COLOR
 	end
-	return ("%s  %s"):format(info.label, Garden.clock(left)), GROW_COLOR
+	-- Пока растёт — ОДИН ТАЙМЕР, без имени. В земле лежит семечко, а его
+	-- породу вслух не называют нигде; писать «Seed» над проросшей сакурой
+	-- было бы враньём глазам. Число само по себе читается однозначно.
+	return Garden.clock(left), GROW_COLOR
 end
 
 -- Подсказка сбора. Вынесена из place, потому что на границе 100% модель
@@ -463,7 +466,11 @@ function Garden.plant(player: Player, uid: number?): (boolean, string)
 	-- до соседнего огорода через стекло.
 	Audio.world("plant", Vector3.new(entry.x, entry.y, entry.z))
 
-	return true, ("%s %s"):format(ripe and "Replanted" or "Planted", info and info.label or "seed")
+	-- Пересадка взрослого растения называет его по имени: игрок держал
+	-- его в руках и уже знает, что это. Посадка семечка — нет.
+	return true, ripe
+		and ("Replanted %s"):format(info and info.label or "plant")
+		or "Planted a seed"
 end
 
 ----------------------------------------------------------------

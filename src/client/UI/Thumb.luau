@@ -129,9 +129,13 @@ end
 
 -- Построить миниатюру. Возвращает ViewportFrame, уже вложенный в parent,
 -- или nil, если вида нет в реестре.
--- opts: { spin = boolean, small = boolean, dark = boolean }
+-- opts: { spin = boolean, small = boolean }
 --   small — мелкая карточка: силуэт режется до четырёх десятков деталей
---   dark  — неоткрытый вид: рисуется тёмным силуэтом, как в коллекциях
+--
+-- Режима «тёмный силуэт» здесь нет намеренно. Он был и оказался дырой:
+-- порода узнаётся по одной форме, и закрытая клетка индекса выдавала
+-- разгадку. Неоткрытое теперь не рисуется вовсе — Thumb.make для него
+-- просто не зовут.
 function Thumb.make(parent: Instance, biome: number, slot: number, kind: string, opts: any?): ViewportFrame?
 	opts = opts or {}
 	local base = template(biome, slot, kind, opts.small and SMALL_PARTS or nil)
@@ -150,17 +154,6 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	local world = Instance.new("WorldModel")
 	world.Parent = vp
 	local model = base:Clone()
-	if opts.dark then
-		-- Неоткрытый вид — силуэт, а не пустая клетка: форму видно, породу
-		-- нет. Ровно то, ради чего коллекцию и заполняют.
-		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") then
-				d.Color = Color3.fromRGB(26, 30, 40)
-				d.Material = Enum.Material.SmoothPlastic
-				if d.Transparency > 0.05 then d.Transparency = 0.35 end
-			end
-		end
-	end
 	model.Parent = world
 
 	local cf, size = model:GetBoundingBox()

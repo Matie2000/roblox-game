@@ -96,7 +96,7 @@ end
 ----------------------------------------------------------------
 local function toolName(item): string
 	local info = Seeds.info(item.biome, item.slot, item.mutation)
-	local label = info and info.label or "Seed"
+	local label = Seeds.callIt(item.kind, info)
 	local mut = (item.mutation and item.mutation ~= "none") and (" [" .. Seeds.mutation(item.mutation).label .. "]") or ""
 	return (item.kind == "plant" and "🌿 " or "🌱 ") .. label .. mut
 end
@@ -237,7 +237,7 @@ function Items.equip(player: Player, uid: number): (boolean, string)
 	Items.sync(player)
 	Profile.push(player)
 	local info = Seeds.info(item.biome, item.slot, item.mutation)
-	return true, ("%s is in your slots"):format(info and info.label or "Item")
+	return true, ("%s is in your slots"):format(Seeds.callIt(item.kind, info))
 end
 
 -- Без uid убирается то, что сейчас в руках: так работает кнопка STOW в HUD.
@@ -261,7 +261,7 @@ function Items.stow(player: Player, uid: number?): (boolean, string)
 	Profile.push(player)
 	local info = Seeds.info(item.biome, item.slot, item.mutation)
 	local where = item.kind == "plant" and "storage" or "backpack"
-	return true, ("%s is back in your %s"):format(info and info.label or "Item", where)
+	return true, ("%s is back in your %s"):format(Seeds.callIt(item.kind, info), where)
 end
 
 function Items.take(player: Player, uid: number)

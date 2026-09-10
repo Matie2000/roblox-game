@@ -33,14 +33,23 @@ local RARITY_COLOR = {
 	Legendary = Color3.fromRGB(250, 196, 72),
 }
 
--- Открыт ли вид. Семечко в рюкзаке — загадка: пока порода не выросла
--- в саду до зрелости, игрок не знает, что нёс. Растения этим не закрыты
--- по построению: чтобы собрать растение, его надо было увидеть выросшим.
-local function isKnown(snap, biome, slot, kind): boolean
-	if kind ~= "seed" then return true end
-	local set = snap and snap.known
-	return type(set) == "table"
-		and set[("%s:%s"):format(tostring(biome), tostring(slot))] == true
+-- Названо ли то, что лежит перед игроком. Семечко — НИКОГДА, растение —
+-- всегда.
+--
+-- Семечки неотличимы друг от друга: пока порода не проросла, узнать её
+-- не по чему, и открытая коллекция тут ничего не меняет. Взято с той же
+-- игры про яйца, откуда и весь приём: имя яйца закрыто ВСЕГДА, даже когда
+-- ты уже вывел из такого же питомца, — коллекцию заполняет то, что
+-- вылупилось, а не то, что нашёл.
+--
+-- Индекс от этого не обесценивается: он про ПОРОДЫ, а не про экземпляры.
+-- Открытая порода стоит там с именем и картинкой; семечко в рюкзаке
+-- остаётся «???» до самой посадки, сколько бы их ни прошло через руки.
+--
+-- Растения закрывать нечем и незачем: чтобы собрать растение, его пришлось
+-- сначала вырастить, то есть увидеть.
+local function isKnown(kind): boolean
+	return kind ~= "seed"
 end
 
 local function money(n: number): string
@@ -277,15 +286,29 @@ function Panels.index(): Frame
 			local well = Widgets.inset({
 				Size = UDim2.new(1, -16, 0, 104), Position = UDim2.fromOffset(8, 8), Parent = cell,
 			})
-			-- Неоткрытое рисуем ТЁМНЫМ СИЛУЭТОМ: форму видно, породу нет —
-			-- ровно то, ради чего коллекцию и заполняют. Крутится только
-			-- открытое: восемь вращений в кадр дешевле восьми PivotTo,
-			-- но бесплатных всё же не бывает.
-			if not Thumb.make(well, biome, slot, "plant", { spin = have, dark = not have }) then
+			-- Неоткрытое НЕ РИСУЕТСЯ ВОВСЕ. Тёмный силуэт был ошибкой:
+			-- порода узнаётся по одной форме — сакура не спутается
+			-- с кристаллом, кувшин непентеса ни с чем не спутается вообще, —
+			-- и коллекция оказывалась разгаданной ещё до первой посадки.
+			-- Закрытая клетка — это вопросительный знак и больше ничего:
+			-- картинка появляется ровно в тот же миг, что и имя.
+			--
+			-- Побочная выгода настоящая. Закрытая клетка не стоит ни одной
+			-- трёхмерной сцены, а на старте закрыты все: индекс новичка
+			-- не строит ни единой модели.
+			if have then
+				if not Thumb.make(well, biome, slot, "plant", { spin = true }) then
+					Widgets.label({
+						Text = BIOME_GLYPH[biome] or "🌱", Size = UDim2.fromScale(1, 1),
+						Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 40,
+						Shadow = false, Parent = well,
+					})
+				end
+			else
 				Widgets.label({
-					Text = BIOME_GLYPH[biome] or "🌱", Size = UDim2.fromScale(1, 1),
-					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 40,
-					Shadow = false, Parent = well,
+					Name = "Locked", Text = "?", Size = UDim2.fromScale(1, 1),
+					TextScaled = true, MaxTextSize = 58,
+					TextColor3 = Theme.color.locked, Parent = well,
 				})
 			end
 
@@ -714,7 +737,7 @@ function Panels.growing(): Frame
 			end
 			-- Название открывается вместе с породой: посадил загадку —
 			-- узнал, когда выросло.
-			local open = isKnown(snap, g.biome, g.slot, ripe and "plant" or "seed")
+			local open = isKnown(ripe and "plant" or "seed")
 			Widgets.label({ Text = open and g.label or "???",
 				Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
 				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row })
@@ -865,7 +888,7 @@ local function itemPanel(cfg: { [string]: any }): Frame
 			local well = Widgets.inset({
 				Size = UDim2.new(1, -22, 0, 52), Position = UDim2.fromOffset(11, 8), Parent = cell,
 			})
-			local open = isKnown(State.get(), s.biome, s.slot, s.kind)
+			local open = isKnown(s.kind)
 			if not Thumb.make(well, s.biome, s.slot, s.kind or "plant", { small = true }) then
 				Widgets.label({
 					Text = BIOME_GLYPH[s.biome] or "🌱", Size = UDim2.fromScale(1, 1),
@@ -1774,7 +1797,7 @@ function Panels.market(): (Frame, () -> (), () -> ())
 					Shadow = false, Parent = mwell,
 				})
 			end
-			local mopen = isKnown(snap, s.biome, s.slot, s.kind)
+			local mopen = isKnown(s.kind)
 			Widgets.label({ Text = mopen and s.label or "???",
 				Size = UDim2.new(1, -6, 0, 20), Position = UDim2.fromOffset(3, 73),
 				TextScaled = true, MaxTextSize = 16, Parent = cell })
