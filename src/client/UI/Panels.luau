@@ -33,6 +33,16 @@ local RARITY_COLOR = {
 	Legendary = Color3.fromRGB(250, 196, 72),
 }
 
+-- Открыт ли вид. Семечко в рюкзаке — загадка: пока порода не выросла
+-- в саду до зрелости, игрок не знает, что нёс. Растения этим не закрыты
+-- по построению: чтобы собрать растение, его надо было увидеть выросшим.
+local function isKnown(snap, biome, slot, kind): boolean
+	if kind ~= "seed" then return true end
+	local set = snap and snap.known
+	return type(set) == "table"
+		and set[("%s:%s"):format(tostring(biome), tostring(slot))] == true
+end
+
 local function money(n: number): string
 	local s = tostring(math.floor(n))
 	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
@@ -237,15 +247,10 @@ function Panels.index(): Frame
 		table.clear(cells)
 		local snap = State.get()
 
-		-- Что у игрока на руках или в земле: подсвечиваем то, что он уже
-		-- держал. Отдельного поля в профиле для этого не нужно — всё видно
-		-- из слепка.
-		local owned: { [string]: boolean } = {}
-		for _, list in ipairs({ snap.backpack or {}, snap.storage or {}, snap.garden or {} }) do
-			for _, it in ipairs(list) do
-				owned[("%s:%s"):format(tostring(it.biome), tostring(it.slot))] = true
-			end
-		end
+		-- Открытые виды приезжают с сервера: вид открывается в тот момент,
+		-- когда порода ВЫРОСЛА до зрелости в саду. Выводить это из рюкзака
+		-- нельзя — там лежат как раз загадки.
+		local owned = type(snap.known) == "table" and snap.known or {}
 
 		for _, btn in ipairs(tabBtns) do
 			btn.BackgroundColor3 = Theme.color.panelDeep
@@ -272,9 +277,11 @@ function Panels.index(): Frame
 			local well = Widgets.inset({
 				Size = UDim2.new(1, -16, 0, 104), Position = UDim2.fromOffset(8, 8), Parent = cell,
 			})
-			-- Крутится только то, что игрок уже держал: восемь вращений
-			-- в кадр дешевле восьми PivotTo, но бесплатных всё же не бывает.
-			if not Thumb.make(well, biome, slot, "plant", have) then
+			-- Неоткрытое рисуем ТЁМНЫМ СИЛУЭТОМ: форму видно, породу нет —
+			-- ровно то, ради чего коллекцию и заполняют. Крутится только
+			-- открытое: восемь вращений в кадр дешевле восьми PivotTo,
+			-- но бесплатных всё же не бывает.
+			if not Thumb.make(well, biome, slot, "plant", { spin = have, dark = not have }) then
 				Widgets.label({
 					Text = BIOME_GLYPH[biome] or "🌱", Size = UDim2.fromScale(1, 1),
 					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 40,
@@ -283,7 +290,8 @@ function Panels.index(): Frame
 			end
 
 			Widgets.label({
-				Text = info.label, Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 116),
+				Text = have and info.label or "???",
+				Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 116),
 				TextScaled = true, MaxTextSize = 16,
 				TextColor3 = have and Theme.color.text or Theme.color.textDim, Parent = cell,
 			})
@@ -325,9 +333,22 @@ function Panels.index(): Frame
 		tabBtns[i] = btn
 	end
 
-	-- Слепок меняется при каждой покупке и каждом сборе: подсветка «уже
-	-- держал» обязана поспевать, а перестроить восемь карточек дёшево.
-	State.changed:Connect(function() if root.Visible then rebuild() end end)
+	-- Слепок меняется при каждой покупке и каждом сборе, но перестраивать
+	-- закрытую панель незачем: восемь миниатюр это восемь трёхмерных сцен.
+	local stale = false
+	State.changed:Connect(function()
+		if root.Visible then rebuild() else stale = true end
+	end)
+	-- ...зато открывать её с устаревшими данными НЕЛЬЗЯ. Панель строится
+	-- на старте, когда слепок ещё пуст, а кнопка меню только переключает
+	-- Visible и ничего не пересобирает: индекс показывал бы вечные «???»
+	-- даже по открытым видам.
+	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		if root.Visible and stale then
+			stale = false
+			rebuild()
+		end
+	end)
 	rebuild()
 	return root
 end
@@ -678,11 +699,24 @@ function Panels.growing(): Frame
 				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 62),
 				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
 			}, { Widgets.edge(2), Widgets.sheen(0.3) })
-			Widgets.inset({
-				Glyph = BIOME_GLYPH[g.biome] or "🌱", MaxTextSize = 30,
+			-- Пока растёт — показываем СЕМЕЧКО, после созревания растение:
+			-- ровно то, что стоит на грядке в эту секунду.
+			local ripe = g.age and g.grow and g.age >= g.grow
+			local well = Widgets.inset({
 				Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(7, 7), Parent = row,
 			})
-			Widgets.label({ Text = g.label, Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
+			if not Thumb.make(well, g.biome, g.slot, ripe and "plant" or "seed", { small = true }) then
+				Widgets.label({
+					Text = BIOME_GLYPH[g.biome] or "🌱", Size = UDim2.fromScale(1, 1),
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 30,
+					Shadow = false, Parent = well,
+				})
+			end
+			-- Название открывается вместе с породой: посадил загадку —
+			-- узнал, когда выросло.
+			local open = isKnown(snap, g.biome, g.slot, ripe and "plant" or "seed")
+			Widgets.label({ Text = open and g.label or "???",
+				Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
 				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row })
 			local sub = (g.mutation and g.mutation ~= "none") and (g.rarity .. " · " .. g.mutation) or g.rarity
 			Widgets.label({ Text = sub, Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(63, 27),
@@ -826,30 +860,62 @@ local function itemPanel(cfg: { [string]: any }): Frame
 				BackgroundColor3 = slotted and Theme.color.panelDeep or Theme.color.panel,
 				Outline = 3, Parent = list,
 			}, { Widgets.edge(2), Widgets.sheen(0.3) })
-			Widgets.inset({
-				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 38,
+			-- В гнезде теперь НАСТОЯЩАЯ модель, и у семечка — модель СЕМЕЧКА,
+			-- а не будущего растения: игрок держит в руках именно её.
+			local well = Widgets.inset({
 				Size = UDim2.new(1, -22, 0, 52), Position = UDim2.fromOffset(11, 8), Parent = cell,
 			})
-			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 22), Position = UDim2.fromOffset(3, 64),
+			local open = isKnown(State.get(), s.biome, s.slot, s.kind)
+			if not Thumb.make(well, s.biome, s.slot, s.kind or "plant", { small = true }) then
+				Widgets.label({
+					Text = BIOME_GLYPH[s.biome] or "🌱", Size = UDim2.fromScale(1, 1),
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 38,
+					Shadow = false, Parent = well,
+				})
+			end
+
+			Widgets.label({ Text = open and s.label or "???",
+				Size = UDim2.new(1, -6, 0, 22), Position = UDim2.fromOffset(3, 64),
 				TextScaled = true, MaxTextSize = 17,
 				TextColor3 = slotted and Theme.color.textDim or Theme.color.text, Parent = cell })
-			local sub = slotted and "IN YOUR SLOTS"
-				or ((s.mutation and s.mutation ~= "none") and (s.rarity .. " · " .. s.mutation) or s.rarity)
+			local sub
+			if slotted then
+				sub = "IN YOUR SLOTS"
+			elseif not open then
+				-- Мутация не скрывается: она видна на самом семечке цветом,
+				-- прятать её значило бы врать глазам.
+				sub = (s.mutation and s.mutation ~= "none") and ("Unknown · " .. s.mutation)
+					or "Unknown seed"
+			else
+				sub = (s.mutation and s.mutation ~= "none") and (s.rarity .. " · " .. s.mutation) or s.rarity
+			end
 			Widgets.label({ Text = sub, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 87),
 				TextScaled = true, MaxTextSize = 13,
-				TextColor3 = slotted and Theme.color.locked or (RARITY_COLOR[s.rarity] or Theme.color.textDim),
+				TextColor3 = slotted and Theme.color.locked
+					or (open and (RARITY_COLOR[s.rarity] or Theme.color.textDim) or Theme.color.textDim),
 				Parent = cell })
-			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 20),
-				Position = UDim2.fromOffset(8, 104), TextScaled = true, MaxTextSize = 17,
-				TextColor3 = Theme.color.money, Parent = cell })
-			-- Шанс выпадения: сумма по всем размерам норы, которые дают этот
-			-- слот, помноженная на вес мутации. Полосы размеров перекрываются,
-			-- поэтому одним множителем это не считается.
-			Widgets.label({
-				Text = Seeds.oddsText(Seeds.odds(s.biome, s.slot, s.mutation)),
-				Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 122),
-				TextScaled = true, MaxTextSize = 13,
-				TextColor3 = Theme.color.textDim, Parent = cell })
+			if open then
+				Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 18),
+					Position = UDim2.fromOffset(8, 103), TextScaled = true, MaxTextSize = 16,
+					TextColor3 = Theme.color.money, Parent = cell })
+				-- Шанс выпадения: сумма по всем размерам норы, которые дают
+				-- этот слот, помноженная на вес мутации. Полосы размеров
+				-- перекрываются, поэтому одним множителем это не считается.
+				Widgets.label({
+					Text = Seeds.oddsText(Seeds.odds(s.biome, s.slot, s.mutation)),
+					-- Строка шанса упиралась в кнопки: цена кончалась на 124,
+					-- шанс начинался на 122, а кнопки стоят на 136.
+					Size = UDim2.new(1, -16, 0, 14), Position = UDim2.fromOffset(8, 120),
+					TextScaled = true, MaxTextSize = 12,
+					TextColor3 = Theme.color.textDim, Parent = cell })
+			else
+				-- Цену и шанс прячем вместе с названием: по ним породу
+				-- вычислить не сложнее, чем прочитать её прямо.
+				Widgets.label({ Text = "Plant it to find out",
+					Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 108),
+					TextScaled = true, MaxTextSize = 14,
+					TextColor3 = Theme.color.textDim, Parent = cell })
+			end
 
 			local uid = s.uid
 			if slotted then
@@ -1698,11 +1764,19 @@ function Panels.market(): (Frame, () -> (), () -> ())
 			Widgets.label({ Text = ("(%s)"):format(spec and spec.label:upper() or "TINY"),
 				Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 5),
 				TextScaled = true, MaxTextSize = 13, TextColor3 = Theme.color.textDim, Parent = cell })
-			Widgets.inset({
-				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 34,
+			local mwell = Widgets.inset({
 				Size = UDim2.new(1, -22, 0, 46), Position = UDim2.fromOffset(11, 23), Parent = cell,
 			})
-			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 20), Position = UDim2.fromOffset(3, 73),
+			if not Thumb.make(mwell, s.biome, s.slot, s.kind or "plant", { small = true }) then
+				Widgets.label({
+					Text = BIOME_GLYPH[s.biome] or "🌱", Size = UDim2.fromScale(1, 1),
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 34,
+					Shadow = false, Parent = mwell,
+				})
+			end
+			local mopen = isKnown(snap, s.biome, s.slot, s.kind)
+			Widgets.label({ Text = mopen and s.label or "???",
+				Size = UDim2.new(1, -6, 0, 20), Position = UDim2.fromOffset(3, 73),
 				TextScaled = true, MaxTextSize = 16, Parent = cell })
 			Widgets.label({ Text = ("$%s/s"):format(Seeds.rate(s.income or 0)),
 				Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, 94),

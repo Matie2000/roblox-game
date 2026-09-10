@@ -143,8 +143,14 @@ local function arm(model: Model)
 		local info = Seeds.info(biome, slot, mutation)
 		Profile.push(player)
 		local suffix = (mutation and mutation ~= "none") and (" · " .. Seeds.mutation(mutation).label) or ""
+		-- Породу называем ТОЛЬКО если игрок её уже открывал. Иначе тост
+		-- выдавал бы разгадку раньше, чем игрок донёс семечко до грядки,
+		-- и «???» на карточке был бы украшением.
+		local name = Profile.knows(data, biome, slot)
+			and (info and info.label or "Seed")
+			or ((SIZE_LABEL[size] or "Unknown") .. " seed")
 		notify(player, ok
-			and ("%s%s — %s"):format(info and info.label or "Seed", suffix, msg)
+			and ("%s%s — %s"):format(name, suffix, msg)
 			or msg, ok and "good" or "bad")
 	end)
 end

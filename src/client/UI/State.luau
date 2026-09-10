@@ -13,7 +13,7 @@ local State = {}
 
 local snapshot = {
 	money = 0, bagSize = 5, bagUsed = 0, slots = 3, speedTier = 0,
-	storeSize = 5, storeUsed = 0,
+	storeSize = 5, storeUsed = 0, known = {},
 	backpack = {}, garden = {},
 }
 local stampedAt = os.clock()

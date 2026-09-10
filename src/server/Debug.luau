@@ -167,6 +167,36 @@ end
 
 -- Посадить то, что лежит в панели: зовёт Garden.plant по номеру записи,
 -- ровно как кнопка PLANT на карточке. Экипировать для этого больше не нужно.
+-- Посадить КОНКРЕТНУЮ породу: sow берёт первое семечко в куче, и проверить
+-- им открытие нового вида нельзя — почти всегда попадается уже открытый.
+function COMMANDS.sowone(player, biome, slot)
+	local Garden = require(script.Parent.Garden)
+	local data = Profile.get(player)
+	if not data then return "нет профиля" end
+	local b, sl = tonumber(biome) or 1, tonumber(slot) or 1
+	local uid
+	for _, it in ipairs(data.items) do
+		if it.kind == "seed" and it.biome == b and it.slot == sl then uid = it.uid break end
+	end
+	if not uid then return ("семечка биом %d слот %d в рюкзаке нет"):format(b, sl) end
+	local ok, msg = Garden.plant(player, uid)
+	return ("%s %s"):format(ok and "+" or "-", tostring(msg))
+end
+
+function COMMANDS.known(player)
+	local data = Profile.get(player)
+	if not data then return "нет профиля" end
+	local Seeds = require(game:GetService("ReplicatedStorage").Shared.Seeds)
+	local out = {}
+	for key in pairs(data.known or {}) do
+		local b, sl = key:match("^(%d+):(%d+)$")
+		local info = b and Seeds.info(tonumber(b), tonumber(sl))
+		table.insert(out, info and info.label or key)
+	end
+	table.sort(out)
+	return ("открыто %d: %s"):format(#out, table.concat(out, ", "))
+end
+
 function COMMANDS.sow(player, count, step)
 	local Garden = require(script.Parent.Garden)
 	local data = Profile.get(player)
@@ -310,6 +340,11 @@ function COMMANDS.state(player)
 		held and ("биом %d слот %d"):format(held.biome, held.slot) or "пусто",
 		#data.garden, data.slots, tostring(data.plotIndex), math.floor(data.speedPoints or 0),
 		tostring(data.speedTier), data.bike, data.trail or 0)
+		.. ("\n открыто видов: %d из 63"):format((function()
+			local n = 0
+			for _ in pairs(data.known or {}) do n += 1 end
+			return n
+		end)())
 end
 
 function Debug.start()

@@ -40,12 +40,32 @@ local FIT = 1.12
 local EYE = Vector3.new(0.45, 0.30, 1).Unit
 local SPIN = 0.35            -- оборотов в секунду
 
--- "биом:слот:вид" -> готовая модель-шаблон
+-- Сколько деталей оставлять на МЕЛКОЙ карточке. В гнезде размером
+-- с ноготь силуэт держится на самых крупных массах, а мелочь в три студа
+-- не видна вовсе — зато стоит по детали за штуку. Взрослое растение
+-- в рюкзаке иначе тащило бы четыре сотни, и полсотни карточек дали бы
+-- двадцать тысяч.
+local SMALL_PARTS = 44
+
+-- "биом:слот:вид:потолок" -> готовая модель-шаблон
 local cache: { [string]: Model } = {}
 local order: { string } = {}
 
-local function template(biome: number, slot: number, kind: string): Model?
-	local key = ("%d:%d:%s"):format(biome, slot, kind)
+-- Оставляем самые крупные детали: тот же приём, что и у ноши в руках.
+local function trim(model: Model, maxParts: number)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	if #parts <= maxParts then return end
+	table.sort(parts, function(a, b)
+		return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+	end)
+	for i = maxParts + 1, #parts do parts[i]:Destroy() end
+end
+
+local function template(biome: number, slot: number, kind: string, cap: number?): Model?
+	local key = ("%d:%d:%s:%s"):format(biome, slot, kind, tostring(cap or 0))
 	local hit = cache[key]
 	if hit then return hit end
 
@@ -66,6 +86,7 @@ local function template(biome: number, slot: number, kind: string): Model?
 	Plants.Common.detail = prev
 	if not ok or typeof(model) ~= "Instance" then return nil end
 
+	if cap then trim(model, cap) end
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
@@ -108,8 +129,12 @@ end
 
 -- Построить миниатюру. Возвращает ViewportFrame, уже вложенный в parent,
 -- или nil, если вида нет в реестре.
-function Thumb.make(parent: Instance, biome: number, slot: number, kind: string, spinning: boolean?): ViewportFrame?
-	local base = template(biome, slot, kind)
+-- opts: { spin = boolean, small = boolean, dark = boolean }
+--   small — мелкая карточка: силуэт режется до четырёх десятков деталей
+--   dark  — неоткрытый вид: рисуется тёмным силуэтом, как в коллекциях
+function Thumb.make(parent: Instance, biome: number, slot: number, kind: string, opts: any?): ViewportFrame?
+	opts = opts or {}
+	local base = template(biome, slot, kind, opts.small and SMALL_PARTS or nil)
 	if not base then return nil end
 
 	local vp = Instance.new("ViewportFrame")
@@ -125,6 +150,17 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	local world = Instance.new("WorldModel")
 	world.Parent = vp
 	local model = base:Clone()
+	if opts.dark then
+		-- Неоткрытый вид — силуэт, а не пустая клетка: форму видно, породу
+		-- нет. Ровно то, ради чего коллекцию и заполняют.
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Color = Color3.fromRGB(26, 30, 40)
+				d.Material = Enum.Material.SmoothPlastic
+				if d.Transparency > 0.05 then d.Transparency = 0.35 end
+			end
+		end
+	end
 	model.Parent = world
 
 	local cf, size = model:GetBoundingBox()
@@ -140,7 +176,7 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 
-	live[vp] = { cam = cam, at = cf.Position, dist = dist, spin = spinning == true }
+	live[vp] = { cam = cam, at = cf.Position, dist = dist, spin = opts.spin == true }
 	if not started then
 		started = true
 		RunService.RenderStepped:Connect(function()

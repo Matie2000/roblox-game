@@ -44,6 +44,14 @@ local readonly: { [number]: boolean } = {}
 function Profile.readonly(player: Player): boolean
 	return readonly[player.UserId] == true
 end
+
+-- Открыл ли игрок эту породу. Семечко в рюкзаке — загадка, и называть его
+-- вслух нельзя нигде: ни на карточке, ни в тосте при выкапывании. Иначе
+-- «???» на карточке становится украшением, а не механикой.
+function Profile.knows(data, biome: number?, slot: number?): boolean
+	if type(data) ~= "table" or type(data.known) ~= "table" then return false end
+	return data.known[("%s:%s"):format(tostring(biome), tostring(slot))] == true
+end
 local READ_TRIES = 4
 
 local function defaults()
@@ -87,6 +95,10 @@ local function defaults()
 		-- Введённые коды. Словарь, а не массив: поиск без перебора, дубль
 		-- невозможен по построению. Значение — когда ввели.
 		codes = {},
+		-- ОТКРЫТЫЕ ВИДЫ, ключ «биом:слот». Семечко в рюкзаке — загадка:
+		-- пока игрок не вырастил породу до зрелости, он не знает, что нёс.
+		-- Отсюда и «???» на карточке, и тёмный силуэт в индексе.
+		known = {},
 	}
 end
 
@@ -101,6 +113,7 @@ local function heal(data)
 	local hadStore = data.storeSize ~= nil
 	local hadEarned = data.earned ~= nil
 	local hadDeepest = data.deepest ~= nil
+	local hadKnown = data.known ~= nil
 	for key, value in pairs(base) do
 		if data[key] == nil then data[key] = value end
 	end
@@ -123,6 +136,7 @@ local function heal(data)
 	if type(data.items) ~= "table" then data.items = {} end
 	if type(data.garden) ~= "table" then data.garden = {} end
 	if type(data.codes) ~= "table" then data.codes = {} end
+	if type(data.known) ~= "table" then data.known = {} end
 	if type(data.options) ~= "table" then data.options = {} end
 	for key, value in pairs(base.options) do
 		if data.options[key] == nil then data.options[key] = value end
@@ -167,6 +181,19 @@ local function heal(data)
 	-- Глубина у старого профиля не записана, а поставить ей единицу — враньё:
 	-- он уже ходил в вулкан. Выводим по тому, что у него на руках, и делаем
 	-- это ПОСЛЕ чистки реестра — иначе биом снятой записи протащит её вверх.
+	-- Открытыми считаем то, что он УЖЕ ВИДЕЛ выросшим: посадки в саду
+	-- и собранные растения на складе. Семечки в рюкзаке не в счёт — они
+	-- и есть загадка. Как и с deepest, делаем это ПОСЛЕ чистки реестра.
+	if not hadKnown then
+		for _, e in ipairs(data.garden) do
+			data.known[("%s:%s"):format(tostring(e.biome), tostring(e.slot))] = true
+		end
+		for _, it in ipairs(data.items) do
+			if it.kind == "plant" then
+				data.known[("%s:%s"):format(tostring(it.biome), tostring(it.slot))] = true
+			end
+		end
+	end
 	if not hadDeepest then
 		local d = 1
 		for _, it in ipairs(data.items) do d = math.max(d, tonumber(it.biome) or 1) end
@@ -288,6 +315,9 @@ function Profile.snapshot(data)
 		garden = garden,
 		income = income,
 		options = data.options,
+		-- Открытые виды: по ним карточки семечек решают, писать название
+		-- или «???», а индекс — рисовать вид или тёмный силуэт.
+		known = data.known,
 		-- Панель наград рисуется целиком отсюда: ни одного нового ремоута
 		-- ради семи карточек. codes в слепок НЕ кладутся намеренно — по ним
 		-- ничего не рисуется, а состав введённого клиенту знать незачем.

@@ -623,6 +623,14 @@ local function tickPlayer(player: Player, now: number)
 					-- владельцу: это уведомление, а не событие мира, и слышно
 					-- его должно быть с любого конца карты.
 					Net.event("Sound"):FireClient(player, "ripe")
+					-- И вот теперь он ЗНАЕТ, что нёс: вид открыт. До этого
+					-- момента семечко в рюкзаке было «???».
+					local key = ("%d:%d"):format(e.biome, e.slot)
+					if data.known and not data.known[key] then
+						data.known[key] = true
+						structural = true
+						notify(player, ("New species: %s"):format(info.label), "good")
+					end
 					structural = true
 				end
 				-- Рост виден всё время: семечко подрастает первую половину,
