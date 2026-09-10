@@ -12,6 +12,7 @@ local DailyPlan = require(ReplicatedStorage.Shared.Config).daily
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
+local Thumb = require(script.Parent.Thumb)
 local ClientOptions = require(script.Parent.Parent.Options)
 local create = Widgets.create
 
@@ -20,7 +21,10 @@ local Panels = {}
 -- Своего значка у каждого из 64 видов нет и не будет до своей художки,
 -- поэтому строка опознаётся по биому: этого хватает, чтобы отличить
 -- вулканическое от лугового одним взглядом.
-local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🪸", "🌸", "🍄", "💎", "🌋" }
+-- Коралл 🪸 в шрифте Roblox не рисуется вовсе — вкладка океана выходила
+-- пустой. Проверять любой новый эмодзи надо глазами, а не по таблице
+-- Unicode: наличие символа в стандарте ничего не обещает про шрифт.
+local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🌊", "🌸", "🍄", "💎", "🌋" }
 local RARITY_COLOR = {
 	Common = Theme.color.textDim,
 	Uncommon = Color3.fromRGB(126, 220, 128),
@@ -183,93 +187,148 @@ end
 ----------------------------------------------------------------
 -- Index: species grid with category tabs and mutation filters
 ----------------------------------------------------------------
+-- Индекс: каталог всех шестидесяти четырёх видов.
+--
+-- Был макетом с выдуманными породами — «Grape», «Cactus», «Pepper», —
+-- которых нет ни в одном биоме. Теперь читает настоящий реестр: восемь
+-- биомов по восемь слотов, доход и шанс считаются теми же формулами,
+-- что и в игре.
+--
+-- КАРТИНКА — НАСТОЯЩАЯ МОДЕЛЬ, а не снимок. Соседние игры кладут в индекс
+-- фотографии питомцев, и это работает, но шестьдесят три снимка — это
+-- шестьдесят три загрузки, и любая правка строителя молча превращает их
+-- во враньё. ViewportFrame рисует ту самую модель, что вырастет на грядке.
+-- Строятся только восемь видимых карточек одного биома, см. Thumb.
+local IDX_MIN = Vector2.new(660, 400)
+local IDX_TABS = 122
+
 function Panels.index(): Frame
-	local root, body = shell("INDEX", "📖", Theme.color.shop, true)
+	local root, body = shell("INDEX", "index", Theme.color.index, true, IDX_MIN)
 
-	local TAB_W, FILTER_W = 96, 118
-
-	-- category tabs on the left
+	-- Слева вкладки биомов: восемь штук, по одной на локацию коридора.
 	local tabs = create("Frame", {
-		Name = "Tabs", Size = UDim2.new(0, TAB_W, 1, -34), BackgroundTransparency = 1, Parent = body,
+		Name = "Biomes", Size = UDim2.new(0, IDX_TABS, 1, 0), BackgroundTransparency = 1, Parent = body,
 	}, {
-		create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	for i, t in ipairs({ { "Regular", Theme.color.settings }, { "Event", Theme.color.speed } }) do
-		Widgets.button({
-			LayoutOrder = i, Text = t[1], Size = UDim2.new(1, 0, 0, 38),
-			MaxTextSize = 18, Accent = t[2], Parent = tabs,
-		})
-	end
 
-	-- mutation filters on the right
-	local filters = create("Frame", {
-		Name = "Filters", Size = UDim2.new(0, FILTER_W, 1, -34),
-		Position = UDim2.new(1, -FILTER_W, 0, 0), BackgroundTransparency = 1, Parent = body,
-	})
-	local filterList = scroller(filters)
-	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = filterList })
-	for i, m in ipairs(Theme.mutation) do
-		local dark = (m.color.R + m.color.G + m.color.B) / 3 < 0.4
-		local btn = Widgets.button({
-			LayoutOrder = i, Text = m.label, Size = UDim2.new(1, -8, 0, 32),
-			MaxTextSize = 16, Accent = m.color, Parent = filterList,
-		})
-		btn.TextColor3 = dark and Theme.color.text or Theme.color.ink
-		local s = btn:FindFirstChildOfClass("UIStroke")
-		if s then s.Enabled = dark end
-	end
-
-	-- the grid itself
 	local gridHost = create("Frame", {
-		Name = "Grid", Size = UDim2.new(1, -(TAB_W + FILTER_W + 20), 1, -34),
-		Position = UDim2.fromOffset(TAB_W + 10, 0), BackgroundTransparency = 1, Parent = body,
+		Name = "Grid", Size = UDim2.new(1, -(IDX_TABS + 10), 1, 0),
+		Position = UDim2.fromOffset(IDX_TABS + 10, 0), BackgroundTransparency = 1, Parent = body,
 	})
 	local grid = scroller(gridHost)
 	create("UIGridLayout", {
-		CellSize = UDim2.new(0.183, 0, 0, 118), CellPadding = UDim2.new(0.018, 0, 0, 10),
+		CellSize = UDim2.new(0.242, -6, 0, 186), CellPadding = UDim2.new(0.01, 0, 0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid,
 	})
 
-	local species = {
-		{ "🍎", "Apple",     "$2/s",  true  }, { "🍒", "Cherry",  "$3/s",  true  },
-		{ "🍇", "Grape",     "$3/s",  false }, { "🌻", "Sunflower","$4/s", true  },
-		{ "🌵", "Cactus",    "$5/s",  false }, { "🍄", "Mushroom","$6/s",  false },
-		{ "🌴", "Palm",      "$7/s",  true  }, { "🪸", "Coral",   "$7/s",  false },
-		{ "💎", "Crystal",   "$15/s", false }, { "🌶", "Pepper",  "$17/s", false },
-		{ "🍍", "Pineapple", "$17/s", true  }, { "🥥", "Coconut", "$18/s", false },
-	}
-	for i, s in ipairs(species) do
-		local known = s[4]
-		local cell = Widgets.card({
-			LayoutOrder = i, BackgroundColor3 = known and Theme.color.panel or Theme.color.panelDeep,
-			Outline = 3, Parent = grid,
-		})
-		Widgets.label({
-			Text = s[3], Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 4),
-			TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 15,
-			TextColor3 = Theme.color.money, Parent = cell,
-		})
-		Widgets.label({
-			Text = known and s[1] or "?", Size = UDim2.new(1, 0, 0, 50), Position = UDim2.fromOffset(0, 22),
-			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 44,
-			TextColor3 = known and Theme.color.text or Theme.color.locked,
-			Shadow = not known, Parent = cell,
-		})
-		Widgets.label({
-			Text = known and s[2] or "???", Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, 78),
-			TextScaled = true, MaxTextSize = 15,
-			TextColor3 = known and Theme.color.text or Theme.color.locked, Parent = cell,
-		})
+	local biome = 1
+	local cells: { Instance } = {}
+	local tabBtns: { TextButton } = {}
+	local rebuild
+
+	local function biomeName(i: number): string
+		local set = require(ReplicatedStorage.Shared.Plants).biomes[i]
+		return set and set.name or ("Zone " .. i)
 	end
 
-	-- selection strip along the bottom
-	Widgets.card({
-		Name = "Selected", Size = UDim2.new(1, 0, 0, 28), Position = UDim2.new(0, 0, 1, -28),
-		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
-	}, {
-		Widgets.label({ Text = "SELECTED: NONE", Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 17 }),
-	})
+	rebuild = function()
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+		local snap = State.get()
 
+		-- Что у игрока на руках или в земле: подсвечиваем то, что он уже
+		-- держал. Отдельного поля в профиле для этого не нужно — всё видно
+		-- из слепка.
+		local owned: { [string]: boolean } = {}
+		for _, list in ipairs({ snap.backpack or {}, snap.storage or {}, snap.garden or {} }) do
+			for _, it in ipairs(list) do
+				owned[("%s:%s"):format(tostring(it.biome), tostring(it.slot))] = true
+			end
+		end
+
+		for _, btn in ipairs(tabBtns) do
+			btn.BackgroundColor3 = Theme.color.panelDeep
+			btn.TextColor3 = Theme.color.textDim
+		end
+		local on = tabBtns[biome]
+		if on then
+			on.BackgroundColor3 = Theme.color.index
+			on.TextColor3 = Theme.color.text
+		end
+
+		for slot = 1, 8 do
+			local info = Seeds.info(biome, slot)
+			if not info then continue end
+			local have = owned[("%d:%d"):format(biome, slot)] == true
+			local rare = RARITY_COLOR[info.rarity] or Theme.color.textDim
+
+			local cell = Widgets.card({
+				LayoutOrder = slot,
+				BackgroundColor3 = have and Theme.color.panel or Theme.color.panelDeep,
+				Outline = have and 4 or 3, Parent = grid,
+			}, { Widgets.edge(2), Widgets.sheen(have and 0.3 or 0.55) })
+
+			local well = Widgets.inset({
+				Size = UDim2.new(1, -16, 0, 104), Position = UDim2.fromOffset(8, 8), Parent = cell,
+			})
+			-- Крутится только то, что игрок уже держал: восемь вращений
+			-- в кадр дешевле восьми PivotTo, но бесплатных всё же не бывает.
+			if not Thumb.make(well, biome, slot, "plant", have) then
+				Widgets.label({
+					Text = BIOME_GLYPH[biome] or "🌱", Size = UDim2.fromScale(1, 1),
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 40,
+					Shadow = false, Parent = well,
+				})
+			end
+
+			Widgets.label({
+				Text = info.label, Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 116),
+				TextScaled = true, MaxTextSize = 16,
+				TextColor3 = have and Theme.color.text or Theme.color.textDim, Parent = cell,
+			})
+			Widgets.label({
+				Text = info.rarity, Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 138),
+				TextScaled = true, MaxTextSize = 12, TextColor3 = rare, Parent = cell,
+			})
+			local plate = Widgets.card({
+				Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 156),
+				BackgroundColor3 = Theme.color.well, Outline = 2, Parent = cell,
+			})
+			Widgets.label({
+				Text = ("$%s/s"):format(Seeds.rate(info.income)),
+				Size = UDim2.new(0.55, 0, 1, 0), Position = UDim2.fromOffset(4, 0),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
+				TextColor3 = Theme.color.money, Parent = plate,
+			})
+			Widgets.label({
+				Text = Seeds.oddsText(Seeds.odds(biome, slot)),
+				Size = UDim2.new(0.45, -6, 1, 0), Position = UDim2.new(0.55, 0, 0, 0),
+				TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 12,
+				TextColor3 = Theme.color.textDim, Parent = plate,
+			})
+			table.insert(cells, cell)
+		end
+	end
+
+	for i = 1, 8 do
+		local btn = Widgets.button({
+			LayoutOrder = i, Text = ("%s %s"):format(BIOME_GLYPH[i] or "", biomeName(i)),
+			Size = UDim2.new(1, 0, 0, 40), MaxTextSize = 14,
+			Accent = Theme.color.index, Parent = tabs,
+		})
+		btn.Activated:Connect(function()
+			if biome == i then return end
+			biome = i
+			rebuild()
+		end)
+		tabBtns[i] = btn
+	end
+
+	-- Слепок меняется при каждой покупке и каждом сборе: подсветка «уже
+	-- держал» обязана поспевать, а перестроить восемь карточек дёшево.
+	State.changed:Connect(function() if root.Visible then rebuild() end end)
+	rebuild()
 	return root
 end
 

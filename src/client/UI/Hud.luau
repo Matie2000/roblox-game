@@ -338,7 +338,7 @@ function Hud.start()
 
 	local leftMenu, leftButtons = makeMenu(gui, -1, {
 		{ glyph = "shop", label = "Shop",     accent = Theme.color.shop,     panel = Panels.shop },
-		{ glyph = "📖", label = "Index",    accent = Theme.color.index,    panel = Panels.index },
+		{ glyph = "index", label = "Index",    accent = Theme.color.index,    panel = Panels.index },
 		{ glyph = "speedup", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
 		  sub = nextTier and string.format("R$ %d", nextTier.robux) or nil,
 		  accent = Theme.color.speed,    panel = Panels.speed },

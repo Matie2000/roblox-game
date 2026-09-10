@@ -30,6 +30,7 @@ Icons.list = {
 
 	-- левое меню
 	shop     = { id = "rbxassetid://135080771997767", color = Color3.fromRGB(214, 226, 245) },
+	index    = { id = "rbxassetid://102430318626065", color = Color3.fromRGB(126, 200, 250) },
 	speedup  = { id = "rbxassetid://129858961163429", color = Color3.fromRGB(255, 195,  61) },
 	daily    = { id = "rbxassetid://88974752661407",  color = Color3.fromRGB(255, 122, 122) },
 	settings = { id = "rbxassetid://135355020076208", color = Color3.fromRGB(154, 166, 189) },
