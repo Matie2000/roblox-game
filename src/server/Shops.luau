@@ -16,12 +16,18 @@ local Profile = require(script.Parent.Profile)
 local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
 local Bikes = require(script.Parent.Bikes)
+local Trails = require(script.Parent.Trails)
 
 local Shops = {}
 
 local map = workspace:WaitForChild("Map", 30)
 
 local INK = Color3.fromRGB(18, 22, 30)
+-- Круг лежит ПЕРЕД прилавком, на подходе со стороны огородов. Радиус
+-- подобран так, чтобы в него нельзя было не заметить как войти, и чтобы
+-- он не наползал на соседний постамент: между ними 55 студов.
+local ZONE_R = 9
+local ZONE_OUT = 13
 local WOOD = Color3.fromRGB(112, 78, 50)
 local WOOD_D = Color3.fromRGB(88, 60, 38)
 
@@ -141,15 +147,41 @@ local function buildStand(parent: Folder, spec)
 	anchor.Transparency = 1
 	anchor.Parent = model
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = spec.action
-	prompt.ObjectText = spec.title
-	prompt.HoldDuration = 0.35
-	prompt.MaxActivationDistance = 16
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = anchor
+	-- Светящийся круг на земле вместо подсказки с клавишей. Игрок входит
+	-- в него — открывается меню, выходит — закрывается. Ни «press E»,
+	-- ни удержания: витрину не надо активировать, к ней надо подойти.
+	--
+	-- Три неоновых диска стопкой: один читается плоской заливкой, три дают
+	-- кольцо с ободом. Цилиндр лежит вдоль локальной X, поэтому стоймя его
+	-- кладёт поворот на 90 вокруг Z. Зазор от пола нужен обязательно —
+	-- деталь заподлицо мерцает z-fighting-ом.
+	local ring = Instance.new("Model")
+	ring.Name = "Zone"
+	-- Высота круга берётся ЛУЧОМ, а не от постамента: круг лежит на тринадцать
+	-- студов дальше, уже на плитке площади, и у неё свой уровень. От постамента
+	-- он утопал в пол и был не виден вовсе.
+	local ringZ = spec.z + ZONE_OUT
+	local ringY = groundY(spec.x, ringZ) + 0.12
+	local ringCF = CFrame.new(spec.x, ringY, ringZ) * CFrame.Angles(0, 0, math.rad(90))
+	for i, layer in ipairs({
+		{ d = ZONE_R * 2,        t = 0.22, c = spec.accent,          a = 0.35 },
+		{ d = ZONE_R * 2 - 1.6,  t = 0.26, c = Color3.new(1, 1, 1),  a = 0.62 },
+		{ d = ZONE_R * 2 - 5.0,  t = 0.30, c = spec.accent,          a = 0.5  },
+	}) do
+		local disc = part(ring, Vector3.new(layer.t, layer.d, layer.d),
+			ringCF * CFrame.new(i * 0.05, 0, 0), layer.c, Enum.Material.Neon)
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Transparency = layer.a
+		disc.CanCollide = false
+		disc.CanQuery = false
+	end
+	-- Метка, по которой клиент находит круг и опознаёт прилавок.
+	ring:SetAttribute("Shop", spec.id)
+	ring:SetAttribute("Radius", ZONE_R)
+	ring:SetAttribute("Spot", Vector3.new(spec.x, ringY, ringZ))
+	ring.Parent = model
 
-	return model, prompt, subLabel
+	return model, nil, subLabel
 end
 
 ----------------------------------------------------------------
@@ -160,25 +192,67 @@ end
 function Shops.sellAll(player: Player)
 	local data = Profile.get(player)
 	if not data then return end
-	local total, count = 0, 0
+	-- Продаётся только то, что лежит на складе. Растение, взятое в слоты,
+	-- взято ради пересадки, и лавка не должна выдёргивать его из рук.
+	local total, count, held = 0, 0, 0
 	for i = #data.items, 1, -1 do
 		local s = data.items[i]
 		if s.kind == "plant" then
+			if s.stored == false then
+				held += 1
+			else
+				local info = Seeds.info(s.biome, s.slot, s.mutation)
+				total += info and info.sell or 0
+				count += 1
+				table.remove(data.items, i)
+			end
+		end
+	end
+	if count == 0 then
+		notify(player, held > 0
+			and "Put the plant back in storage to sell it"
+			or "Nothing to sell — grow something first", "bad")
+		return
+	end
+	data.money += total
+	data.earned = (data.earned or 0) + total
+	data.sold += count
+	Items.sync(player)
+	Profile.push(player)
+	Net.event("Sound"):FireClient(player, total >= 100000 and "sell_big" or "sell")
+	notify(player, ("Sold %d for $%s"):format(count, money(total)), "good")
+end
+
+-- Продать ВЫБРАННОЕ. Клиент присылает список номеров и больше ничего:
+-- ни цену, ни вид, ни количество. Всё это сервер берёт из своей кучи,
+-- иначе подделанный клиент продавал бы яблоню по цене сердца огня.
+function Shops.sellPicked(player: Player, uids: { number }): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	local want = {}
+	for _, uid in ipairs(uids) do
+		if type(uid) == "number" then want[uid] = true end
+	end
+	local total, count = 0, 0
+	for i = #data.items, 1, -1 do
+		local s = data.items[i]
+		-- Взятое в слоты не продаётся: игрок взял его в руки не для этого.
+		if want[s.uid] and s.stored ~= false then
 			local info = Seeds.info(s.biome, s.slot, s.mutation)
 			total += info and info.sell or 0
 			count += 1
 			table.remove(data.items, i)
 		end
 	end
-	if count == 0 then
-		notify(player, "Nothing to sell — grow something first", "bad")
-		return
-	end
+	if count == 0 then return false, "Nothing selected" end
 	data.money += total
+	data.earned = (data.earned or 0) + total
 	data.sold += count
 	Items.sync(player)
 	Profile.push(player)
+	Net.event("Sound"):FireClient(player, total >= 100000 and "sell_big" or "sell")
 	notify(player, ("Sold %d for $%s"):format(count, money(total)), "good")
+	return true, ("Sold %d"):format(count)
 end
 
 function Shops.buyBag(player: Player)
@@ -194,28 +268,76 @@ function Shops.buyBag(player: Player)
 		return
 	end
 	data.money -= cost
-	data.bagSize += ShopList.bagStep
+	data.bagSize = math.min(ShopList.bagMax, data.bagSize + ShopList.bagStep)
 	Profile.push(player)
+	Net.event("Sound"):FireClient(player, "buy")
 	notify(player, ("Backpack: %d slots  (-$%s)"):format(data.bagSize, money(cost)), "good")
 end
 
-function Shops.buySpeed(player: Player)
+-- Склад. Отдельная куча и отдельный потолок: полный рюкзак запрещает копать,
+-- полный склад — собирать выросшее, и это два разных тупика.
+function Shops.buyStore(player: Player)
 	local data = Profile.get(player)
 	if not data then return end
-	if data.speedLevel >= ShopList.speedMaxLevel then
-		notify(player, "Speed is maxed", "bad")
+	local size = data.storeSize or ShopList.storeStart
+	if size >= ShopList.storeMax then
+		notify(player, "Storage is maxed", "bad")
 		return
 	end
-	local cost = ShopList.speedCost(data.speedLevel)
+	local cost = ShopList.storeCost(size)
 	if data.money < cost then
-		notify(player, ("Need $%s"):format(money(cost)), "bad")
+		notify(player, ("Need $%s for +%d storage slots"):format(money(cost), ShopList.storeStep), "bad")
 		return
 	end
 	data.money -= cost
-	data.speedLevel += 1
+	data.storeSize = math.min(ShopList.storeMax, size + ShopList.storeStep)
 	Profile.push(player)
-	Carry.refresh(player)
-	notify(player, ("Speed level %d  (-$%s)"):format(data.speedLevel, money(cost)), "good")
+	Net.event("Sound"):FireClient(player, "buy")
+	notify(player, ("Storage: %d slots  (-$%s)"):format(data.storeSize, money(cost)), "good")
+end
+
+-- Скорость напрямую больше не продаётся. Продаётся трейл — множитель к тому,
+-- что капает на велосипеде. Он же и единственная покупка, которую видно
+-- на самом игроке.
+function Shops.buyTrail(player: Player)
+	local data = Profile.get(player)
+	if not data then return end
+	local next = ShopList.nextTrail(data.trail)
+	if not next then
+		notify(player, "You own the best trail", "bad")
+		return
+	end
+	if data.money < next.cost then
+		notify(player, ("Need $%s for the %s"):format(money(next.cost), next.name), "bad")
+		return
+	end
+	data.money -= next.cost
+	data.trail = next.id
+	Profile.push(player)
+	Trails.give(player)
+	Net.event("Sound"):FireClient(player, "buy")
+	notify(player, ("Bought the %s  ·  x%.1f training"):format(next.name, next.mult), "good")
+end
+
+-- Место в саду. Самая дорогая покупка в игре и единственная, которая
+-- поднимает потолок дохода: всё остальное лишь ускоряет дорогу к нему.
+function Shops.buySlot(player: Player)
+	local data = Profile.get(player)
+	if not data then return end
+	if data.slots >= ShopList.slotMax then
+		notify(player, ("Garden is maxed — %d spots"):format(ShopList.slotMax), "bad")
+		return
+	end
+	local cost = ShopList.slotCost(data.slots)
+	if data.money < cost then
+		notify(player, ("Need $%s for the next spot"):format(money(cost)), "bad")
+		return
+	end
+	data.money -= cost
+	data.slots += 1
+	Profile.push(player)
+	Net.event("Sound"):FireClient(player, "buy")
+	notify(player, ("Garden: %d spots  (-$%s)"):format(data.slots, money(cost)), "good")
 end
 
 function Shops.buyBike(player: Player)
@@ -234,11 +356,39 @@ function Shops.buyBike(player: Player)
 	data.bike = next.id
 	Profile.push(player)
 	Bikes.give(player)
+	Net.event("Sound"):FireClient(player, "buy")
 	notify(player, ("Bought the %s"):format(next.name), "good")
 end
 
-local HANDLERS = { market = Shops.sellAll, bag = Shops.buyBag, speed = Shops.buySpeed, bikes = Shops.buyBike }
-local ACTION = { market = "Sell All", bag = "Buy Slots", speed = "Buy Speed", bikes = "Buy Bike" }
+-- Промпт больше не покупает: он только открывает меню. Покупку делает
+-- ремоут ShopBuy, и он же заново проверяет, что игрок и правда стоит
+-- у прилавка — вместе с prompt.Triggered ушла штатная проверка близости.
+-- Значение — либо обработчик, либо ТАБЛИЦА обработчиков: у объединённого
+-- прилавка три товара, и одного имени прилавка для покупки уже мало.
+-- Что именно куплено, клиент присылает вторым аргументом строкой из этого
+-- же белого списка; ни цены, ни количества он не присылает никогда.
+local HANDLERS = {
+	market = Shops.sellAll,
+	upgrades = { slots = Shops.buySlot, store = Shops.buyStore, bag = Shops.buyBag },
+	trails = Shops.buyTrail,
+	bikes = Shops.buyBike,
+}
+local ACTION = {
+	market = "Browse", upgrades = "Browse", trails = "Browse", bikes = "Browse",
+}
+-- Проверка близости на сервере. Круг лежит в ZONE_OUT студах от прилавка
+-- и сам радиусом ZONE_R, значит дальняя его кромка — на 22 студах; берём
+-- с запасом, иначе покупка с края круга отбивается «слишком далеко».
+local REACH = 34
+
+-- Одна проверка близости на оба ремоута. Раньше их было две, и во второй
+-- координата прилавка стояла числом.
+local function nearStand(player: Player, id: string): boolean
+	local at = ShopList.standAt(id)
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not at or not hrp then return false end
+	return (hrp.Position - at).Magnitude <= REACH
+end
 
 function Shops.start()
 	local old = map:FindFirstChild("Shops")
@@ -250,12 +400,37 @@ function Shops.start()
 	for _, spec in ipairs(ShopList.stands) do
 		spec.action = ACTION[spec.id]
 		spec.z = ShopList.slotZ
-		local _, prompt = buildStand(folder, spec)
-		local handler = HANDLERS[spec.id]
-		prompt.Triggered:Connect(function(player)
-			local ok, err = pcall(handler, player)
-			if not ok then warn("[Shops] " .. tostring(err)) end
-		end)
+		buildStand(folder, spec)
+	end
+
+	-- Единственный вход в сделки. Клиент присылает только имя прилавка;
+	-- деньги, товар и близость сервер проверяет сам.
+	Net.fn("ShopBuy").OnServerInvoke = function(player, id, what)
+		if type(id) ~= "string" then return false, "bad request" end
+		local handler = HANDLERS[id]
+		if type(handler) == "table" then
+			if type(what) ~= "string" then return false, "bad request" end
+			handler = handler[what]
+		end
+		if type(handler) ~= "function" then return false, "no such shop" end
+		if not nearStand(player, id) then return false, "Too far from the counter" end
+		local ok, err = pcall(handler, player)
+		if not ok then
+			warn("[Shops] " .. tostring(err))
+			return false, "Something went wrong"
+		end
+		return true
+	end
+	Net.fn("SellItems").OnServerInvoke = function(player, uids)
+		if type(uids) ~= "table" then return false, "bad request" end
+		-- Потолок на длину списка: без него подделанный клиент присылает
+		-- миллион номеров и сервер уходит в перебор на каждый.
+		if #uids > 300 then return false, "bad request" end
+		-- Координата рынка берётся из прайс-листа, а не забита числом:
+		-- прежние −180 пережили бы перекройку площади молча, и продажа
+		-- отбивалась бы «слишком далеко» с носа у самого прилавка.
+		if not nearStand(player, "market") then return false, "Too far from the market" end
+		return Shops.sellPicked(player, uids)
 	end
 	print(("[Shops] прилавков на площади: %d"):format(#ShopList.stands))
 end

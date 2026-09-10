@@ -13,12 +13,19 @@ local State = {}
 
 local snapshot = {
 	money = 0, bagSize = 5, bagUsed = 0, slots = 3, speedTier = 0,
+	storeSize = 5, storeUsed = 0,
 	backpack = {}, garden = {},
 }
 local stampedAt = os.clock()
 
 local signal = Instance.new("BindableEvent")
 State.changed = signal.Event
+
+-- Деньги капают каждую секунду и приходят одним числом. Перестраивать по
+-- ним все панели незачем, поэтому у них свой сигнал: на него подписан только
+-- счётчик в углу.
+local moneySignal = Instance.new("BindableEvent")
+State.moneyChanged = moneySignal.Event
 
 function State.get()
 	return snapshot
@@ -36,6 +43,12 @@ function State.start()
 		snapshot = data
 		stampedAt = os.clock()
 		signal:Fire(snapshot)
+		moneySignal:Fire(snapshot.money)
+	end)
+	Net.event("MoneyChanged").OnClientEvent:Connect(function(money)
+		if type(money) ~= "number" then return end
+		snapshot.money = money
+		moneySignal:Fire(money)
 	end)
 end
 

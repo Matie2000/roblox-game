@@ -2,6 +2,12 @@
 -- Panel contents. Numbers here are placeholders: this is the look, not the game.
 -- Panels size themselves with scale plus min/max limits so they fit any screen.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local ShopList = require(ReplicatedStorage.Shared.Shops)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local SpotSizes = require(ReplicatedStorage.Shared.Config).spotSizes
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
@@ -33,7 +39,11 @@ local MIN_PANEL = Vector2.new(300, 230)
 local MAX_PANEL = Vector2.new(820, 520)
 
 -- Coloured header, black outline, close button. Returns the root and the body.
-local function shell(title: string, glyph: string, accent: Color3, wide: boolean?): (Frame, Frame, Frame)
+-- Панелям с кнопками в ячейках нужен свой минимум: на трёхстах пикселях
+-- ячейка сжимается до шестидесяти, и кнопка в ней перестаёт быть тач-целью.
+local ITEM_PANEL = Vector2.new(420, 320)
+
+local function shell(title: string, glyph: string, accent: Color3, wide: boolean?, min: Vector2?): (Frame, Frame, Frame)
 	local root = Widgets.card({
 		Name = "Panel",
 		Size = UDim2.fromScale(wide and 0.78 or 0.66, 0.66),
@@ -43,7 +53,7 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 		Outline = 4,
 		Visible = false,
 	}, {
-		create("UISizeConstraint", { MinSize = MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL }),
+		create("UISizeConstraint", { MinSize = min or MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL }),
 	})
 
 	local header = Widgets.card({
@@ -386,7 +396,7 @@ function Panels.growing(): Frame
 	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
 	local empty = Widgets.label({
-		Name = "Empty", Text = "Nothing planted.\nDig a seed, stand on your plot and press E.",
+		Name = "Empty", Text = "Nothing planted.\nOpen BACKPACK, press EQUIP, stand on your plot and press F.",
 		Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 20),
 		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
 	})
@@ -446,8 +456,14 @@ function Panels.growing(): Frame
 	rebuild()
 	State.changed:Connect(rebuild)
 	task.spawn(function()
+		-- Ждём, пока панель попадёт в дерево. Раньше цикл начинался
+		-- с проверки root.Parent, а панель парентится в HUD уже ПОСЛЕ
+		-- постройки — условие было ложно сразу, и тело не выполнялось
+		-- ни разу: таймеры и полоски в панели роста были мертвы с рождения.
+		while not root.Parent do task.wait() end
 		while root.Parent do
-			ticker()
+			-- Закрытую панель считать незачем.
+			if root.Visible then ticker() end
 			task.wait(0.25)
 		end
 	end)
@@ -455,56 +471,161 @@ function Panels.growing(): Frame
 end
 
 ----------------------------------------------------------------
--- Storage: plants that did not fit on the plot
+-- Рюкзак и склад
 ----------------------------------------------------------------
-function Panels.backpack(): Frame
-	local root, body, header = shell("BACKPACK", "🎒", Theme.color.storage)
-	local count = Widgets.label({
-		Name = "Count", Text = "0 / 5", Size = UDim2.fromOffset(90, 26),
-		Position = UDim2.new(1, -152, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		TextScaled = true, MaxTextSize = 20, Parent = header,
+-- Две панели одного устройства, поэтому собираются одним строителем.
+--
+-- Главное правило: одна и та же вещь не показывается в двух местах.
+-- Здесь лежит только то, у чего stored=true; экипированное живёт в нижних
+-- слотах и в сетке не дублируется. Кнопка EQUIP отправляет вещь в слоты,
+-- кнопка PLANT сажает её прямо отсюда, не заходя в слоты вообще.
+local CELL = UDim2.new(0.315, 0, 0, 190)
+local CELL_PAD = UDim2.new(0.0125, 0, 0, 12)
+local BTN_Y, BTN_H = 136, 44
+
+local function itemPanel(cfg: { [string]: any }): Frame
+	local root, body, header = shell(cfg.title, cfg.glyph, cfg.accent, false, ITEM_PANEL)
+	local badge = Widgets.label({
+		Name = "Count", Text = "", Size = UDim2.fromOffset(cfg.badgeWidth, 26),
+		Position = UDim2.new(1, -(cfg.badgeWidth + 62), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		TextScaled = true, MaxTextSize = 20, TextColor3 = cfg.badgeColor or Theme.color.text,
+		Parent = header,
 	})
 
-	local list = scroller(body)
+	-- Внизу полоса со счётчиком нижних слотов. В шапке ей места нет: там уже
+	-- стоят счётчик и крестик, и на узкой панели третья плашка налезет
+	-- на заголовок.
+	local strip = Widgets.card({
+		Name = "Hotbar", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34),
+		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+	}, { Widgets.edge(2) })
+	local stripText = Widgets.label({
+		Text = "", Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(10, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true, MaxTextSize = 17, Parent = strip,
+	})
+	-- Убрать всё разом. Без этой кнопки игрок с полным хотбаром обязан
+	-- экипировать по одному и десять раз нажать G: механика есть,
+	-- а пользоваться ей невозможно.
+	local stowAll = Widgets.button({
+		Name = "StowAll", Text = "CLEAR SLOTS",
+		Size = UDim2.fromOffset(134, 26), Position = UDim2.new(1, -142, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 14,
+		Accent = Theme.color.danger, Parent = strip,
+	})
+
+	local list = scroller(body, { Size = UDim2.new(1, 0, 1, -40) })
 	create("UIGridLayout", {
-		CellSize = UDim2.new(0.232, 0, 0, 148), CellPadding = UDim2.new(0.019, 0, 0, 12),
+		CellSize = CELL, CellPadding = CELL_PAD,
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
 	})
 	local empty = Widgets.label({
-		Name = "Empty", Text = "Backpack is empty.\nGo dig up a seed.",
-		Size = UDim2.new(1, -20, 0, 70), Position = UDim2.fromOffset(10, 24),
+		Name = "Empty", Text = cfg.empty,
+		Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 20),
 		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
 	})
+
+	-- Замок держится в замыкании панели, а не в ячейке: ответ сервера — это
+	-- ProfileChanged, а он пересобирает сетку, и ячейка вместе с флагом гибнет
+	-- прямо посреди обработчика.
+	local busy = false
+	local function ask(remote: string, uid: number | string)
+		if busy then return end
+		busy = true
+		task.spawn(function()
+			pcall(function() Net.fn(remote):InvokeServer(uid) end)
+			task.wait(0.2)
+			busy = false
+		end)
+	end
+
+	stowAll.Activated:Connect(function() ask("StowItem", "all") end)
 
 	local cells: { Instance } = {}
 	local function rebuild()
 		for _, c in ipairs(cells) do c:Destroy() end
 		table.clear(cells)
 		local snap = State.get()
-		count.Text = ("%d / %d"):format(snap.bagUsed, snap.bagSize)
-		empty.Visible = snap.bagUsed == 0
+		badge.Text = cfg.badge(snap)
+		local used, max = snap.hotbarUsed or 0, snap.hotbarMax or 10
+		local full = used >= max
+		stripText.Text = ("SLOTS  %d / %d"):format(used, max)
+		stripText.TextColor3 = full and Theme.color.danger or Theme.color.textDim
+		stowAll.Visible = used > 0
 
-		for i, s in ipairs(snap.backpack) do
+		local shown = 0
+		-- Карточка одна и та же, различается только нижним рядом кнопок:
+		-- у лежащего это EQUIP и PLANT, у стоящего в слотах — один STOW.
+		local function card(s, slotted: boolean)
+			shown += 1
 			local cell = Widgets.card({
-				LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+				LayoutOrder = shown,
+				BackgroundColor3 = slotted and Theme.color.panelDeep or Theme.color.panel,
+				Outline = 3, Parent = list,
 			}, { Widgets.edge(2), Widgets.sheen(0.3) })
 			Widgets.inset({
 				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 38,
 				Size = UDim2.new(1, -22, 0, 52), Position = UDim2.fromOffset(11, 8), Parent = cell,
 			})
 			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 22), Position = UDim2.fromOffset(3, 64),
-				TextScaled = true, MaxTextSize = 17, Parent = cell })
-			Widgets.label({ Text = s.rarity, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 86),
-				TextScaled = true, MaxTextSize = 14,
-				TextColor3 = RARITY_COLOR[s.rarity] or Theme.color.textDim, Parent = cell })
-			local mut = (s.mutation and s.mutation ~= "none") and s.mutation or "—"
-			Widgets.label({ Text = mut, Size = UDim2.new(1, -6, 0, 15), Position = UDim2.fromOffset(3, 103),
-				TextScaled = true, MaxTextSize = 13, TextColor3 = Theme.color.textDim, Parent = cell })
-			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 24),
-				Position = UDim2.fromOffset(8, 119), TextScaled = true, MaxTextSize = 17,
+				TextScaled = true, MaxTextSize = 17,
+				TextColor3 = slotted and Theme.color.textDim or Theme.color.text, Parent = cell })
+			local sub = slotted and "IN YOUR SLOTS"
+				or ((s.mutation and s.mutation ~= "none") and (s.rarity .. " · " .. s.mutation) or s.rarity)
+			Widgets.label({ Text = sub, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 87),
+				TextScaled = true, MaxTextSize = 13,
+				TextColor3 = slotted and Theme.color.locked or (RARITY_COLOR[s.rarity] or Theme.color.textDim),
+				Parent = cell })
+			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 20),
+				Position = UDim2.fromOffset(8, 104), TextScaled = true, MaxTextSize = 17,
 				TextColor3 = Theme.color.money, Parent = cell })
+			-- Шанс выпадения: сумма по всем размерам норы, которые дают этот
+			-- слот, помноженная на вес мутации. Полосы размеров перекрываются,
+			-- поэтому одним множителем это не считается.
+			Widgets.label({
+				Text = Seeds.oddsText(Seeds.odds(s.biome, s.slot, s.mutation)),
+				Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 122),
+				TextScaled = true, MaxTextSize = 13,
+				TextColor3 = Theme.color.textDim, Parent = cell })
+
+			local uid = s.uid
+			if slotted then
+				-- Убрать конкретный предмет, не экипируя его: иначе вернуть
+				-- вещь из слотов можно только взяв её в руки.
+				local back = Widgets.button({
+					Text = "STOW", Size = UDim2.new(1, -20, 0, BTN_H),
+					Position = UDim2.fromOffset(10, BTN_Y), MaxTextSize = 15,
+					Accent = Theme.color.danger, Parent = cell,
+				})
+				back.Activated:Connect(function() ask("StowItem", uid) end)
+			else
+				local equip = Widgets.button({
+					Text = full and "FULL" or "EQUIP", Enabled = not full,
+					Size = UDim2.new(0.5, -13, 0, BTN_H), Position = UDim2.fromOffset(10, BTN_Y),
+					MaxTextSize = 15, Accent = cfg.accent, Parent = cell,
+				})
+				if not full then
+					equip.Activated:Connect(function() ask("EquipItem", uid) end)
+				end
+				local plant = Widgets.button({
+					Text = "PLANT",
+					Size = UDim2.new(0.5, -13, 0, BTN_H), Position = UDim2.new(0.5, 3, 0, BTN_Y),
+					MaxTextSize = 15, Accent = Theme.color.growing, Parent = cell,
+				})
+				plant.Activated:Connect(function() ask("PlantSeed", uid) end)
+			end
 			table.insert(cells, cell)
 		end
+
+		-- Стоящее в слотах идёт ПЕРВЫМ: это то, чем игрок пользуется прямо
+		-- сейчас, и искать его в хвосте длинной сетки неудобно. Внизу под
+		-- ним — запас, который лежит в панели.
+		local rest = {}
+		for _, s in ipairs(cfg.list(snap) or {}) do
+			if s.stored == false then card(s, true) else table.insert(rest, s) end
+		end
+		for _, s in ipairs(rest) do card(s, false) end
+		empty.Visible = shown == 0
 	end
 
 	rebuild()
@@ -512,62 +633,34 @@ function Panels.backpack(): Frame
 	return root
 end
 
-----------------------------------------------------------------
--- Plants standing on your plot
-----------------------------------------------------------------
+-- Рюкзак: только семечки. Собранные растения лежат на складе — одной кучей
+-- они читались бы кашей, и непонятно, что из этого несёшь в лавку.
+function Panels.backpack(): Frame
+	return itemPanel({
+		title = "BACKPACK", glyph = "🎒", accent = Theme.color.storage,
+		badgeWidth = 90,
+		badge = function(snap) return ("%d / %d"):format(snap.bagUsed or 0, snap.bagSize or 0) end,
+		list = function(snap) return snap.backpack end,
+		empty = "Backpack is empty.\nGo dig up a seed in the corridor.",
+	})
+end
+
 -- Склад: то, что уже собрано с грядок и ждёт продажи в лавке на площади.
--- Отдельно от рюкзака намеренно: в рюкзаке семечки, которые сажают, здесь
--- растения, которые продают. Одна куча из них читалась бы кашей.
+-- Отсюда растение можно и взять в слоты, и пересадить обратно на грядку.
 function Panels.storage(): Frame
-	local root, body, header = shell("STORAGE", "📦", Theme.color.money)
-	local worth = Widgets.label({
-		Name = "Worth", Text = "$ 0", Size = UDim2.fromOffset(150, 26),
-		Position = UDim2.new(1, -212, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		TextScaled = true, MaxTextSize = 20, TextColor3 = Theme.color.money, Parent = header,
+	return itemPanel({
+		title = "STORAGE", glyph = "📦", accent = Theme.color.money,
+		badgeWidth = 200, badgeColor = Theme.color.money,
+		-- У склада своего счётчика заполнения не было вовсе: игрок узнавал
+		-- о потолке только отказом при сборе урожая. Теперь оба числа рядом,
+		-- как в рюкзаке, плюс стоимость — она и есть смысл склада.
+		badge = function(snap)
+			return ("%d/%d  ·  $%s"):format(
+				snap.storeUsed or 0, snap.storeSize or 0, money(snap.storageWorth or 0))
+		end,
+		list = function(snap) return snap.storage end,
+		empty = "Nothing harvested yet.\nGrow something, then sell it at the MARKET on the plaza.",
 	})
-
-	local list = scroller(body)
-	create("UIGridLayout", {
-		CellSize = UDim2.new(0.232, 0, 0, 130), CellPadding = UDim2.new(0.019, 0, 0, 12),
-		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
-	})
-	local empty = Widgets.label({
-		Name = "Empty", Text = "Nothing harvested yet.\nGrow something, then sell it at the MARKET on the plaza.",
-		Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 20),
-		TextScaled = true, MaxTextSize = 17, TextColor3 = Theme.color.textDim, Parent = body,
-	})
-
-	local cells: { Instance } = {}
-	local function rebuild()
-		for _, c in ipairs(cells) do c:Destroy() end
-		table.clear(cells)
-		local snap = State.get()
-		worth.Text = "$ " .. money(snap.storageWorth or 0)
-		empty.Visible = #(snap.storage or {}) == 0
-		for i, s in ipairs(snap.storage or {}) do
-			local cell = Widgets.card({
-				LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
-			}, { Widgets.edge(2), Widgets.sheen(0.3) })
-			Widgets.inset({
-				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 36,
-				Size = UDim2.new(1, -22, 0, 48), Position = UDim2.fromOffset(11, 8), Parent = cell,
-			})
-			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 21), Position = UDim2.fromOffset(3, 60),
-				TextScaled = true, MaxTextSize = 17, Parent = cell })
-			local sub = (s.mutation and s.mutation ~= "none") and (s.rarity .. " · " .. s.mutation) or s.rarity
-			Widgets.label({ Text = sub, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 81),
-				TextScaled = true, MaxTextSize = 13,
-				TextColor3 = RARITY_COLOR[s.rarity] or Theme.color.textDim, Parent = cell })
-			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 24),
-				Position = UDim2.fromOffset(8, 100), TextScaled = true, MaxTextSize = 18,
-				TextColor3 = Theme.color.money, Parent = cell })
-			table.insert(cells, cell)
-		end
-	end
-
-	rebuild()
-	State.changed:Connect(rebuild)
-	return root
 end
 
 function Panels.garden(): Frame
@@ -626,6 +719,638 @@ function Panels.garden(): Frame
 		MaxTextSize = 19, Accent = Theme.color.shop, Parent = body,
 	})
 	return root
+end
+
+----------------------------------------------------------------
+-- Витрина прилавка: ряд карточек, а не коробка с одним товаром
+----------------------------------------------------------------
+-- Раньше у каждого прилавка была коробка 372x246 ровно с одним товаром
+-- и одной кнопкой: «следующий трейл, столько-то». Что будет дальше, сколько
+-- ступеней всего и чем одна лучше другой, игрок не видел вообще — а это
+-- ровно то, ради чего витрина и нужна. Купленное гасится подписью OWNED,
+-- следующее подсвечивается, дальнее показывается заблокированным: игрок
+-- должен видеть, что его ждёт.
+--
+-- Один строитель на три прилавка. UPGRADES слит из трёх бывших: рюкзак,
+-- склад и места в саду. Порознь они занимали три постамента из шести под
+-- три одинаковые кнопки, а трейлам витрины не досталось вовсе.
+local BOARD_MIN = Vector2.new(560, 350)
+local BOARD_MAX = Vector2.new(980, 460)
+local BOARD_FOOT = 46
+
+-- Что показывает прилавок. Цены берутся из общего прайс-листа, остатки —
+-- из слепка профиля: два источника, оба уже есть, и ни одного нового
+-- ремоута ради строки текста.
+--
+-- state: "buy" — можно купить, "poor" — не хватает денег, "owned" — уже
+-- твоё, "locked" — сначала предыдущее, "maxed" — потолок.
+local function boardSpec(id: string, snap)
+	local cash = snap.money or 0
+
+	if id == "upgrades" then
+		local slots = snap.slots or ShopList.slotStart
+		local store = snap.storeSize or ShopList.storeStart
+		local bag = snap.bagSize or ShopList.bagStart
+		local function step(cost: number, maxed: boolean)
+			if maxed then return "maxed" end
+			return cash >= cost and "buy" or "poor"
+		end
+		local slotCost = ShopList.slotCost(slots)
+		local storeCost = ShopList.storeCost(store)
+		local bagCost = ShopList.bagCost(bag)
+		return {
+			title = "UPGRADES", glyph = "🎒", accent = Theme.color.storage,
+			foot = ("You have $%s"):format(money(cash)),
+			-- Сад первым: это единственная покупка в игре, которая поднимает
+			-- потолок ДОХОДА, всё остальное лишь ускоряет дорогу к нему.
+			cards = {
+				{
+					what = "slots", glyph = "🌴", accent = Theme.color.garden,
+					name = "GARDEN PLOT", gain = "+1 planting spot",
+					note = ("Now %d of %d"):format(slots, ShopList.slotMax),
+					blurb = "The only upgrade that raises your income ceiling. Everything else just gets you there faster.",
+					cost = slotCost, state = step(slotCost, slots >= ShopList.slotMax),
+				},
+				{
+					what = "store", glyph = "📦", accent = Theme.color.shop,
+					name = "STORAGE", gain = ("+%d plant slots"):format(ShopList.storeStep),
+					note = ("Now %d  ·  used %d"):format(store, snap.storeUsed or 0),
+					blurb = "Harvested plants wait here for the market. A full store means you cannot pick anything.",
+					cost = storeCost, state = step(storeCost, store >= ShopList.storeMax),
+				},
+				{
+					what = "bag", glyph = "🎒", accent = Theme.color.storage,
+					name = "BACKPACK", gain = ("+%d seed slots"):format(ShopList.bagStep),
+					note = ("Now %d  ·  used %d"):format(bag, snap.bagUsed or 0),
+					blurb = "Seeds you carried home wait here to be planted. A full bag means you cannot dig.",
+					cost = bagCost, state = step(bagCost, bag >= ShopList.bagMax),
+				},
+			},
+		}
+	end
+
+	if id == "trails" then
+		local owned = snap.trail or 0
+		local rate = ShopList.bike(snap.bike)
+		local cards = {}
+		for _, t in ipairs(ShopList.trails) do
+			local state
+			if t.id <= owned then state = "owned"
+			elseif t.id > owned + 1 then state = "locked"
+			else state = cash >= t.cost and "buy" or "poor" end
+			table.insert(cards, {
+				what = "", glyph = "✨", accent = t.color,
+				name = t.name:upper(), gain = ("x%.2f training"):format(t.mult),
+				-- Главное число на карточке — не икс, а итог: сколько очков
+				-- в секунду даст ЭТА связка с твоим нынешним велосипедом.
+				note = rate and ("%s pts/s with your bike"):format(money(rate.rate * t.mult))
+					or "buy a bike first",
+				cost = t.cost, state = state,
+				blurb = state == "owned" and "Already trailing behind you."
+					or state == "locked" and "Buy the one before it first."
+					or "Adds no speed by itself. Multiplies what the bike earns.",
+			})
+		end
+		return {
+			title = "TRAIL SHOP", glyph = "✨", accent = Theme.color.speed,
+			foot = ("Now %s pts/s  ·  you have $%s"):format(
+				money(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+			cards = cards,
+		}
+	end
+
+	if id == "bikes" then
+		local owned = snap.bike or 0
+		local trail = ShopList.trail(snap.trail)
+		local mult = trail and trail.mult or 1
+		local cards = {}
+		for _, b in ipairs(ShopList.bikes) do
+			local state
+			if b.id <= owned then state = "owned"
+			elseif b.id > owned + 1 then state = "locked"
+			else state = cash >= b.cost and "buy" or "poor" end
+			table.insert(cards, {
+				what = "", glyph = "🚲", accent = b.color,
+				name = b.name:upper(), gain = ("+%d speed / s"):format(b.rate),
+				note = ("%s pts/s with your trail"):format(money(b.rate * mult)),
+				cost = b.cost, state = state,
+				blurb = state == "owned" and "Parked outside your gate."
+					or state == "locked" and "Buy the one before it first."
+					or "Points tick up while you sit. Your trail multiplies them.",
+			})
+		end
+		return {
+			title = "BIKE SHOP", glyph = "🚲", accent = Theme.color.index,
+			foot = ("Now %s pts/s  ·  you have $%s"):format(
+				money(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+			cards = cards,
+		}
+	end
+	return nil
+end
+
+local VERB = { buy = "BUY", poor = "NOT ENOUGH", owned = "OWNED", locked = "LOCKED", maxed = "MAXED" }
+
+-- Возвращает окно и две ручки: показать по имени прилавка и убрать.
+function Panels.board(): (Frame, (string) -> (), () -> ())
+	local root = Widgets.card({
+		Name = "Board",
+		Size = UDim2.fromScale(0.82, 0.62),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Theme.color.panelDeep,
+		Outline = 4,
+		Visible = false,
+	}, {
+		Widgets.edge(2), Widgets.bevel(6),
+		create("UISizeConstraint", { MinSize = BOARD_MIN, MaxSize = BOARD_MAX }),
+	})
+
+	local header = Widgets.card({
+		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
+		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
+	}, { Widgets.edge(2), Widgets.sheen() })
+	local well = Widgets.inset({
+		Name = "Well", Glyph = "🎒", MaxTextSize = 28,
+		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
+	})
+	local title = Widgets.label({
+		Text = "", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
+	})
+	local close = Widgets.button({
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
+		Position = UDim2.new(1, -50, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
+	})
+
+	local plate = Widgets.studs({
+		Name = "Body", Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = root,
+	})
+	Widgets.outline(3).Parent = plate
+	local body = create("Frame", {
+		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
+	}, { Widgets.padding(10) })
+
+	local row = create("Frame", {
+		Name = "Row", Size = UDim2.new(1, 0, 1, -BOARD_FOOT - 6),
+		BackgroundTransparency = 1, Parent = body,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	local foot = Widgets.card({
+		Name = "Foot", Size = UDim2.new(1, 0, 0, BOARD_FOOT), Position = UDim2.new(0, 0, 1, -BOARD_FOOT),
+		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+	}, { Widgets.edge(2) })
+	local footLbl = Widgets.label({
+		Text = "", Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
+		TextColor3 = Theme.color.money, Parent = foot,
+	})
+
+	local current: string? = nil
+	local busy = false
+	local cells: { Instance } = {}
+
+	local function hide()
+		current = nil
+		root.Visible = false
+	end
+	close.Activated:Connect(hide)
+
+	local function paint()
+		local id = current
+		if not id then return end
+		local spec = boardSpec(id, State.get())
+		if not spec then return end
+		header.BackgroundColor3 = spec.accent
+		local glyph = well:FindFirstChildWhichIsA("TextLabel")
+		if glyph then glyph.Text = spec.glyph end
+		title.Text = spec.title
+		footLbl.Text = spec.foot
+
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+
+		local n = math.max(1, #spec.cards)
+		for i, card in ipairs(spec.cards) do
+			local dead = card.state == "locked" or card.state == "owned" or card.state == "maxed"
+			local cell = Widgets.card({
+				LayoutOrder = i,
+				Size = UDim2.new(1 / n, -8, 1, 0),
+				BackgroundColor3 = dead and Theme.color.panelDeep or Theme.color.panel,
+				Outline = card.state == "buy" and 4 or 3, Parent = row,
+			}, { Widgets.edge(2), Widgets.sheen(dead and 0.6 or 0.3) })
+			Widgets.inset({
+				Glyph = card.glyph, MaxTextSize = 36,
+				-- Гнездо в тон товара: у пяти трейлов значок один и тот же,
+				-- и без цвета ряд читается пятью одинаковыми блёстками.
+				BackgroundColor3 = card.accent:Lerp(Theme.color.well, dead and 0.82 or 0.55),
+				Size = UDim2.new(1, -34, 0, 56), Position = UDim2.fromOffset(17, 12), Parent = cell,
+			})
+			-- Полоска в тон товара: по ней ряд читается как ряд, а не как
+			-- пять одинаковых серых плиток.
+			create("Frame", {
+				Size = UDim2.new(1, -34, 0, 5), Position = UDim2.fromOffset(17, 72),
+				BackgroundColor3 = card.accent, BackgroundTransparency = dead and 0.55 or 0,
+				BorderSizePixel = 0, Parent = cell,
+			})
+			Widgets.label({
+				Text = card.name, Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 84),
+				TextScaled = true, MaxTextSize = 18,
+				TextColor3 = dead and Theme.color.textDim or Theme.color.text, Parent = cell,
+			})
+			Widgets.label({
+				Text = card.gain, Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, 110),
+				TextScaled = true, MaxTextSize = 16, TextColor3 = card.accent, Parent = cell,
+			})
+			Widgets.label({
+				Text = card.note, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 132),
+				TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.textDim, Parent = cell,
+			})
+			-- Между подписью и ценой оставалась дыра во всю свободную высоту.
+			-- Занимает её не распорка, а то, чего в интерфейсе не хватало:
+			-- зачем эта покупка вообще нужна.
+			if card.blurb then
+				Widgets.label({
+					Text = card.blurb, Size = UDim2.new(1, -20, 1, -252),
+					Position = UDim2.fromOffset(10, 156),
+					TextWrapped = true, TextSize = 14, TextScaled = false,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					TextColor3 = Theme.color.textDim, Parent = cell,
+				})
+			end
+			local plate2 = Widgets.card({
+				Size = UDim2.new(1, -20, 0, 32), Position = UDim2.new(0, 10, 1, -92),
+				BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = cell,
+			}, { Widgets.edge(2) })
+			Widgets.label({
+				-- Плитка цены не повторяет надпись кнопки: два «OWNED» подряд
+				-- читаются сбоем вёрстки, а не состоянием.
+				Text = card.state == "owned" and "PAID"
+					or card.state == "maxed" and "—"
+					or ("$ " .. money(card.cost)),
+				Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 18,
+				TextColor3 = dead and Theme.color.textDim or Theme.color.money, Parent = plate2,
+			})
+			local btn = Widgets.button({
+				Text = VERB[card.state] or "BUY", Enabled = card.state == "buy",
+				Size = UDim2.new(1, -20, 0, 48), Position = UDim2.new(0, 10, 1, -56),
+				MaxTextSize = 20, Accent = card.accent, Parent = cell,
+			})
+			if card.state == "buy" then
+				local what = card.what
+				btn.Activated:Connect(function()
+					if busy then return end
+					busy = true
+					task.spawn(function()
+						pcall(function() Net.fn("ShopBuy"):InvokeServer(id, what) end)
+						task.wait(0.25)
+						busy = false
+					end)
+				end)
+			end
+			table.insert(cells, cell)
+		end
+	end
+
+	local function show(id: string)
+		if not boardSpec(id, State.get()) then return end
+		current = id
+		root.Visible = true
+		paint()
+	end
+
+	-- Слепок приходит после каждой покупки: цена, остаток и состояние карточек
+	-- обязаны обновиться, иначе игрок жмёт BUY по стоимости, которой уже нет.
+	State.changed:Connect(function()
+		if current then paint() end
+	end)
+
+	return root, show, hide
+end
+
+----------------------------------------------------------------
+-- Рынок: выбрать, отсортировать, продать
+----------------------------------------------------------------
+-- Раньше продажа была одной кнопкой «SELL ALL», которая сносила весь склад
+-- разом. Выбрать, что оставить, было нельзя вообще — а редкое растение
+-- с мутацией продать по ошибке легко.
+--
+-- Карточка обязана быть кнопкой, а Widgets.card отдаёт Frame, поэтому
+-- поверх неё кладётся прозрачный TextButton во всю площадь: так карточка
+-- остаётся кирпичиком проекта и при этом нажимается.
+local SELL_MIN = Vector2.new(520, 420)
+local SELL_MAX = Vector2.new(920, 660)
+local SORT_W = 132          -- левая колонка
+local FOOT_H = 56           -- подвал с итогом
+local SCELL = UDim2.new(0.235, 0, 0, 168)
+
+function Panels.market(): (Frame, () -> (), () -> ())
+	local root = Widgets.card({
+		Name = "Market",
+		Size = UDim2.fromScale(0.86, 0.80),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Theme.color.panelDeep,
+		Outline = 4,
+		Visible = false,
+	}, {
+		Widgets.edge(2), Widgets.bevel(6),
+		create("UISizeConstraint", { MinSize = SELL_MIN, MaxSize = SELL_MAX }),
+	})
+
+	local header = Widgets.card({
+		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
+		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
+	}, { Widgets.edge(2), Widgets.sheen() })
+	Widgets.inset({
+		Name = "Well", Glyph = "💰", MaxTextSize = 28,
+		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
+	})
+	Widgets.label({
+		Text = "MARKET", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
+	})
+	local close = Widgets.button({
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
+		Position = UDim2.new(1, -50, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
+	})
+
+	local plate = Widgets.studs({
+		Name = "Body", Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = root,
+	})
+	Widgets.outline(3).Parent = plate
+	local body = create("Frame", {
+		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
+	}, { Widgets.padding(10) })
+
+	----------------------------------------------------------------
+	-- Состояние
+	----------------------------------------------------------------
+	-- Выбор живёт по НОМЕРУ предмета, а не по ссылке на карточку: слепок
+	-- приходит после каждой покупки и сносит всю сетку вместе с ячейками.
+	local picked: { [number]: boolean } = {}
+	local tab = "plant"          -- растения продают чаще, с них и открываем
+	local sortBy = "value"
+	local desc = true
+	local busy = false
+	local rebuild
+
+	----------------------------------------------------------------
+	-- Левая колонка сортировки
+	----------------------------------------------------------------
+	local sortCol = create("Frame", {
+		Name = "Sort", Size = UDim2.new(0, SORT_W, 1, -FOOT_H - 6),
+		BackgroundTransparency = 1, Parent = body,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	Widgets.label({
+		Text = "Sort By:", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18,
+		TextColor3 = Theme.color.textDim, Parent = sortCol,
+	})
+
+	local sortBtns: { [string]: TextButton } = {}
+	local function sortButton(order: number, key: string, label: string)
+		local btn = Widgets.button({
+			Name = key, Text = label, LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 44), MaxTextSize = 17,
+			Accent = Theme.color.shop, Parent = sortCol,
+		})
+		btn.Activated:Connect(function()
+			-- Повторное нажатие переворачивает порядок, как на референсе.
+			if sortBy == key then desc = not desc else sortBy, desc = key, true end
+			rebuild()
+		end)
+		sortBtns[key] = btn
+		return btn
+	end
+	sortButton(2, "weight", "Weight")
+	sortButton(3, "value", "Value")
+
+	local pickAll = Widgets.button({
+		Name = "All", Text = "Select All", LayoutOrder = 4,
+		Size = UDim2.new(1, 0, 0, 44), MaxTextSize = 16,
+		Accent = Theme.color.growing, Parent = sortCol,
+	})
+
+	----------------------------------------------------------------
+	-- Вкладки снаружи справа
+	----------------------------------------------------------------
+	local tabs = create("Frame", {
+		Name = "Tabs", Size = UDim2.fromOffset(96, 176), Position = UDim2.new(1, 10, 0, 64),
+		BackgroundTransparency = 1, Parent = root,
+	}, {
+		create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local tabBtns: { [string]: TextButton } = {}
+	local function tabButton(order: number, key: string, label: string, glyph: string)
+		local btn = Widgets.button({
+			Name = key, Text = ("%s\n%s"):format(glyph, label), LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 82), MaxTextSize = 18,
+			Accent = Theme.color.storage, Parent = tabs,
+		})
+		btn.Activated:Connect(function()
+			if tab == key then return end
+			tab = key
+			table.clear(picked)
+			rebuild()
+		end)
+		tabBtns[key] = btn
+	end
+	tabButton(1, "seed", "Seeds", "🌱")
+	tabButton(2, "plant", "Plants", "🌿")
+
+	----------------------------------------------------------------
+	-- Сетка
+	----------------------------------------------------------------
+	local list = scroller(body, {
+		Size = UDim2.new(1, -SORT_W - 10, 1, -FOOT_H - 6),
+		Position = UDim2.fromOffset(SORT_W + 10, 0),
+	})
+	create("UIGridLayout", {
+		CellSize = SCELL, CellPadding = UDim2.new(0.012, 0, 0, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
+	})
+	local empty = Widgets.label({
+		Name = "Empty", Text = "", Size = UDim2.new(1, -SORT_W - 20, 0, 70),
+		Position = UDim2.fromOffset(SORT_W + 10, 30), TextScaled = true, MaxTextSize = 18,
+		TextColor3 = Theme.color.textDim, Parent = body,
+	})
+
+	----------------------------------------------------------------
+	-- Подвал
+	----------------------------------------------------------------
+	local foot = Widgets.card({
+		Name = "Foot", Size = UDim2.new(1, 0, 0, FOOT_H), Position = UDim2.new(0, 0, 1, -FOOT_H),
+		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+	}, { Widgets.edge(2) })
+	Widgets.label({
+		Text = "Total Value:", Size = UDim2.fromOffset(150, FOOT_H), Position = UDim2.fromOffset(12, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
+		TextColor3 = Theme.color.textDim, Parent = foot,
+	})
+	local totalLbl = Widgets.label({
+		Name = "Total", Text = "$ 0", Size = UDim2.new(1, -340, 1, 0), Position = UDim2.fromOffset(166, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		TextColor3 = Theme.color.money, Parent = foot,
+	})
+	local sellHolder = create("Frame", {
+		Name = "SellHolder", Size = UDim2.fromOffset(150, 42),
+		Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundTransparency = 1, Parent = foot,
+	})
+	local sellBtn: TextButton? = nil
+
+	----------------------------------------------------------------
+	local function rows(snap)
+		local out = {}
+		for _, s in ipairs((tab == "plant" and snap.storage or snap.backpack) or {}) do
+			if s.stored ~= false then table.insert(out, s) end
+		end
+		local dir = desc and 1 or -1
+		table.sort(out, function(a, b)
+			if sortBy == "weight" then
+				local wa, wb = a.size or 1, b.size or 1
+				if wa ~= wb then return (wa - wb) * dir > 0 end
+				return a.sell > b.sell
+			end
+			if a.sell ~= b.sell then return (a.sell - b.sell) * dir > 0 end
+			return (a.uid or 0) < (b.uid or 0)
+		end)
+		return out
+	end
+
+	local cells: { Instance } = {}
+	rebuild = function()
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+		local snap = State.get()
+		local items = rows(snap)
+
+		for key, btn in pairs(sortBtns) do
+			btn.Text = key == "weight" and "Weight" or "Value"
+			if sortBy == key then btn.Text ..= desc and "  ↓" or "  ↑" end
+		end
+		for key, btn in pairs(tabBtns) do
+			btn.BackgroundColor3 = tab == key and Theme.color.storage or Theme.color.panelDeep
+		end
+
+		local total = 0
+		for i, s in ipairs(items) do
+			if i > 48 then break end     -- дальше сетка не читается, а стоит дорого
+			local on = picked[s.uid] == true
+			if on then total += s.sell end
+			local cell = Widgets.card({
+				LayoutOrder = i,
+				BackgroundColor3 = on and Theme.color.growing or Theme.color.panel,
+				Outline = on and 4 or 3, Parent = list,
+			}, { Widgets.edge(2), Widgets.sheen(0.3) })
+			-- Вес: у нас это размер норы, из которой семечко выкопали.
+			-- Честнее выдуманных килограммов и уже влияет на скорость бега.
+			local spec = SpotSizes[math.clamp(s.size or 1, 1, #SpotSizes)]
+			Widgets.label({ Text = ("(%s)"):format(spec and spec.label:upper() or "TINY"),
+				Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 5),
+				TextScaled = true, MaxTextSize = 13, TextColor3 = Theme.color.textDim, Parent = cell })
+			Widgets.inset({
+				Glyph = BIOME_GLYPH[s.biome] or "🌱", MaxTextSize = 34,
+				Size = UDim2.new(1, -22, 0, 46), Position = UDim2.fromOffset(11, 23), Parent = cell,
+			})
+			Widgets.label({ Text = s.label, Size = UDim2.new(1, -6, 0, 20), Position = UDim2.fromOffset(3, 73),
+				TextScaled = true, MaxTextSize = 16, Parent = cell })
+			Widgets.label({ Text = ("$%s/s"):format(Seeds.rate(s.income or 0)),
+				Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, 94),
+				TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.money, Parent = cell })
+			local price = Widgets.card({
+				Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 118),
+				BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = cell,
+			}, { Widgets.edge(2) })
+			Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.fromScale(1, 1),
+				TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.money, Parent = price })
+
+			-- Прозрачная кнопка во всю карточку: Widgets.card отдаёт Frame,
+			-- а нажимать надо всю плитку, а не отдельный уголок.
+			local uid = s.uid
+			-- Номер на самой ячейке: по нему её видно в Explorer, и проверка
+			-- продажи не требует разбирать подписи глазами.
+			cell:SetAttribute("Uid", uid)
+			local hit = create("TextButton", {
+				Name = "Hit", Text = "", Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 3, Parent = cell,
+			})
+			hit.Activated:Connect(function()
+				picked[uid] = not picked[uid] or nil
+				rebuild()
+			end)
+			table.insert(cells, cell)
+		end
+
+		empty.Visible = #items == 0
+		empty.Text = tab == "plant"
+			and "Storage is empty.\nHarvest something from your garden."
+			or "No seeds in your backpack.\nGo dig one up in the corridor."
+		totalLbl.Text = "$ " .. money(total)
+
+		if sellBtn then sellBtn:Destroy() end
+		sellBtn = Widgets.button({
+			Text = total > 0 and "SELL" or "PICK SOME", Enabled = total > 0,
+			Size = UDim2.fromScale(1, 1), MaxTextSize = 22,
+			Accent = Theme.color.shop, Parent = sellHolder,
+		})
+		if total > 0 and sellBtn then
+			sellBtn.Activated:Connect(function()
+				if busy then return end
+				busy = true
+				local list_ = {}
+				for uid in pairs(picked) do table.insert(list_, uid) end
+				table.clear(picked)
+				task.spawn(function()
+					pcall(function() Net.fn("SellItems"):InvokeServer(list_) end)
+					task.wait(0.25)
+					busy = false
+				end)
+			end)
+		end
+	end
+
+	pickAll.Activated:Connect(function()
+		local items = rows(State.get())
+		-- Второе нажатие снимает выбор: иначе снять его можно только
+		-- по одной карточке, а их бывает полсотни.
+		local anyOff = false
+		for i, s in ipairs(items) do
+			if i <= 48 and not picked[s.uid] then anyOff = true break end
+		end
+		table.clear(picked)
+		if anyOff then
+			for i, s in ipairs(items) do
+				if i > 48 then break end
+				picked[s.uid] = true
+			end
+		end
+		rebuild()
+	end)
+
+	local function hide() root.Visible = false end
+	local function show()
+		table.clear(picked)
+		root.Visible = true
+		rebuild()
+	end
+	close.Activated:Connect(hide)
+	State.changed:Connect(function() if root.Visible then rebuild() end end)
+	rebuild()
+	return root, show, hide
 end
 
 return Panels

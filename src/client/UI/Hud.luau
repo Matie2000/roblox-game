@@ -7,7 +7,10 @@ local Players = game:GetService("Players")
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Audio = require(ReplicatedStorage.Shared.Audio)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local Panels = require(script.Parent.Panels)
@@ -91,7 +94,7 @@ end
 ----------------------------------------------------------------
 type Entry = { glyph: string, label: string, sub: string?, accent: Color3, panel: () -> Frame }
 
-local function makeMenu(parent: Instance, side: number, entries: { Entry }, host: Frame): (Frame, { TextButton })
+local function makeMenu(parent: Instance, side: number, entries: { Entry }, host: Frame): (Frame, { TextButton }, { Frame })
 	local left = side < 0
 	local width = COL_W + GAP + ARROW_W
 	local height = #entries * (BTN_H + GAP) + 14
@@ -136,9 +139,11 @@ local function makeMenu(parent: Instance, side: number, entries: { Entry }, host
 	})
 
 	local buttons: { TextButton } = {}
+	local panels: { Frame } = {}
 	for i, entry in ipairs(entries) do
 		local panel = entry.panel()
 		panel.Parent = host
+		panels[i] = panel
 		local btn = Widgets.menuButton({
 			Name = "Btn" .. i, LayoutOrder = i, Size = UDim2.fromOffset(BTN_W, BTN_H),
 			Glyph = entry.glyph, Label = entry.label, Sub = entry.sub,
@@ -195,7 +200,7 @@ local function makeMenu(parent: Instance, side: number, entries: { Entry }, host
 		end
 	end)
 
-	return container, buttons
+	return container, buttons, panels
 end
 
 ----------------------------------------------------------------
@@ -205,10 +210,12 @@ end
 local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110) }
 
 local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
+	-- Выше рамки панелей (ZIndex 5): иначе объяснение отказа уезжает ПОД
+	-- открытую панель, и кнопка PLANT на карточке отбивает молча.
 	local stack = create("Frame", {
 		Name = "Toasts", Size = UDim2.fromOffset(300, 160),
 		Position = UDim2.new(0.5, 0, 0, 76), AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundTransparency = 1, Parent = parent,
+		BackgroundTransparency = 1, ZIndex = 20, Parent = parent,
 	}, {
 		create("UIListLayout", {
 			Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
@@ -250,9 +257,9 @@ end
 ----------------------------------------------------------------
 local STAT_W, STAT_H = 216, 46
 
-local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel)
+local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel)
 	local box = Widgets.studs({
-		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 2 + 16),
+		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 21),
 		Position = UDim2.new(0, 12, 1, -12), AnchorPoint = Vector2.new(0, 1),
 		Parent = parent,
 	})
@@ -270,7 +277,7 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		}),
 	})
 
-	local function row(order: number, glyph: string, text: string, accent: Color3): TextLabel
+	local function row(order: number, glyph: string, text: string, accent: Color3, plus: boolean?): TextLabel
 		local card = Widgets.card({
 			LayoutOrder = order, Size = UDim2.fromOffset(STAT_W - 14, STAT_H),
 			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = list,
@@ -284,20 +291,25 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		})
 		local value = Widgets.label({
 			Name = "Value", Text = text,
-			Size = UDim2.new(1, -100, 1, 0), Position = UDim2.fromOffset(48, 0),
+			Size = UDim2.new(1, plus and -100 or -58, 1, 0), Position = UDim2.fromOffset(48, 0),
 			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 22,
 			TextColor3 = accent, Parent = card,
 		})
-		Widgets.button({
-			Text = "+", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(1, -44, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 26, Accent = accent, Parent = card,
-		})
+		if plus then
+			Widgets.button({
+				Text = "+", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(1, -44, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 26, Accent = accent, Parent = card,
+			})
+		end
 		return value
 	end
 
-	local speed = row(1, "👟", speedText, Theme.color.speed)
-	local money = row(2, "💰", "$ 0", Theme.color.money)
-	return box, speed, money
+	local speed = row(1, "👟", speedText, Theme.color.speed, true)
+	local money = row(2, "💰", "$ 0", Theme.color.money, true)
+	-- Третья строка — ради чего всё: сколько сад приносит в секунду. Без неё
+	-- игрок сажает вслепую и не видит разницы между рядовым видом и редким.
+	local income = row(3, "📈", "+$ 0 /s", Theme.color.growing)
+	return box, speed, money, income
 end
 
 ----------------------------------------------------------------
@@ -332,7 +344,7 @@ function Hud.start()
 		{ glyph = "⚙", label = "Settings", accent = Theme.color.settings, panel = Panels.settings },
 	}, host)
 
-	local rightMenu, rightButtons = makeMenu(gui, 1, {
+	local rightMenu, rightButtons, rightPanels = makeMenu(gui, 1, {
 		{ glyph = "🌱", label = "Growing",  sub = "0 / 3", accent = Theme.color.growing, panel = Panels.growing },
 		{ glyph = "🎒", label = "Backpack", sub = "0 / 5", accent = Theme.color.storage, panel = Panels.backpack },
 		{ glyph = "📦", label = "Storage",  sub = "$ 0",   accent = Theme.color.money,   panel = Panels.storage },
@@ -340,9 +352,81 @@ function Hud.start()
 	}, host)
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
-	local ownedMult = ownedTier > 0 and Theme.speedTiers[ownedTier].mult or 0
-	local statsBox, speedValue, moneyValue = makeStats(gui, string.format("0 (x%d)", ownedMult))
+	local statsBox, speedValue, moneyValue, incomeValue = makeStats(gui, "0\n16.0 studs/s")
 	local toast = makeToasts(gui)
+
+	----------------------------------------------------------------
+	-- Меню прилавка
+	----------------------------------------------------------------
+	-- Подошёл, нажал — снизу поднимается коробка с товаром. Факт «подошёл»
+	-- и «отошёл» отдаёт сам ProximityPromptService: он уже считает расстояние
+	-- за нас, и второй цикл по позиции игроку ничего не добавит.
+	-- У рынка своё большое окно: там выбирают, сортируют и продают. Остальные
+	-- три прилавка показывают ряд карточек — что куплено, что следующее
+	-- и что ждёт дальше.
+	local market, showMarket, hideMarket = Panels.market()
+	market.ZIndex = 8
+	market.Parent = gui
+
+	local board, showBoard, hideBoard = Panels.board()
+	-- НЕ в host: кнопка колонки гасит всех его детей-Frame, и меню лавки
+	-- закрывалось бы любым нажатием на меню, а переоткрыть его, не выходя
+	-- из круга, было бы нечем.
+	board.ZIndex = 8
+	board.Parent = gui
+
+	-- Светящийся круг на земле вместо подсказки с клавишей: вошёл — меню
+	-- открылось, вышел — закрылось.
+	--
+	-- Расстояние меряется от ПЕРСОНАЖА, а не от камеры. Это не придирка:
+	-- ProximityPrompt считает от камеры, и на этом в проекте уже сгорел час
+	-- отладки — механика была цела, врал тест со скриптовой камерой.
+	--
+	-- Touched здесь не работает в принципе: корневая деталь висит в двух
+	-- с половиной студах над плоским диском и касается его только в прыжке.
+	local inZone: string? = nil
+	local function zoneLoop()
+		local map = workspace:WaitForChild("Map", 30)
+		local shops = map and map:WaitForChild("Shops", 30)
+		while gui.Parent do
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local found: string? = nil
+			if hrp and shops then
+				for _, stand in ipairs(shops:GetChildren()) do
+					local zone = stand:FindFirstChild("Zone")
+					local spot = zone and zone:GetAttribute("Spot")
+					if zone and typeof(spot) == "Vector3" then
+						local r = zone:GetAttribute("Radius") or 9
+						-- Гистерезис: выйти надо дальше, чем войти. Без него
+						-- на самой кромке меню моргает каждый кадр.
+						local edge = (inZone == zone:GetAttribute("Shop")) and (r + 2.5) or r
+						local flat = Vector3.new(hrp.Position.X - spot.X, 0, hrp.Position.Z - spot.Z)
+						if flat.Magnitude <= edge then found = zone:GetAttribute("Shop") end
+					end
+				end
+			end
+			if found ~= inZone then
+				inZone = found
+				hideBoard()
+				hideMarket()
+				if found == "market" then
+					showMarket()
+					Audio.play("ui_open")
+				elseif found then
+					showBoard(found)
+					Audio.play("ui_open")
+				else
+					Audio.play("ui_close")
+				end
+			end
+			task.wait(0.15)
+		end
+	end
+	task.spawn(function()
+		local ok, err = pcall(zoneLoop)
+		if not ok then warn("[Hud] круги лавок: " .. tostring(err)) end
+	end)
 
 	-- Each cluster scales around its own anchor so nothing drifts off screen
 	Responsive.attach(timerBar)
@@ -356,14 +440,50 @@ function Hud.start()
 	----------------------------------------------------------------
 	State.start()
 	Net.event("Notify").OnClientEvent:Connect(function(text, tone)
+		-- Тон уведомления и есть звук. Десять строк озвучивают всю обратную
+		-- связь игры разом: отказы, покупки, доставку, потерю ноши.
+		Audio.play(tostring(tone or "info"))
 		toast(tostring(text), tone)
 	end)
+	-- Личный звук без строки на экране: доставка, созревание, покупка.
+	-- Имя приходит с сервера, громкость и тон живут в Audio.ids — на месте
+	-- вызова их нет намеренно.
+	Net.event("Sound").OnClientEvent:Connect(function(name, pitch)
+		Audio.play(tostring(name), pitch and { pitch = pitch } or nil)
+	end)
+
+	----------------------------------------------------------------
+	-- Счётчик скорости
+	----------------------------------------------------------------
+	-- Показываем ОЧКИ целиком, а мелкой строкой — сколько это студов
+	-- в секунду. Число очков растёт в миллионы раз, скорость в четыре
+	-- с половиной: игрок видит, что стал заметно быстрее, но карта
+	-- не ломается и управление не разъезжается.
+	--
+	-- Между посылками слепка очки дотикиваются локально по атрибуту
+	-- TrainGain, который сервер ставит на персонажа, пока тот на велосипеде.
+	local shownPoints, shownAt = 0, os.clock()
+	local function livePoints(): number
+		local ch = player.Character
+		local gain = ch and ch:GetAttribute("TrainGain")
+		if not gain then return shownPoints end
+		return shownPoints + gain * (os.clock() - shownAt)
+	end
+
+	local function paintSpeed()
+		local snap = State.get()
+		local ws = snap.walkSpeed or 16
+		speedValue.Text = ("%s\n%.1f studs/s"):format(Panels.money(livePoints()), ws)
+	end
 
 	local function paint()
 		local snap = State.get()
+		shownPoints, shownAt = snap.speedPoints or 0, os.clock()
 		moneyValue.Text = "$ " .. Panels.money(snap.money)
-		local mult = snap.speedTier > 0 and Theme.speedTiers[snap.speedTier].mult or 1
-		speedValue.Text = string.format("Lv %d  (x%d)", snap.speedLevel or 0, mult)
+		-- Тот же формат, что на табличке над грядкой: Panels.money округляет
+		-- до целого, и первое выращенное растение показывало честный ноль.
+		incomeValue.Text = "+$ " .. Seeds.rate(snap.income or 0) .. " /s"
+		paintSpeed()
 		local growSub = rightButtons[1] and rightButtons[1]:FindFirstChild("Sub")
 		if growSub then (growSub :: TextLabel).Text = ("%d / %d"):format(#snap.garden, snap.slots) end
 		local bagSub = rightButtons[2] and rightButtons[2]:FindFirstChild("Sub")
@@ -376,12 +496,23 @@ function Hud.start()
 		if speedBtn then
 			local lbl = speedBtn:FindFirstChild("Label") :: TextLabel?
 			local s = speedBtn:FindFirstChild("Sub") :: TextLabel?
-			if lbl then lbl.Text = nextStep and ("x%d Speed"):format(nextStep.mult) or "Max Speed" end
+			if lbl then lbl.Text = nextStep and ("x%d Training"):format(nextStep.mult) or "Max Training" end
 			if s then s.Text = nextStep and ("R$ %d"):format(nextStep.robux) or "" end
 		end
 	end
 	paint()
 	State.changed:Connect(paint)
+	task.spawn(function()
+		while gui.Parent do
+			paintSpeed()
+			task.wait(0.25)
+		end
+	end)
+	-- Деньги идут отдельным сообщением каждую секунду: полный слепок ради
+	-- одного числа перестраивал бы все панели.
+	State.moneyChanged:Connect(function(money)
+		moneyValue.Text = "$ " .. Panels.money(money)
+	end)
 
 	----------------------------------------------------------------
 	-- Посадка: клавиша F, а на телефоне своя кнопка от ContextActionService.
@@ -406,12 +537,92 @@ function Hud.start()
 	ContextActionService:SetTitle("PlantSeed", "PLANT")
 	ContextActionService:SetPosition("PlantSeed", UDim2.new(1, -140, 1, -150))
 
+	----------------------------------------------------------------
+	-- Убрать из рук: клавиша G, на телефоне своя кнопка.
+	--
+	-- Кнопка есть только пока в руках что-то есть: висящая всё время «STOW»
+	-- обещает действие, которого нет, и занимает угол экрана под палец.
+	----------------------------------------------------------------
+	----------------------------------------------------------------
+	-- Клавиша B открывает рюкзак
+	----------------------------------------------------------------
+	-- Роблоксовский инвентарь на «~» показывает Tool-ы из нижних слотов,
+	-- а наш рюкзак — это отдельная панель, и добраться до неё можно было
+	-- только мышкой по стрелке справа. На телефоне стрелка остаётся,
+	-- на клавиатуре теперь есть привычная буква.
+	local BAG_PANEL = 2   -- порядок в правой колонке: Growing, Backpack, Storage, Garden
+	ContextActionService:BindAction("OpenBackpack", function(_, inputState)
+		if inputState ~= Enum.UserInputState.Begin then return end
+		local panel = rightPanels[BAG_PANEL]
+		if not panel then return end
+		local wasVisible = panel.Visible
+		for _, other in ipairs(host:GetChildren()) do
+			if other:IsA("Frame") then other.Visible = false end
+		end
+		panel.Visible = not wasVisible
+	end, false, Enum.KeyCode.B)
+
+	local stowing = false
+	local stowBound = false
+	local function bindStow(on: boolean)
+		if on == stowBound then return end
+		stowBound = on
+		if not on then
+			ContextActionService:UnbindAction("StowItem")
+			return
+		end
+		ContextActionService:BindAction("StowItem", function(_, inputState)
+			if inputState ~= Enum.UserInputState.Begin or stowing then return end
+			stowing = true
+			task.spawn(function()
+				pcall(function() Net.fn("StowItem"):InvokeServer() end)
+				task.wait(0.25)
+				stowing = false
+			end)
+		end, true, Enum.KeyCode.G)
+		ContextActionService:SetTitle("StowItem", "STOW")
+		ContextActionService:SetPosition("StowItem", UDim2.new(1, -140, 1, -240))
+	end
+
+	-- Следим за самим персонажем: Tool лежит внутри него ровно тогда, когда
+	-- предмет вынут в руки. Ссылку на персонажа каждый раз спрашиваем заново —
+	-- взятая один раз, она переживает смерть и врёт до конца сессии.
+	task.spawn(function()
+		while gui.Parent do
+			local char = player.Character
+			bindStow(char ~= nil and char:FindFirstChildOfClass("Tool") ~= nil)
+			task.wait(0.3)
+		end
+	end)
+
 	-- One clock for everyone: server time modulo the period, no networking
+	--
+	-- Перераскладка каждые пять минут выносит всех из коридора домой, и до сих
+	-- пор это был беззвучный телепорт. Отсчёт звучит только ТАМ, где он что-то
+	-- значит: за порогом. На базе перераскладка ни на что не влияет, и звонить
+	-- там незачем.
+	local beeped: { [number]: boolean } = {}
 	task.spawn(function()
 		while gui.Parent do
 			local left = RESET_PERIOD - (workspace:GetServerTimeNow() % RESET_PERIOD)
 			timerValue.Text = formatLeft(left)
 			timerValue.TextColor3 = (left <= 15) and Theme.color.danger or Theme.color.text
+
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local outside = hrp ~= nil and hrp.Position.Z > Config.threshold
+			local whole = math.ceil(left)
+			if left > 12 then table.clear(beeped) end
+			for _, mark in ipairs({ 10, 5, 3 }) do
+				if outside and whole == mark and not beeped[mark] then
+					beeped[mark] = true
+					Audio.play("zone_warn", { pitch = 0.9 + (10 - mark) * 0.05 })
+				end
+			end
+			if outside and whole <= 1 and not beeped[0] then
+				beeped[0] = true
+				Audio.play("zone_shut")
+			end
 			task.wait(0.25)
 		end
 	end)

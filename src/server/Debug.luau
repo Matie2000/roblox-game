@@ -14,6 +14,13 @@
 --   d:Invoke("speed", 12)             уровень скорости
 --   d:Invoke("bike", 3)               выдать велосипед
 --   d:Invoke("grow")                  досрочно дорастить всё посаженное
+--   d:Invoke("age", 0.49)            выставить возраст долей от срока
+--   d:Invoke("home", 1)               встать в середину открытого яруса
+--   d:Invoke("sow", 3, 24)            посадить N штук из панели с шагом
+--   d:Invoke("equip")                первое семечко в нижние слоты
+--   d:Invoke("equipplant")           первое растение туда же
+--   d:Invoke("stow")                 из рук обратно в панель
+--   d:Invoke("oldsave", 4)            откатить сад в старый формат и войти заново
 --   d:Invoke("state")                 сводка
 
 local Players = game:GetService("Players")
@@ -80,30 +87,57 @@ end
 
 -- Взять семечко в руки, минуя нору: без этого проверять перенос можно только
 -- бегом до коридора, а семечко успевает прорасти между двумя командами.
-function COMMANDS.carry(player, biome, slot)
+function COMMANDS.carry(player, biome, slot, size)
 	local Carry = require(script.Parent.Carry)
 	local ok, msg = Carry.pickUp(player, {
 		biome = tonumber(biome) or 1,
 		slot = tonumber(slot) or 1,
 		mutation = "none",
-		size = 1,
+		size = tonumber(size) or 1,
 	})
 	return ("%s — %s"):format(tostring(ok), tostring(msg))
 end
 
-function COMMANDS.bag(player, size)
+-- Рюкзак и склад — разные кучи с разными потолками, поэтому и вход сюда
+-- принимает, какую именно правим: `bag seed 90` или `bag plant 20`.
+-- Без имени правятся обе, как было раньше.
+-- Проросло прямо сейчас: иначе каждая проверка оплетения стоит тридцати
+-- секунд ожидания на лугу и ста на вулкане.
+function COMMANDS.sprout(player, seconds)
+	local Carry = require(script.Parent.Carry)
+	local ok = Carry.hurry(player, tonumber(seconds) or 1)
+	return ok and "часы ноши подвинуты" or "в руках пусто"
+end
+
+function COMMANDS.bag(player, kind, size)
 	local data = Profile.get(player)
-	data.bagSize = tonumber(size) or 50
+	local n = tonumber(size) or tonumber(kind) or 50
+	local which = (kind == "seed" or kind == "plant") and kind or nil
+	if which ~= "plant" then data.bagSize = n end
+	if which ~= "seed" then data.storeSize = n end
 	Profile.push(player)
-	return ("рюкзак: %d мест"):format(data.bagSize)
+	return ("рюкзак %d, склад %d"):format(data.bagSize, data.storeSize)
+end
+
+function COMMANDS.buystore(player)
+	require(script.Parent.Shops).buyStore(player)
+	return COMMANDS.state(player)
+end
+
+-- Заработанное за всё время: по нему сортируется доска у входа в коридор.
+function COMMANDS.earned(player, amount)
+	local data = Profile.get(player)
+	data.earned = tonumber(amount) or data.earned or 0
+	Profile.push(player)
+	return ("заработано за всё время: %d"):format(data.earned)
 end
 
 function COMMANDS.speed(player, level)
 	local data = Profile.get(player)
-	data.speedLevel = tonumber(level) or 0
+	data.speedPoints = tonumber(level) or 0
 	Profile.push(player)
 	Carry.refresh(player)
-	return ("уровень скорости %d, ходьба %.1f"):format(data.speedLevel, Carry.speed(data))
+	return ("очков скорости %d, ходьба %.1f"):format(data.speedPoints, Carry.speed(data))
 end
 
 function COMMANDS.bike(player, id)
@@ -114,11 +148,128 @@ function COMMANDS.bike(player, id)
 	return ("велосипед %d выдан"):format(data.bike)
 end
 
+-- Встать в середину открытого яруса: сажать можно только стоя в нём,
+-- а бегать туда мышкой при каждой проверке долго.
+function COMMANDS.home(player, tierNo)
+	local Plots = require(script.Parent.Plots)
+	local plot = Plots.of(player)
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not plot or not hrp then return "нет огорода или персонажа" end
+	for _, tier in ipairs(Plots.tiers(plot)) do
+		if tier:GetAttribute("Tier") == (tonumber(tierNo) or 1) then
+			local b = Plots.bounds(tier)
+			hrp.CFrame = CFrame.new((b.minX + b.maxX) / 2, b.soilTop + 4, (b.minZ + b.maxZ) / 2)
+			return ("ярус %s, открыт: %s"):format(tostring(tier:GetAttribute("Tier")), tostring(tier:GetAttribute("Unlocked")))
+		end
+	end
+	return "ярус не найден"
+end
+
+-- Посадить то, что лежит в панели: зовёт Garden.plant по номеру записи,
+-- ровно как кнопка PLANT на карточке. Экипировать для этого больше не нужно.
+function COMMANDS.sow(player, count, step)
+	local Garden = require(script.Parent.Garden)
+	local data = Profile.get(player)
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp or not data then return "нет персонажа или профиля" end
+	local out = {}
+	for _ = 1, tonumber(count) or 1 do
+		local uid
+		for _, it in ipairs(data.items) do
+			if it.kind == "seed" then uid = it.uid break end
+		end
+		local ok, msg = Garden.plant(player, uid)
+		table.insert(out, (ok and "+ " or "- ") .. tostring(msg))
+		-- следующая посадка на шаг в сторону: между растениями нужен зазор
+		hrp.CFrame = hrp.CFrame * CFrame.new(tonumber(step) or 24, 0, 0)
+		task.wait(0.4)
+	end
+	return table.concat(out, "\n")
+end
+
+-- Экипировать первый лежащий предмет нужного вида. Вид числом, а не строкой:
+-- строку в первом аргументе мост считает именем игрока.
+local function equipFirst(player, kind)
+	local Items = require(script.Parent.Items)
+	local data = Profile.get(player)
+	for _, it in ipairs(data.items) do
+		if it.stored and it.kind == kind then
+			local ok, msg = Items.equip(player, it.uid)
+			return ("%s %s"):format(ok and "+" or "-", tostring(msg))
+		end
+	end
+	return "нечего экипировать: " .. kind
+end
+
+function COMMANDS.equip(player) return equipFirst(player, "seed") end
+function COMMANDS.equipplant(player) return equipFirst(player, "plant") end
+
+function COMMANDS.stow(player)
+	local Items = require(script.Parent.Items)
+	local ok, msg = Items.stow(player)
+	return ("%s %s"):format(ok and "+" or "-", tostring(msg))
+end
+
+-- Проверка перезахода: запись сада откатывается в старый формат — мировые
+-- координаты ЧУЖОГО огорода, ни dx/dz, ни отметки оплаты, — и сад
+-- восстанавливается заново. Так выглядит профиль, приехавший из DataStore
+-- со вчерашней версии и попавший в другой огород.
+function COMMANDS.oldsave(player, fromPlot)
+	local Garden = require(script.Parent.Garden)
+	local Plots = require(script.Parent.Plots)
+	local data = Profile.get(player)
+	local mine = Plots.of(player)
+	local other
+	for _, pl in ipairs(Plots.all()) do
+		if pl:GetAttribute("Index") == (tonumber(fromPlot) or 4) then other = pl end
+	end
+	if not mine or not other then return "огород не найден" end
+	local oc = Plots.center(other)
+	local n = 0
+	for _, e in ipairs(data.garden) do
+		e.x, e.z = oc.X + (e.dx or 0), oc.Z + (e.dz or 0)
+		e.dx, e.dz, e.paidUntil = nil, nil, nil
+		n += 1
+	end
+	Garden.clearOf(player)
+	Garden.restore(player)
+	local out = { ("откачено записей: %d, огород %s -> %s"):format(n, other.Name, mine.Name) }
+	for _, e in ipairs(data.garden) do
+		local c = Plots.center(mine)
+		local x, z = c.X + e.dx, c.Z + e.dz
+		table.insert(out, ("  биом %d слот %d  dx %.0f dz %.0f  ярус: %s")
+			:format(e.biome, e.slot, e.dx, e.dz, tostring(Plots.tierAt(mine, x, z) ~= nil)))
+	end
+	return table.concat(out, "\n")
+end
+
+-- Выставить возраст всем посадкам: доля от срока роста. 0.49 — за миг
+-- до превращения семечка в росток, 1 — созревание.
+function COMMANDS.age(player, frac)
+	local Seeds = require(game:GetService("ReplicatedStorage").Shared.Seeds)
+	local data = Profile.get(player)
+	local f = tonumber(frac) or 0
+	local out = {}
+	for _, e in ipairs(data.garden) do
+		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		if info then
+			e.planted = os.time() - math.floor(info.grow * f)
+			e.paidUntil = f >= 1 and os.time() or nil
+			table.insert(out, ("%s: %.0f%% из %dс"):format(info.label, f * 100, info.grow))
+		end
+	end
+	Profile.push(player)
+	return table.concat(out, ", ")
+end
+
 function COMMANDS.grow(player)
 	local data = Profile.get(player)
 	local n = 0
 	for _, e in ipairs(data.garden) do
 		e.planted = os.time() - 100000
+		-- отметку оплаты двигаем следом: без неё первый же такт выплатит
+		-- сто тысяч секунд дохода за одно нажатие
+		e.paidUntil = os.time()
 		n += 1
 	end
 	Profile.push(player)
@@ -131,7 +282,7 @@ function COMMANDS.sell(player)
 end
 
 function COMMANDS.buyspeed(player)
-	require(script.Parent.Shops).buySpeed(player)
+	require(script.Parent.Shops).buyTrail(player)
 	return COMMANDS.state(player)
 end
 
@@ -152,10 +303,13 @@ function COMMANDS.state(player)
 		if it.kind == "plant" then plants += 1 else seeds += 1 end
 	end
 	local held = require(script.Parent.Carry).holding(player)
-	return ("деньги %d | инвентарь %d/%d (семечек %d, растений %d) | в руках %s | сад %d/%d | скорость Lv%d x%s | велосипед %d"):format(
-		math.floor(data.money), #data.items, data.bagSize, seeds, plants,
+	local Garden = require(script.Parent.Garden)
+	return ("деньги %d (за всё %d, +%.1f/с) | семечек %d/%d, растений %d/%d | в руках %s | сад %d/%d огород #%s | очков %d x%s | велосипед %d трейл %d"):format(
+		math.floor(data.money), math.floor(data.earned or 0), Garden.income(data),
+		seeds, data.bagSize, plants, data.storeSize,
 		held and ("биом %d слот %d"):format(held.biome, held.slot) or "пусто",
-		#data.garden, data.slots, data.speedLevel, tostring(data.speedTier), data.bike)
+		#data.garden, data.slots, tostring(data.plotIndex), math.floor(data.speedPoints or 0),
+		tostring(data.speedTier), data.bike, data.trail or 0)
 end
 
 function Debug.start()

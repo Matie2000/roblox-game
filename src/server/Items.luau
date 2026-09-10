@@ -9,10 +9,20 @@
 --
 -- buildModel остался: им пользуется Digging, чтобы показать, как семечко
 -- вылезает из норы. Та модель стоит в мире отдельно и персонажа не касается.
+--
+-- ГДЕ ЛЕЖИТ ПРЕДМЕТ. У каждой записи есть поле stored:
+--   stored = true  — лежит в панели (семечки в BACKPACK, растения в STORAGE),
+--                    Tool для него НЕ создаётся, в нижних слотах его нет;
+--   stored = false — экипировано, живёт обычным Tool в player.Backpack и
+--                    видно в нижней панели.
+-- Одна и та же вещь не показывается в двух местах сразу: панель и хотбар
+-- делят кучу пополам, а не дублируют её. Всё новое ложится в панель, в слоты
+-- попадает только по явному EQUIP.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
@@ -27,6 +37,11 @@ local HELD_DETAIL = 0.35                         -- крону в руках р�
 -- шестидесяти двух — то есть буквально вяз на месте. Двенадцать движок
 -- не замечает, а силуэт предмета от них не страдает.
 local HELD_PARTS = 12
+-- Нижняя панель Roblox показывает ровно десять слотов; всё, что дальше,
+-- достаётся только через полный список и с точки зрения игрока пропадает.
+-- Поэтому экипировать больше десяти нельзя.
+local HOTBAR = 10
+Items.hotbar = HOTBAR
 
 ----------------------------------------------------------------
 -- Модель предмета в руках
@@ -96,6 +111,7 @@ local function makeTool(player: Player, item): Tool
 	tool:SetAttribute("Biome", item.biome)
 	tool:SetAttribute("Slot", item.slot)
 	tool:SetAttribute("Mutation", item.mutation)
+	tool:SetAttribute("Size", item.size or 1)
 
 	-- Модель в руках рисует клиент по этим атрибутам. Сервер не строит
 	-- геометрию на персонаже вообще: всё, что попадает в его физическую
@@ -124,11 +140,16 @@ function Items.sync(player: Player)
 		have[equipped:GetAttribute("Uid")] = equipped
 	end
 
+	-- Tool заводится только для экипированного. Всё, что лежит в панели,
+	-- в want не попадает, и цикл ниже сам снимет с игрока Tool предмета,
+	-- который только что убрали в панель, — в том числе прямо из руки.
 	local want = {}
 	for _, item in ipairs(data.items) do
-		want[item.uid] = true
-		if not have[item.uid] then
-			makeTool(player, item).Parent = bag
+		if not item.stored then
+			want[item.uid] = true
+			if not have[item.uid] then
+				makeTool(player, item).Parent = bag
+			end
 		end
 	end
 	for uid, tool in pairs(have) do
@@ -139,15 +160,108 @@ end
 ----------------------------------------------------------------
 -- Операции над списком
 ----------------------------------------------------------------
+-- Две кучи считаются раздельно. Семечки лежат в BACKPACK, растения в STORAGE,
+-- и одна не должна съедать место у другой: набрал полсотни растений — и копать
+-- станет некуда, хотя рюкзак вроде бы про семечки.
+function Items.countKind(player: Player, kind: string): number
+	local data = Profile.get(player)
+	if not data then return 0 end
+	local n = 0
+	for _, item in ipairs(data.items) do
+		if item.kind == kind then n += 1 end
+	end
+	return n
+end
+
+-- Потолок кучи. ЕДИНСТВЕННАЯ точка правды: раньше обе кучи мерились одним
+-- полем bagSize, и любое место, забывшее про это, врало молча. Теперь
+-- добавить третью кучу стоит одну строку, а не обход шести файлов.
+function Items.cap(data, kind: string): number
+	if not data then return 0 end
+	return kind == "plant" and (data.storeSize or data.bagSize or 0) or (data.bagSize or 0)
+end
+
+function Items.room(player: Player, kind: string): boolean
+	local data = Profile.get(player)
+	if not data then return false end
+	return Items.countKind(player, kind) < Items.cap(data, kind)
+end
+
+function Items.equippedCount(player: Player): number
+	local data = Profile.get(player)
+	if not data then return 0 end
+	local n = 0
+	for _, item in ipairs(data.items) do
+		if not item.stored then n += 1 end
+	end
+	return n
+end
+
+function Items.find(player: Player, uid: number)
+	local data = Profile.get(player)
+	if not data then return nil end
+	for _, item in ipairs(data.items) do
+		if item.uid == uid then return item end
+	end
+	return nil
+end
+
+-- По умолчанию всё новое ложится В ПАНЕЛЬ. Иначе каждое выкопанное семечко
+-- и каждый снятый урожай молча занимали бы слот в хотбаре, а слотов десять.
 function Items.add(player: Player, item): boolean
 	local data = Profile.get(player)
 	if not data then return false end
-	if #data.items >= data.bagSize then return false end
+	item.stored = item.stored ~= false
+	if item.stored and not Items.room(player, item.kind or "seed") then return false end
+	if not item.stored and Items.equippedCount(player) >= HOTBAR then item.stored = true end
 	item.uid = Profile.nextId()
 	table.insert(data.items, item)
 	Items.sync(player)
 	Profile.push(player)
 	return true
+end
+
+----------------------------------------------------------------
+-- Панель <-> нижние слоты
+----------------------------------------------------------------
+-- Обе стороны делают одно и то же: правят поле stored и зовут sync.
+-- Tool-ами напрямую здесь никто не заведует — sync единственный их владелец.
+function Items.equip(player: Player, uid: number): (boolean, string)
+	local item = Items.find(player, uid)
+	if not item then return false, "That item is gone" end
+	if not item.stored then return false, "Already in your slots" end
+	if Items.equippedCount(player) >= HOTBAR then
+		return false, ("Slots are full — %d/%d"):format(HOTBAR, HOTBAR)
+	end
+	item.stored = false
+	Items.sync(player)
+	Profile.push(player)
+	local info = Seeds.info(item.biome, item.slot, item.mutation)
+	return true, ("%s is in your slots"):format(info and info.label or "Item")
+end
+
+-- Без uid убирается то, что сейчас в руках: так работает кнопка STOW в HUD.
+function Items.stow(player: Player, uid: number?): (boolean, string)
+	local item
+	if uid then
+		item = Items.find(player, uid)
+	else
+		local held = Items.equipped(player)
+		item = held
+	end
+	if not item then return false, "Take it in your hands first, then press G" end
+	if item.stored then return false, "Already put away" end
+	-- Из руки Tool снимаем сами: sync его уничтожит, но гуманоид ещё кадр
+	-- считает, что держит предмет, и клиент успевает нарисовать пустую ношу.
+	local character = player.Character
+	local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+	if hum then hum:UnequipTools() end
+	item.stored = true
+	Items.sync(player)
+	Profile.push(player)
+	local info = Seeds.info(item.biome, item.slot, item.mutation)
+	local where = item.kind == "plant" and "storage" or "backpack"
+	return true, ("%s is back in your %s"):format(info and info.label or "Item", where)
 end
 
 function Items.take(player: Player, uid: number)
@@ -188,7 +302,53 @@ function Items.count(player: Player, kind: string?): number
 	return n
 end
 
+-- Убрать из слотов ВСЁ разом. Без этого игрок с полным хотбаром вынужден
+-- экипировать по одному и десять раз жать G — механика есть, а пользоваться
+-- ей невозможно.
+function Items.stowAll(player: Player, kind: string?): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	local character = player.Character
+	local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+	if hum then hum:UnequipTools() end
+	local n = 0
+	for _, item in ipairs(data.items) do
+		if not item.stored and (kind == nil or item.kind == kind) then
+			item.stored = true
+			n += 1
+		end
+	end
+	if n == 0 then return false, "Your slots are already empty" end
+	Items.sync(player)
+	Profile.push(player)
+	return true, ("Put %d back"):format(n)
+end
+
 function Items.start()
+	-- Панели впервые получают провод к серверу: до сих пор они только рисовали.
+	-- Клиент присылает ровно один номер, всё остальное сервер берёт из своей
+	-- кучи — подделанный клиент не может ни подменить вид, ни размножить предмет.
+	Net.fn("EquipItem").OnServerInvoke = function(player, uid)
+		if type(uid) ~= "number" then return false, "bad request" end
+		local ok, msg = Items.equip(player, uid)
+		Net.event("Notify"):FireClient(player, msg, ok and "good" or "bad")
+		return ok, msg
+	end
+	-- uid: номер — убрать один; nil — убрать то, что в руках; "all" или
+	-- "seed"/"plant" — убрать всё, целиком или только одного вида.
+	Net.fn("StowItem").OnServerInvoke = function(player, uid)
+		local ok, msg
+		if type(uid) == "string" then
+			ok, msg = Items.stowAll(player, uid ~= "all" and uid or nil)
+		elseif uid == nil or type(uid) == "number" then
+			ok, msg = Items.stow(player, uid)
+		else
+			return false, "bad request"
+		end
+		Net.event("Notify"):FireClient(player, msg, ok and "good" or "bad")
+		return ok, msg
+	end
+
 	local function hook(player: Player)
 		player.CharacterAdded:Connect(function()
 			task.wait(0.6)
