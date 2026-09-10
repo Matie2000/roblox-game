@@ -3,6 +3,7 @@
 -- bold white text with a hard shadow. Nothing game-specific lives here.
 
 local TweenService = game:GetService("TweenService")
+local Audio = require(game:GetService("ReplicatedStorage").Shared.Audio)
 local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
@@ -39,26 +40,37 @@ end
 -- seams, and that lattice is what makes a flat frame read as brick. Lines are
 -- built to cover the largest panel and clipped by the parent, so one block
 -- works at any size without measuring.
+-- Плита в студах — настоящая текстура, а не решётка из полос.
+--
+-- Раньше здесь лежало шестьдесят Frame-ов: тридцать шесть вертикальных полос
+-- и двадцать четыре горизонтальных. Это давало сетку швов, но не студы:
+-- выпуклостей не было, только клетка. Плюс шестьдесят инстансов на КАЖДУЮ
+-- панель, а панелей девять.
+--
+-- Текстура своя, не чужая из каталога: бесшовный тайл 256 на 256 с четырьмя
+-- студами по стороне, прозрачный фон, белый блик по верхней кромке каждого
+-- студа и тёмная фаска по нижней. Наложенная поверх любой заливки, она даёт
+-- выпуклость, не перекрашивая саму плиту, — поэтому один тайл работает
+-- на всех цветах интерфейса.
+local STUD_TEXTURE = "rbxassetid://112813519628253"
+local STUD_TILE = 34   -- пикселей на студ: крупнее читается лего, мельче — шум
+
 function Widgets.studs(props: { [string]: any }): Frame
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.stud
 	props.BorderSizePixel = 0
 	props.ClipsDescendants = true
 	local frame = create("Frame", props)
-	local cell = Theme.stud
-	for i = 1, 36 do
-		create("Frame", {
-			Size = UDim2.new(0, 2, 1, 0), Position = UDim2.fromOffset(i * cell - 1, 0),
-			BackgroundColor3 = Theme.color.studLine, BackgroundTransparency = 0.38,
-			BorderSizePixel = 0, Parent = frame,
-		})
-	end
-	for i = 1, 24 do
-		create("Frame", {
-			Size = UDim2.new(1, 0, 0, 2), Position = UDim2.fromOffset(0, i * cell - 1),
-			BackgroundColor3 = Theme.color.studLine, BackgroundTransparency = 0.46,
-			BorderSizePixel = 0, Parent = frame,
-		})
-	end
+	create("ImageLabel", {
+		Name = "Studs",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = STUD_TEXTURE,
+		ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(STUD_TILE, STUD_TILE),
+		ImageTransparency = 0.12,
+		ZIndex = 0,
+		Parent = frame,
+	})
 	return frame
 end
 
@@ -185,6 +197,9 @@ local function pressable(button: GuiButton, fill: Frame)
 	local function to(alpha: number, time: number)
 		TweenService:Create(fill, TweenInfo.new(time, Enum.EasingStyle.Quad), { BackgroundTransparency = alpha }):Play()
 	end
+	-- Один хук на все кнопки проекта: pressable вешается и в menuButton,
+	-- и в Widgets.button, других кнопок в интерфейсе нет.
+	button.Activated:Connect(function() Audio.play("ui_click") end)
 	button.MouseEnter:Connect(function() to(base + 0.12, 0.1) end)
 	button.MouseLeave:Connect(function() to(base, 0.1) end)
 	button.MouseButton1Down:Connect(function() to(base - 0.18, 0.05) end)
@@ -241,14 +256,19 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 end
 
 -- Compact action button (Buy, Close, tabs)
+-- Погашенная кнопка отличается только заливкой и цветом текста: размер
+-- не меняется ни на пиксель. Кнопка, которая уменьшается или растёт, уезжает
+-- из-под курсора, если лежит в раскладке, — это правило записано кровью.
 function Widgets.button(props: { [string]: any }): TextButton
 	local accent = props.Accent or Theme.color.shop
 	local maxSize = props.MaxTextSize or 20
-	props.Accent, props.MaxTextSize = nil, nil
-	props.BackgroundColor3 = accent
+	local enabled = props.Enabled ~= false
+	props.Accent, props.MaxTextSize, props.Enabled = nil, nil, nil
+	props.BackgroundColor3 = enabled and accent or Theme.color.panelDeep
 	props.AutoButtonColor = false
 	props.Font = Theme.font
-	props.TextColor3 = Theme.color.text
+	props.TextColor3 = enabled and Theme.color.text or Theme.color.locked
+	props.Active = enabled
 	props.BorderSizePixel = 0
 	props.TextScaled = props.TextScaled ~= false
 
@@ -260,7 +280,9 @@ function Widgets.button(props: { [string]: any }): TextButton
 		BackgroundTransparency = 1, BorderSizePixel = 0,
 	}))
 	local btn = create("TextButton", props, kids)
-	pressable(btn, btn:FindFirstChild("Fill") :: Frame)
+	-- Погашенной отклик не нужен: подсветка под курсором обещает нажатие,
+	-- которого не будет.
+	if enabled then pressable(btn, btn:FindFirstChild("Fill") :: Frame) end
 	return btn
 end
 

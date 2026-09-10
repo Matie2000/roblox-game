@@ -9,10 +9,15 @@
 --
 -- Пока растёт — в земле лежит модель семечка, созрело — на её месте вырастает
 -- растение. Над каждым висит табличка с остатком времени или ценой.
+--
+-- Координаты грядки хранятся ОТНОСИТЕЛЬНО центра огорода. Огород игроку
+-- выдаётся тот же, что и в прошлый раз, но если он занят — соседний, а
+-- мировые координаты закинули бы весь сад на чужую грядку за двести студов.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Audio = require(ReplicatedStorage.Shared.Audio)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
@@ -30,15 +35,33 @@ local PLANT_SCALE = 0.44    -- взрослое растение: в полны�
 -- сердце огня 177, и на той же доле оно вымахивает выше стены коридора.
 -- Грядка не должна упираться в небо, поэтому крупные виды ужимаются сильнее.
 local PLANT_MAX_H = 24
-local SEED_MAX_H = 9
 local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
 local SEED_FROM = 0.35      -- с какой доли начинает подрастать семечко
-local RIPE_FROM = 0.30      -- и только что созревшее растение
-local RIPE_GROW = 5         -- за сколько секунд растение разворачивается
+local RIPE_FROM = 0.30      -- с какой доли разворачивается пересаженное взрослое
+local RIPE_GROW = 5         -- за сколько секунд оно разворачивается
+-- Ждать конца срока, чтобы увидеть растение, скучно: полсрока в грядке лежит
+-- камешек и ничего не происходит. На половине из семечка вылупляется росток
+-- и дальше растёт уже деревом.
+local SPROUT_AT = 0.5
+-- Высота шва. Семечко упирается в неё потолком, росток с неё начинается —
+-- и переход идёт без скачка у всех шестидесяти четырёх видов, ничего не
+-- запоминая. Одной долей это не сшить: доля 0.30 совпадает с 0.42 только
+-- у яблони, у клевера росток вылупился бы вдвое ниже семечка.
+local SPROUT_H = 5.5
 local TICK = 1
+-- Сколько часов оффлайна оплачивается при входе. Без потолка вернувшийся
+-- через неделю получает недельный доход разом, и вся экономика кончается.
+local OFFLINE_CAP = 4 * 3600
 
--- entryId -> { model, ready, player }
-local grown: { [number]: any } = {}
+-- "userId:entryId" -> { model, ready, player }
+-- Ключ составной: номера записей выдаёт один счётчик на сервер, но профили
+-- приходят с разных серверов и приносят свои. Ключ по одному номеру означал,
+-- что вошедший вторым сносит растения первого.
+local grown: { [string]: any } = {}
+
+local function slotKey(player: Player, entryId: number): string
+	return ("%d:%d"):format(player.UserId, entryId)
+end
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -52,6 +75,14 @@ local function entryOf(biome: number, slot: number)
 	return nil
 end
 
+-- 1 семечко, 2 росток, 3 зрелое. Модель пересобирается ровно на границе
+-- 1→2; на 2→3 меняются только подсказка сбора и цвет подписи.
+local function stageOf(age: number, grow: number): number
+	if age >= grow then return 3 end
+	if age >= grow * SPROUT_AT then return 2 end
+	return 1
+end
+
 local function growFolder(plot: Instance): Folder
 	local f = plot:FindFirstChild("Growing")
 	if not f then
@@ -63,81 +94,258 @@ local function growFolder(plot: Instance): Folder
 end
 
 ----------------------------------------------------------------
+-- Координаты
+----------------------------------------------------------------
+local function world(plot: Instance, e): (number, number)
+	local c = Plots.center(plot)
+	return c.X + (e.dx or 0), c.Z + (e.dz or 0)
+end
+
+-- Свободная точка в открытом ярусе: сетка с шагом MIN_GAP, занятые пропущены.
+-- Нужна тем записям, что пришли из старого формата и не попадают ни в один
+-- ярус нынешнего огорода.
+local function freeSpot(plot: Instance, data, skipId: number?): (number?, number?)
+	local c = Plots.center(plot)
+	local step = MIN_GAP * 1.1
+	for _, tier in ipairs(Plots.tiers(plot)) do
+		if tier:GetAttribute("Unlocked") then
+			local b = Plots.bounds(tier)
+			if b.minX and b.maxX and b.minZ and b.maxZ then
+				local x = b.minX + step * 0.6
+				while x <= b.maxX - step * 0.6 do
+					local z = b.minZ + step * 0.6
+					while z <= b.maxZ - step * 0.6 do
+						local free = true
+						for _, e in ipairs(data.garden) do
+							if e.id ~= skipId and e.dx then
+								local ex, ez = world(plot, e)
+								if Vector2.new(ex - x, ez - z).Magnitude < MIN_GAP then
+									free = false
+									break
+								end
+							end
+						end
+						if free then return x - c.X, z - c.Z end
+						z += step
+					end
+					x += step
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Перевод записи в относительные координаты и проверка, что она вообще
+-- попадает в свой огород. Вызывается один раз при восстановлении.
+local function localize(plot: Instance, data, e): boolean
+	local c = Plots.center(plot)
+	if not e.dx or not e.dz then
+		e.dx = (e.x or c.X) - c.X
+		e.dz = (e.z or c.Z) - c.Z
+	end
+	e.x, e.z = nil, nil
+	local x, z = world(plot, e)
+	if Plots.tierAt(plot, x, z) then return true end
+	local dx, dz = freeSpot(plot, data, e.id)
+	if not dx then return false end
+	e.dx, e.dz = dx, dz
+	return true
+end
+
+----------------------------------------------------------------
 -- Табличка над растением
 ----------------------------------------------------------------
-local function tag(model: Model, height: number): TextLabel?
-	local anchor = model:FindFirstChildWhichIsA("BasePart", true)
-	if not anchor then return nil end
+-- Висит на СВОЕЙ детали, снаружи модели. Внутри её каждый такт таскал ScaleTo:
+-- растение растёт втрое, и подпись росла вместе с ним, а высота подвеса вдобавок
+-- считалась по модели, ужатой до трети роста, — то есть все написанные числа
+-- на экране означали не то, что написано.
+--
+-- Потолок шрифта обязателен. TextScaled берёт ту сторону коробки, которая
+-- кончается первой: короткая строка «$2.4/s» без потолка станет КРУПНЕЕ длинной
+-- «READY $18552960», и просьба «помельче» даст ровно обратное.
+local TAG_SIZE = UDim2.fromOffset(150, 26)
+local TAG_MAX_TEXT = 17
+-- Билборд в пикселях не мельчает с расстоянием, поэтому дальше своего огорода
+-- подписи только засоряют экран: от калитки до дальнего края 138 студов.
+local TAG_DISTANCE = 140
+-- Theme.color.money. Палитра лежит в клиентских файлах, с сервера её не достать,
+-- поэтому число продублировано руками.
+local READY_COLOR = Color3.fromRGB(96, 232, 116)
+local GROW_COLOR = Color3.new(1, 1, 1)
+
+-- Три строки, как на референсе: редкость мелко сверху, имя крупно, доход
+-- зелёным снизу. Каждой свой потолок шрифта — без него короткая строка
+-- становится крупнее длинной, и подпись пляшет от такта к такту.
+local function tag(anchor: BasePart): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Tag"
-	gui.Size = UDim2.fromOffset(190, 44)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 200
+	gui.Size = TAG_SIZE
+	-- AlwaysOnTop НЕ ставим. С ним билборд в этом месте не рисуется вообще:
+	-- проба 2x2 в живой сессии показала, что видны ровно те, у кого флаг снят,
+	-- независимо от освещения и дальности. Заодно так подпись честно прячется
+	-- за стеной и не светит сквозь стекло соседнего огорода.
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = TAG_DISTANCE
 	gui.Parent = anchor
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundTransparency = 1
 	lbl.TextScaled = true
 	lbl.Font = Enum.Font.FredokaOne
-	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.TextColor3 = GROW_COLOR
 	lbl.Text = ""
 	lbl.Parent = gui
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize, cap.MinTextSize = TAG_MAX_TEXT, 9
+	cap.Parent = lbl
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
+	stroke.Thickness = 2
 	stroke.Color = Color3.fromRGB(8, 12, 18)
 	stroke.Parent = lbl
 	return lbl
 end
 
-local function modelHeight(model: Model): number
-	local _, size = model:GetBoundingBox()
-	return size.Y
+-- Что написано над растением. Выросло — только доход в секунду: слово READY
+-- и цена продажи оттуда убраны, цена живёт в подсказке сбора и на складе.
+local function tagText(info, ripe: boolean, left: number): (string, Color3)
+	if ripe then
+		return ("$%s /s"):format(Seeds.rate(info.income)), READY_COLOR
+	end
+	return ("%s  %s"):format(info.label, Garden.clock(left)), GROW_COLOR
+end
+
+-- Подсказка сбора. Вынесена из place, потому что на границе 100% модель
+-- не пересобирается вовсе: там только вешается эта подсказка и меняется
+-- цвет подписи. Лишняя пересборка стоила бы четырёх сотен деталей на ровном
+-- месте и мигала бы у игрока на глазах.
+local function harvestPrompt(player: Player, entry, anchor: BasePart, info)
+	if anchor:FindFirstChildWhichIsA("ProximityPrompt") then return end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Harvest"
+	prompt.ObjectText = ("%s  $%d"):format(info and info.label or "Plant", info and info.sell or 0)
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	prompt.Triggered:Connect(function(who)
+		if who ~= player then return end
+		Garden.harvest(player, entry.id)
+	end)
+end
+
+-- Доля от базового масштаба на текущий момент. Одна функция на все три
+-- стадии: разнесённая по веткам такта, она разъезжалась со стартовым
+-- масштабом в place, и растение прыгало в первый же тик после подмены.
+local function fraction(slot, info, age: number): number
+	if slot.stage <= 1 then
+		local span = math.max(1, info.grow * SPROUT_AT)
+		return SEED_FROM + (1 - SEED_FROM) * math.clamp(age / span, 0, 1)
+	end
+	if slot.bornRipe then
+		local t = math.clamp((os.clock() - (slot.ripeAt or 0)) / RIPE_GROW, 0, 1)
+		return RIPE_FROM + (1 - RIPE_FROM) * t
+	end
+	if slot.stage >= 3 then return 1 end
+	local from = slot.sproutFrom or RIPE_FROM
+	local span = math.max(1, info.grow * (1 - SPROUT_AT))
+	local t = math.clamp((age - info.grow * SPROUT_AT) / span, 0, 1)
+	return from + (1 - from) * t
 end
 
 ----------------------------------------------------------------
 -- Построить то, что стоит в земле сейчас
 ----------------------------------------------------------------
-local function place(player: Player, entry, ripe: boolean)
+-- Возвращает, удалось ли. Старое сносится только после того, как новое
+-- построено: упавшая постройка не должна оставлять пустую ямку вместо
+-- растения, за которое игрок бежал через полкарты.
+local function place(player: Player, entry, stage: number): boolean
 	local plot = Plots.of(player)
-	if not plot then return end
+	if not plot then return false end
 	local spec = entryOf(entry.biome, entry.slot)
-	if not spec then return end
-
-	local old = grown[entry.id]
-	if old then
-		if old.model then old.model:Destroy() end
-		if old.anchor then old.anchor:Destroy() end
-	end
+	if not spec then return false end
+	-- Со второй стадии в земле стоит уже растение, просто маленькое.
+	local asPlant = stage >= 2
 
 	-- Плотность крон срезается вдвое только для грядки: на стенде модели
 	-- остаются в полном виде. Рычаг возвращается сразу, даже если постройка
 	-- упала, иначе он испортит следующую модель.
 	local prevDetail = Plants.Common.detail
-	Plants.Common.detail = ripe and PLANT_DETAIL or 1
-	local okBuild, model = pcall(Plants.build, entry.biome, ripe and "plants" or "seeds", ripe and spec.plant or spec.seed)
+	Plants.Common.detail = asPlant and PLANT_DETAIL or 1
+	local okBuild, model = pcall(Plants.build, entry.biome, asPlant and "plants" or "seeds", asPlant and spec.plant or spec.seed)
 	Plants.Common.detail = prevDetail
-	if not okBuild or not model then return end
+	if not okBuild or typeof(model) ~= "Instance" then
+		warn(("[Garden] не собралось %s биом %d слот %d: %s")
+			:format(asPlant and "растение" or "семечко", entry.biome, entry.slot, tostring(model)))
+		return false
+	end
+
+	local key = slotKey(player, entry.id)
+	local old = grown[key]
+	if old then
+		if old.model then old.model:Destroy() end
+		if old.anchor then old.anchor:Destroy() end
+		grown[key] = nil
+	end
+
 	model.Name = ("Grown_%d"):format(entry.id)
 	model:SetAttribute("EntryId", entry.id)
 	model:SetAttribute("Owner", player.UserId)
-	model.Parent = growFolder(plot)
 
 	-- Стартовый масштаб: только что посаженное семечко почти невидимо и
 	-- подрастает по ходу, только что созревшее растение выскакивает из земли
 	-- маленьким и разворачивается за несколько секунд.
 	local _, natural = model:GetBoundingBox()
-	local cap = (ripe and PLANT_MAX_H or SEED_MAX_H) / math.max(1, natural.Y)
-	local base = math.min(ripe and PLANT_SCALE or SEED_SCALE, cap)
+	-- Семечко упирается в высоту шва, растение — в потолок грядки.
+	local cap = (asPlant and PLANT_MAX_H or SPROUT_H) / math.max(1, natural.Y)
+	local base = math.min(asPlant and PLANT_SCALE or SEED_SCALE, cap)
+	-- Доля, на которой росток имеет ту же высоту, что и семечко в конце
+	-- первой половины. С неё он и начинает — тогда подмена не читается скачком.
+	local sproutFrom = math.clamp(SPROUT_H / math.max(1, base * natural.Y), 0.05, 0.9)
 
-	local soilY = entry.y or 4
+	local x, z = world(plot, entry)
+	local soilY = plot:GetAttribute("SoilTop") or entry.y or 3.8
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+
+	-- Служебная деталь СНАРУЖИ модели. На ней и подсказка сбора, и табличка:
+	-- внутри модели их таскает ScaleTo — на сердце огня с масштабом 0.14
+	-- подсказка улетала на двадцать студов под землю, и урожай было не собрать.
+	-- Деталь стоит низко, у земли, чтобы MaxActivationDistance доставал;
+	-- табличка поднимается над макушкой отдельным сдвигом.
+	local anchor = Instance.new("Part")
+	anchor.Name = ("Marker_%d"):format(entry.id)
+	-- По этим атрибутам клиент рисует всплывающие деньги. Сервер их только
+	-- публикует: рисовать самому значит создавать и уничтожать по сто
+	-- девяносто два инстанса в секунду при шести игроках, и каждый
+	-- реплицируется всем.
+	anchor:SetAttribute("Owner", player.UserId)
+	anchor:SetAttribute("Income", 0)
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.CFrame = CFrame.new(x, soilY + 3, z)
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery = true, false, false
+	anchor.Transparency = 1
+	local label = tag(anchor)
+	local gui = label.Parent :: BillboardGui
+
 	-- Ставим по габаритной коробке: PivotTo двигает опорную деталь, и модель
 	-- повисает в воздухе, если опорная не в самом низу.
 	local function settle(scale: number)
 		model:ScaleTo(scale)
-		model:PivotTo(CFrame.new(entry.x, soilY + natural.Y * scale / 2, entry.z))
+		model:PivotTo(CFrame.new(x, soilY + natural.Y * scale / 2, z))
+		-- Табличка всегда над макушкой: макушка на soilY + natural*scale,
+		-- деталь стоит на soilY + 3, отсюда вычитание.
+		gui.StudsOffsetWorldSpace = Vector3.new(0, math.max(1.5, natural.Y * scale - 3 + 2.2), 0)
 	end
-	settle(base * (ripe and RIPE_FROM or SEED_FROM))
+	-- Пересаженное взрослое разворачивается на глазах, всё остальное
+	-- продолжает с той доли, на которой его застали.
+	local bornRipe = stage >= 3
+	local startFrac = SEED_FROM
+	if bornRipe then
+		startFrac = RIPE_FROM
+	elseif asPlant then
+		startFrac = sproutFrom
+	end
+	settle(base * startFrac)
 
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -146,58 +354,58 @@ local function place(player: Player, entry, ripe: boolean)
 		end
 	end
 
-	local label = tag(model, modelHeight(model) * 0.58 + 2.5)
-	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+	-- В мир модель попадает уже посаженной и в нужном масштабе: иначе игрок
+	-- на долю секунды видит её в полный рост посреди грядки.
+	model.Parent = growFolder(plot)
+	anchor.Parent = growFolder(plot)
 
-	-- Якорь подсказки живёт СНАРУЖИ модели. Внутри его таскает ScaleTo: на
-	-- сердце огня с масштабом 0.14 он улетал на двадцать студов под землю,
-	-- и урожай нельзя было собрать — до подсказки не дотягивались.
-	local anchor
-	if ripe then
-		anchor = Instance.new("Part")
-		anchor.Name = ("Prompt_%d"):format(entry.id)
-		anchor.Size = Vector3.new(1, 1, 1)
-		anchor.CFrame = CFrame.new(entry.x, soilY + 3, entry.z)
-		anchor.Anchored, anchor.CanCollide, anchor.CanQuery = true, false, false
-		anchor.Transparency = 1
-		anchor.Parent = growFolder(plot)
-		local prompt
-		prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Harvest"
-		prompt.ObjectText = ("%s  $%d"):format(info and info.label or "Plant", info and info.sell or 0)
-		prompt.HoldDuration = 0.5
-		prompt.MaxActivationDistance = 14
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = anchor
-		prompt.Triggered:Connect(function(who)
-			if who ~= player then return end
-			Garden.harvest(player, entry.id)
-		end)
+	-- Первую секунду такт ещё не пришёл, а подпись уже висит: без стартовой
+	-- строки над свежей грядкой секунду болтается пустое место.
+	if info then
+		local left = info.grow - (os.time() - entry.planted)
+		label.Text, label.TextColor3 = tagText(info, stage >= 3, left)
 	end
 
-	grown[entry.id] = {
-		model = model, anchor = anchor, ready = ripe, label = label, player = player,
+	if stage >= 3 then
+		harvestPrompt(player, entry, anchor, info)
+		anchor:SetAttribute("Income", info and info.income or 0)
+	end
+
+	grown[key] = {
+		model = model, anchor = anchor, stage = stage, label = label, player = player,
 		base = base, natural = natural.Y, soilY = soilY, settle = settle,
-		entry = entry, ripeAt = ripe and os.clock() or nil, scale = -1,
+		sproutFrom = sproutFrom, bornRipe = bornRipe,
+		entry = entry, ripeAt = bornRipe and os.clock() or nil, scale = -1,
 	}
+	return true
 end
 
 ----------------------------------------------------------------
 -- Посадка
 ----------------------------------------------------------------
--- Сажается то, что сейчас в руках. Не «первое из рюкзака»: у игрока может
--- лежать полсотни семечек, и выбирать за него — значит закопать не то.
--- Растение в руках сажается уже взрослым: так работает пересадка.
-function Garden.plant(player: Player): (boolean, string)
+-- Сажается то, что назвали номером, а без номера — то, что сейчас в руках.
+-- Номер нужен кнопке PLANT прямо на карточке панели: до этого посадить можно
+-- было только надетое, а надеть из панели было нечем.
+--
+-- Клиент присылает РОВНО номер. Вид, редкость и мутацию сервер берёт из своей
+-- кучи, а координаты — с персонажа: иначе с подделанного клиента сажался бы
+-- вулканический слот 8 в любую точку карты.
+--
+-- Растение сажается уже взрослым: так работает пересадка.
+function Garden.plant(player: Player, uid: number?): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
 	-- Оплетённый не сажает. Стоять у грядки он физически не может, но ремоут
 	-- зовёт клиент, а клиенту верить нельзя.
 	local char = player.Character
-	if char and char:GetAttribute("Rooted") then return false, "You cannot move a finger" end
-	local item = Items.equipped(player)
-	if not item then return false, "Hold a seed or a plant first" end
-	if #data.garden >= data.slots then return false, "No free slot" end
+	if char and char:GetAttribute("Rooted") then return false, "Rooted — you cannot plant" end
+	local item = uid and Items.find(player, uid) or Items.equipped(player)
+	if not item then
+		return false, uid and "That item is gone" or "Hold a seed, or press PLANT in your backpack"
+	end
+	if #data.garden >= data.slots then
+		return false, ("Garden full — %d/%d. Harvest something first"):format(#data.garden, data.slots)
+	end
 
 	local plot = Plots.of(player)
 	if not plot then return false, "You have no garden" end
@@ -206,11 +414,15 @@ function Garden.plant(player: Player): (boolean, string)
 
 	local x, z = hrp.Position.X, hrp.Position.Z
 	local tier = Plots.tierAt(plot, x, z)
-	if not tier then return false, "Stand on an open tier" end
+	if not tier then return false, "Go stand on your own plot first" end
 
+	-- Запретный круг ничем не нарисован, поэтому в отказе говорим, на сколько
+	-- отойти: иначе игрок делает шаг и получает тот же отказ.
 	for _, e in ipairs(data.garden) do
-		if (Vector2.new(e.x - x, e.z - z)).Magnitude < MIN_GAP then
-			return false, "Too close to another plant"
+		local ex, ez = world(plot, e)
+		local gap = (Vector2.new(ex - x, ez - z)).Magnitude
+		if gap < MIN_GAP then
+			return false, ("Too close — step %d studs away"):format(math.ceil(MIN_GAP - gap) + 1)
 		end
 	end
 
@@ -218,19 +430,38 @@ function Garden.plant(player: Player): (boolean, string)
 	if not taken then return false, "Nothing in your hands" end
 	local ripe = taken.kind == "plant"
 	local info = Seeds.info(taken.biome, taken.slot, taken.mutation)
+	local center = Plots.center(plot)
+	local now = os.time()
 	local entry = {
 		id = Profile.nextId(),
 		biome = taken.biome, slot = taken.slot, mutation = taken.mutation,
 		tier = tier:GetAttribute("Tier"),
-		x = x, z = z, y = Plots.bounds(tier).soilTop,
+		dx = x - center.X, dz = z - center.Z,
+		-- Размер норы едет дальше вместе с записью: иначе собранное растение
+		-- теряет его, и «вес» в меню продажи оказывается выдумкой.
+		size = taken.size or 1,
+		y = Plots.bounds(tier).soilTop,
 		-- пересаженное взрослое считается посаженным давно, иначе оно
 		-- начнёт расти заново и на минуту исчезнет из сада
-		planted = ripe and (os.time() - (info and info.grow or 0) - 5) or os.time(),
+		planted = ripe and (now - (info and info.grow or 0) - 5) or now,
+		paidUntil = ripe and now or nil,
 	}
 	table.insert(data.garden, entry)
-	place(player, entry, ripe)
+	-- Постройка может упасть: тогда запись и предмет возвращаются на место,
+	-- иначе семечко исчезает и из рюкзака, и из земли.
+	-- Свежая посадка начинается семечком, пересаженное взрослое — сразу
+	-- третьей стадией.
+	if not place(player, entry, ripe and 3 or 1) then
+		table.remove(data.garden, #data.garden)
+		Items.add(player, taken)
+		Profile.push(player)
+		return false, "It would not take root here"
+	end
 	Profile.push(player)
 	Carry.refresh(player)
+	-- Тихо и близко: RollOff у звука посадки короткий, чтобы он не долетал
+	-- до соседнего огорода через стекло.
+	Audio.world("plant", Vector3.new(entry.x, entry.y, entry.z))
 
 	return true, ("%s %s"):format(ripe and "Replanted" or "Planted", info and info.label or "seed")
 end
@@ -251,17 +482,36 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 			-- Собранное становится предметом в инвентаре: его можно достать
 			-- в руки, показать, продать в лавке или пересадить в другое место.
 			-- Сразу в деньги оно не превращается — дорога до лавки часть цикла.
-			if #data.items >= data.bagSize then return false, "Backpack full" end
+			if not Items.room(player, "plant") then
+				return false, ("Storage full — %d/%d — sell something at the market"):format(
+					Items.countKind(player, "plant"), Items.cap(data, "plant"))
+			end
 			table.remove(data.garden, i)
 			data.harvested += 1
-			local slot = grown[entryId]
+			local key = slotKey(player, entryId)
+			local slot = grown[key]
 			if slot then
 				if slot.model then slot.model:Destroy() end
 				if slot.anchor then slot.anchor:Destroy() end
 			end
-			grown[entryId] = nil
-			Items.add(player, { kind = "plant", biome = e.biome, slot = e.slot, mutation = e.mutation })
+			grown[key] = nil
+			-- На склад, а не в нижние слоты: в хотбар попадает только то,
+			-- что игрок сам поставил туда кнопкой EQUIP.
+			Items.add(player, {
+				kind = "plant", biome = e.biome, slot = e.slot, mutation = e.mutation,
+				size = e.size or 1, stored = true,
+			})
 			Profile.push(player)
+			-- Базовый звук сбора один на все виды, редкость НАДСТРАИВАЕТСЯ
+			-- поверх: иначе восемь мутаций пришлось бы искать и менять
+			-- по одному звуку.
+			if slot and slot.anchor then
+				Audio.world("harvest", slot.anchor)
+				if e.mutation and e.mutation ~= "none" then
+					Audio.world("mutation", slot.anchor,
+						{ volume = 0.5 + Seeds.mutation(e.mutation).mult * 0.02 })
+				end
+			end
 			notify(player, ("Picked up %s — sell it or replant it"):format(info.label), "good")
 			return true, "Harvested"
 		end
@@ -275,10 +525,40 @@ end
 function Garden.restore(player: Player)
 	local data = Profile.wait(player, 12)
 	if not data then return end
+	-- Огород выдаётся не мгновенно: Plots ждёт тот же профиль, чтобы вернуть
+	-- игроку его прошлую грядку. Сажать до этого некуда.
+	local plot
+	local deadline = os.clock() + 12
+	repeat
+		plot = Plots.of(player)
+		if plot then break end
+		task.wait(0.2)
+	until os.clock() > deadline
+	if not plot then
+		warn(("[Garden] %s остался без огорода, сад не восстановлен"):format(player.Name))
+		return
+	end
+
 	local now = os.time()
-	for _, e in ipairs(data.garden) do
+	for i = #data.garden, 1, -1 do
+		local e = data.garden[i]
 		local info = Seeds.info(e.biome, e.slot, e.mutation)
-		place(player, e, info and (now - e.planted >= info.grow) or false)
+		if not info or not localize(plot, data, e) then
+			table.remove(data.garden, i)
+		else
+			local ripe = now - e.planted >= info.grow
+			if ripe then
+				-- Доход за оффлайн начисляется первым же тактом, но не больше
+				-- чем за OFFLINE_CAP: недельный отпуск не должен закрывать игру.
+				local from = math.max(e.paidUntil or (e.planted + info.grow), e.planted + info.grow)
+				e.paidUntil = math.max(from, now - OFFLINE_CAP)
+			else
+				e.paidUntil = nil
+			end
+			-- После перезахода растение продолжает с той стадии, до которой
+			-- доросло без игрока.
+			place(player, e, stageOf(now - e.planted, info.grow))
+		end
 	end
 	Profile.push(player)
 end
@@ -293,63 +573,95 @@ function Garden.clearOf(player: Player)
 	end
 end
 
-local function tick(dt: number)
-	local now = os.time()
-	for _, player in ipairs(Players:GetPlayers()) do
-		local data = Profile.get(player)
-		if data then
-			local earned = 0
-			for _, e in ipairs(data.garden) do
-				local info = Seeds.info(e.biome, e.slot, e.mutation)
-				if info then
-					local age = now - e.planted
-					local slot = grown[e.id]
-					local ripe = age >= info.grow
-					if ripe then
-						earned += info.income * dt
-					end
-					if slot then
-						-- модель меняется ровно один раз, в момент созревания
-						if ripe and not slot.ready then
-							place(player, e, true)
-							slot = grown[e.id]
-						end
-						-- Рост виден: семечко подрастает всю дорогу, созревшее
-						-- растение разворачивается за пять секунд. Масштаб
-						-- ставится только когда сдвинулся заметно — ScaleTo
-						-- перебирает все детали модели, и звать его каждый такт
-						-- на десяток растений дорого.
-						if slot and slot.model and slot.settle then
-							local want
-							if ripe then
-								local t = math.clamp((os.clock() - (slot.ripeAt or 0)) / RIPE_GROW, 0, 1)
-								want = slot.base * (RIPE_FROM + (1 - RIPE_FROM) * t)
-							else
-								local t = math.clamp(age / info.grow, 0, 1)
-								want = slot.base * (SEED_FROM + (1 - SEED_FROM) * t)
-							end
-							if math.abs(want - (slot.scale or -1)) > slot.base * 0.03 then
-								slot.scale = want
-								-- settle заново сажает модель на почву: расти надо
-								-- вверх, а не раздуваться от центра в обе стороны
-								pcall(slot.settle, want)
-							end
-						end
-						if slot and slot.label then
-							slot.label.Text = ripe
-								and ("READY  $%d"):format(info.sell)
-								or ("%s  %s"):format(info.label, Garden.clock(info.grow - age))
-							slot.label.TextColor3 = ripe and Color3.fromRGB(140, 240, 130) or Color3.new(1, 1, 1)
-						end
-					end
+-- Один игрок за такт. Своя песочница на каждого: упавшая модель у одного
+-- не должна съедать доход у всех остальных.
+local function tickPlayer(player: Player, now: number)
+	local data = Profile.get(player)
+	if not data then return end
+	local earned = 0
+	local structural = false
+	for _, e in ipairs(data.garden) do
+		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		if info then
+			local age = now - e.planted
+			local key = slotKey(player, e.id)
+			local slot = grown[key]
+			local stage = stageOf(age, info.grow)
+			local ripe = stage >= 3
+			if ripe then
+				-- Доход считается по отметке времени, а не по dt такта: такт
+				-- может опоздать, а деньги обязаны сойтись по часам.
+				local from = e.paidUntil or (e.planted + info.grow)
+				if now > from then
+					earned += info.income * (now - from)
+					e.paidUntil = now
 				end
 			end
-			if earned > 0 then
-				data.money += earned
-				Profile.push(player)
+			if slot then
+				-- Модель пересобирается РОВНО ОДИН раз, на половине срока:
+				-- из семечка вылупляется росток. На созревании она уже стоит
+				-- нужная, поэтому там только подсказка и цвет подписи.
+				if slot.stage < 2 and stage >= 2 then
+					if place(player, e, 2) then structural = true end
+					slot = grown[key]
+				end
+				if slot and slot.stage < 3 and stage >= 3 then
+					slot.stage = 3
+					if slot.anchor then
+						harvestPrompt(player, e, slot.anchor, info)
+						-- С этой секунды над растением начинают вылетать деньги.
+						slot.anchor:SetAttribute("Income", info.income)
+					end
+					-- Созревание — единственное событие сада, о котором игрок
+					-- сейчас не узнаёт вообще ничем. Звук плоский и только
+					-- владельцу: это уведомление, а не событие мира, и слышно
+					-- его должно быть с любого конца карты.
+					Net.event("Sound"):FireClient(player, "ripe")
+					structural = true
+				end
+				-- Рост виден всё время: семечко подрастает первую половину,
+				-- росток вторую. Масштаб ставится только когда сдвинулся
+				-- заметно — ScaleTo перебирает все детали модели, и звать
+				-- его каждый такт на десяток растений дорого.
+				if slot and slot.model and slot.settle then
+					local want = slot.base * fraction(slot, info, age)
+					if math.abs(want - (slot.scale or -1)) > slot.base * 0.03 then
+						slot.scale = want
+						-- settle заново сажает модель на почву: расти надо
+						-- вверх, а не раздуваться от центра в обе стороны
+						pcall(slot.settle, want)
+					end
+				end
+				if slot and slot.label then
+					slot.label.Text, slot.label.TextColor3 = tagText(info, ripe, info.grow - age)
+				end
 			end
 		end
 	end
+	if earned > 0 then
+		data.money += earned
+		-- Заработанное за всё время — то, по чему сортируется доска. Кошелёк
+		-- падает при каждой покупке, и по нему доска наказывала бы за игру.
+		data.earned = (data.earned or 0) + earned
+		-- Полный слепок весит десятки записей и перестраивает все панели.
+		-- Раз в секунду шлём одно число, а слепок — только когда изменился
+		-- сам набор посадок.
+		if structural then Profile.push(player) else Profile.pushMoney(player) end
+	elseif structural then
+		Profile.push(player)
+	end
+end
+
+-- Сколько сад приносит в секунду. Нужна интерфейсу: без неё игрок не видит,
+-- ради чего вообще сажал.
+function Garden.income(data): number
+	local now = os.time()
+	local sum = 0
+	for _, e in ipairs(data.garden or {}) do
+		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		if info and now - e.planted >= info.grow then sum += info.income end
+	end
+	return sum
 end
 
 function Garden.clock(seconds: number): string
@@ -359,8 +671,15 @@ function Garden.clock(seconds: number): string
 end
 
 function Garden.start()
-	Net.fn("PlantSeed").OnServerInvoke = function(player)
-		local ok, msg = Garden.plant(player)
+	-- Кулдаун на игрока: и клавиша, и кнопка на карточке зовут один ремоут,
+	-- а двойное нажатие в один кадр посадило бы два растения в одну точку.
+	local lastPlant: { [number]: number } = {}
+	Net.fn("PlantSeed").OnServerInvoke = function(player, uid)
+		if uid ~= nil and type(uid) ~= "number" then return false, "bad request" end
+		local now = os.clock()
+		if now - (lastPlant[player.UserId] or 0) < 0.35 then return false, "Too fast" end
+		lastPlant[player.UserId] = now
+		local ok, msg = Garden.plant(player, uid)
 		notify(player, msg, ok and "good" or "bad")
 		return ok, msg
 	end
@@ -378,9 +697,12 @@ function Garden.start()
 
 	task.spawn(function()
 		while true do
-			local dt = task.wait(TICK)
-			local ok, err = pcall(tick, dt)
-			if not ok then warn("[Garden] " .. tostring(err)) end
+			task.wait(TICK)
+			local now = os.time()
+			for _, player in ipairs(Players:GetPlayers()) do
+				local ok, err = pcall(tickPlayer, player, now)
+				if not ok then warn(("[Garden] такт %s: %s"):format(player.Name, tostring(err))) end
+			end
 		end
 	end)
 end

@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Audio = require(ReplicatedStorage.Shared.Audio)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
@@ -80,6 +81,9 @@ local function arm(model: Model)
 
 	local R = model:GetAttribute("Radius") or 1.4
 	local prompt = Instance.new("ProximityPrompt")
+	-- Имя, а не только ActionText: по нему клиент отличает удержание лопаты
+	-- от любой другой подсказки и заводит петлю копания только здесь.
+	prompt.Name = "Dig"
 	prompt.ActionText = "Dig"
 	prompt.ObjectText = (SIZE_LABEL[size] or "Seed") .. " Seed"
 	prompt.HoldDuration = HOLD[size] or 1.0
@@ -100,8 +104,9 @@ local function arm(model: Model)
 			notify(player, "Your hands are full — take that one home first", "bad")
 			return
 		end
-		if #data.items >= data.bagSize then
-			notify(player, "Backpack full", "bad")
+		if not Items.room(player, "seed") then
+			notify(player, ("Backpack full — %d/%d seeds — plant one or buy room at UPGRADES"):format(
+				Items.countKind(player, "seed"), Items.cap(data, "seed")), "bad")
 			return
 		end
 		local slot = model:GetAttribute("Slot")
@@ -113,6 +118,16 @@ local function arm(model: Model)
 		-- модель успела доиграть выход семечка.
 		prompt.Enabled = false
 		local at = model:GetPivot().Position
+		-- Высота тона называет размер норы, и это слышно раньше, чем видно:
+		-- колоссальная должна доноситься из-за поворота коридора.
+		Audio.world("dig_pop", at, {
+			pitch = ({ 1.25, 1.10, 0.95, 0.80, 0.62 })[size] or 1,
+			volume = 0.55 + size * 0.09,
+			rolloff = 40 + size * 36,
+		})
+		if mutation and mutation ~= "none" then
+			Audio.world("mutation", at, { volume = 0.5 + Seeds.mutation(mutation).mult * 0.02 })
+		end
 		task.spawn(function()
 			task.wait(EMERGE)
 			if model.Parent then model:Destroy() end

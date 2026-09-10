@@ -1,0 +1,82 @@
+--!nonstrict
+-- Крутящиеся педали на велосипедах. Живёт на клиенте намеренно.
+--
+-- Серверная анимация означала бы запись CFrame каждый кадр на каждый
+-- велосипед и репликацию этого всем: шесть велосипедов по кадру — это
+-- триста шестьдесят посылок в секунду ради вращающейся железки. Клиент
+-- крутит у себя, и каждый видит одно и то же, потому что состояние
+-- одинаковое: сидит кто-то на сиденье или нет.
+--
+-- Крутится модель `Drive` целиком, одним `PivotTo` вокруг оси каретки.
+-- Ось лежит вдоль локальной X велосипеда, поэтому поворот идёт по X.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Audio = require(ReplicatedStorage.Shared.Audio)
+
+local Pedals = {}
+
+-- Оборотов в секунду. Больше двух читается миганием, меньше половины —
+-- будто велосипед сломан.
+local RPS = 1.15
+
+-- model -> { axle, home, angle }
+local live: { [Model]: any } = {}
+
+local function yard(): Instance?
+	local map = workspace:FindFirstChild("Map")
+	return map and map:FindFirstChild("Bikes")
+end
+
+local function track(bike: Model)
+	if live[bike] then return end
+	local drive = bike:FindFirstChild("Drive")
+	local axle = drive and drive.PrimaryPart
+	if not drive or not axle then return end
+	-- Исходное положение оси запоминаем один раз: от него отсчитываются
+	-- все повороты. Считать его каждый кадр от текущего значит копить
+	-- ошибку округления, и за минуту привод уезжает из рамы.
+	live[bike] = { drive = drive, home = axle.CFrame, angle = 0 }
+end
+
+local function step(dt: number)
+	local f = yard()
+	if not f then return end
+	for _, bike in ipairs(f:GetChildren()) do
+		if bike:IsA("Model") then track(bike :: Model) end
+	end
+	for bike, slot in pairs(live) do
+		if not bike.Parent then
+			if slot.sound then slot.sound:Destroy() end
+			live[bike] = nil
+		else
+			local seat = bike.PrimaryPart
+			local busy = seat and seat:IsA("Seat") and seat.Occupant ~= nil
+			if busy then
+				slot.angle = (slot.angle + dt * RPS * math.pi * 2) % (math.pi * 2)
+				slot.drive:PivotTo(slot.home * CFrame.Angles(slot.angle, 0, 0))
+				-- Петля висит на самом велосипеде: соседи слышат, что рядом
+				-- кто-то крутит. Заводится и глушится в ТЕХ ЖЕ двух ветках,
+				-- где вертится привод, — забытая петля крутится вечно.
+				if not slot.sound then slot.sound = Audio.loop("pedal", seat) end
+			elseif slot.angle ~= 0 or slot.sound then
+				-- Слез — привод возвращается в исходное положение, а не
+				-- застывает педалью в небо.
+				slot.angle = 0
+				slot.drive:PivotTo(slot.home)
+				if slot.sound then slot.sound:Stop(); slot.sound:Destroy(); slot.sound = nil end
+			end
+		end
+	end
+end
+
+function Pedals.start()
+	RunService.RenderStepped:Connect(function(dt)
+		local ok, err = pcall(step, dt)
+		if not ok then warn("[Pedals] " .. tostring(err)) end
+	end)
+end
+
+return Pedals

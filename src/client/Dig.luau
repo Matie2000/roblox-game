@@ -1,0 +1,47 @@
+--!nonstrict
+-- Звук копания: петля, пока держишь подсказку на норе.
+--
+-- Пять секунд удержания у колоссальной лунки — самый долгий непрерывный
+-- жест в игре, и он шёл в полной тишине.
+--
+-- Петля висит на детали норы, а не плоским звуком у себя: соседи должны
+-- слышать, что рядом кто-то копает. Заводит и глушит её КЛИЕНТ копающего —
+-- на сервере это была бы петля на каждой из 62 нор карты.
+--
+-- ProximityPromptService отдаёт начало и конец удержания сам, считать
+-- ничего не надо. Гасить обязательно в обеих ветках: и на отпускании,
+-- и на срабатывании — иначе после успешного выкапывания петля остаётся
+-- крутиться на детали, которой через полсекунды уже не будет.
+
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Audio = require(ReplicatedStorage.Shared.Audio)
+
+local Dig = {}
+
+local loop: Sound? = nil
+
+local function stop()
+	if loop then
+		loop:Stop()
+		loop:Destroy()
+		loop = nil
+	end
+end
+
+function Dig.start()
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
+		-- Только норы: у сбора урожая и у лавок своего удержания нет,
+		-- но подсказки в игре появятся ещё, и глушить их звуком лопаты
+		-- было бы враньём.
+		if prompt.Name ~= "Dig" then return end
+		stop()
+		local host = prompt.Parent
+		loop = Audio.loop("dig_loop", host and host:IsA("BasePart") and host or nil)
+	end)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(stop)
+	ProximityPromptService.PromptTriggered:Connect(stop)
+end
+
+return Dig

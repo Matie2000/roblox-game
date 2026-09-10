@@ -1,10 +1,23 @@
 --!strict
+local Audio = require(game:GetService("ReplicatedStorage").Shared.Audio)
 local Bugs = require(script.Ambience.Bugs)
+local Dig = require(script.Dig)
 local Held = require(script.Held)
+local Vines = require(script.Vines)
+local Harvest = require(script.Harvest)
+local Pedals = require(script.Pedals)
 local Hud = require(script.UI.Hud)
 
 Hud.start()
 Held.start()
+Vines.start()
+Dig.start()
+Pedals.start()
+Harvest.start()
+
+-- Предзагрузка звука после HUD, а не до: без неё первое выкапывание проходит
+-- молча — Sound с незагруженным SoundId при первом Play не звучит.
+task.spawn(Audio.preload)
 
 local map = workspace:WaitForChild("Map", 30)
 if map then
