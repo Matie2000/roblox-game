@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Options = require(script.Parent.Options)
 
 local Harvest = {}
 
@@ -104,6 +105,9 @@ local function step()
 	if not camera then return end
 	local eye = camera.CFrame
 	local now = os.clock()
+	-- LOW DETAIL: дальность вылетающих денег вдвое короче. Совсем гасить
+	-- их нельзя — это единственное, что показывает работу сада.
+	local range = Options.detail() < 0.5 and RANGE * 0.5 or RANGE
 
 	for _, plot in ipairs(plots()) do
 		local growing = plot:FindFirstChild("Growing")
@@ -116,7 +120,7 @@ local function step()
 					local to = marker.Position - eye.Position
 					local dist = to.Magnitude
 					-- Не за спиной и не за горизонтом.
-					if dist < RANGE and eye.LookVector:Dot(to.Unit) > AHEAD then
+					if dist < range and eye.LookVector:Dot(to.Unit) > AHEAD then
 						-- Своя фаза у каждого растения: без неё весь сад
 						-- выстреливает в один кадр и читается вспышкой.
 						local phase = (marker.Position.X * 7.3 + marker.Position.Z * 3.1) % EVERY

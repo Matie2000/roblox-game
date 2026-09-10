@@ -20,6 +20,12 @@ StarterPlayer.CharacterJumpPower = 50
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 Net.init()
 
+-- Шину громкости строит сервер: клиент только крутит её у себя. Поднимать
+-- надо до первого звука, иначе первые Sound родятся без группы и регулятор
+-- их не достанет.
+local Audio = require(game:GetService("ReplicatedStorage").Shared.Audio)
+Audio.init()
+
 local Profile = require(script.Profile)
 local Plots = require(script.Plots)
 local Items = require(script.Items)
@@ -30,6 +36,9 @@ local Bikes = require(script.Bikes)
 local Trails = require(script.Trails)
 local Pose = require(script.Pose)
 local Shops = require(script.Shops)
+local Daily = require(script.Daily)
+local Codes = require(script.Codes)
+local Options = require(script.Options)
 local Zones = require(script.Zones)
 local Board = require(script.Board)
 local Debug = require(script.Debug)
@@ -43,6 +52,9 @@ Bikes.start()
 Trails.start()
 Pose.start()
 Shops.start()
+Daily.start()
+Codes.start()
+Options.start()
 Zones.start()
 Board.start()
 Digging.start()

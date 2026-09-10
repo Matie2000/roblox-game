@@ -28,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
+local Options = require(script.Parent.Options)
 
 local Held = {}
 
@@ -447,8 +448,16 @@ end
 
 local function step()
 	local now = workspace:GetServerTimeNow()
+	-- LOW DETAIL: чужую ношу не строим. Растение в руках это до шестидесяти
+	-- деталей, и на шестерых с добычей набегает три с половиной сотни.
+	local lean = Options.detail() < 0.5
+	local me = Players.LocalPlayer
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
+		if lean and player ~= me and character then
+			clear(character)
+			character = nil
+		end
 		if character and character.Parent then
 			ensure(character)
 			local slot = shown[character]

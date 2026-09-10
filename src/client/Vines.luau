@@ -28,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Options = require(script.Parent.Options)
 
 local Vines = {}
 
@@ -263,10 +264,17 @@ local function step()
 	local now = workspace:GetServerTimeNow()
 	local me = Players.LocalPlayer
 
+	-- LOW DETAIL: чужие коконы не рисуем вовсе. Это 68 деталей и один PivotTo
+	-- в кадр на каждого чужого несущего — самая крупная косметика, которая
+	-- нам принадлежит. Настоящее качество рендера нам недоступно: и
+	-- Lighting.Technology, и SavedQualityLevel закрыты от игровых скриптов.
+	local lean = Options.detail() < 0.5
+
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
 		local biome = character and character:GetAttribute("CarryBiome")
 		local torso = character and torsoOf(character)
+		if lean and player ~= me then biome = nil end
 
 		if character and biome and torso then
 			local key = ("%s:%s"):format(tostring(biome), tostring(character:GetAttribute("CarryMutation")))

@@ -34,6 +34,42 @@ local SoundService = game:GetService("SoundService")
 local Audio = {}
 
 ----------------------------------------------------------------
+-- Шина громкости
+----------------------------------------------------------------
+-- Группу строит СЕРВЕР, а крутит её КЛИЕНТ. Иначе никак: половина звуков
+-- рождается на сервере (выкапывание, посадка, сбор, оплетение), и назначить
+-- им клиентскую группу сервер физически не может — этого инстанса у него
+-- нет. Реплицированная группа видна обоим, а правка её Volume на клиенте
+-- остаётся локальной и до соседей не уезжает. Ровно то, что нужно личному
+-- регулятору.
+local GROUP = "Sfx"
+local group: SoundGroup? = nil
+
+function Audio.init(): SoundGroup?
+	if group and group.Parent then return group end
+	if RunService:IsServer() then
+		local made = SoundService:FindFirstChild(GROUP)
+		if not made then
+			made = Instance.new("SoundGroup")
+			made.Name = GROUP
+			made.Volume = 1
+			made.Parent = SoundService
+		end
+		group = made :: SoundGroup
+	else
+		group = SoundService:WaitForChild(GROUP, 20) :: SoundGroup?
+	end
+	return group
+end
+
+-- Личная громкость. Живёт только у этого клиента: сервер группу создал
+-- и больше её не трогает, поэтому локальная правка ничего никому не ломает.
+function Audio.setVolume(v: number)
+	local g = Audio.init()
+	if g then g.Volume = math.clamp(v, 0, 1) end
+end
+
+----------------------------------------------------------------
 -- Таблица звуков
 ----------------------------------------------------------------
 -- volume — на месте вызова его нет намеренно: плейсхолдер почти всегда громче
@@ -120,6 +156,7 @@ local function shape(spec, opts)
 	end
 	sound.PlaybackSpeed = pitch
 	sound.Looped = spec.looped or false
+	sound.SoundGroup = Audio.init()
 	if spec.rolloff then
 		sound.RollOffMaxDistance = (opts and opts.rolloff) or spec.rolloff
 		sound.RollOffMinDistance = 8
@@ -146,33 +183,46 @@ end
 ----------------------------------------------------------------
 -- Трёхмерный звук: слышат все вокруг
 ----------------------------------------------------------------
--- PlayOnRemove, а не Play с задержкой на уборку: звук доигрывает сам, даже
--- если детали, на которой он висел, уже нет. Зовётся с сервера — и тогда
--- репликация доносит его всем, кто рядом.
+-- ВСЕГДА на своём временном якоре, и никогда на чужой детали.
+--
+-- Раньше здесь стоял PlayOnRemove на переданной детали. Он подкупает тем,
+-- что звук переживает уничтожение носителя, но платить за это приходится
+-- дважды. Первое: деталь могли снести на строку выше — так молча замолчал
+-- сбор урожая, потому что якорь грядки уничтожался до звука, а ссылка
+-- на него оставалась живой и проверку типа проходила. Второе: у звука,
+-- уничтоженного сразу после создания, поведение шины громкости — вопрос
+-- без ответа в документации, а личный регулятор игрока обязан работать
+-- на всех двадцати трёх звуках, а не на семнадцати.
+--
+-- Свой якорь снимает оба: точка берётся один раз, деталь живёт ровно
+-- столько, сколько нужно звуку, и группа назначается обычным способом.
+local ANCHOR_LIFE = 8
+
 function Audio.world(name: string, where: any, opts: any?)
 	local spec = Audio.ids[name]
 	if not spec then return end
-	local host: BasePart?
-	local temp = false
+	local at: Vector3?
 	if typeof(where) == "Instance" and where:IsA("BasePart") then
-		host = where
+		at = where.Position
 	elseif typeof(where) == "Vector3" then
-		local anchor = Instance.new("Part")
-		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-		anchor.Transparency = 1
-		anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
-		anchor.CastShadow = false
-		anchor.Position = where
-		anchor.Parent = workspace
-		host, temp = anchor, true
+		at = where
 	end
-	if not host then return end
+	if not at then return end
+
+	local anchor = Instance.new("Part")
+	anchor.Name = "SoundAt"
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Transparency = 1
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+	anchor.CastShadow = false
+	anchor.Position = at
+	anchor.Parent = workspace
+
 	local sound = shape(spec, opts)
 	sound.Looped = false
-	sound.PlayOnRemove = true
-	sound.Parent = host
-	sound:Destroy()
-	if temp then Debris:AddItem(host, 6) end
+	sound.Parent = anchor
+	sound:Play()
+	Debris:AddItem(anchor, ANCHOR_LIFE)
 end
 
 ----------------------------------------------------------------
