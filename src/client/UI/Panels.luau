@@ -1187,7 +1187,9 @@ local function boardSpec(id: string, snap)
 				name = b.name:upper(), gain = ("+%d speed / s"):format(b.rate),
 				note = ("%s pts/s with your trail"):format(money(b.rate * mult)),
 				cost = b.cost, state = state,
-				blurb = state == "owned" and "Parked outside your gate."
+				blurb = (state == "owned" and b.cost == 0)
+						and "Yours from the start. Sit on it and speed ticks up."
+					or state == "owned" and "Parked outside your gate."
 					or state == "locked" and "Buy the one before it first."
 					or "Points tick up while you sit. Your trail multiplies them.",
 			})
@@ -1346,7 +1348,9 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 			Widgets.label({
 				-- Плитка цены не повторяет надпись кнопки: два «OWNED» подряд
 				-- читаются сбоем вёрстки, а не состоянием.
-				Text = card.state == "owned" and "PAID"
+				-- «PAID» на бесплатном товаре читается ошибкой вёрстки:
+				-- стартовый велосипед никто не покупал.
+				Text = card.state == "owned" and (card.cost == 0 and "FREE" or "PAID")
 					or card.state == "maxed" and "—"
 					or ("$ " .. money(card.cost)),
 				Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 18,
