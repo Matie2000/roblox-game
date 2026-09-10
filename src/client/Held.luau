@@ -40,17 +40,19 @@ local Held = {}
 -- plantHeight уже в build, когда известен natural модели.
 local ITEM_SIZE = { seed = 2.8, plant = 6.5 }
 
--- Растение в руках повторяет пропорцию грядки. На грядке высота считается
--- как min(0.44 * natural, 24) — то есть всё крупное встаёт ровно на 24 студа.
--- В руках берём от неё чуть больше четверти: полные 24 студа перед грудью
--- физически непригодны, при обычном зуме камера оказывается ВНУТРИ кроны.
+-- Растение в руках РОВНО того же размера, что и на грядке. Раньше здесь
+-- стояла четверть от грядочной высоты, чтобы крона не съедала камеру.
+-- Отменено сознательно: большое дерево обязано быть большим и в руках,
+-- даже если оно выше самого игрока — иначе непонятно, что ты тащишь.
+--
+-- Камера при этом не оказывается внутри кроны, потому что ношу теперь
+-- не центрируют перед грудью: она ставится ПОВЕРХ рук и выносится вперёд
+-- ровно на свою полуширину, см. carryFrame ниже. Дерево вырастает над
+-- игроком, а не насаживается на него.
 local GARDEN_SCALE, GARDEN_MAX = 0.44, 24
-local HELD_SHARE = 0.27
-local HELD_MIN, HELD_MAX = 3.2, 7.0
 
 local function plantHeight(naturalY: number): number
-	local garden = math.min(GARDEN_SCALE * naturalY, GARDEN_MAX)
-	return math.clamp(garden * HELD_SHARE, HELD_MIN, HELD_MAX)
+	return math.min(GARDEN_SCALE * naturalY, GARDEN_MAX)
 end
 -- Собранное растение размера не наследует: оно уже выросло, и его величина
 -- решается видом, а не тем, из какой ямы вынули семечко.
@@ -66,9 +68,44 @@ local DETAIL = 0.35
 -- дерева на двадцати восьми деталях не собирается.
 local MAX_PARTS = 14
 local MAX_PARTS_PLANT = 60
--- Перед грудью на высоте ладоней. Выше — закрывает плечо и обзор, ниже —
--- бьёт по коленям.
-local OFFSET = CFrame.new(0, -1.05, -2.2)
+-- Высота ладоней. Отсюда же берёт свои цели хват в src/server/Pose.luau,
+-- и расходиться этим двум числам нельзя.
+local HAND_Y = -1.05
+-- Ноша ростом с дерево центром перед грудью не помещается: камера сидит
+-- за плечом и оказалась бы внутри кроны. Поэтому она ставится не центром,
+-- а НИЗОМ у рук — и растёт вверх, как если бы ты нёс ствол.
+-- Доля: ноль центрирует, единица кладёт низ ровно на высоту ладоней.
+local LIFT = 0.95
+-- Вперёд — НА ПОСТОЯННОЕ число, а не на полуширину. Крона взрослого дерева
+-- бывает 28 студов поперёк, и вынос по её половине отодвигал ношу на
+-- семнадцать студов от игрока: она уезжала сквозь стены и переставала
+-- читаться как «в руках».
+local NEAR = 2.2
+
+-- Куда ставить ношу.
+--
+-- Считается по ГАБАРИТНОЙ КОРОБКЕ, а не по пивоту. Правило записано
+-- в проекте кровью и здесь стоило тринадцати студов: PivotTo двигает
+-- модель за её пивот, а у растений он стоит где придётся и бывает
+-- повёрнут. Дерево уходило низом на десяток студов под землю, хотя
+-- арифметика высоты была верной.
+local function carryFrame(torso: BasePart, slot): CFrame
+	local half = slot.half or 0
+	-- Берём от торса только ПОВОРОТ ПО ГОРИЗОНТУ. Наклон и дыхание в кадр
+	-- ноши пускать нельзя: она стоит на плече рычагом в дюжину студов,
+	-- и сорок градусов корпуса уносят макушку дерева на восемь студов
+	-- вперёд. Замерено: центр ноши оказывался в 8.0 студа перед игроком
+	-- вместо заказанных 2.2.
+	local look = torso.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+	local base = CFrame.lookAt(torso.Position, torso.Position + flat)
+	local want = base * CFrame.new(0, HAND_Y + half * LIFT, -NEAR)
+	-- slot.fix — постоянное смещение от пивота до центра коробки, снятое
+	-- один раз при постройке. Обратным умножением получаем, куда ставить
+	-- ПИВОТ, чтобы в нужной точке оказался центр.
+	return slot.fix and (want * slot.fix:Inverse()) or want
+end
 
 local RED = Color3.fromRGB(238, 110, 110)
 local WHITE = Color3.new(1, 1, 1)
@@ -241,17 +278,21 @@ local function ensure(character: Model)
 		shown[character] = { key = key, mode = w.mode }
 		return
 	end
-	local half = 0
+	local half, wide, fix = 0, 0, nil
 	if model then
 		model.Name = "HeldVisual"
 		model.Parent = bin
-		local _, box = model:GetBoundingBox()
+		local boxCF, box = model:GetBoundingBox()
 		half = box.Y / 2
+		wide = math.max(box.X, box.Z) / 2
+		-- Разрыв между пивотом и центром коробки постоянен в осях модели,
+		-- поэтому снимаем его один раз, а не каждый кадр.
+		fix = model:GetPivot():ToObjectSpace(boxCF)
 	end
 
 	slot = {
-		model = model, key = key, mode = w.mode, half = half,
-		bornAt = os.clock(), size = w.size,
+		model = model, key = key, mode = w.mode, half = half, wide = wide,
+		fix = fix, kind = w.kind, bornAt = os.clock(), size = w.size,
 	}
 	shown[character] = slot
 
@@ -295,7 +336,7 @@ end
 -- Кадровый цикл
 ----------------------------------------------------------------
 local function drawCarry(character: Model, slot, torso: BasePart, now: number)
-	local cf = torso.CFrame * OFFSET
+	local cf = carryFrame(torso, slot)
 	slot.model:PivotTo(cf)
 	local ends = character:GetAttribute("CarrySproutAt")
 	local life = character:GetAttribute("CarryLife") or 1
@@ -446,6 +487,14 @@ local function drawTrain(character: Model, torso: BasePart)
 	slot.level = level
 end
 
+-- Что персонаж держит прямо сейчас. Наклон корпуса (src/client/Lean.luau)
+-- считается от габарита ноши, и второй раз его вычислять незачем.
+function Held.load(character: Model)
+	local slot = shown[character]
+	if not slot or not slot.model then return nil end
+	return slot
+end
+
 local function step()
 	local now = workspace:GetServerTimeNow()
 	-- LOW DETAIL: чужую ношу не строим. Растение в руках это до шестидесяти
@@ -472,7 +521,7 @@ local function step()
 				elseif slot.model and slot.mode == "carry" then
 					drawCarry(character, slot, torso, now)
 				elseif slot.model then
-					slot.model:PivotTo(torso.CFrame * OFFSET)
+					slot.model:PivotTo(carryFrame(torso, slot))
 				end
 			end
 		end

@@ -27,27 +27,64 @@
 -- на клиенте, до соседей не доезжает.
 --
 -- ЦЕЛИ СТОЯТ У КОРПУСА, А НЕ ПО КРАЯМ НОШИ. Соблазн привязать кисти
--- к габаритам модели надо давить: ноша бывает вдвое шире размаха рук —
--- у растения потолок высоты 7 студов, а ширина до полутора высот, то есть
--- до 10.5, тогда как рука R15 от плеча до кисти около 2.7. IKControl
+-- к габаритам модели надо давить: растение в руках теперь ровно того же
+-- размера, что и на грядке, то есть до 24 студов в высоту и шире размаха
+-- рук в разы, тогда как рука R15 от плеча до кисти около 2.7. IKControl
 -- при недостижимой цели не «дотягивается», а вытягивает цепь в струну
 -- в её сторону: руки разъехались бы крестом. Поэтому хват — две
--- фиксированные точки перед грудью, заведомо в пределах руки, а ноша
--- рисуется там же (Held.OFFSET).
+-- фиксированные точки перед грудью, заведомо в пределах руки, а сама ноша
+-- ставится НИЗОМ у этих рук и растёт вверх (Held.carryFrame).
 
 local Players = game:GetService("Players")
 
 local Pose = {}
 
--- Хват. Считано от центра торса, в его осях. Z отрицательный — вперёд,
--- туда же, куда Held.luau кладёт саму ношу (OFFSET = (0, -1.05, -2.2)).
--- Проверка досягаемости: плечо стоит примерно на (±1.0, +0.6), значит
--- до цели выходит около двух студов при запасе в 2.7.
-local GRIP_X, GRIP_Y, GRIP_Z = 0.78, -0.72, -1.55
+-- ДВА ХВАТА, И ОНИ РАЗНЫЕ НАМЕРЕННО.
+--
+-- carry — коридор, в руках выкопанное семечко, по тебе лезут лозы. Руки
+--   прижаты к груди, приходят в точку резко: это должно читаться как «оно
+--   тебя мнёт», а не как спокойная ноша. Ровно этого там и хотят.
+-- hold — база, в руках предмет из рюкзака. Руки шире и ниже, приходят
+--   мягко: ты не отбиваешься, ты тащишь. Спину при этом откидывает назад
+--   src/client/Lean.luau — вместе это и есть «напряжённо держу двумя руками».
+-- heavy — то же, но под растение: оно бывает выше самого игрока, и руки
+--   разводятся ещё шире.
+--
+-- Проверка досягаемости: плечо стоит примерно на (±1.0, +0.6), рука R15
+-- от плеча до кисти около 2.7 студа. Самая дальняя цель ниже даёт около
+-- двух с половиной — в пределах, но без запаса на разъезд.
+-- lean — насколько отклонить корпус НАЗАД, в студах позади корня. Ноль
+-- означает «не трогать»: в коридоре корпус принадлежит лозам.
+local GRIPS = {
+	carry = { x = 0.78, y = -0.72, z = -1.55, smooth = 0.10, lean = 0 },
+	hold  = { x = 0.92, y = -0.95, z = -1.70, smooth = 0.20, lean = 1.2 },
+	heavy = { x = 1.05, y = -1.05, z = -1.80, smooth = 0.24, lean = 2.2 },
+}
 
--- Насколько мягко рука приходит в точку. Ноль читается защёлкиванием,
--- больше четверти секунды — рука тянется за ношей, как на резинке.
-local SMOOTH = 0.12
+----------------------------------------------------------------
+-- Спина под ношей
+----------------------------------------------------------------
+-- Держишь дерево перед собой — спина уходит назад, иначе оно бы тебя
+-- перевесило. Делается ТЕМ ЖЕ IKControl, что и руки, и это не лень,
+-- а единственный способ, который здесь работает.
+--
+-- Прямая правка сустава (`Transform` на `RunService.PreSimulation`, как
+-- советует Roblox для процедурных поз) на пустых руках работает — замерено,
+-- +25° уводят голову с Z = −1.13 на +0.05. Но стоит взять Tool, и штатная
+-- анимация инструмента перебивает её начисто: та же проба даёт +0.6°
+-- вместо +24°. А ещё запись в Transform не реплицируется, и позу видел бы
+-- только сам владелец.
+--
+-- IKControl выигрывает у анимации и реплицируется, потому что его строит
+-- сервер. Замер по осям КОРНЯ (он в наклоне не участвует, и только по нему
+-- видно разницу между «выпрямился» и «отклонился»):
+--   без правки        голова вперёд +1.03   (сгорблен над инструментом)
+--   цель назад 1.2    голова назад  −1.02
+--   цель назад 2.4    голова назад  −2.13
+-- Мерить в осях нижнего торса бесполезно: он поворачивается вместе с позой,
+-- и любой наклон читается нулём. На этом я потерял два захода.
+local LEAN_UP = 2.3
+local LEAN_WEIGHT = 0.9
 
 local R15 = { root = "UpperTorso", hands = { "RightHand", "LeftHand" } }
 local R6 = { root = "Torso", hands = { "Right Arm", "Left Arm" } }
@@ -65,7 +102,7 @@ end
 function Pose.clear(character: Model?)
 	if not character then return end
 	local hum = character:FindFirstChildWhichIsA("Humanoid")
-	for _, name in ipairs({ "GripR", "GripL" }) do
+	for _, name in ipairs({ "GripR", "GripL", "Lean" }) do
 		local ik = hum and hum:FindFirstChild("Pose" .. name)
 		if ik then ik:Destroy() end
 	end
@@ -74,11 +111,16 @@ function Pose.clear(character: Model?)
 		local at = torso and torso:FindFirstChild("Pose" .. name)
 		if at then at:Destroy() end
 	end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	local back = hrp and hrp:FindFirstChild("PoseLean")
+	if back then back:Destroy() end
+	character:SetAttribute("PoseGrip", nil)
 end
 
 -- Построить хват. Идемпотентно: второй вызов подряд ничего не пересоздаёт,
 -- иначе смена предмета в руках моргала бы позой каждый раз.
-local function build(character: Model): boolean
+local function build(character: Model, grip: string): boolean
+	local spec = GRIPS[grip] or GRIPS.hold
 	local hum = character:FindFirstChildWhichIsA("Humanoid")
 	local torso = torsoOf(character)
 	local rig = rigOf(character)
@@ -86,7 +128,32 @@ local function build(character: Model): boolean
 	-- Без Animator IKControl не считается вовсе: он живёт в той же системе,
 	-- что и анимации, а не в физике.
 	if not hum:FindFirstChildWhichIsA("Animator") then return false end
-	if hum:FindFirstChild("PoseGripR") then return true end
+
+	-- Хват уже стоит и тот же самый — не пересобираем: иначе смена предмета
+	-- в руках моргала бы позой на каждом кадре ensure.
+	if hum:FindFirstChild("PoseGripR") and character:GetAttribute("PoseGrip") == grip then
+		return true
+	end
+	-- Хват тот же инстанс, но другой пресет: двигаем цели, а не строим заново.
+	if hum:FindFirstChild("PoseGripR") then
+		for i, name in ipairs({ "GripR", "GripL" }) do
+			local at = torso:FindFirstChild("Pose" .. name)
+			local ik = hum:FindFirstChild("Pose" .. name)
+			if at then at.Position = Vector3.new((i == 1 and 1 or -1) * spec.x, spec.y, spec.z) end
+			if ik then (ik :: any).SmoothTime = spec.smooth end
+		end
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		local back = hrp and hrp:FindFirstChild("PoseLean")
+		local backIk = hum:FindFirstChild("PoseLean")
+		if spec.lean > 0 and back and backIk then
+			back.Position = Vector3.new(0, LEAN_UP, spec.lean)
+			;(backIk :: any).Enabled = true
+		elseif backIk then
+			(backIk :: any).Enabled = false
+		end
+		character:SetAttribute("PoseGrip", grip)
+		return true
+	end
 
 	local root = character:FindFirstChild(rig.root)
 	if not root then return false end
@@ -102,7 +169,7 @@ local function build(character: Model): boolean
 
 		local at = Instance.new("Attachment")
 		at.Name = "Pose" .. name
-		at.Position = Vector3.new(side * GRIP_X, GRIP_Y, GRIP_Z)
+		at.Position = Vector3.new(side * spec.x, spec.y, spec.z)
 		at.Parent = torso
 
 		local ik = Instance.new("IKControl")
@@ -111,10 +178,35 @@ local function build(character: Model): boolean
 		ik.ChainRoot = root
 		ik.EndEffector = limb
 		ik.Target = at
-		ik.SmoothTime = SMOOTH
+		ik.SmoothTime = spec.smooth
 		ik.Weight = 1
 		ik.Parent = hum
 	end
+
+	-- Цель наклона висит на КОРНЕ, а не на торсе: торс сам поворачивается
+	-- вместе с позой, и цель на нём убегала бы от решателя.
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	local lowerTorso = character:FindFirstChild("LowerTorso") or character:FindFirstChild("Torso")
+	local head = character:FindFirstChild("Head")
+	if hrp and lowerTorso and head then
+		local back = Instance.new("Attachment")
+		back.Name = "PoseLean"
+		back.Position = Vector3.new(0, LEAN_UP, math.max(0.01, spec.lean))
+		back.Parent = hrp
+
+		local lean = Instance.new("IKControl")
+		lean.Name = "PoseLean"
+		lean.Type = Enum.IKControlType.Position
+		lean.ChainRoot = lowerTorso
+		lean.EndEffector = head
+		lean.Target = back
+		lean.SmoothTime = 0.18
+		lean.Weight = LEAN_WEIGHT
+		lean.Enabled = spec.lean > 0
+		lean.Parent = hum
+	end
+
+	character:SetAttribute("PoseGrip", grip)
 	return true
 end
 
@@ -124,16 +216,20 @@ end
 -- Ровно то же условие, по которому клиент решает рисовать ношу: семечко
 -- в руках или экипированный предмет. Оплетённому поза не нужна — там
 -- работают лозы, и руки должны висеть.
-local function wants(character: Model): boolean
-	if character:GetAttribute("Rooted") then return false end
-	if character:GetAttribute("CarryBiome") then return true end
-	return character:FindFirstChildOfClass("Tool") ~= nil
+local function wants(character: Model): string?
+	if character:GetAttribute("Rooted") then return nil end
+	-- Коридор: выкопанное семечко в руках, по игроку лезут лозы.
+	if character:GetAttribute("CarryBiome") then return "carry" end
+	local tool = character:FindFirstChildOfClass("Tool")
+	if not tool then return nil end
+	return tool:GetAttribute("Kind") == "plant" and "heavy" or "hold"
 end
 
 local function refresh(character: Model)
 	if not character.Parent then return end
-	if wants(character) then
-		build(character)
+	local grip = wants(character)
+	if grip then
+		build(character, grip)
 	else
 		Pose.clear(character)
 	end
