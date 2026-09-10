@@ -8,6 +8,7 @@
 -- и добавить биом значит дописать одну строку в Plants.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 
 local Seeds = {}
@@ -83,7 +84,12 @@ Seeds.growBase = 40        -- секунд у самого первого вид
 Seeds.growPerBiome = 18
 Seeds.growPerSlot = 22
 Seeds.incomeScale = 0.55   -- денег в секунду у самого первого вида
-Seeds.sellSeconds = 90     -- сколько секунд дохода стоит собранное растение
+-- Сколько секунд дохода стоит собранное растение. Девяноста было мало:
+-- созревшее растение платит вечно, окупало продажу за полторы минуты и
+-- продавать не имело смысла ни разу. Полчаса дохода — это уже выбор: взять
+-- кучу сейчас или оставить грядку работать. Место в саду всё равно дороже
+-- денег, слотов всего три.
+Seeds.sellSeconds = 1800
 
 function Seeds.growSeconds(biome: number, slot: number): number
 	return math.floor(Seeds.growBase + biome * Seeds.growPerBiome + slot * Seeds.growPerSlot)
@@ -91,6 +97,18 @@ end
 
 function Seeds.income(biome: number, slot: number): number
 	return Seeds.incomeScale * (biome ^ 1.35) * (slot ^ 1.5)
+end
+
+-- Доход в секунду одной строкой. Разброс огромный: 0.55 у луговой яблони,
+-- 206 у сердца огня, 10 307 у него же под электризацией. Три значащих цифры
+-- на весь разброс, чтобы подпись не прыгала в ширину при каждом такте,
+-- и чтобы у раннего сада не выходил честный ноль от округления.
+function Seeds.rate(n: number): string
+	if n >= 1e6 then return ("%.1fM"):format(n / 1e6) end
+	if n >= 1e3 then return ("%.1fK"):format(n / 1e3) end
+	if n >= 100 then return ("%.0f"):format(n) end
+	if n >= 10 then return ("%.1f"):format(n) end
+	return ("%.2f"):format(n)
 end
 
 function Seeds.sellValue(biome: number, slot: number, mutation: string?): number
@@ -140,6 +158,57 @@ function Seeds.rollSlot(biome: number, sizeIndex: number, rng: Random): number
 		return best
 	end
 	return pool[rng:NextInteger(1, #pool)]
+end
+
+----------------------------------------------------------------
+-- Шансы
+----------------------------------------------------------------
+-- Полосы размеров ПЕРЕКРЫВАЮТСЯ: слот 2 отдаёт и крошечная нора, и малая,
+-- слот 6 — сразу три размера. Поэтому шанс вида это СУММА по всем размерам,
+-- которые его дают, а не один множитель. Внутри полосы слоты равновероятны,
+-- и делить надо на число заполненных слотов биома в этой полосе — у луга
+-- пятый слот пуст, и без этого арифметика врёт.
+function Seeds.sizeOdds(biome: number, slot: number): { { size: number, chance: number } }
+	local rows = {}
+	for i, spec in ipairs(Config.spotSizes) do
+		local band = Seeds.bands[i]
+		local pool = 0
+		local inside = false
+		for _, s in ipairs(slotsOf[biome] or {}) do
+			if s >= band[1] and s <= band[2] then
+				pool += 1
+				if s == slot then inside = true end
+			end
+		end
+		if inside and pool > 0 then
+			table.insert(rows, {
+				size = i,
+				chance = (spec.weight / Config.spotTotalWeight) / pool,
+			})
+		end
+	end
+	return rows
+end
+
+-- Итоговый шанс вида, при желании с конкретной мутацией.
+function Seeds.odds(biome: number, slot: number, mutation: string?): number
+	local total = 0
+	for _, row in ipairs(Seeds.sizeOdds(biome, slot)) do total += row.chance end
+	if mutation then
+		local m = Seeds.mutation(mutation)
+		total *= (m and m.weight or 0) / Seeds.mutationTotal
+	end
+	return total
+end
+
+-- «1 из 4 200» читается человеком, «0.000238» — нет.
+function Seeds.oddsText(chance: number): string
+	if chance <= 0 then return "never" end
+	local one = 1 / chance
+	if one < 10 then return ("1 in %.1f"):format(one) end
+	local s = ("%d"):format(math.floor(one + 0.5))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return "1 in " .. (out:gsub("^,", ""))
 end
 
 function Seeds.rollMutation(rng: Random): string

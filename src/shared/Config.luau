@@ -21,9 +21,17 @@ Config.threshold = 510
 -- запас, и вот он тает с глубиной — на лугу пятнадцать секунд, на вулкане
 -- восемь. Именно поэтому за скорость платят: чем глубже, тем меньше права
 -- на заминку.
-Config.carryMargin = 15       -- секунд запаса в первой локации
-Config.carryMarginDrop = 1.0  -- на столько меньше с каждой следующей
-Config.carryMarginMin = 6
+-- Запас времени на дорогу домой. Раньше он был плоским — пятнадцать секунд
+-- на лугу, шесть на вулкане, — а дорога считалась по той же базовой скорости,
+-- с какой игрок и бежит. Из-за этого запас всюду равнялся ровно margin:
+-- 91% на лугу против 3% на вулкане, обрыв вместо кривой, и любая купленная
+-- скорость превращалась в чистый излишек.
+--
+-- Теперь у каждой локации своя ОПОРНАЯ скорость (`ref` в Config.zones):
+-- та, на которой её проходят с одинаковым запасом. Пришёл медленнее —
+-- честно не доносишь; быстрее — можешь рискнуть биомом глубже.
+Config.carrySlack = 1.20      -- двадцать процентов сверх дороги на опорной
+Config.carryFlat = 8          -- и восемь секунд на подход к норе
 
 -- Zones -----------------------------------------------------------------
 -- Z bounds match the corridor as it is built in the place. Spot counts climb
@@ -31,14 +39,14 @@ Config.carryMarginMin = 6
 -- style — ключ венца из BurrowStyles. Базовая форма норы везде одна,
 -- меняется только обод и то, что насыпано вокруг.
 Config.zones = {
-	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 760,  spots = { 5, 7 },  style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  z0 = 760,  z1 = 1041, spots = { 5, 7 },  style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   z0 = 1041, z1 = 1360, spots = { 5, 7 },  style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    z0 = 1360, z1 = 1723, spots = { 8, 10 }, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   z0 = 1723, z1 = 2129, spots = { 8, 10 }, style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", z0 = 2129, z1 = 2591, spots = { 8, 10 }, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  z0 = 2591, z1 = 3116, spots = { 8, 10 }, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  z0 = 3116, z1 = 3704, spots = { 8, 10 }, style = "volcano_columns" },
+	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 760,  spots = { 5, 7 },  ref = 16, style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  z0 = 760,  z1 = 1041, spots = { 5, 7 },  ref = 18, style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   z0 = 1041, z1 = 1360, spots = { 5, 7 },  ref = 21, style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    z0 = 1360, z1 = 1723, spots = { 8, 10 }, ref = 25, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   z0 = 1723, z1 = 2129, spots = { 8, 10 }, ref = 30, style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", z0 = 2129, z1 = 2591, spots = { 8, 10 }, ref = 36, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  z0 = 2591, z1 = 3116, spots = { 8, 10 }, ref = 44, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  z0 = 3116, z1 = 3704, spots = { 8, 10 }, ref = 54, style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
@@ -55,12 +63,17 @@ Config.zones = {
 --
 -- Weights are out of a hundred thousand so the rarest tier can sit at a
 -- thousandth of a percent without rounding away.
+-- carry — габарит семечка В РУКАХ по наибольшей стороне. Размер норы обязан
+-- быть виден на самом семечке: иначе бежать через полкарты за колоссальной
+-- лункой незачем, добыча выглядит так же, как из мелкой. Растёт не как
+-- диаметр норы (там разброс в двенадцать раз), а мягко: семь студов — это
+-- уже выше персонажа, дальше ноша закрывает обзор и не пролезает в дверь.
 Config.spotSizes = {
-	{ d = 3.9,  r = 1.43,  weight = 78899, label = "tiny",     pct = "78.899%" },
-	{ d = 6.0,  r = 2.18,  weight = 20000, label = "small",    pct = "20%" },
-	{ d = 12.0, r = 4.35,  weight = 1000,  label = "medium",   pct = "1%" },
-	{ d = 24.0, r = 8.70,  weight = 100,   label = "large",    pct = "0.1%" },
-	{ d = 45.0, r = 16.35, weight = 1,     label = "colossal", pct = "0.001%" },
+	{ d = 3.9,  r = 1.43,  carry = 2.4, weight = 78899, label = "tiny",     pct = "78.899%" },
+	{ d = 6.0,  r = 2.18,  carry = 3.2, weight = 20000, label = "small",    pct = "20%" },
+	{ d = 12.0, r = 4.35,  carry = 4.2, weight = 1000,  label = "medium",   pct = "1%" },
+	{ d = 24.0, r = 8.70,  carry = 5.4, weight = 100,   label = "large",    pct = "0.1%" },
+	{ d = 45.0, r = 16.35, carry = 7.0, weight = 1,     label = "colossal", pct = "0.001%" },
 }
 Config.spotTotalWeight = 100000
 

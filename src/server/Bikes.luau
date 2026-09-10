@@ -1,6 +1,7 @@
 --!nonstrict
--- Велосипед. Не транспорт, а тренажёр: он стоит на твоём огороде, и пока ты
--- на нём сидишь, капают уровни скорости. Чем дороже велосипед, тем быстрее.
+-- Велосипед. Не транспорт, а тренажёр: он стоит на аллее перед твоей базой,
+-- и пока ты на нём сидишь, капают уровни скорости. Чем дороже велосипед,
+-- тем быстрее.
 --
 -- Уровень целый, а капает дробно, поэтому прогресс копится отдельным полем
 -- и обращается в уровень при переходе через единицу. Иначе дешёвый велосипед
@@ -38,47 +39,172 @@ end
 -- Велосипед смотрит по +Z своего CFrame. Колёса — цилиндры, а цилиндр лежит
 -- вдоль локальной X, поэтому для дисков, стоящих в плоскости YZ, поворот
 -- не нужен вовсе.
+--
+-- Деталей около девяноста. Это дорого, но велосипед стоит на виду перед
+-- калиткой, игрок садится на него вплотную и смотрит в упор: собранный
+-- из десятка кубов он читается вешалкой. Шесть штук на сервер — полтысячи
+-- деталей, влезает.
+local WHEEL_R = 2.2          -- радиус колеса
+local HUB_Y = 2.2            -- высота осей над землёй
+local REAR_Z, FRONT_Z = -3.0, 3.0
+
+-- Дуга из плоских сегментов вокруг оси колеса: крыло, а не кольцо целиком.
+-- Ось колеса лежит вдоль мировой X, поэтому сегмент поворачивается вокруг
+-- локальной X и отодвигается от центра по +Y.
+local function fender(m, base, z, from, to, count, radius, color)
+	for i = 0, count do
+		local a = math.rad(from + (to - from) * i / count)
+		part(m, Vector3.new(1.15, 0.16, 1.05),
+			base * CFrame.new(0, HUB_Y, z) * CFrame.Angles(a, 0, 0) * CFrame.new(0, radius, 0),
+			color, Enum.Material.SmoothPlastic)
+	end
+end
+
+local function wheel(m, base, z, spec)
+	-- покрышка, обод, втулка
+	part(m, Vector3.new(0.62, WHEEL_R * 2, WHEEL_R * 2), base * CFrame.new(0, HUB_Y, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.66, WHEEL_R * 1.72, WHEEL_R * 1.72), base * CFrame.new(0, HUB_Y, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.70, WHEEL_R * 1.52, WHEEL_R * 1.52), base * CFrame.new(0, HUB_Y, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.86, 0.9, 0.9), base * CFrame.new(0, HUB_Y, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- спицы: пять полос через центр читаются десятью лучами
+	for k = 0, 4 do
+		local a = (k / 5) * math.pi
+		part(m, Vector3.new(0.26, 0.16, WHEEL_R * 1.66),
+			base * CFrame.new(0, HUB_Y, z) * CFrame.Angles(a, 0, 0), CHROME, Enum.Material.Metal)
+	end
+	-- протектор: восемь колодок по ободу, чтобы покрышка не была гладким бубликом
+	for k = 0, 7 do
+		local a = (k / 8) * math.pi * 2
+		part(m, Vector3.new(0.74, 0.22, 0.5),
+			base * CFrame.new(0, HUB_Y, z) * CFrame.Angles(a, 0, 0) * CFrame.new(0, WHEEL_R - 0.08, 0),
+			Color3.fromRGB(20, 20, 24))
+	end
+	-- катафот в спицах
+	part(m, Vector3.new(0.5, 0.34, 0.34), base * CFrame.new(0.42, HUB_Y + 1.2, z), spec.color, Enum.Material.Neon)
+end
+
 local function build(spec, base: CFrame): Model
 	local m = Instance.new("Model")
 	m.Name = "Bike"
+	local frame = spec.color
+	local dark = spec.color:Lerp(INK, 0.45)
 
-	for _, z in ipairs({ -3.0, 3.0 }) do
-		part(m, Vector3.new(0.5, 4.4, 4.4), base * CFrame.new(0, 2.2, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-		part(m, Vector3.new(0.62, 1.6, 1.6), base * CFrame.new(0, 2.2, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
-		for k = 0, 3 do
-			local a = (k / 4) * math.pi
-			part(m, Vector3.new(0.3, 0.28, 4.0), base * CFrame.new(0, 2.2, z) * CFrame.Angles(a, 0, 0), CHROME, Enum.Material.Metal)
-		end
-	end
+	wheel(m, base, REAR_Z, spec)
+	wheel(m, base, FRONT_Z, spec)
+	fender(m, base, REAR_Z, -34, 62, 5, WHEEL_R + 0.42, dark)
+	fender(m, base, FRONT_Z, -52, 40, 5, WHEEL_R + 0.42, dark)
 
-	-- рама: нижняя труба, подседельная и рулевая
-	part(m, Vector3.new(0.55, 0.55, 6.2), base * CFrame.new(0, 2.3, 0), spec.color, Enum.Material.Metal)
-	part(m, Vector3.new(0.5, 3.0, 0.5), base * CFrame.new(0, 3.6, -1.6) * CFrame.Angles(math.rad(-16), 0, 0), spec.color, Enum.Material.Metal)
-	part(m, Vector3.new(0.5, 3.4, 0.5), base * CFrame.new(0, 3.8, 2.4) * CFrame.Angles(math.rad(14), 0, 0), spec.color, Enum.Material.Metal)
-	part(m, Vector3.new(3.4, 0.4, 0.4), base * CFrame.new(0, 5.4, 2.7), CHROME, Enum.Material.Metal)
+	----------------------------------------------------------------
+	-- Рама: замкнутый треугольник плюс задние перья, иначе это не велосипед
+	----------------------------------------------------------------
+	part(m, Vector3.new(0.52, 0.52, 4.6), base * CFrame.new(0, 2.42, 1.0) * CFrame.Angles(math.rad(-4), 0, 0), frame, Enum.Material.Metal)     -- нижняя труба
+	part(m, Vector3.new(0.46, 0.46, 3.9), base * CFrame.new(0, 4.55, 0.7) * CFrame.Angles(math.rad(6), 0, 0), frame, Enum.Material.Metal)     -- верхняя труба
+	part(m, Vector3.new(0.5, 3.1, 0.5), base * CFrame.new(0, 3.85, -0.9) * CFrame.Angles(math.rad(-15), 0, 0), frame, Enum.Material.Metal)    -- подседельная
+	part(m, Vector3.new(0.54, 2.5, 0.54), base * CFrame.new(0, 4.05, 2.55) * CFrame.Angles(math.rad(16), 0, 0), frame, Enum.Material.Metal)   -- рулевая
 	for side = -1, 1, 2 do
-		part(m, Vector3.new(0.7, 0.7, 0.7), base * CFrame.new(side * 1.7, 5.4, 2.7), INK)
+		part(m, Vector3.new(0.3, 0.3, 3.3), base * CFrame.new(side * 0.42, 2.26, -1.55), frame, Enum.Material.Metal)                          -- нижние перья
+		-- Подкос идёт от верха подседельной трубы вниз-назад к задней втулке.
+		-- Наклон положительный: при отрицательном он уходил вперёд, в раму.
+		part(m, Vector3.new(0.28, 2.6, 0.28), base * CFrame.new(side * 0.38, 3.75, -2.05) * CFrame.Angles(math.rad(34), 0, 0), frame, Enum.Material.Metal)
 	end
-	-- педали
-	part(m, Vector3.new(0.4, 1.9, 1.9), base * CFrame.new(0, 2.3, 0.2), INK, Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- узлы рамы: без утолщений трубы стыкуются в воздухе
+	part(m, Vector3.new(0.72, 0.72, 0.72), base * CFrame.new(0, 2.3, 0.15), dark, Enum.Material.Metal)
+	part(m, Vector3.new(0.66, 0.66, 0.66), base * CFrame.new(0, 5.25, -1.55), dark, Enum.Material.Metal)
+	part(m, Vector3.new(0.7, 0.7, 0.7), base * CFrame.new(0, 5.2, 2.9), dark, Enum.Material.Metal)
+
+	----------------------------------------------------------------
+	-- Передняя вилка и руль
+	----------------------------------------------------------------
 	for side = -1, 1, 2 do
-		part(m, Vector3.new(1.5, 0.35, 0.8), base * CFrame.new(side * 0.9, 2.3, side * 0.85), INK)
+		part(m, Vector3.new(0.3, 3.0, 0.3), base * CFrame.new(side * 0.5, 3.6, 2.86) * CFrame.Angles(math.rad(14), 0, 0), CHROME, Enum.Material.Metal)
+	end
+	part(m, Vector3.new(1.5, 0.4, 0.4), base * CFrame.new(0, 5.05, 3.16), CHROME, Enum.Material.Metal)   -- корона вилки
+	part(m, Vector3.new(0.42, 0.9, 0.42), base * CFrame.new(0, 5.7, 2.78), CHROME, Enum.Material.Metal)  -- вынос
+	part(m, Vector3.new(3.6, 0.38, 0.38), base * CFrame.new(0, 6.05, 2.66), CHROME, Enum.Material.Metal) -- руль
+	for side = -1, 1, 2 do
+		part(m, Vector3.new(0.8, 0.56, 0.56), base * CFrame.new(side * 1.55, 6.05, 2.66), INK, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder) -- грипсы
+		part(m, Vector3.new(0.9, 0.2, 0.2), base * CFrame.new(side * 1.0, 5.86, 2.9) * CFrame.Angles(0, math.rad(side * 18), 0), CHROME, Enum.Material.Metal) -- тормозные ручки
+		part(m, Vector3.new(0.16, 0.16, 1.6), base * CFrame.new(side * 0.75, 5.75, 3.3), Color3.fromRGB(24, 26, 34)) -- тросы
+	end
+	-- Цилиндр лежит вдоль локальной X: чтобы фара смотрела вперёд, ось
+	-- кладём на Z поворотом на 90 вокруг Y.
+	local ahead = CFrame.Angles(0, math.rad(90), 0)
+	part(m, Vector3.new(0.9, 0.7, 0.7), base * CFrame.new(0, 5.55, 3.35) * ahead, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.24, 0.62, 0.62), base * CFrame.new(0, 5.55, 3.78) * ahead, Color3.fromRGB(255, 244, 200), Enum.Material.Neon, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.5, 0.5, 0.5), base * CFrame.new(0.8, 6.28, 2.66), spec.color, Enum.Material.Metal) -- звонок
+
+	----------------------------------------------------------------
+	-- Привод: звёзды, шатуны, педали, цепь
+	----------------------------------------------------------------
+	part(m, Vector3.new(0.22, 2.3, 2.3), base * CFrame.new(0.36, 2.3, 0.15), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)  -- передняя звезда
+	part(m, Vector3.new(0.2, 1.1, 1.1), base * CFrame.new(0.36, HUB_Y, REAR_Z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder) -- задняя
+	for k = 0, 5 do
+		local a = (k / 6) * math.pi * 2
+		part(m, Vector3.new(0.3, 0.2, 0.34), base * CFrame.new(0.36, 2.3, 0.15) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 1.05, 0), INK, Enum.Material.Metal)
+	end
+	-- цепь двумя ветвями: верхняя натянута, нижняя чуть провисает
+	for _, run in ipairs({ { 3.28, 0.0 }, { 2.94, -0.34 } }) do
+		part(m, Vector3.new(0.2, 0.24, 3.25), base * CFrame.new(0.36, run[1] - 0.85, -1.45), Color3.fromRGB(28, 30, 36), Enum.Material.Metal)
+	end
+	-- Шатуны строго напротив друг друга: 62 и 242 градуса. На ±62 они оба
+	-- уходили вперёд, и велосипед читался со сломанной кареткой.
+	--
+	-- Привод лежит в СВОЕЙ модели с осью в центре каретки: так его можно
+	-- крутить одним PivotTo, пока игрок сидит. Крутит клиент — серверная
+	-- анимация означала бы репликацию CFrame каждый кадр на каждый велосипед.
+	local drive = Instance.new("Model")
+	drive.Name = "Drive"
+	local axleCF = base * CFrame.new(0, 2.3, 0.15)
+	local axle = part(drive, Vector3.new(0.9, 0.32, 0.32), axleCF, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
+	axle.Name = "Axle"
+	drive.PrimaryPart = axle
+	for side = -1, 1, 2 do
+		local ang = math.rad(side == 1 and 62 or 242)
+		local crank = axleCF * CFrame.Angles(ang, 0, 0)
+		part(drive, Vector3.new(0.26, 1.9, 0.36), crank * CFrame.new(0, 0.85, 0), CHROME, Enum.Material.Metal)
+		local pedal = crank * CFrame.new(0, 1.7, 0)
+		part(drive, Vector3.new(1.5, 0.3, 0.9), pedal * CFrame.new(side * 0.55, 0, 0), INK)
+		part(drive, Vector3.new(1.5, 0.12, 0.34), pedal * CFrame.new(side * 0.55, 0.2, 0), Color3.fromRGB(190, 60, 60))
+	end
+	drive.Parent = m
+
+	----------------------------------------------------------------
+	-- Мелочь, по которой велосипед читается обжитым
+	----------------------------------------------------------------
+	part(m, Vector3.new(0.42, 1.5, 0.42), base * CFrame.new(0, 5.0, -1.25) * CFrame.Angles(math.rad(-15), 0, 0), CHROME, Enum.Material.Metal) -- подседельный штырь
+	-- Стоймя: ось цилиндра переводится с X на Y поворотом на 90 вокруг Z.
+	local upright = CFrame.Angles(0, 0, math.rad(90))
+	part(m, Vector3.new(1.4, 0.62, 0.62), base * CFrame.new(-0.72, 3.05, 1.4) * upright, Color3.fromRGB(228, 232, 240), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.32, 0.5, 0.5), base * CFrame.new(-0.72, 3.9, 1.4) * upright, spec.color, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.24, 1.5, 0.24), base * CFrame.new(0.9, 1.2, -2.6) * CFrame.Angles(math.rad(0), 0, math.rad(18)), CHROME, Enum.Material.Metal) -- подножка
+	part(m, Vector3.new(1.9, 0.34, 2.6), base * CFrame.new(0, 5.15, -3.1), dark, Enum.Material.Metal)  -- багажник
+	part(m, Vector3.new(0.7, 0.34, 0.34), base * CFrame.new(0, 4.9, -4.3), Color3.fromRGB(230, 60, 60), Enum.Material.Neon) -- задний катафот
+	for side = -1, 1, 2 do
+		part(m, Vector3.new(0.2, 1.6, 0.2), base * CFrame.new(side * 0.85, 4.4, -3.6) * CFrame.Angles(math.rad(26), 0, 0), dark, Enum.Material.Metal) -- стойки багажника
 	end
 
 	local seat = Instance.new("Seat")
 	seat.Name = "Saddle"
-	seat.Size = Vector3.new(1.6, 0.5, 2.6)
-	seat.CFrame = base * CFrame.new(0, 5.0, -2.2)
+	seat.Size = Vector3.new(1.7, 0.55, 2.8)
+	-- Разворот на 180 обязателен: гуманоид смотрит по МИНУС Z сиденья,
+	-- а велосипед построен носом по плюс Z. Без него игрок садится спиной
+	-- к рулю и крутит педали затылком вперёд.
+	seat.CFrame = base * CFrame.new(0, 5.5, -1.5) * CFrame.Angles(0, math.pi, 0)
 	seat.Color = INK
 	seat.Material = Enum.Material.SmoothPlastic
 	seat.Anchored, seat.CanCollide = true, true
 	seat.TopSurface, seat.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	seat.Parent = m
 	m.PrimaryPart = seat
+	part(m, Vector3.new(1.3, 0.3, 1.2), base * CFrame.new(0, 5.28, -0.6), INK)  -- нос седла
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(220, 52)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0)
+	gui.Size = UDim2.fromOffset(200, 44)
+	-- Низко и намеренно: над головой сидящего висит счётчик тренировки,
+	-- и две подписи на одной высоте читаются кашей.
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+	-- AlwaysOnTop не ставим: с ним билборд в этом месте не рисуется вовсе.
+	gui.AlwaysOnTop = false
 	gui.MaxDistance = 140
 	gui.Parent = seat
 	local lbl = Instance.new("TextLabel")
@@ -86,15 +212,68 @@ local function build(spec, base: CFrame): Model
 	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, Color3.new(1, 1, 1)
 	lbl.Text = ("%s  ·  sit to train"):format(spec.name)
 	lbl.Parent = gui
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize, cap.MinTextSize = 20, 9
+	cap.Parent = lbl
 	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = INK; st.Parent = lbl
 
 	return m
 end
 
--- Где ставить: сбоку от калитки, чтобы не перегораживать вход в огород.
+----------------------------------------------------------------
+-- Где стоит велосипед
+----------------------------------------------------------------
+-- ПЕРЕД базой, на аллее, а не внутри огорода. Раньше он стоял в самом
+-- огороде рядом с калиткой — то есть прямо в лазерах на входе, занимал
+-- грядку и был не виден снаружи. Огород 150 вглубь по X, значит его край
+-- на c.X + side*75; отступаем ещё двенадцать студов на аллею шириной 110.
+--
+-- Смещение по Z уводит его от створа калитки, чтобы не загораживать вход,
+-- а поворот оставлен нулевым: игрок выходит из калитки поперёк аллеи и видит
+-- велосипед строго сбоку — единственный ракурс, на котором он читается
+-- велосипедом, а не мешаниной труб.
+local bikeParams = RaycastParams.new()
+bikeParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function groundY(x: number, z: number, ignore: { Instance }): number
+	bikeParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -220, 0), bikeParams)
+	return hit and hit.Position.Y or 0
+end
+
+local function yard(): Folder
+	local map = workspace:FindFirstChild("Map")
+	local f = map and map:FindFirstChild("Bikes")
+	if not f and map then
+		f = Instance.new("Folder")
+		f.Name = "Bikes"
+		f.Parent = map
+	end
+	return f
+end
+
 local function stand(plot: Instance): CFrame
-	local door = Plots.doorway(plot)
-	return door * CFrame.new(-14, -2, 6) * CFrame.Angles(0, math.rad(90), 0)
+	local c = Plots.center(plot)
+	local side = plot:GetAttribute("Side") or 1
+	local width = plot:GetAttribute("Width") or 150
+	local x = c.X + side * (width * 0.5 + 12)
+	local z = c.Z + 16
+	-- Луч вниз надёжнее записанной константы: уровень правится руками.
+	local ignore = {}
+	local f = yard()
+	if f then table.insert(ignore, f) end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ignore, pl.Character) end
+	end
+	return CFrame.new(x, groundY(x, z, ignore), z)
+end
+
+local function mine(player: Player): Model?
+	local f = yard()
+	for _, m in ipairs(f and f:GetChildren() or {}) do
+		if m:GetAttribute("Owner") == player.UserId then return m :: Model end
+	end
+	return nil
 end
 
 function Bikes.give(player: Player)
@@ -102,46 +281,75 @@ function Bikes.give(player: Player)
 	local plot = Plots.of(player)
 	if not data or not plot then return end
 
-	local old = plot:FindFirstChild("Bike")
-	if old then
-		seats[player.UserId] = nil
-		old:Destroy()
-	end
+	Bikes.clear(player)
 	local spec = ShopList.bike(data.bike)
 	if not spec then return end
 
 	local m = build(spec, stand(plot))
+	m.Name = ("Bike_%d"):format(player.UserId)
 	m:SetAttribute("Owner", player.UserId)
-	m.Parent = plot
+	m.Parent = yard()
 	seats[player.UserId] = m.PrimaryPart :: Seat
 end
 
 function Bikes.clear(player: Player)
 	seats[player.UserId] = nil
-	local plot = Plots.of(player)
-	local old = plot and plot:FindFirstChild("Bike")
+	local old = mine(player)
 	if old then old:Destroy() end
+	-- Заодно подбираем старую раскладку: до этой версии велосипед лежал
+	-- внутри огорода и назывался просто Bike.
+	local plot = Plots.of(player)
+	local stale = plot and plot:FindFirstChild("Bike")
+	if stale then stale:Destroy() end
+end
+
+-- Кто сейчас крутит педали. Нужна, чтобы ставить и снимать атрибуты
+-- на персонаже по СОБЫТИЮ, а не каждый такт: атрибут реплицируется всем,
+-- и переписывать его раз в секунду ради неизменного числа незачем.
+local riding: { [number]: boolean } = {}
+
+local function mark(player: Player, gain: number?, level: number?)
+	local character = player.Character
+	if not character then return end
+	character:SetAttribute("TrainGain", gain)
+	character:SetAttribute("TrainLevel", level)
 end
 
 local function tick(dt: number)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local seat = seats[player.UserId]
 		local data = Profile.get(player)
-		if seat and data and seat.Occupant then
-			local hum = seat.Occupant
-			local rider = hum.Parent and Players:GetPlayerFromCharacter(hum.Parent)
-			-- на чужом велосипеде уровни не капают: тренажёр именной
-			if rider == player then
-				local spec = ShopList.bike(data.bike)
-				if spec and data.speedLevel < ShopList.speedMaxLevel then
-					data.speedProgress = (data.speedProgress or 0) + spec.rate * dt / 60
-					if data.speedProgress >= 1 then
-						local gained = math.floor(data.speedProgress)
-						data.speedProgress -= gained
-						data.speedLevel = math.min(ShopList.speedMaxLevel, data.speedLevel + gained)
-						Carry.refresh(player)
-						Net.event("Notify"):FireClient(player, ("Speed level %d"):format(data.speedLevel), "good")
-					end
+		local hum = seat and seat.Occupant
+		local rider = hum and hum.Parent and Players:GetPlayerFromCharacter(hum.Parent)
+		-- на чужом велосипеде очки не капают: тренажёр именной
+		local sitting = data ~= nil and rider == player
+
+		if not sitting then
+			if riding[player.UserId] then
+				riding[player.UserId] = nil
+				mark(player, nil, nil)
+			end
+		else
+			local gain = ShopList.gainPerSecond(data.bike, data.trail)
+			local was = ShopList.walkSpeed(data.speedPoints, ShopList.tierMult(data.speedTier))
+			if not riding[player.UserId] then
+				riding[player.UserId] = true
+				mark(player, gain, math.floor(data.speedPoints or 0))
+			end
+			if gain > 0 then
+				-- Копятся очки. Уровней больше нет: они набирались за три часа
+				-- сидения на самом дешёвом велосипеде, и вся прогрессия
+				-- закрывалась за вечер AFK.
+				data.speedPoints = (data.speedPoints or 0) + gain * dt
+				local now = ShopList.walkSpeed(data.speedPoints, ShopList.tierMult(data.speedTier))
+				-- Скорость правим только когда она реально сдвинулась:
+				-- кривая пологая, и писать WalkSpeed каждую секунду незачем.
+				if now - was > 0.05 then
+					Carry.refresh(player)
+					mark(player, gain, math.floor(data.speedPoints))
+					-- Слепок только на сдвиге скорости. Очки между сдвигами
+					-- клиент дотикивает сам по атрибуту TrainGain — так же,
+					-- как дотикивает таймеры роста.
 					Profile.push(player)
 				end
 			end
@@ -159,7 +367,10 @@ function Bikes.start()
 	end
 	for _, player in ipairs(Players:GetPlayers()) do hook(player) end
 	Players.PlayerAdded:Connect(hook)
-	Players.PlayerRemoving:Connect(function(player) seats[player.UserId] = nil end)
+	Players.PlayerRemoving:Connect(function(player)
+		riding[player.UserId] = nil
+		Bikes.clear(player)
+	end)
 
 	task.spawn(function()
 		while true do

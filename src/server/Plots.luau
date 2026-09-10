@@ -7,6 +7,8 @@
 
 local Players = game:GetService("Players")
 
+local Profile = require(script.Parent.Profile)
+
 local Plots = {}
 
 local map = workspace:WaitForChild("Map", 30)
@@ -71,8 +73,12 @@ function Plots.tierAt(plot: Instance, x: number, z: number): Instance?
 	for _, tier in ipairs(Plots.tiers(plot)) do
 		if tier:GetAttribute("Unlocked") then
 			local b = Plots.bounds(tier)
-			if b.minX and x >= b.minX and x <= b.maxX and z >= b.minZ and z <= b.maxZ then
-				return tier
+			if b.minX and b.maxX and b.minZ and b.maxZ then
+				if x >= b.minX and x <= b.maxX and z >= b.minZ and z <= b.maxZ then
+					return tier
+				end
+			else
+				warn(("[Plots] у яруса %s не хватает границ"):format(tier:GetFullName()))
 			end
 		end
 	end
@@ -126,15 +132,27 @@ local function label(plot: Instance, text: string?)
 	stroke.Parent = lbl
 end
 
-function Plots.assign(player: Player): Instance?
+-- Игрок должен получить ТОТ ЖЕ огород, что и в прошлый раз. Координаты
+-- посадок абсолютные, и переезд в соседний огород разбрасывал растения
+-- за две с половиной сотни студов, на чужую грядку.
+local function take(plot: Instance, player: Player): Instance
+	plot:SetAttribute("Owner", player.UserId)
+	label(plot, player.DisplayName .. "'s Garden")
+	return plot
+end
+
+function Plots.assign(player: Player, want: number?): Instance?
 	local mine = Plots.of(player)
 	if mine then return mine end
-	for _, plot in ipairs(Plots.all()) do
-		if not plot:GetAttribute("Owner") then
-			plot:SetAttribute("Owner", player.UserId)
-			label(plot, player.DisplayName .. "'s Garden")
-			return plot
+	if want and want > 0 then
+		for _, plot in ipairs(Plots.all()) do
+			if plot:GetAttribute("Index") == want and not plot:GetAttribute("Owner") then
+				return take(plot, player)
+			end
 		end
+	end
+	for _, plot in ipairs(Plots.all()) do
+		if not plot:GetAttribute("Owner") then return take(plot, player) end
 	end
 	warn(("[Plots] свободных огородов нет, %s остался без своего"):format(player.Name))
 	return nil
@@ -164,7 +182,13 @@ function Plots.start()
 		label(plot, nil)
 	end
 	local function hook(player: Player)
-		Plots.assign(player)
+		-- Ждём профиль: без него неизвестно, какой огород был у игрока,
+		-- и он получит первый свободный вместо своего.
+		task.spawn(function()
+			local data = Profile.wait(player, 12)
+			local plot = Plots.assign(player, data and data.plotIndex)
+			if plot and data then data.plotIndex = plot:GetAttribute("Index") end
+		end)
 		player.CharacterAdded:Connect(function()
 			task.wait(0.35)
 			Plots.sendHome(player)

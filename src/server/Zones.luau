@@ -182,10 +182,21 @@ local function evacuate()
 	local fallback = spawn and CFrame.new(spawn.Position + Vector3.new(0, 5, 0)) or CFrame.new(0, 8, 0)
 	local Plots = require(script.Parent.Plots)
 	local moved = 0
+	local Carry = require(script.Parent.Carry)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if hrp and hrp.Position.Z > first.z0 - 6 then
+		-- Граница ровно та же, по какой Carry считает порог. Раньше здесь
+		-- стояло first.z0 - 6 = 504, и в полосу [504, 506) попадал игрок,
+		-- уже перешагнувший порог: у него отбирали честно донесённое.
+		if hrp and hrp.Position.Z > Config.threshold - 4 then
+			-- Ношу отнимаем ДО телепорта. Иначе через четверть секунды
+			-- Carry.tick видит игрока дома, считает это доставкой и кладёт
+			-- семечко в рюкзак: достаточно было выкопать колоссальную нору
+			-- в вулкане за десять секунд до перераскладки — а таймер до неё
+			-- нарисован в HUD, — и добыча приезжала домой бесплатно.
+			-- Это отменяло перенос, то есть главный риск игры.
+			Carry.lose(player, "The zone reset — the seed is gone")
 			local plot = Plots.of(player)
 			hrp.CFrame = plot and Plots.doorway(plot) or fallback
 			moved += 1
