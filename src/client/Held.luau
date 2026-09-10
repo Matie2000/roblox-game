@@ -68,39 +68,38 @@ local DETAIL = 0.35
 -- дерева на двадцати восьми деталях не собирается.
 local MAX_PARTS = 14
 local MAX_PARTS_PLANT = 60
--- Высота ладоней. Отсюда же берёт свои цели хват в src/server/Pose.luau,
--- и расходиться этим двум числам нельзя.
-local HAND_Y = -1.05
--- Ноша ростом с дерево центром перед грудью не помещается: камера сидит
--- за плечом и оказалась бы внутри кроны. Поэтому она ставится не центром,
--- а НИЗОМ у рук — и растёт вверх, как если бы ты нёс ствол.
--- Доля: ноль центрирует, единица кладёт низ ровно на высоту ладоней.
-local LIFT = 0.95
--- Вперёд — НА ПОСТОЯННОЕ число, а не на полуширину. Крона взрослого дерева
--- бывает 28 студов поперёк, и вынос по её половине отодвигал ношу на
--- семнадцать студов от игрока: она уезжала сквозь стены и переставала
--- читаться как «в руках».
-local NEAR = 2.2
+-- Ноша лежит НА ПОДНЯТОЙ ЛАДОНИ над плечом, а не перед грудью. Так носят
+-- в тех играх, на которые смотрим: предмет над головой, вторая рука
+-- свободна, корпус прямой.
+--
+-- Точка берётся С САМОЙ КИСТИ, а не считается вторым набором чисел от
+-- торса. Иначе хват в src/server/Pose.luau и ноша здесь — два места,
+-- считающих одно, и они разъедутся при первой же правке досягаемости.
+-- Куда решатель довёл руку, там ноша и лежит.
+local HAND_FALLBACK = Vector3.new(0.92, 2.30, -0.35)
+
+-- Низ ноши садится на ладонь, и дальше она растёт ВВЕРХ. Ноль центрировал
+-- бы её на кисти, и дерево в двадцать студов насаживалось бы на игрока.
+local LIFT = 1.0
 
 -- Куда ставить ношу.
 --
 -- Считается по ГАБАРИТНОЙ КОРОБКЕ, а не по пивоту. Правило записано
 -- в проекте кровью и здесь стоило тринадцати студов: PivotTo двигает
 -- модель за её пивот, а у растений он стоит где придётся и бывает
--- повёрнут. Дерево уходило низом на десяток студов под землю, хотя
--- арифметика высоты была верной.
-local function carryFrame(torso: BasePart, slot): CFrame
+-- повёрнут.
+local function carryFrame(character: Model, torso: BasePart, slot): CFrame
 	local half = slot.half or 0
+	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+	local at = hand and (hand :: BasePart).Position or (torso.CFrame * HAND_FALLBACK)
 	-- Берём от торса только ПОВОРОТ ПО ГОРИЗОНТУ. Наклон и дыхание в кадр
-	-- ноши пускать нельзя: она стоит на плече рычагом в дюжину студов,
-	-- и сорок градусов корпуса уносят макушку дерева на восемь студов
-	-- вперёд. Замерено: центр ноши оказывался в 8.0 студа перед игроком
-	-- вместо заказанных 2.2.
+	-- ноши пускать нельзя: она стоит на ладони рычагом в дюжину студов,
+	-- и десяток градусов корпуса уносят макушку дерева на метры вперёд.
 	local look = torso.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
-	local base = CFrame.lookAt(torso.Position, torso.Position + flat)
-	local want = base * CFrame.new(0, HAND_Y + half * LIFT, -NEAR)
+	local base = CFrame.lookAt(at, at + flat)
+	local want = base * CFrame.new(0, half * LIFT, 0)
 	-- slot.fix — постоянное смещение от пивота до центра коробки, снятое
 	-- один раз при постройке. Обратным умножением получаем, куда ставить
 	-- ПИВОТ, чтобы в нужной точке оказался центр.
@@ -336,7 +335,7 @@ end
 -- Кадровый цикл
 ----------------------------------------------------------------
 local function drawCarry(character: Model, slot, torso: BasePart, now: number)
-	local cf = carryFrame(torso, slot)
+	local cf = carryFrame(character, torso, slot)
 	slot.model:PivotTo(cf)
 	local ends = character:GetAttribute("CarrySproutAt")
 	local life = character:GetAttribute("CarryLife") or 1
@@ -521,7 +520,7 @@ local function step()
 				elseif slot.model and slot.mode == "carry" then
 					drawCarry(character, slot, torso, now)
 				elseif slot.model then
-					slot.model:PivotTo(carryFrame(torso, slot))
+					slot.model:PivotTo(carryFrame(character, torso, slot))
 				end
 			end
 		end
