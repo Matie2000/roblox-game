@@ -113,7 +113,7 @@ end
 -- Shop
 ----------------------------------------------------------------
 function Panels.shop(): Frame
-	local root, body = shell("SHOP", "🛒", Theme.color.shop)
+	local root, body = shell("SHOP", "shop", Theme.color.shop)
 	local list = scroller(body)
 	-- ширина ячейки в долях: четыре в ряд при любом размере панели.
 	-- Фиксированные пиксели наезжали друг на друга на узком экране.
@@ -270,7 +270,7 @@ end
 -- Speed: one step at a time, no picking a tier
 ----------------------------------------------------------------
 function Panels.speed(): Frame
-	local root, body = shell("SPEED", "⚡", Theme.color.speed)
+	local root, body = shell("SPEED", "speedup", Theme.color.speed)
 
 	-- ускорения ещё нет: первая покупка это x2 за 8 Robux
 	local owned = 0
@@ -367,7 +367,7 @@ local STEPS = { { "OFF", 0 }, { "LOW", 0.35 }, { "MID", 0.7 }, { "FULL", 1 } }
 local ROW_H = 64
 
 function Panels.settings(): Frame
-	local root, body = shell("SETTINGS", "⚙", Theme.color.settings)
+	local root, body = shell("SETTINGS", "settings", Theme.color.settings)
 	local list = scroller(body)
 	create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
@@ -575,7 +575,7 @@ end
 -- Growing on your plot
 ----------------------------------------------------------------
 function Panels.growing(): Frame
-	local root, body, header = shell("GROWING", "🌱", Theme.color.growing)
+	local root, body, header = shell("GROWING", "seed", Theme.color.growing)
 
 	-- вырастить всё разом: покупка за Robux, поэтому кнопка живёт в шапке
 	Widgets.button({
@@ -834,7 +834,7 @@ end
 -- они читались бы кашей, и непонятно, что из этого несёшь в лавку.
 function Panels.backpack(): Frame
 	return itemPanel({
-		title = "BACKPACK", glyph = "🎒", accent = Theme.color.storage,
+		title = "BACKPACK", glyph = "bag", accent = Theme.color.storage,
 		badgeWidth = 90,
 		badge = function(snap) return ("%d / %d"):format(snap.bagUsed or 0, snap.bagSize or 0) end,
 		list = function(snap) return snap.backpack end,
@@ -846,7 +846,7 @@ end
 -- Отсюда растение можно и взять в слоты, и пересадить обратно на грядку.
 function Panels.storage(): Frame
 	return itemPanel({
-		title = "STORAGE", glyph = "📦", accent = Theme.color.money,
+		title = "STORAGE", glyph = "store", accent = Theme.color.money,
 		badgeWidth = 200, badgeColor = Theme.color.money,
 		-- У склада своего счётчика заполнения не было вовсе: игрок узнавал
 		-- о потолке только отказом при сборе урожая. Теперь оба числа рядом,
@@ -861,7 +861,7 @@ function Panels.storage(): Frame
 end
 
 function Panels.garden(): Frame
-	local root, body, header = shell("MY GARDEN", "🌴", Theme.color.garden)
+	local root, body, header = shell("MY GARDEN", "plot", Theme.color.garden)
 
 	-- сколько мест занято и покупка ещё одного за Robux
 	Widgets.label({
@@ -956,27 +956,27 @@ local function boardSpec(id: string, snap)
 		local storeCost = ShopList.storeCost(store)
 		local bagCost = ShopList.bagCost(bag)
 		return {
-			title = "UPGRADES", glyph = "🎒", accent = Theme.color.storage,
+			title = "UPGRADES", glyph = "bag", accent = Theme.color.storage,
 			foot = ("You have $%s"):format(money(cash)),
 			-- Сад первым: это единственная покупка в игре, которая поднимает
 			-- потолок ДОХОДА, всё остальное лишь ускоряет дорогу к нему.
 			cards = {
 				{
-					what = "slots", glyph = "🌴", accent = Theme.color.garden,
+					what = "slots", glyph = "plot", accent = Theme.color.garden,
 					name = "GARDEN PLOT", gain = "+1 planting spot",
 					note = ("Now %d of %d"):format(slots, ShopList.slotMax),
 					blurb = "The only upgrade that raises your income ceiling. Everything else just gets you there faster.",
 					cost = slotCost, state = step(slotCost, slots >= ShopList.slotMax),
 				},
 				{
-					what = "store", glyph = "📦", accent = Theme.color.shop,
+					what = "store", glyph = "store", accent = Theme.color.shop,
 					name = "STORAGE", gain = ("+%d plant slots"):format(ShopList.storeStep),
 					note = ("Now %d  ·  used %d"):format(store, snap.storeUsed or 0),
 					blurb = "Harvested plants wait here for the market. A full store means you cannot pick anything.",
 					cost = storeCost, state = step(storeCost, store >= ShopList.storeMax),
 				},
 				{
-					what = "bag", glyph = "🎒", accent = Theme.color.storage,
+					what = "bag", glyph = "bag", accent = Theme.color.storage,
 					name = "BACKPACK", gain = ("+%d seed slots"):format(ShopList.bagStep),
 					note = ("Now %d  ·  used %d"):format(bag, snap.bagUsed or 0),
 					blurb = "Seeds you carried home wait here to be planted. A full bag means you cannot dig.",
@@ -996,7 +996,7 @@ local function boardSpec(id: string, snap)
 			elseif t.id > owned + 1 then state = "locked"
 			else state = cash >= t.cost and "buy" or "poor" end
 			table.insert(cards, {
-				what = "", glyph = "✨", accent = t.color,
+				what = "", glyph = "trail", accent = t.color,
 				name = t.name:upper(), gain = ("x%.2f training"):format(t.mult),
 				-- Главное число на карточке — не икс, а итог: сколько очков
 				-- в секунду даст ЭТА связка с твоим нынешним велосипедом.
@@ -1009,7 +1009,7 @@ local function boardSpec(id: string, snap)
 			})
 		end
 		return {
-			title = "TRAIL SHOP", glyph = "✨", accent = Theme.color.speed,
+			title = "TRAIL SHOP", glyph = "trail", accent = Theme.color.speed,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
 				money(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
 			cards = cards,
@@ -1027,7 +1027,7 @@ local function boardSpec(id: string, snap)
 			elseif b.id > owned + 1 then state = "locked"
 			else state = cash >= b.cost and "buy" or "poor" end
 			table.insert(cards, {
-				what = "", glyph = "🚲", accent = b.color,
+				what = "", glyph = "bike", accent = b.color,
 				name = b.name:upper(), gain = ("+%d speed / s"):format(b.rate),
 				note = ("%s pts/s with your trail"):format(money(b.rate * mult)),
 				cost = b.cost, state = state,
@@ -1037,7 +1037,7 @@ local function boardSpec(id: string, snap)
 			})
 		end
 		return {
-			title = "BIKE SHOP", glyph = "🚲", accent = Theme.color.index,
+			title = "BIKE SHOP", glyph = "bike", accent = Theme.color.index,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
 				money(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
 			cards = cards,
@@ -1068,7 +1068,7 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
 	}, { Widgets.edge(2), Widgets.sheen() })
 	local well = Widgets.inset({
-		Name = "Well", Glyph = "🎒", MaxTextSize = 28,
+		Name = "Well", Glyph = "bag", MaxTextSize = 28,
 		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	local title = Widgets.label({
@@ -1144,9 +1144,11 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 			}, { Widgets.edge(2), Widgets.sheen(dead and 0.6 or 0.3) })
 			Widgets.inset({
 				Glyph = card.glyph, MaxTextSize = 36,
-				-- Гнездо в тон товара: у пяти трейлов значок один и тот же,
-				-- и без цвета ряд читается пятью одинаковыми блёстками.
-				BackgroundColor3 = card.accent:Lerp(Theme.color.well, dead and 0.82 or 0.55),
+				-- Гнездо НЕЙТРАЛЬНОЕ. Раньше оно красилось в цвет товара —
+				-- тогда значок у всех был один и цвет был единственным
+				-- отличием. Теперь цвет несёт сама иконка, а подкрашенное
+				-- гнездо её бы топило: жёлтая молния в жёлтом гнезде.
+				BackgroundColor3 = dead and Theme.color.well:Lerp(Theme.color.ink, 0.35) or Theme.color.well,
 				Size = UDim2.new(1, -34, 0, 56), Position = UDim2.fromOffset(17, 12), Parent = cell,
 			})
 			-- Полоска в тон товара: по ней ряд читается как ряд, а не как
@@ -1262,12 +1264,12 @@ local function dailyCard(day: number, snap)
 	local biome = d.deepest or 1
 	if money then
 		local n = math.floor(math.max(money.pol, income * money.sec))
-		return { glyph = "💰", accent = Theme.color.money, gain = "$" .. Panels.money(n),
+		return { glyph = "money", accent = Theme.color.money, gain = "$" .. Panels.money(n),
 			note = ("floor $%s"):format(Panels.money(money.pol)) }
 	end
 	if points then
 		local n = math.floor(points * ShopList.deliverPoints(biome, 1))
-		return { glyph = "⚡", accent = Theme.color.speed, gain = Panels.money(n) .. " SPEED",
+		return { glyph = "speedup", accent = Theme.color.speed, gain = Panels.money(n) .. " SPEED",
 			note = ("x%d delivery"):format(points) }
 	end
 	if seed then
@@ -1276,11 +1278,11 @@ local function dailyCard(day: number, snap)
 			gain = (band and band.label:upper() or "SEED") .. " SEED",
 			note = "from your deepest zone" }
 	end
-	return { glyph = "🎁", accent = Theme.color.panel, gain = "—", note = "" }
+	return { glyph = "daily", accent = Theme.color.panel, gain = "—", note = "" }
 end
 
 function Panels.daily(): Frame
-	local root, body = shell("DAILY REWARD", "🎁", Theme.color.growing, true, DAILY_MIN)
+	local root, body = shell("DAILY REWARD", "daily", Theme.color.growing, true, DAILY_MIN)
 	local size = root:FindFirstChildWhichIsA("UISizeConstraint")
 	if size then size.MaxSize = DAILY_MAX end
 
@@ -1339,7 +1341,8 @@ function Panels.daily(): Frame
 			})
 			Widgets.inset({
 				Glyph = info.glyph, MaxTextSize = 30,
-				BackgroundColor3 = info.accent:Lerp(Theme.color.well, dim and 0.85 or 0.55),
+				-- Нейтральное гнездо: цвет несёт иконка, см. витрину прилавка.
+				BackgroundColor3 = dim and Theme.color.well:Lerp(Theme.color.ink, 0.35) or Theme.color.well,
 				Size = UDim2.new(1, -22, 0, 48), Position = UDim2.fromOffset(11, 32), Parent = cell,
 			})
 			Widgets.label({
@@ -1436,7 +1439,7 @@ function Panels.market(): (Frame, () -> (), () -> ())
 		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
 	}, { Widgets.edge(2), Widgets.sheen() })
 	Widgets.inset({
-		Name = "Well", Glyph = "💰", MaxTextSize = 28,
+		Name = "Well", Glyph = "money", MaxTextSize = 28,
 		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	Widgets.label({

@@ -4,6 +4,7 @@
 
 local TweenService = game:GetService("TweenService")
 local Audio = require(game:GetService("ReplicatedStorage").Shared.Audio)
+local Icons = require(game:GetService("ReplicatedStorage").Shared.Icons)
 local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
@@ -117,11 +118,23 @@ function Widgets.inset(props: { [string]: any }): Frame
 		}),
 	})
 	if glyph then
-		Widgets.label({
-			Name = "Glyph", Text = glyph, Font = Theme.fontIcon,
-			Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = maxSize,
-			Shadow = false, Parent = frame,
-		})
+		-- Одно и то же поле принимает и ИМЯ ИКОНКИ, и эмодзи. Так переход
+		-- на картинки стоил одного слова на месте вызова, а у растений
+		-- по-прежнему стоит смайлик — своих картинок у них пока нет.
+		local icon = Icons.get(glyph)
+		if icon then
+			create("ImageLabel", {
+				Name = "Glyph", Image = icon.id, ImageColor3 = icon.color,
+				BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+				Size = UDim2.fromScale(1, 1), Parent = frame,
+			})
+		else
+			Widgets.label({
+				Name = "Glyph", Text = glyph, Font = Theme.fontIcon,
+				Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = maxSize,
+				Shadow = false, Parent = frame,
+			})
+		end
 	end
 	return frame
 end

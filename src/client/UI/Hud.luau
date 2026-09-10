@@ -75,7 +75,7 @@ local function makeTimer(parent: Instance): (TextLabel, Frame)
 
 	-- Песочные часы вместо месяца: месяц был снят с чужой игры один в один.
 	Widgets.inset({
-		Name = "Icon", Glyph = "⏳", MaxTextSize = 24, LayoutOrder = 1,
+		Name = "Icon", Glyph = "timer", MaxTextSize = 24, LayoutOrder = 1,
 		Size = UDim2.fromOffset(34, 34), Parent = row,
 	})
 	-- AutomaticSize вместо TextScaled: строка должна мерить сама себя, иначе
@@ -305,11 +305,11 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		return value
 	end
 
-	local speed = row(1, "👟", speedText, Theme.color.speed, true)
-	local money = row(2, "💰", "$ 0", Theme.color.money, true)
+	local speed = row(1, "speed", speedText, Theme.color.speed, true)
+	local money = row(2, "money", "$ 0", Theme.color.money, true)
 	-- Третья строка — ради чего всё: сколько сад приносит в секунду. Без неё
 	-- игрок сажает вслепую и не видит разницы между рядовым видом и редким.
-	local income = row(3, "📈", "+$ 0 /s", Theme.color.growing)
+	local income = row(3, "income", "+$ 0 /s", Theme.color.growing)
 	return box, speed, money, income
 end
 
@@ -337,20 +337,20 @@ function Hud.start()
 	local nextTier = Theme.speedTiers[ownedTier + 1]
 
 	local leftMenu, leftButtons = makeMenu(gui, -1, {
-		{ glyph = "🛒", label = "Shop",     accent = Theme.color.shop,     panel = Panels.shop },
+		{ glyph = "shop", label = "Shop",     accent = Theme.color.shop,     panel = Panels.shop },
 		{ glyph = "📖", label = "Index",    accent = Theme.color.index,    panel = Panels.index },
-		{ glyph = "⚡", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
+		{ glyph = "speedup", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
 		  sub = nextTier and string.format("R$ %d", nextTier.robux) or nil,
 		  accent = Theme.color.speed,    panel = Panels.speed },
-		{ glyph = "🎁", label = "Daily", accent = Theme.color.growing, panel = Panels.daily },
-		{ glyph = "⚙", label = "Settings", accent = Theme.color.settings, panel = Panels.settings },
+		{ glyph = "daily", label = "Daily", accent = Theme.color.growing, panel = Panels.daily },
+		{ glyph = "settings", label = "Settings", accent = Theme.color.settings, panel = Panels.settings },
 	}, host)
 
 	local rightMenu, rightButtons, rightPanels = makeMenu(gui, 1, {
-		{ glyph = "🌱", label = "Growing",  sub = "0 / 3", accent = Theme.color.growing, panel = Panels.growing },
-		{ glyph = "🎒", label = "Backpack", sub = "0 / 5", accent = Theme.color.storage, panel = Panels.backpack },
-		{ glyph = "📦", label = "Storage",  sub = "$ 0",   accent = Theme.color.money,   panel = Panels.storage },
-		{ glyph = "🌴", label = "Garden",   accent = Theme.color.garden,  panel = Panels.garden },
+		{ glyph = "seed", label = "Growing",  sub = "0 / 3", accent = Theme.color.growing, panel = Panels.growing },
+		{ glyph = "bag", label = "Backpack", sub = "0 / 5", accent = Theme.color.storage, panel = Panels.backpack },
+		{ glyph = "store", label = "Storage",  sub = "$ 0",   accent = Theme.color.money,   panel = Panels.storage },
+		{ glyph = "plot", label = "Garden",   accent = Theme.color.garden,  panel = Panels.garden },
 	}, host)
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
