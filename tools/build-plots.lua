@@ -25,7 +25,10 @@
 local Plots = workspace.Map.Plots
 
 local C = {
-	floor   = Color3.fromRGB(222, 227, 233),
+	-- Пол СЕРЫЙ, а не белый: белая плита под яркостью 3 и блумом горела
+	-- сплошным пятном, и кнопка в ней тонула.
+	floor   = Color3.fromRGB(196, 200, 208),
+	notch   = Color3.fromRGB(150, 154, 164),
 	post    = Color3.fromRGB( 94,  66,  48),
 	frame   = Color3.fromRGB( 72,  48,  34),
 	cap     = Color3.fromRGB(240, 233, 214),
@@ -57,6 +60,7 @@ local POST_H = 26
 -- Дорожка между грядкой и стеклом. Без неё огород читается ящиком с землёй:
 -- на референсе светлая полоса по краю и есть то, что делает его двором.
 local END_WALK, SIDE_WALK = 10, 7
+local NOTCH_R = 12               -- радиус выемки под кнопку обороны
 
 local function part(parent, name, size, cf, color, mat, props)
 	local p = Instance.new("Part")
@@ -98,7 +102,7 @@ local function rebuild(plot)
 
 	for _, ch in ipairs(plot:GetChildren()) do
 		if ch:IsA("BasePart") then ch:Destroy()
-		elseif ch.Name == "Frame" or ch.Name == "Glass" or ch.Name == "Gate" then ch:Destroy() end
+		elseif ch.Name == "Frame" or ch.Name == "Glass" or ch.Name == "Gate" or ch.Name == "Lock" then ch:Destroy() end
 	end
 	local fence = Instance.new("Folder"); fence.Name = "Frame"; fence.Parent = plot
 	local glass = Instance.new("Folder"); glass.Name = "Glass"; glass.Parent = plot
@@ -123,6 +127,8 @@ local function rebuild(plot)
 				{ CanCollide = true })
 			part(tier, "Soil", Vector3.new(tierLen, 0.9, soilHalfZ * 2 - 0.6), at(mid, 3.35, c.Z), C.soil, GR,
 				{ CanCollide = true })
+			-- Дальний ярус отступает от выемки под кнопку: сажать на кнопку нельзя.
+			if k == 3 then far = far + s * (NOTCH_R + 2) end
 			tier:SetAttribute("MinX", math.min(near, far))
 			tier:SetAttribute("MaxX", math.max(near, far))
 			tier:SetAttribute("MinZ", c.Z - soilHalfZ)
@@ -132,7 +138,13 @@ local function rebuild(plot)
 
 	for _, side in ipairs({ -1, 1 }) do
 		part(decor, "Rim", Vector3.new(soilLen + 5, 2.2, 2.6), at(c.X, 3.5, c.Z + side * (soilHalfZ + 1.3)), C.rim, WP)
-		part(decor, "Rim", Vector3.new(2.6, 2.2, soilHalfZ * 2 + 5), at(c.X + side * (soilLen / 2 + 1.3), 3.5, c.Z), C.rim, WP)
+	end
+	-- Передний обод целый, задний — из двух кусков вокруг выемки под кнопку.
+	part(decor, "Rim", Vector3.new(2.6, 2.2, soilHalfZ * 2 + 5), at(c.X + s * (soilLen / 2 + 1.3), 3.5, c.Z), C.rim, WP)
+	local rimLen = soilHalfZ + 2.5 - NOTCH_R
+	for _, side in ipairs({ -1, 1 }) do
+		part(decor, "Rim", Vector3.new(2.6, 2.2, rimLen),
+			at(c.X - s * (soilLen / 2 + 1.3), 3.5, c.Z + side * (NOTCH_R + rimLen / 2)), C.rim, WP)
 	end
 	for k = 1, 2 do
 		part(decor, "Divider", Vector3.new(2.4, 0.5, soilHalfZ * 2), at(gx - s * (END_WALK + k * tierLen), 4.05, c.Z),
@@ -203,22 +215,35 @@ local function rebuild(plot)
 	part(gate, "Field", Vector3.new(1.2, 20, zspan - 1), at(gx, 13.5, c.Z), C.bar, SP,
 		{ Transparency = 1, CanTouch = true })
 
-	-- КНОПКА ОБОРОНЫ в глубине огорода, у задней стены, на дорожке. Тот же
-	-- язык, что у кругов перед лавками: тёмная лунка, три неоновых диска
-	-- стопкой — обод цвета огорода, белая кайма, заливка. Цвет заливки ставит
-	-- сервер: серая, пока лазеры держатся, красная, когда можно нажать.
+	-- КНОПКА ОБОРОНЫ — ВЫЕМКА В ГРЯДКЕ у задней стены. Серый круг в двадцать
+	-- четыре студа врезан в дальний край земли: половина лежит на грядке
+	-- и читается полукруглым вырезом, половина — ступенькой над дорожкой,
+	-- под ней серый подступенок, чтобы не висела. На круге — та же кнопка,
+	-- что перед лавками, только в два с половиной раза крупнее: обод цвета
+	-- огорода, белая кайма, заливка. Заливку красит сервер: серая, пока
+	-- лазеры держатся, красная, когда можно нажать.
+	--
+	-- Первая версия стояла на дорожке диском в пять студов и тонула
+	-- в засвете белого пола. Кнопку, ради которой бегут домой, должно быть
+	-- видно с калитки.
 	local lock = Instance.new("Folder"); lock.Name = "Lock"; lock.Parent = plot
 	local bx = c.X - s * W / 2
-	local padAt = Vector3.new(bx + s * 5.2, FLOOR_TOP, c.Z)
+	-- Центр на два студа глубже края земли: так круг касается задней стены
+	-- ровно, а не торчит сквозь стекло наружу.
+	local padTop = 3.9                            -- вровень с землёй (SoilTop 3.8)
+	local padAt = Vector3.new(bx + s * NOTCH_R, padTop, c.Z)
 	local padCF = CFrame.new(padAt) * CFrame.Angles(0, 0, math.rad(90))
-	part(lock, "Well", Vector3.new(0.12, 9.6, 9.6), padCF * CFrame.new(0.06, 0, 0),
-		Color3.fromRGB(36, 40, 48), SP, { Shape = Enum.PartType.Cylinder })
-	part(lock, "Rim", Vector3.new(0.14, 7.8, 7.8), padCF * CFrame.new(0.14, 0, 0), A, NE,
-		{ Shape = Enum.PartType.Cylinder, Transparency = 0.3 })
-	part(lock, "Ring", Vector3.new(0.16, 6.4, 6.4), padCF * CFrame.new(0.22, 0, 0),
-		Color3.new(1, 1, 1), NE, { Shape = Enum.PartType.Cylinder, Transparency = 0.6 })
-	part(lock, "Pad", Vector3.new(0.2, 4.6, 4.6), padCF * CFrame.new(0.32, 0, 0),
-		Color3.fromRGB(120, 124, 132), NE, { Shape = Enum.PartType.Cylinder, Transparency = 0.15 })
+	-- подступенок под наружной половиной круга: от пола до земли
+	part(lock, "Step", Vector3.new(END_WALK, padTop - FLOOR_TOP - 0.1, 2 * NOTCH_R),
+		at(bx + s * END_WALK / 2, (FLOOR_TOP + padTop - 0.1) / 2, c.Z), C.notch, SP, { CanCollide = true })
+	part(lock, "Well", Vector3.new(0.2, 2 * NOTCH_R, 2 * NOTCH_R), padCF * CFrame.new(0.0, 0, 0),
+		C.notch, SP, { Shape = Enum.PartType.Cylinder, CanCollide = true })
+	part(lock, "Rim", Vector3.new(0.14, 19.5, 19.5), padCF * CFrame.new(0.17, 0, 0), A, NE,
+		{ Shape = Enum.PartType.Cylinder, Transparency = 0.45 })
+	part(lock, "Ring", Vector3.new(0.16, 16, 16), padCF * CFrame.new(0.32, 0, 0),
+		Color3.new(1, 1, 1), NE, { Shape = Enum.PartType.Cylinder, Transparency = 0.7 })
+	part(lock, "Pad", Vector3.new(0.2, 11.5, 11.5), padCF * CFrame.new(0.5, 0, 0),
+		Color3.fromRGB(120, 124, 132), NE, { Shape = Enum.PartType.Cylinder, Transparency = 0.25 })
 	lock:SetAttribute("Spot", padAt)
 
 	-- НЕВИДИМАЯ СТЕНА ОБЯЗАНА СОВПАДАТЬ С ПРОЁМОМ, И ЭТО НЕ МЕЛОЧЬ.

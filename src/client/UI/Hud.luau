@@ -122,7 +122,7 @@ local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
 	local touch = game:GetService("UserInputService").TouchEnabled
 	local bar = Widgets.card({
 		Name = "Lock",
-		Size = UDim2.fromOffset(214, 52),
+		Size = UDim2.fromOffset(148, 44),
 		Position = UDim2.new(1, -12, 1, touch and -132 or -12),
 		AnchorPoint = Vector2.new(1, 1),
 		BackgroundColor3 = Theme.color.panelDeep,
@@ -146,12 +146,12 @@ local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
 		}),
 	})
 	local well = Widgets.inset({
-		Name = "Icon", Glyph = "lock", MaxTextSize = 24, LayoutOrder = 1,
-		Size = UDim2.fromOffset(34, 34), Parent = row,
+		Name = "Icon", Glyph = "lock", MaxTextSize = 22, LayoutOrder = 1,
+		Size = UDim2.fromOffset(30, 30), Parent = row,
 	})
 	local value = Widgets.label({
 		Name = "Value", Text = "1:30", LayoutOrder = 2,
-		Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X,
 		TextSize = 26, Parent = row,
 	})
 	return value, bar, well
