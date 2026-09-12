@@ -289,7 +289,20 @@ function Bikes.give(player: Player)
 	m.Name = ("Bike_%d"):format(player.UserId)
 	m:SetAttribute("Owner", player.UserId)
 	m.Parent = yard()
-	seats[player.UserId] = m.PrimaryPart :: Seat
+	local seat = m.PrimaryPart :: Seat
+	seats[player.UserId] = seat
+	-- ТРЕНАЖЁР ИМЕННОЙ: чужого ссаживаем сразу. Раньше он мог сесть, очки
+	-- ему не капали, зато хозяин на свой велосипед сесть не мог — место
+	-- занято. Сиденье в Roblox по игрокам не разводится, поэтому по событию.
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local hum = seat.Occupant
+		local rider = hum and hum.Parent and Players:GetPlayerFromCharacter(hum.Parent)
+		if hum and rider and rider ~= player then
+			hum.Sit = false
+			hum.Jump = true
+			Net.event("Notify"):FireClient(rider, ("That's %s's bike"):format(player.DisplayName), "bad")
+		end
+	end)
 end
 
 function Bikes.clear(player: Player)
@@ -307,6 +320,10 @@ end
 -- на персонаже по СОБЫТИЮ, а не каждый такт: атрибут реплицируется всем,
 -- и переписывать его раз в секунду ради неизменного числа незачем.
 local riding: { [number]: boolean } = {}
+-- Когда последний раз слали слепок сидящему: очки на клиенте дотикиваются
+-- по атрибуту, но настоящее число обязано доезжать регулярно.
+local pushedAt: { [number]: number } = {}
+local PUSH_EVERY = 4
 
 local function mark(player: Player, gain: number?, level: number?)
 	local character = player.Character
@@ -328,6 +345,13 @@ local function tick(dt: number)
 			if riding[player.UserId] then
 				riding[player.UserId] = nil
 				mark(player, nil, nil)
+				-- СЛЕЗ — СЛЕПОК И СКОРОСТЬ СРАЗУ. Раньше слепок шёл только на сдвиге
+				-- скорости в 0.05 студа, а с растянутой кривой это часы сидения:
+				-- клиент терял атрибут, откатывался к старому числу, и очки
+				-- «пропадали» — хотя на сервере лежали целыми.
+				Carry.refresh(player)
+				Profile.push(player)
+				pushedAt[player.UserId] = nil
 			end
 		else
 			local gain = ShopList.gainPerSecond(data.bike, data.trail)
@@ -347,9 +371,15 @@ local function tick(dt: number)
 				if now - was > 0.05 then
 					Carry.refresh(player)
 					mark(player, gain, math.floor(data.speedPoints))
-					-- Слепок только на сдвиге скорости. Очки между сдвигами
-					-- клиент дотикивает сам по атрибуту TrainGain — так же,
-					-- как дотикивает таймеры роста.
+				end
+				-- Слепок раз в четыре секунды, а не только на сдвиге скорости:
+				-- между слепками клиент дотикивает по атрибуту TrainGain, но
+				-- настоящее число обязано доезжать, иначе после слезания
+				-- счётчик откатывается на всё время сидения.
+				local t = os.clock()
+				if t - (pushedAt[player.UserId] or 0) >= PUSH_EVERY then
+					pushedAt[player.UserId] = t
+					mark(player, gain, math.floor(data.speedPoints))
 					Profile.push(player)
 				end
 			end

@@ -65,6 +65,7 @@ local function defaults()
 		slots = 3,
 		speedTier = 0,      -- ступень за Robux, множитель
 		speedPoints = 0,    -- очки скорости: за доставку и за велосипед
+		pointsScale = 1000, -- в каком масштабе записаны очки; старые записи — в единицах
 		bike = 0,           -- какой велосипед куплен
 		trail = 0,          -- какой трейл куплен: множитель к тренировке
 		-- Одна куча предметов вместо двух списков: и семечко, и собранное
@@ -112,8 +113,15 @@ local function heal(data)
 	local hadEarned = data.earned ~= nil
 	local hadDeepest = data.deepest ~= nil
 	local hadKnown = data.known ~= nil
+	local hadScale = data.pointsScale ~= nil
 	for key, value in pairs(base) do
 		if data[key] == nil then data[key] = value end
+	end
+	-- Очки стали в тысячу раз крупнее (Shops.speedScale тоже): старую запись
+	-- умножаем один раз и помечаем масштабом, чтобы не умножить дважды.
+	if not hadScale then
+		data.speedPoints = (tonumber(data.speedPoints) or 0) * 1000
+		data.pointsScale = 1000
 	end
 	-- Рюкзак и склад разошлись в два поля. До этого bagSize был потолком
 	-- для ОБЕИХ куч, поэтому купленные места честнее отдать и складу тоже,

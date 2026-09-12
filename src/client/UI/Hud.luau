@@ -325,7 +325,7 @@ end
 -- они строками из приложения. Теперь обе лежат на одной студовой плите
 -- с общей рамкой: один предмет вместо двух, и тот же язык, что у колонок.
 ----------------------------------------------------------------
-local STAT_W, STAT_H = 216, 46
+local STAT_W, STAT_H = 272, 46
 
 local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel)
 	local box = Widgets.studs({
@@ -424,7 +424,7 @@ function Hud.start()
 	}, host)
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
-	local statsBox, speedValue, moneyValue, incomeValue = makeStats(gui, "0\n16.0 studs/s")
+	local statsBox, speedValue, moneyValue, incomeValue = makeStats(gui, "0")
 	local toast = makeToasts(gui)
 
 	----------------------------------------------------------------
@@ -544,12 +544,12 @@ function Hud.start()
 	end
 
 	local function paintSpeed()
-		local snap = State.get()
-		local ws = snap.walkSpeed or 16
 		-- Очки пишутся ЦЕЛИКОМ, в отличие от денег. Это счётчик рекорда,
-		-- и в нём важен каждый разряд: «12,021» читается как достижение,
-		-- «12.0K» — как округление.
-		speedValue.Text = ("%s\n%.1f studs/s"):format(Panels.count(livePoints()), ws)
+		-- и в нём важен каждый разряд: «12,021,000» читается как достижение,
+		-- «12.0M» — как округление. Студов в секунду НЕ ПОКАЗЫВАЕМ: цифра
+		-- «27.7» рядом с миллионами очков выдавала бы, что скорости на самом
+		-- деле немного. Пусть игрок видит только, как растёт число.
+		speedValue.Text = Panels.count(livePoints())
 	end
 
 	local function paint()

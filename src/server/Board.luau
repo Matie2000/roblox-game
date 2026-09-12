@@ -27,7 +27,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
 
-local Shops = require(ReplicatedStorage.Shared.Shops)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 
@@ -339,10 +338,10 @@ local function paint()
 				r.rank.TextColor3 = i <= 3 and kind.accent or DIM
 				r.name.Text = e.name
 				if kind.key == "speed" then
-					-- Обе цифры, как в углу экрана: крупно очки, следом
-					-- студы в секунду. Иначе доска и HUD разъедутся.
-					r.value.Text = ("%s · %.1f st/s"):format(Seeds.count(e.value),
-						Shops.walkSpeed(e.value, 1))
+					-- Только очки, как в углу экрана. Студы в секунду не показываем
+					-- нигде: цифра «27.7» рядом с миллиардами выдавала бы, что скорости
+					-- на самом деле немного.
+					r.value.Text = Seeds.count(e.value)
 				else
 					r.value.Text = "$" .. Seeds.cash(e.value)
 				end

@@ -53,9 +53,16 @@ local Shops = {}
 --
 -- Ночь на велосипеде укорачивает дорогу вдвое, и это сделано намеренно:
 -- игру оставляют качать скорость и идут спать.
+--
+-- ОЧКИ В ТЫСЯЧУ РАЗ КРУПНЕЕ, ЧЕМ БЫЛИ, И ЭТО ЧИСТАЯ ПСИХОЛОГИЯ. Велосипед
+-- капает не «+2 в секунду», а «+2 000»; доставка с луга даёт четверть
+-- миллиона; к вулкану на счётчике десятки миллиардов. Скорость от этого
+-- не изменилась ни на студ — кривая та же, масштаб под корнем умножен на ту же
+-- тысячу. Игроку должно казаться, что скорости у него ОЧЕНЬ много; сколько
+-- это студов в секунду, ему не показывают вовсе.
 Shops.speedBase = 16          -- базовая скорость персонажа
 Shops.speedCap = 72           -- потолок: выше страдает управление и пол под ногами
-Shops.speedScale = 3000000    -- очков на единицу под корнем
+Shops.speedScale = 3000000000 -- очков на единицу под корнем
 Shops.speedCurve = 0.32
 
 -- Одно место на весь проект: это же число рисует счётчик в углу экрана.
@@ -82,7 +89,7 @@ Shops.deliverSize = { 1, 1.4, 2.2, 3.5, 6 }
 
 function Shops.deliverPoints(biome: number, size: number?): number
 	local mult = Shops.deliverSize[math.clamp(size or 1, 1, #Shops.deliverSize)] or 1
-	return math.floor(250 * (biome ^ 2.75) * mult)
+	return math.floor(250000 * (biome ^ 2.75) * mult)
 end
 
 ----------------------------------------------------------------
@@ -122,12 +129,12 @@ end
 -- до четырёх. Так и задумано: качать скорость во сне можно, но медленнее,
 -- чем ногами.
 Shops.bikes = {
-	{ id = 0, name = "Starter Bike", cost =          0, rate =   1, color = Color3.fromRGB(150, 154, 162) },
-	{ id = 1, name = "Rusty Bike",   cost =       9000, rate =   2, color = Color3.fromRGB(148, 106,  72) },
-	{ id = 2, name = "City Bike",    cost =     500000, rate =   6, color = Color3.fromRGB( 74, 156, 210) },
-	{ id = 3, name = "Sport Bike",   cost =    8500000, rate =  20, color = Color3.fromRGB(226,  84,  74) },
-	{ id = 4, name = "Carbon Bike",  cost =  145000000, rate =  60, color = Color3.fromRGB( 52,  56,  68) },
-	{ id = 5, name = "Neon Bike",    cost = 2500000000, rate = 180, color = Color3.fromRGB(120, 236, 200) },
+	{ id = 0, name = "Starter Bike", cost =          0, rate =   1000, color = Color3.fromRGB(150, 154, 162) },
+	{ id = 1, name = "Rusty Bike",   cost =       9000, rate =   2000, color = Color3.fromRGB(148, 106,  72) },
+	{ id = 2, name = "City Bike",    cost =     500000, rate =   6000, color = Color3.fromRGB( 74, 156, 210) },
+	{ id = 3, name = "Sport Bike",   cost =    8500000, rate =  20000, color = Color3.fromRGB(226,  84,  74) },
+	{ id = 4, name = "Carbon Bike",  cost =  145000000, rate =  60000, color = Color3.fromRGB( 52,  56,  68) },
+	{ id = 5, name = "Neon Bike",    cost = 2500000000, rate = 180000, color = Color3.fromRGB(120, 236, 200) },
 }
 
 function Shops.bike(id: number?)

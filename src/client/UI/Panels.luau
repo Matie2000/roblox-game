@@ -1156,7 +1156,7 @@ local function boardSpec(id: string, snap)
 				name = t.name:upper(), gain = ("x%.2f training"):format(t.mult),
 				-- Главное число на карточке — не икс, а итог: сколько очков
 				-- в секунду даст ЭТА связка с твоим нынешним велосипедом.
-				note = rate and ("%s pts/s with your bike"):format(money(rate.rate * t.mult))
+				note = rate and ("%s pts/s with your bike"):format(Seeds.count(rate.rate * t.mult))
 					or "buy a bike first",
 				cost = t.cost, state = state,
 				blurb = state == "owned" and "Already trailing behind you."
@@ -1167,7 +1167,7 @@ local function boardSpec(id: string, snap)
 		return {
 			title = "TRAIL SHOP", glyph = "trail", accent = Theme.color.speed,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
-				money(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+				Seeds.count(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
 			cards = cards,
 		}
 	end
@@ -1184,8 +1184,8 @@ local function boardSpec(id: string, snap)
 			else state = cash >= b.cost and "buy" or "poor" end
 			table.insert(cards, {
 				what = "", glyph = "bike", accent = b.color,
-				name = b.name:upper(), gain = ("+%d speed / s"):format(b.rate),
-				note = ("%s pts/s with your trail"):format(money(b.rate * mult)),
+				name = b.name:upper(), gain = ("+%s speed / s"):format(Seeds.count(b.rate)),
+				note = ("%s pts/s with your trail"):format(Seeds.count(b.rate * mult)),
 				cost = b.cost, state = state,
 				blurb = (state == "owned" and b.cost == 0)
 						and "Yours from the start. Sit on it and speed ticks up."
@@ -1197,7 +1197,7 @@ local function boardSpec(id: string, snap)
 		return {
 			title = "BIKE SHOP", glyph = "bike", accent = Theme.color.index,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
-				money(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+				Seeds.count(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
 			cards = cards,
 		}
 	end
