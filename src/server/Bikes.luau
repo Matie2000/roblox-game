@@ -9,6 +9,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
@@ -83,7 +84,78 @@ local function wheel(m, base, z, spec)
 	part(m, Vector3.new(0.5, 0.34, 0.34), base * CFrame.new(0.42, HUB_Y + 1.2, z), spec.color, Enum.Material.Neon)
 end
 
+-- Табличка «чей велосипед» над седлом. Одна на оба пути постройки.
+local function label(seat: Seat, spec)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(200, 44)
+	-- Низко и намеренно: над головой сидящего висит счётчик тренировки,
+	-- и две подписи на одной высоте читаются кашей.
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+	-- AlwaysOnTop не ставим: с ним билборд в этом месте не рисуется вовсе.
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = 140
+	gui.Parent = seat
+	local lbl = Instance.new("TextLabel")
+	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
+	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, Color3.new(1, 1, 1)
+	lbl.Text = ("%s  ·  sit to train"):format(spec.name)
+	lbl.Parent = gui
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize, cap.MinTextSize = 20, 9
+	cap.Parent = lbl
+	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = INK; st.Parent = lbl
+end
+
+-- ВЕЛОСИПЕД ИЗ ШАБЛОНА. Владелец выбрал шесть моделей на стенде (зальный
+-- тренажёр из Creator Store и пять мешей из генератора по своим концептам);
+-- они лежат в месте, `ServerStorage.BikeMeshes.bike<id>`, носом по +Z,
+-- низом на y=0, центром XZ в нуле. Атрибут `SeatOffset` на шаблоне —
+-- где седло в его же осях: меряется лучами при вшивании, у каждой модели
+-- своё. Сиденье — невидимый Seat поверх седла меша (сажать на MeshPart
+-- нельзя, а ставить мешу сиденьем весь корпус — значит сажать в раму).
+--
+-- Привод с педалями у меша не крутится: педали впечены в сам меш. Клиент
+-- (`Pedals.luau`) ищет модель `Drive` с PrimaryPart ради звука цепи
+-- и вращения, поэтому ему отдаётся невидимая ось: звук играет, а крутить
+-- нечего. Если папки шаблонов нет (сборка одним `rojo build`), строится
+-- прежний велосипед из деталей — запасной путь ниже.
+local function fromTemplate(spec, base: CFrame): Model?
+	local folder = ServerStorage:FindFirstChild("BikeMeshes")
+	local tpl = folder and folder:FindFirstChild("bike" .. tostring(spec.id))
+	if not tpl then return nil end
+	local m = tpl:Clone()
+	m.Name = "Bike"
+	m:PivotTo(base)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+		end
+	end
+	local off = tpl:GetAttribute("SeatOffset") or Vector3.new(0, 5, -1)
+	local seat = Instance.new("Seat")
+	seat.Name = "Saddle"
+	seat.Size = Vector3.new(1.8, 0.5, 2.2)
+	-- Разворот на 180 обязателен: гуманоид смотрит по МИНУС Z сиденья,
+	-- а шаблон стоит носом по плюс Z.
+	seat.CFrame = base * CFrame.new(off) * CFrame.Angles(0, math.pi, 0)
+	seat.Transparency = 1
+	seat.Anchored, seat.CanCollide = true, true
+	seat.Parent = m
+	m.PrimaryPart = seat
+	local drive = Instance.new("Model")
+	drive.Name = "Drive"
+	local axle = part(drive, Vector3.new(0.4, 0.4, 0.4), base * CFrame.new(off + Vector3.new(0, -2.6, 0.8)), INK)
+	axle.Name = "Axle"
+	axle.Transparency = 1
+	drive.PrimaryPart = axle
+	drive.Parent = m
+	label(seat, spec)
+	return m
+end
+
 local function build(spec, base: CFrame): Model
+	local ready = fromTemplate(spec, base)
+	if ready then return ready end
 	local m = Instance.new("Model")
 	m.Name = "Bike"
 	local frame = spec.color
@@ -197,25 +269,7 @@ local function build(spec, base: CFrame): Model
 	seat.Parent = m
 	m.PrimaryPart = seat
 	part(m, Vector3.new(1.3, 0.3, 1.2), base * CFrame.new(0, 5.28, -0.6), INK)  -- нос седла
-
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(200, 44)
-	-- Низко и намеренно: над головой сидящего висит счётчик тренировки,
-	-- и две подписи на одной высоте читаются кашей.
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
-	-- AlwaysOnTop не ставим: с ним билборд в этом месте не рисуется вовсе.
-	gui.AlwaysOnTop = false
-	gui.MaxDistance = 140
-	gui.Parent = seat
-	local lbl = Instance.new("TextLabel")
-	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
-	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, Color3.new(1, 1, 1)
-	lbl.Text = ("%s  ·  sit to train"):format(spec.name)
-	lbl.Parent = gui
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize, cap.MinTextSize = 20, 9
-	cap.Parent = lbl
-	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = INK; st.Parent = lbl
+	label(seat, spec)
 
 	return m
 end

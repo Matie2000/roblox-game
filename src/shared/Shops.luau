@@ -161,13 +161,17 @@ end
 -- вопрос: либо Neon 180 000 → 150 000 (390 000 < 418 000), либо принять,
 -- что на самом верху сидение чуть выгоднее. Ночь на велосипеде при этом
 -- всё равно решает — за восемь часов сна набегает 13.5 млрд очков.
+-- Шесть тренажёров, выбранных владельцем на `Testbed.BIKE_STYLES`: серый
+-- зальный тренажёр из Creator Store, дальше — по концептам самого владельца
+-- из генератора Roblox. Модели лежат в месте, `ServerStorage.BikeMeshes.bike<id>`;
+-- цвет здесь — акцент карточки в лавке, а не окраска модели.
 Shops.bikes = {
-	{ id = 0, name = "Starter Bike", cost =          0, rate =   1000, color = Color3.fromRGB(150, 154, 162) },
-	{ id = 1, name = "Rusty Bike",   cost =       9000, rate =   2000, color = Color3.fromRGB(148, 106,  72) },
-	{ id = 2, name = "City Bike",    cost =     500000, rate =   6000, color = Color3.fromRGB( 74, 156, 210) },
-	{ id = 3, name = "Sport Bike",   cost =    8500000, rate =  20000, color = Color3.fromRGB(226,  84,  74) },
-	{ id = 4, name = "Carbon Bike",  cost =  145000000, rate =  60000, color = Color3.fromRGB( 52,  56,  68) },
-	{ id = 5, name = "Neon Bike",    cost = 2500000000, rate = 180000, color = Color3.fromRGB(120, 236, 200) },
+	{ id = 0, name = "Gym Trainer",    cost =          0, rate =   1000, color = Color3.fromRGB(150, 154, 162) },
+	{ id = 1, name = "Samurai Bike",   cost =       9000, rate =   2000, color = Color3.fromRGB(222,  52,  44) },
+	{ id = 2, name = "Jellyfish Bike", cost =     500000, rate =   6000, color = Color3.fromRGB(110, 200, 232) },
+	{ id = 3, name = "Scorpion Bike",  cost =    8500000, rate =  20000, color = Color3.fromRGB( 70,  58,  76) },
+	{ id = 4, name = "Valkyrie Bike",  cost =  145000000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
+	{ id = 5, name = "Octopus Bike",   cost = 2500000000, rate = 180000, color = Color3.fromRGB(140,  84, 200) },
 }
 
 function Shops.bike(id: number?)
