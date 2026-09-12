@@ -28,707 +28,195 @@ Meadow.order = {
 	{ slot = 8, seed = "SunflowerSeed",  plant = "Sunflower" },
 }
 
+----------------------------------------------------------------
+-- Семечки. Гладкие, как и растения: эллипсоид-зерно, шов по меридиану,
+-- крап по коже, где надо — хохолок или чашечка. Пиксельные версии сняты
+-- по просьбе владельца: рядом с гладкими растениями они читались другой
+-- игрой. Каждое семечко 15–18 студов в высоту, как и было: ноша в руках
+-- и постамент стенда меряют по высоте.
+----------------------------------------------------------------
+
+local kernel, seam, freckle, tuft = Common.kernel, Common.seam, Common.freckle, Common.tuft
+
 function Meadow.seeds.AppleSeed(m)
-	local rng = Random.new(4471)
-
-	local HUSK    = C(124, 50, 34)
-	local SHADOW  = C(76, 28, 21)
-	local GRAIN   = C(50, 19, 14)
-	local LIT     = C(171, 84, 52)
-	local GLOW    = C(203, 121, 76)
-	local CREAM   = C(240, 226, 194)
-	local CREAM_D = C(206, 178, 138)
-
-	-- gentle lean so the seed is not a perfect column
-	local function lean(y)
-		return 0.05 * y - 0.12
-	end
-
-	-- smooth core mass: teardrop volume the pixel cubes cling to
-	part(m, BALL, Vector3.new(9.0, 12.6, 6.0), CFrame.new(lean(6.5), 6.5, 0), SHADOW, FABRIC)
-	part(m, BALL, Vector3.new(6.2, 8.2, 4.3), CFrame.new(lean(11.6), 11.6, 0.1), SHADOW, FABRIC)
-	part(m, BALL, Vector3.new(3.3, 4.6, 2.5), CFrame.new(lean(14.6), 14.6, 0.15), CREAM_D, FABRIC)
-
-	-- stepped husk: rings of chunky cubes riding the teardrop profile
-	local layers = {
-		{y = 1.15,  rx = 2.80, rz = 2.05, n = 3, s = 2.20},
-		{y = 3.10,  rx = 4.20, rz = 2.80, n = 4, s = 2.45},
-		{y = 5.30,  rx = 4.75, rz = 3.05, n = 4, s = 2.45},
-		{y = 7.50,  rx = 4.55, rz = 2.95, n = 4, s = 2.40},
-		{y = 9.60,  rx = 4.40, rz = 2.80, n = 3, s = 2.30},
-		{y = 11.50, rx = 3.60, rz = 2.35, n = 3, s = 2.10},
-		{y = 13.20, rx = 2.70, rz = 1.80, n = 2, s = 1.90},
-		{y = 14.80, rx = 1.85, rz = 1.30, n = 2, s = 1.60},
-	}
-
-	for i, L in ipairs(layers) do
-		local phase = i * 0.83 + 0.4
-		for k = 0, L.n - 1 do
-			local a = phase + (k / L.n) * math.pi * 2 + rng:NextNumber(-0.22, 0.22)
-			local rr = 1 + rng:NextNumber(-0.05, 0.05)
-			local sz = L.s * (1 + rng:NextNumber(-0.12, 0.12))
-			local px = math.cos(a) * L.rx * rr + lean(L.y)
-			local pz = math.sin(a) * L.rz * rr
-			-- clamp on the true half-height (sz*0.46) plus slack for the tilt below,
-			-- so no cube of the bottom ring can dip under the ground plane
-			local py = math.max(L.y + rng:NextNumber(-0.22, 0.22), sz * 0.46 + 0.28)
-
-			-- light comes from -X / -Z, so that flank carries the highlight tones
-			local light = -(math.cos(a) + math.sin(a)) * 0.7071
-			local col
-			if L.y > 14.0 then
-				col = (light > 0.15) and CREAM or CREAM_D
-			elseif L.y > 12.4 then
-				if light > 0.35 then col = CREAM_D
-				elseif light > -0.2 then col = LIT
-				else col = HUSK end
-			elseif light > 0.62 then
-				col = GLOW
-			elseif light > 0.12 then
-				col = LIT
-			elseif light > -0.45 then
-				col = HUSK
-			else
-				col = SHADOW
-			end
-
-			part(m, BLOCK, Vector3.new(sz, sz * 0.92, sz),
-				CFrame.new(px, py, pz)
-					* CFrame.Angles(rng:NextNumber(-0.08, 0.08), a * 0.30, rng:NextNumber(-0.08, 0.08)),
-				col, FABRIC)
-		end
-	end
-
-	-- cream pointed tip, nudged off-axis; the upper cube overlaps the lower by ~37%
-	part(m, BLOCK, Vector3.new(1.45, 1.35, 1.25),
-		CFrame.new(lean(16.05) + 0.12, 16.05, 0.18) * CFrame.Angles(0.08, 0.52, 0.06), CREAM, FABRIC)
-	part(m, BLOCK, Vector3.new(0.95, 1.05, 0.85),
-		CFrame.new(lean(16.75) + 0.24, 16.75, 0.26) * CFrame.Angles(0.10, 0.95, -0.05), CREAM, FABRIC)
-
-	-- darker grain lines running lengthwise, kept short enough that both ends
-	-- stay inside the narrowing husk instead of standing off it at the top
-	local grains = {
-		{x = -1.60, y = 6.40, z = 2.45, h = 5.6, tz =  0.10},
-		{x =  0.30, y = 6.80, z = 2.55, h = 5.8, tz = -0.04},
-		{x =  1.95, y = 6.20, z = 2.40, h = 5.0, tz = -0.15},
-	}
-	for _, g in ipairs(grains) do
-		part(m, BLOCK, Vector3.new(0.55, g.h, 1.00),
-			CFrame.new(g.x + lean(g.y), g.y, g.z) * CFrame.Angles(0, 0, g.tz), GRAIN, FABRIC)
-	end
-
-	-- hilum: pale scar where the seed was attached
-	part(m, BLOCK, Vector3.new(1.25, 1.10, 1.15),
-		CFrame.new(-0.40 + lean(2.0), 2.00, 2.05) * CFrame.Angles(0.12, 0.35, 0), CREAM_D, FABRIC)
-
-	-- speckles on a shell registered just inside the core ball, so every one is embedded
-	pixels(m, lean(6.6), 6.6, 0, 4.35, 6.00, 2.90, 12, 0.90, {GRAIN, SHADOW, C(150, 66, 42)}, 913, FABRIC)
+	local HUSK, HUSK_D, HUSK_L = C(122, 52, 34), C(74, 28, 20), C(184, 100, 62)
+	local GRAIN, CREAM, CREAM_D = C(52, 20, 14), C(240, 226, 194), C(206, 178, 138)
+	-- стоит на тупом конце, чуть завалено набок; нос наверху
+	local base = CFrame.new(0.4, 7.2, 0) * CFrame.Angles(0, 0, math.rad(-8))
+	kernel(m, base, 5.0, 7.0, 3.7, HUSK, HUSK_D, HUSK_L, FABRIC)
+	-- сужение к носу: эллипсоид уже и выше, потом сам нос
+	part(m, BALL, Vector3.new(6.8, 8.6, 5.0), base * CFrame.new(0, 3.6, 0), HUSK, FABRIC)
+	part(m, BALL, Vector3.new(3.8, 5.4, 2.9), base * CFrame.new(0.2, 7.4, 0), HUSK_L, FABRIC)
+	part(m, BALL, Vector3.new(1.9, 2.8, 1.5), base * CFrame.new(0.4, 9.7, 0.1), CREAM, FABRIC)
+	-- шов по меридиану к зрителю и два волокна рядом
+	seam(m, base, 5.0, 7.0, 3.7, math.rad(90), -0.9, 0.7, 6, 0.75, GRAIN, FABRIC)
+	seam(m, base, 5.0, 7.0, 3.7, math.rad(62), -0.6, 0.5, 4, 0.45, HUSK_D, FABRIC)
+	seam(m, base, 5.0, 7.0, 3.7, math.rad(118), -0.5, 0.4, 4, 0.45, HUSK_D, FABRIC)
+	-- рубчик: светлая отметина у тупого конца, там, где семечко крепилось
+	part(m, BALL, Vector3.new(2.2, 1.4, 1.8),
+		base * CFrame.new(0, -6.4, 1.4) * CFrame.Angles(math.rad(-34), 0, 0), CREAM_D, FABRIC)
+	freckle(m, base, 5.0, 7.0, 3.7, 10, 1.0, { GRAIN, HUSK_D, C(150, 66, 42) }, 913, FABRIC)
+	-- блик-полоса вдоль плеча
+	part(m, BALL, Vector3.new(1.3, 5.2, 0.9),
+		base * CFrame.new(-2.8, 1.6, 2.4) * CFrame.Angles(0, 0, math.rad(8)), HUSK_L, FABRIC)
 end
 
 function Meadow.seeds.CherrySeed(m)
-	local rng = Random.new(90218)
-
-	local BASE  = C(229, 200, 153)
-	local SHADE = C(184, 151, 107)
-	local DEEP  = C(147, 114,  74)
-	local LIGHT = C(247, 227, 190)
-	local SEAM  = C(116,  87,  55)
-	local TIP   = C(203, 166, 116)
-
-	local RX, RY, RZ = 4.3, 7.3, 3.7
-	local CY = 8.1
-	local LITA = 3.927 -- light comes from -X,-Z
-
-	-- smooth core mass: every chunk below bites into it, so nothing can float
-	part(m, BALL, Vector3.new(RX * 2 - 0.6, RY * 2 - 0.5, RZ * 2 - 0.6),
-		CFrame.new(0, CY, 0), SHADE, FABRIC)
-
-	local layers = {
-		{ t = -0.90, n = 3, s = 2.30, off = 0.35, seam = false },
-		{ t = -0.65, n = 4, s = 2.55, off = 1.10, seam = false },
-		{ t = -0.40, n = 5, s = 2.60, off = 0.20, seam = false },
-		{ t = -0.10, n = 5, s = 2.45, off = 0.85, seam = true },
-		{ t =  0.18, n = 5, s = 2.50, off = 0.05, seam = false },
-		{ t =  0.44, n = 4, s = 2.40, off = 0.70, seam = false },
-		{ t =  0.66, n = 4, s = 2.20, off = 1.35, seam = false },
-		{ t =  0.86, n = 2, s = 1.85, off = 0.55, seam = false },
-	}
-
-	local seamY, seamOff, seamN = CY, 0.85, 5
-
-	for i = 1, #layers do
-		local L = layers[i]
-		local f = math.sqrt(1 - L.t * L.t)
-		local ly = CY + L.t * RY
-		if L.seam then
-			seamY, seamOff, seamN = ly, L.off, L.n
+	local BASE, SHADE, LIGHT = C(226, 196, 148), C(178, 144, 100), C(246, 226, 188)
+	local DEEP, SEAM, PIT = C(142, 108, 70), C(118, 88, 56), C(160, 128, 88)
+	-- косточка стоит на носу, гребень по бокам, чтобы читался в силуэте
+	local base = CFrame.new(0, 7.6, 0) * CFrame.Angles(math.rad(6), math.rad(20), math.rad(-5))
+	kernel(m, base, 5.2, 6.8, 4.6, BASE, SHADE, LIGHT, PEBBLE)
+	part(m, BALL, Vector3.new(4.0, 4.0, 3.6), base * CFrame.new(0, 5.6, 0), BASE, PEBBLE)
+	part(m, BALL, Vector3.new(2.0, 2.2, 1.8), base * CFrame.new(0, 7.6, 0), DEEP, PEBBLE)
+	part(m, BALL, Vector3.new(3.2, 2.6, 2.8), base * CFrame.new(0, -6.6, 0), SHADE, PEBBLE)
+	-- гребень: бугорки цепочкой по левому и правому меридиану
+	for _, a in ipairs({ 0, math.pi }) do
+		local n = many(7, 4)
+		for i = 0, n do
+			local e = -0.8 + 1.6 * i / n
+			local el = math.asin(e)
+			local ce = math.cos(el)
+			part(m, BALL, Vector3.new(2.0, 2.4, 1.6),
+				base * CFrame.new(math.cos(a) * ce * 5.3, math.sin(el) * 6.9, math.sin(a) * ce * 4.7) * CFrame.Angles(0, -a, 0),
+				(i % 2 == 0) and DEEP or SEAM, PEBBLE)
 		end
-		for k = 0, L.n - 1 do
-			local a = L.off + (k / L.n) * math.pi * 2 + (rng:NextNumber() - 0.5) * 0.22
-			local push = L.seam and 0.55 or 0.15
-			local px = math.cos(a) * (f * RX - L.s * 0.30 + push)
-			local pz = math.sin(a) * (f * RZ - L.s * 0.30 + push)
-			-- jitter kept small: bands must still overlap in Y at worst case
-			local py = ly + (rng:NextNumber() - 0.5) * 0.28
-			local d = math.cos(a - LITA)
-			local col, size
-			if L.seam then
-				-- tall enough to bridge the bands above and below it
-				size = Vector3.new(L.s * 0.95, 2.7, L.s * 0.95)
-				col = (d > 0.45) and DEEP or SEAM
-			else
-				local j = (rng:NextNumber() - 0.5) * 0.26
-				size = Vector3.new(L.s + j, L.s + j, L.s + j)
-				if d > 0.55 then
-					col = LIGHT
-				elseif d > -0.15 then
-					col = BASE
-				else
-					col = SHADE
-				end
-				if (i * 3 + k * 5) % 7 == 0 and d < 0.25 then
-					col = DEEP -- speckle
-				end
-				if L.t > 0.55 and col == SHADE then
-					col = BASE
-				end
-			end
-			part(m, BLOCK, size,
-				CFrame.new(px, py, pz) * CFrame.Angles(0, a * 0.35, 0),
-				col, FABRIC)
-		end
+		seam(m, base, 5.2, 6.8, 4.6, a, -0.85, 0.85, 7, 0.6, SEAM, PEBBLE)
 	end
-
-	-- smooth ridge that closes the seam into a band all the way round:
-	-- follows the body's ellipse (8.6 x 7.4) instead of a circle, so it clears
-	-- the core on every side, and its flattened Y bridges the two bands it sits between
-	part(m, BALL, Vector3.new(RX * 2, 2.7, RZ * 2),
-		CFrame.new(0, seamY, 0), SEAM, FABRIC)
-
-	-- extra seam pixels between the ring blocks, off-beat so it is not machined
-	for k = 0, many(3, 2) - 1 do
-		local a = seamOff + ((k + 0.5) / seamN) * math.pi * 2 + (rng:NextNumber() - 0.5) * 0.18
-		local px = math.cos(a) * (RX - 0.18)
-		local pz = math.sin(a) * (RZ - 0.18)
-		local d = math.cos(a - LITA)
-		part(m, BLOCK, Vector3.new(1.95, 2.1 + k * 0.14, 1.95),
-			CFrame.new(px, seamY + (rng:NextNumber() - 0.5) * 0.3, pz) * CFrame.Angles(0, a * 0.4, 0),
-			(d > 0.5) and DEEP or SEAM, FABRIC)
-	end
-
-	-- blunt tip on top, sunk into the crown blocks and the core
-	part(m, BLOCK, Vector3.new(2.15, 2.1, 2.0),
-		CFrame.new(-0.25, 15.4, -0.2) * CFrame.Angles(0, math.rad(18), 0), TIP, FABRIC)
-	part(m, BLOCK, Vector3.new(1.35, 1.35, 1.3),
-		CFrame.new(-0.5, 16.6, -0.45) * CFrame.Angles(0, math.rad(-25), 0), LIGHT, FABRIC)
-
-	-- flat footing so the seed sits on the ground
-	part(m, BLOCK, Vector3.new(2.6, 1.5, 2.4),
-		CFrame.new(0.15, 0.85, 0.1) * CFrame.Angles(0, math.rad(12), 0), DEEP, FABRIC)
+	-- ямки: косточка изрыта, а не отполирована
+	freckle(m, base, 5.2, 6.8, 4.6, 16, 1.1, { PIT, SHADE, DEEP }, 90218, PEBBLE)
 end
 
 function Meadow.seeds.SunflowerSeed(m)
-    -- ── palette ───────────────────────────────────────────────
-    local INK   = C(37, 35, 42)    -- charcoal shell
-    local SHADE = C(21, 20, 26)    -- shadow side (+X)
-    local LIT   = C(68, 65, 76)    -- lit side (-X)
-    local CREAM = C(241, 233, 206) -- bold stripe
-    local DUSK  = C(197, 184, 152) -- stripe in shadow
-    local TAN   = C(158, 128, 88)  -- husk tip
-
-    -- ── teardrop profile: {y, halfWidth, halfDepth} ───────────
-    -- narrow point at the bottom, widest high up, rounded crown
-    local prof = {
-        { 0.0, 0.90, 0.80 },
-        { 1.4, 1.60, 1.25 },
-        { 3.5, 2.50, 1.75 },
-        { 5.7, 3.30, 2.15 },
-        { 7.9, 4.00, 2.40 },
-        { 10.1, 4.55, 2.55 },
-        { 12.3, 4.75, 2.60 },
-        { 14.4, 4.50, 2.45 },
-        { 16.2, 3.70, 2.05 },
-        { 17.6, 2.50, 1.50 },
-        { 18.6, 1.10, 0.90 },
-    }
-
-    local function at(y)
-        for i = 1, #prof - 1 do
-            local a, b = prof[i], prof[i + 1]
-            if y <= b[1] or i == #prof - 1 then
-                local t = math.clamp((y - a[1]) / (b[1] - a[1]), 0, 1)
-                return a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
-            end
-        end
-        return prof[1][2], prof[1][3]
-    end
-
-    -- ── smooth core mass so the silhouette is not purely square
-    part(m, BALL, Vector3.new(8.4, 16.2, 4.5), CFrame.new(0, 9.9, 0), SHADE, FABRIC)
-    -- husk point at the base, grounded
-    part(m, BALL, Vector3.new(3.2, 2.9, 2.6), CFrame.new(0.15, 1.45, 0), TAN, PEBBLE)
-
-    -- ── stepped pixel body ────────────────────────────────────
-    local rows = {
-        { 1.50, 3.00, 2 },
-        { 3.75, 2.95, 3 },
-        { 6.05, 2.95, 3 },
-        { 8.35, 2.95, 4 },
-        { 10.65, 2.95, 4 },
-        { 12.95, 2.95, 4 },
-        { 15.20, 2.95, 4 },
-        { 17.30, 2.85, 3 },
-    }
-
-    for r = 1, #rows do
-        local y, h, n = rows[r][1], rows[r][2], rows[r][3]
-        local hw, hd = at(y)
-        local w = (2 * hw) / n + 0.34 -- +0.34 keeps neighbours overlapping
-        for i = 1, n do
-            local u = (n == 1) and 0 or (-1 + 2 * (i - 1) / (n - 1))
-            local x = u * (hw - w * 0.5)
-            local wob = 1 + 0.05 * math.sin(r * 2.7 + i * 1.9)
-            local dy = 0.07 * math.sin(r * 1.3 + i * 2.4)
-            -- jitter must never push a block through the ground plane
-            local yc = math.max(y + dy, h * 0.5)
-            local d = 2 * hd * (1 - 0.10 * math.abs(u)) -- edges read flatter
-            local col = INK
-            if u < -0.34 then
-                col = LIT
-            elseif u > 0.40 then
-                col = SHADE
-            end
-            if r == 1 then
-                col = (u < 0) and INK or SHADE
-            end
-            part(m, BLOCK, Vector3.new(w * wob, h, d), CFrame.new(x, yc, 0), col, FABRIC)
-        end
-    end
-
-    -- rounded crown cube, offset to the lit side
-    part(m, BLOCK, Vector3.new(2.4, 1.9, 2.1), CFrame.new(-0.35, 18.60, -0.1), LIT, FABRIC)
-
-    -- ── bold cream stripes, converging toward the tip ─────────
-    local function stripe(y, x, w, h, t, col)
-        local _, hd = at(y)
-        part(m, BLOCK, Vector3.new(w, h, t), CFrame.new(x, y, hd - 0.30), col, FABRIC)
-    end
-
-    -- wide stripe, left of centre
-    stripe(6.60, -1.55, 2.00, 4.60, 1.10, CREAM)
-    stripe(10.80, -2.10, 2.20, 4.40, 1.10, CREAM)
-    stripe(14.60, -1.95, 2.00, 4.00, 1.10, DUSK)
-    -- narrower stripe, right of centre
-    stripe(7.40, 1.35, 1.50, 4.40, 1.05, DUSK)
-    stripe(11.40, 1.85, 1.60, 4.20, 1.05, CREAM)
-    stripe(15.00, 1.60, 1.50, 3.60, 1.05, CREAM)
-
-    -- faint stripe carried around onto the back face
-    do
-        local _, hd = at(10.4)
-        part(m, BLOCK, Vector3.new(2.2, 7.0, 1.0), CFrame.new(-1.0, 10.4, -(hd - 0.30)), DUSK, FABRIC)
-    end
-
-    -- central seam ridge between the stripes (CYL, length along local X → stood upright)
-    part(
-        m,
-        CYL,
-        Vector3.new(8.0, 0.90, 0.90),
-        CFrame.new(0.15, 11.0, 2.45) * CFrame.Angles(0, 0, math.rad(90)),
-        LIT,
-        FABRIC
-    )
-
-    -- pale attachment scar just above the point, sunk into the shell
-    do
-        local _, hd = at(2.4)
-        part(m, BLOCK, Vector3.new(1.5, 1.5, 0.9), CFrame.new(0.10, 2.40, hd - 0.45), DUSK, FABRIC)
-    end
+	local INK, INK_D, INK_L = C(58, 52, 50), C(30, 26, 26), C(96, 90, 86)
+	local STRIPE, STRIPE_D, TIP = C(232, 226, 210), C(196, 188, 170), C(214, 200, 170)
+	-- плоская капля стоит на широком конце, носом вверх, чуть повёрнута
+	local base = CFrame.new(0.3, 8.0, 0) * CFrame.Angles(0, math.rad(-14), math.rad(-6))
+	kernel(m, base, 4.6, 8.0, 2.4, INK, INK_D, INK_L, FABRIC)
+	part(m, BALL, Vector3.new(6.4, 8.0, 3.6), base * CFrame.new(0, 3.0, 0), INK, FABRIC)
+	part(m, BALL, Vector3.new(3.2, 4.6, 2.2), base * CFrame.new(0.1, 7.2, 0), INK_L, FABRIC)
+	part(m, BALL, Vector3.new(1.6, 2.2, 1.3), base * CFrame.new(0.2, 9.2, 0), TIP, FABRIC)
+	-- полосы: белые меридианы спереди и сзади, тёмный шов между ними
+	for _, side in ipairs({ math.rad(90), math.rad(-90) }) do
+		local n = many(5, 3)
+		for i = 1, n do
+			local a = side + (i - (n + 1) / 2) * math.rad(24)
+			seam(m, base, 4.7, 8.1, 2.5, a, -0.88, 0.62, 7, (i % 2 == 0) and 0.9 or 0.7,
+				(i % 2 == 0) and STRIPE or STRIPE_D, FABRIC)
+		end
+	end
+	-- кромка: тонкий светлый кант по ребру капли
+	seam(m, base, 4.7, 8.1, 2.5, 0, -0.9, 0.5, 6, 0.5, INK_L, FABRIC)
+	seam(m, base, 4.7, 8.1, 2.5, math.pi, -0.9, 0.5, 6, 0.5, INK_L, FABRIC)
+	-- кусочек соцветия у основания: коричневая чешуйка, из которой семечко вынули
+	part(m, BALL, Vector3.new(6.0, 1.6, 5.0), CFrame.new(0.4, 0.8, 0.4) * CFrame.Angles(0, 0.4, 0), C(112, 78, 44), FABRIC)
+	part(m, BALL, Vector3.new(3.6, 1.2, 3.0), CFrame.new(-1.2, 1.2, -1.0), C(140, 100, 56), FABRIC)
 end
 
 function Meadow.seeds.WheatGrain(m)
-	-- palette: golden kernel, warm shadow, pale tip
-	local base   = C(232, 180, 80)
-	local mid    = C(212, 154, 62)
-	local shadow = C(172, 120, 46)
-	local deep   = C(118, 78, 28)
-	local light  = C(248, 218, 138)
-	local tip    = C(238, 210, 140)
-	local pale   = C(244, 236, 208)
-
-	-- smooth core mass so the silhouette is not purely square
-	-- kept tucked behind the slab fronts so the crease and germ stay visible
-	part(m, BALL, Vector3.new(7.6, 13.4, 5.8), CFrame.new(0, 7.4, -1.0), shadow)
-	part(m, BALL, Vector3.new(6.6, 6.6, 4.6), CFrame.new(0.1, 3.4, -1.05), shadow)
-
-	-- stepped blocky body: plump through the middle, tapering top and bottom
-	local slabs = {
-		{ y = 0.60,  h = 1.2, w = 0.50, c = shadow, yaw =  2.5, dx =  0.05, dz = -0.05 },
-		{ y = 2.00,  h = 2.4, w = 0.80, c = mid,    yaw = -3.0, dx = -0.10, dz =  0.10 },
-		{ y = 4.00,  h = 2.8, w = 0.94, c = base,   yaw =  1.5, dx =  0.10, dz =  0.05 },
-		{ y = 6.20,  h = 3.0, w = 1.00, c = base,   yaw = -1.5, dx =  0.00, dz = -0.05 },
-		{ y = 8.60,  h = 3.0, w = 0.97, c = base,   yaw =  2.0, dx = -0.05, dz =  0.08 },
-		{ y = 10.80, h = 2.6, w = 0.87, c = base,   yaw = -2.5, dx =  0.10, dz = -0.06 },
-		{ y = 12.60, h = 2.2, w = 0.70, c = light,  yaw =  3.0, dx = -0.10, dz =  0.04 },
-		{ y = 14.00, h = 1.8, w = 0.50, c = tip,    yaw = -2.0, dx =  0.05, dz =  0.00 },
-	}
-	for _, s in ipairs(slabs) do
-		part(m, BLOCK, Vector3.new(8.6 * s.w, s.h, 5.2 * s.w),
-			CFrame.new(s.dx, s.y, -0.9 + s.dz) * CFrame.Angles(0, math.rad(s.yaw), 0),
-			s.c, FABRIC)
+	local GRAIN, GRAIN_D, GRAIN_L = C(228, 188, 84), C(184, 142, 52), C(248, 222, 136)
+	local CREASE, GERM = C(150, 110, 40), C(206, 166, 76)
+	local CHAFF, CHAFF_D, HAIR = C(240, 224, 168), C(214, 194, 132), C(250, 242, 212)
+	-- зерно стоит торчком, бороздкой к зрителю, в двух половинках чешуи
+	local base = CFrame.new(0, 8.4, 0) * CFrame.Angles(math.rad(4), 0, math.rad(6))
+	kernel(m, base, 3.7, 7.6, 3.2, GRAIN, GRAIN_D, GRAIN_L, FABRIC)
+	part(m, BALL, Vector3.new(6.0, 7.0, 5.2), base * CFrame.new(0, 2.6, 0), GRAIN, FABRIC)
+	-- бороздка по всей длине, с двумя валиками по краям
+	seam(m, base, 3.75, 7.65, 3.25, math.rad(90), -0.85, 0.85, 7, 0.9, CREASE, FABRIC)
+	seam(m, base, 3.75, 7.65, 3.25, math.rad(74), -0.7, 0.8, 6, 0.6, GRAIN_L, FABRIC)
+	seam(m, base, 3.75, 7.65, 3.25, math.rad(106), -0.7, 0.8, 6, 0.6, GRAIN_L, FABRIC)
+	-- зародыш внизу: овальная вмятина потемнее
+	part(m, BALL, Vector3.new(2.4, 3.0, 1.2), base * CFrame.new(0, -5.4, 3.0) * CFrame.Angles(math.rad(-30), 0, 0), GERM, FABRIC)
+	-- хохолок на макушке
+	tuft(m, (base * CFrame.new(0, 7.4, 0)).Position, base.UpVector, 9, 3.2, 0.32, 0.55, { HAIR, CHAFF }, 1501, GRASS)
+	-- две чешуи-колосковые, обнимающие зерно снизу, с остью у каждой
+	for _, sx in ipairs({ -1, 1 }) do
+		local cf = base * CFrame.new(sx * 3.4, -1.8, -0.8) * CFrame.Angles(0, 0, sx * math.rad(-16))
+		part(m, BALL, Vector3.new(3.6, 10.0, 2.6), cf, (sx > 0) and CHAFF or CHAFF_D, FABRIC)
+		part(m, BALL, Vector3.new(2.2, 7.0, 1.6), cf * CFrame.new(sx * 0.6, 0.4, 0.9), CHAFF_D, FABRIC)
+		local tip = (cf * CFrame.new(0, 5.0, 0)).Position
+		limb(m, tip, tip + Vector3.new(sx * 1.4, 7.4, -0.6), 0.45, CHAFF, GRASS)
 	end
-
-	-- the two front cheeks; the gap between them becomes the crease
-	local lobes = {
-		{ y = 4.00,  w = 0.94, s = 2.7, d = 2.4, xl = -1.90, xr = 1.95 },
-		{ y = 6.20,  w = 1.00, s = 2.9, d = 2.6, xl = -2.05, xr = 2.00 },
-		{ y = 8.60,  w = 0.97, s = 2.8, d = 2.5, xl = -1.95, xr = 2.05 },
-		{ y = 10.80, w = 0.87, s = 2.5, d = 2.4, xl = -1.70, xr = 1.78 },
-		{ y = 12.60, w = 0.70, s = 2.0, d = 1.9, xl = -1.35, xr = 1.40 },
-	}
-	for i, l in ipairs(lobes) do
-		local front = -0.9 + 2.6 * l.w
-		local z = front - 0.8 + l.d * 0.5
-		local lc = (i == 3) and base or light          -- lit side: -X
-		local rc = (i % 2 == 0) and shadow or mid
-		part(m, BLOCK, Vector3.new(l.s, l.s, l.d),
-			CFrame.new(l.xl, l.y, z) * CFrame.Angles(0, math.rad(6 - i), 0), lc, FABRIC)
-		part(m, BLOCK, Vector3.new(l.s * 0.96, l.s, l.d * 0.95),
-			CFrame.new(l.xr, l.y - 0.1, z - 0.2) * CFrame.Angles(0, math.rad(-4 + i), 0), rc, FABRIC)
-	end
-
-	-- deep groove sunk between the cheeks
-	local grooves = {
-		{ y = 3.60,  h = 3.6, w = 1.35, z = 1.05 },
-		{ y = 6.60,  h = 3.4, w = 1.25, z = 1.40 },
-		{ y = 9.40,  h = 3.2, w = 1.30, z = 1.25 },
-		{ y = 11.80, h = 2.6, w = 1.10, z = 0.75 },
-	}
-	for i, g in ipairs(grooves) do
-		part(m, BLOCK, Vector3.new(g.w, g.h, 1.8),
-			CFrame.new(0.05 + (i % 2) * 0.14, g.y, g.z) * CFrame.Angles(0, math.rad(2.5), 0),
-			deep, FABRIC)
-	end
-
-	-- germ scar at the foot of the crease, standing proud of the core mass
-	part(m, BLOCK, Vector3.new(2.2, 1.7, 1.5), CFrame.new(0.15, 1.9, 0.95)
-		* CFrame.Angles(0, math.rad(-4), 0), deep, PEBBLE)
-
-	-- lit shoulder cubes, -X and -Z only
-	part(m, BLOCK, Vector3.new(1.9, 1.9, 1.9), CFrame.new(-4.10, 6.60, -0.20)
-		* CFrame.Angles(0, math.rad(7), 0), light, FABRIC)
-	part(m, BLOCK, Vector3.new(1.7, 1.7, 1.7), CFrame.new(-3.90, 9.20, 0.60)
-		* CFrame.Angles(0, math.rad(-5), 0), light, FABRIC)
-	part(m, BLOCK, Vector3.new(1.7, 1.7, 1.7), CFrame.new(-2.40, 4.20, -3.40)
-		* CFrame.Angles(0, math.rad(9), 0), tip, FABRIC)
-	part(m, BLOCK, Vector3.new(1.5, 1.5, 1.5), CFrame.new(-1.40, 11.60, -3.00)
-		* CFrame.Angles(0, math.rad(-8), 0), light, FABRIC)
-
-	-- shaded cubes on the away side
-	part(m, BLOCK, Vector3.new(1.9, 1.9, 1.9), CFrame.new(4.00, 7.20, -0.40)
-		* CFrame.Angles(0, math.rad(-6), 0), shadow, FABRIC)
-	part(m, BLOCK, Vector3.new(1.7, 1.7, 1.7), CFrame.new(3.90, 9.90, -1.40)
-		* CFrame.Angles(0, math.rad(4), 0), mid, FABRIC)
-	part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6), CFrame.new(3.00, 4.40, -3.30)
-		* CFrame.Angles(0, math.rad(-9), 0), shadow, FABRIC)
-
-	-- speckles, each sunk half-deep into the mass it sits on
-	part(m, BLOCK, Vector3.new(1.0, 1.0, 1.0), CFrame.new(-4.20, 5.00, 0.90), pale, FABRIC)
-	part(m, BLOCK, Vector3.new(0.9, 0.9, 0.9), CFrame.new(-2.60, 11.55, 3.05), pale, FABRIC)
-	part(m, BLOCK, Vector3.new(0.9, 0.9, 0.9), CFrame.new(3.30, 7.20, 3.30), deep, FABRIC)
-
-	-- pale crown the bristle grows out of
-	part(m, BLOCK, Vector3.new(2.6, 1.6, 2.0), CFrame.new(0.05, 15.10, -0.70)
-		* CFrame.Angles(0, math.rad(6), 0), pale, FABRIC)
-
-	-- tiny bristle: three fine hairs leaning apart, rooted inside the crown
-	part(m, CYL, Vector3.new(3.2, 0.80, 0.80), CFrame.new(0.106, 17.00, -0.489)
-		* CFrame.Angles(math.rad(4), 0, math.rad(88)), pale, FABRIC)
-	part(m, CYL, Vector3.new(2.4, 0.70, 0.70), CFrame.new(1.040, 16.46, -0.309)
-		* CFrame.Angles(math.rad(2), 0, math.rad(76)), tip, FABRIC)
-	part(m, CYL, Vector3.new(2.0, 0.62, 0.62), CFrame.new(-0.791, 16.33, -0.951)
-		* CFrame.Angles(math.rad(-3), 0, math.rad(101)), pale, FABRIC)
+	-- пара зёрен, высыпавшихся к подножию
+	part(m, BALL, Vector3.new(3.4, 2.2, 2.6), CFrame.new(4.8, 1.1, 1.6) * CFrame.Angles(0, 0.7, 0.3), GRAIN_D, FABRIC)
+	part(m, BALL, Vector3.new(3.2, 2.0, 2.4), CFrame.new(-4.6, 1.0, 2.4) * CFrame.Angles(0, -0.5, -0.2), GRAIN, FABRIC)
 end
 
 function Meadow.seeds.StrawberrySeed(m)
-  local rng = Random.new(90217)
-
-  local SHADOW  = C(120, 66, 12)
-  local DEEP    = C(170, 100, 18)
-  local BASE    = C(226, 152, 38)
-  local WARM    = C(243, 183, 60)
-  local HILITE  = C(255, 212, 96)
-  local FLASH   = C(255, 240, 152)
-  local TIPTONE = C(255, 250, 206)
-
-  -- smooth core mass: keeps the droplet from reading as a pure brick,
-  -- and fills every gap between the stepped block shell
-  part(m, BALL, Vector3.new(8.8, 10.2, 8.4), CFrame.new(0, 8.7, 0), DEEP, FABRIC)
-  part(m, BALL, Vector3.new(6.4, 6.0, 6.2), CFrame.new(0.15, 4.0, -0.2), DEEP, FABRIC)
-  part(m, BALL, Vector3.new(5.4, 5.6, 5.2), CFrame.new(-0.2, 13.4, 0.15), BASE, FABRIC)
-
-  -- flat footing so the seed sits on the soil
-  part(m, BLOCK, Vector3.new(4.4, 1.6, 4.1),
-    CFrame.new(0, 0.8, 0) * CFrame.Angles(0, math.rad(11), 0), SHADOW, FABRIC)
-
-  -- stepped droplet profile: narrow foot, widest just below middle, rounded crown.
-  -- the first ring sits at y = 1.85 so that even the tallest jittered block
-  -- keeps its underside above y = 0
-  local levels = {
-    { y = 1.85,  r = 2.45, n = 3, s = 2.0, a = 0.55 },
-    { y = 3.10,  r = 3.35, n = 3, s = 2.3, a = 1.35 },
-    { y = 4.90,  r = 4.10, n = 4, s = 2.5, a = 0.25 },
-    { y = 6.80,  r = 4.65, n = 4, s = 2.6, a = 1.05 },
-    { y = 8.70,  r = 4.90, n = 5, s = 2.6, a = 0.15 },
-    { y = 10.60, r = 4.75, n = 4, s = 2.5, a = 0.85 },
-    { y = 12.40, r = 4.20, n = 4, s = 2.4, a = 0.35 },
-    { y = 14.10, r = 3.30, n = 3, s = 2.2, a = 1.15 },
-    { y = 15.70, r = 2.30, n = 3, s = 1.8, a = 0.45 },
-  }
-
-  for i = 1, #levels do
-    local lv = levels[i]
-    local up = (lv.y - 1.85) / 13.85
-    for k = 0, lv.n - 1 do
-      local ang = lv.a + (k / lv.n) * math.pi * 2 + rng:NextNumber(-0.16, 0.16)
-      -- light comes from -X,-Z, so that flank carries the yellow
-      local lit = -(math.cos(ang) + math.sin(ang)) * 0.7071
-      local col
-      if lit > 0.42 then
-        if up > 0.52 then
-          col = FLASH
-        elseif up > 0.18 then
-          col = HILITE
-        else
-          col = WARM
-        end
-      elseif lit > -0.05 then
-        col = (up > 0.28) and WARM or BASE
-      elseif lit > -0.62 then
-        col = (up > 0.22) and BASE or DEEP
-      else
-        col = (up > 0.45) and DEEP or SHADOW
-      end
-
-      local sz = lv.s + rng:NextNumber(-0.14, 0.16)
-      local rad = lv.r * 0.78 + rng:NextNumber(-0.12, 0.10)
-      local yy = lv.y + rng:NextNumber(-0.10, 0.10)
-      part(m, BLOCK,
-        Vector3.new(sz, sz * (1.0 + rng:NextNumber(0, 0.18)), sz * (0.94 + rng:NextNumber(0, 0.14))),
-        CFrame.new(math.cos(ang) * rad, yy, math.sin(ang) * rad)
-          * CFrame.Angles(
-              rng:NextNumber(-0.09, 0.09),
-              -ang + rng:NextNumber(-0.13, 0.13),
-              rng:NextNumber(-0.09, 0.09)),
-        col, FABRIC)
-    end
-  end
-
-  -- pale crown tip, sunk into the top ball so it cannot read as a floating cube
-  part(m, BLOCK, Vector3.new(1.7, 1.5, 1.6),
-    CFrame.new(-0.35, 16.35, -0.25) * CFrame.Angles(math.rad(6), math.rad(24), math.rad(-8)),
-    TIPTONE, FABRIC)
-
-  -- dark seam down the shaded flank. its radius follows the droplet profile
-  -- instead of staying constant, so no chunk hangs off the narrow crown
-  local seamAng = 0.52
-  for s = 0, 5 do
-    local t = s / 5
-    local sy = 6.4 + t * 6.2
-    local prof = math.sqrt(math.max(0.05, 1 - ((sy - 8.7) / 6.0) ^ 2))
-    local sr = 4.15 * prof
-    local wob = seamAng + math.sin(t * 2.6) * 0.10
-    part(m, BLOCK, Vector3.new(1.7, 1.8, 1.65),
-      CFrame.new(math.cos(wob) * sr, sy, math.sin(wob) * sr)
-        * CFrame.Angles(0, -wob, math.rad(4)),
-      SHADOW, FABRIC)
-  end
-
-  -- rounded crease core in the widest band, standing just proud of the surface.
-  -- a CYL runs along its local X, so the 90 degree roll about Z stands it upright
-  part(m, CYL, Vector3.new(2.6, 1.2, 1.2),
-    CFrame.new(3.63, 8.85, 2.27) * CFrame.Angles(0, 0, math.rad(90)),
-    DEEP, FABRIC)
-
-  -- glossy specular chip, pressed into the lit shoulder of the crown
-  part(m, BLOCK, Vector3.new(1.6, 1.4, 1.5),
-    CFrame.new(-2.05, 12.70, -2.00) * CFrame.Angles(math.rad(-9), math.rad(41), math.rad(7)),
-    FLASH)
+	local FLESH, FLESH_D, FLESH_L = C(216, 46, 54), C(168, 24, 38), C(244, 108, 98)
+	local ACH, ACH_D, ACH_L = C(226, 190, 96), C(178, 140, 60), C(246, 222, 150)
+	local LEAF, LEAF_D = C(84, 150, 66), C(58, 116, 52)
+	-- ломтик мякоти внизу: на нём семянка, ради которой всё
+	local cup = CFrame.new(0, 3.0, 0)
+	part(m, BALL, Vector3.new(13.0, 6.0, 12.0), cup, FLESH, FABRIC)
+	part(m, BALL, Vector3.new(9.6, 4.4, 8.8), cup * CFrame.new(0, -1.2, 0), FLESH_D, FABRIC)
+	part(m, BALL, Vector3.new(5.0, 2.2, 4.4), cup * CFrame.new(-2.6, 2.1, 2.2), FLESH_L, FABRIC)
+	-- соседние семянки, утопленные в кожу ломтика
+	freckle(m, cup, 6.5, 3.0, 6.0, 12, 1.5, { ACH, ACH_L, ACH_D }, 1302, FABRIC, { 0.05, 0.8 })
+	-- чашелистики: три листочка, прилипшие к ломтику сбоку
+	for i = 1, many(3, 2) do
+		local a = 2.2 + i * 1.1
+		local at = Vector3.new(math.cos(a) * 5.6, 4.2, math.sin(a) * 5.6)
+		part(m, BALL, Vector3.new(3.0, 0.9, 5.4),
+			CFrame.lookAt(at, at + Vector3.new(math.cos(a) * 4, -0.6, math.sin(a) * 4)), (i % 2 == 0) and LEAF or LEAF_D, GRASS)
+	end
+	-- сама семянка: капля стоит на ломтике, чуть завалена
+	local base = CFrame.new(0.6, 10.2, 0.4) * CFrame.Angles(math.rad(8), math.rad(30), math.rad(-14))
+	kernel(m, base, 4.0, 5.6, 3.4, ACH, ACH_D, ACH_L, FABRIC)
+	part(m, BALL, Vector3.new(4.6, 5.0, 3.8), base * CFrame.new(0, 3.0, 0), ACH, FABRIC)
+	part(m, BALL, Vector3.new(2.0, 2.6, 1.7), base * CFrame.new(0.2, 6.2, 0), ACH_D, FABRIC)
+	seam(m, base, 4.05, 5.65, 3.45, math.rad(90), -0.8, 0.8, 6, 0.6, ACH_D, FABRIC)
+	seam(m, base, 4.05, 5.65, 3.45, math.rad(-90), -0.8, 0.8, 6, 0.6, ACH_D, FABRIC)
+	freckle(m, base, 4.0, 5.6, 3.4, 6, 0.8, { ACH_D, C(150, 112, 46) }, 1303, FABRIC)
 end
 
 function Meadow.seeds.CloverSeed(m)
-	-- CloverSeed: chunky pixel heart, spring green fading to pale yellow-green,
-	-- notched crown, lit from -X.
-
-	local BASE  = C(126, 192, 84)
-	local SHADE = C(86, 148, 64)
-	local DEEP  = C(58, 110, 50)
-	local LIGHT = C(174, 216, 114)
-	local PALE  = C(226, 242, 170)
-	local pal = { DEEP, SHADE, BASE, LIGHT, PALE }
-	local TOP = 16.8
-
-	-- discrete 5-step ramp: height drives the yellow-green fade, -X is the lit side
-	local function tone(x, y, z)
-		local t = math.clamp(y / TOP, 0, 1)
-		local lv = 1.30 + t * 2.40
-		lv = lv - x * 0.17
-		lv = lv + (z or 0) * 0.09
-		lv = lv + math.max(0, y - 13.0) * 0.24
-		lv = lv + 0.32 * math.sin(x * 2.3 + y * 1.7)
-		local i = math.clamp(math.floor(lv + 0.5), 1, 5)
-		return pal[i]
+	local SEED, SEED_D, SEED_L = C(214, 172, 74), C(160, 118, 44), C(240, 210, 128)
+	local HILUM, STEMC, LEAF, LEAF_D = C(120, 84, 34), C(120, 178, 82), C(112, 194, 82), C(80, 150, 62)
+	-- почка-фасолина лежит на боку: две доли с перехватом, рубчик во впадине
+	local base = CFrame.new(0, 5.2, 0) * CFrame.Angles(math.rad(10), math.rad(24), math.rad(18))
+	for _, sx in ipairs({ -1, 1 }) do
+		local lobe = base * CFrame.new(sx * 3.4, 0, 0) * CFrame.Angles(0, 0, sx * math.rad(-12))
+		kernel(m, lobe, 4.4, 4.6, 4.0, SEED, SEED_D, (sx > 0) and SEED_L or nil, FABRIC)
 	end
-
-	-- Stepped heart silhouette: point at the bottom, widest at ~2/3, two lobes on top.
-	-- Heights are set so each row overlaps the one below by >= 17% of its own length
-	-- even when the y-jitter pulls both rows apart. Spans, bottom to top:
-	--   0.00-2.10 1.50-4.20 3.50-6.40 5.65-8.65 7.85-10.95 10.10-13.10 12.15-15.05 14.10-16.80
-	local rows = {
-		{ y = 1.05,  h = 2.10, w = 2.2, d = 3.2, xs = { 0.0 } },
-		{ y = 2.85,  h = 2.70, w = 2.8, d = 3.8, xs = { -1.2, 1.2 } },
-		{ y = 4.95,  h = 2.90, w = 2.8, d = 4.2, xs = { -2.3, 0.0, 2.3 } },
-		{ y = 7.15,  h = 3.00, w = 2.8, d = 4.5, xs = { -3.5, -1.2, 1.2, 3.5 } },
-		{ y = 9.40,  h = 3.10, w = 2.9, d = 4.6, xs = { -4.6, -2.4, -0.1, 2.2, 4.4 } },
-		{ y = 11.60, h = 3.00, w = 2.8, d = 4.5, xs = { -4.7, -2.5, -0.2, 2.3, 4.6 } },
-		{ y = 13.60, h = 2.90, w = 2.7, d = 4.1, xs = { -4.3, -2.1, 2.2, 4.3 } },
-		{ y = 15.45, h = 2.70, w = 2.5, d = 3.6, xs = { -3.4, 3.1 } },
-	}
-
-	for ri, row in ipairs(rows) do
-		for _, x in ipairs(row.xs) do
-			local jz = 0.22 * math.sin(x * 1.7 + ri * 2.1)
-			local jw = 0.18 * math.sin(x * 3.1 + ri * 1.3)
-			local jy = (ri == 1) and 0 or 0.06 * math.sin(x * 0.9 + ri * 2.7)
-			local rot = (ri == 1) and 0 or math.rad(3.5 * math.sin(x * 1.3 + ri * 0.9))
-			part(m, BLOCK,
-				Vector3.new(row.w + jw, row.h, row.d),
-				CFrame.new(x, row.y + jy, jz) * CFrame.Angles(0, 0, rot),
-				tone(x, row.y, jz), FABRIC)
-		end
+	part(m, BALL, Vector3.new(6.6, 7.4, 6.8), base * CFrame.new(0, -0.9, 0), SEED, FABRIC)
+	part(m, BALL, Vector3.new(4.0, 2.4, 2.6), base * CFrame.new(0, 3.5, 0), SEED_D, FABRIC)
+	part(m, BALL, Vector3.new(2.2, 1.4, 1.6), base * CFrame.new(0, 3.9, 0.2), HILUM, FABRIC)
+	freckle(m, base, 7.6, 4.6, 4.2, 8, 0.9, { SEED_D, C(184, 138, 50) }, 1401, FABRIC)
+	-- росток из рубчика: стебелёк дугой и первый трёхдольный листик
+	local p0 = (base * CFrame.new(0, 3.6, 0.4)).Position
+	local p1 = p0 + Vector3.new(0.6, 3.2, 1.2)
+	local p2 = p1 + Vector3.new(0.4, 3.4, 0.4)
+	tube(m, { p0, p1, p2 }, 1.3, 0.9, STEMC, LEAF_D, GRASS)
+	for i = 0, 2 do
+		local la = i * 2.1 + 0.6
+		local face = CFrame.new(p2) * CFrame.Angles(0, -la, 0) * CFrame.Angles(math.rad(-30), 0, 0)
+		part(m, BALL, Vector3.new(2.8, 0.9, 3.4), face * CFrame.new(0, 0, -2.0), (i % 2 == 0) and LEAF or LEAF_D, GRASS)
+		part(m, BALL, Vector3.new(1.4, 0.8, 1.4), face * CFrame.new(0, 0.2, -3.2), LEAF_D, GRASS)
 	end
-
-	-- two smooth lobe masses under the top blocks so the crown is not square
-	part(m, BALL, Vector3.new(5.2, 5.2, 4.4),
-		CFrame.new(-3.4, 14.0, -0.1), LIGHT, FABRIC)
-	part(m, BALL, Vector3.new(5.0, 5.1, 4.2),
-		CFrame.new(3.5, 13.8, 0.0), BASE, FABRIC)
-
-	-- the notch: a dark floor between the lobes and two slanted walls forming the V.
-	-- The floor also bridges the deliberate x gap in the top rows.
-	part(m, BLOCK, Vector3.new(2.7, 1.9, 3.6),
-		CFrame.new(0.0, 12.75, -0.2), DEEP, FABRIC)
-	part(m, BLOCK, Vector3.new(1.5, 2.3, 3.4),
-		CFrame.new(-1.85, 14.15, -0.1) * CFrame.Angles(0, 0, math.rad(-21)), SHADE, FABRIC)
-	part(m, BLOCK, Vector3.new(1.4, 2.2, 3.3),
-		CFrame.new(1.95, 14.05, -0.1) * CFrame.Angles(0, 0, math.rad(19)), SHADE, FABRIC)
-
-	-- seam running up the front face, sunk into the body so it cannot detach
-	part(m, BLOCK, Vector3.new(0.9, 3.4, 0.9),
-		CFrame.new(0.15, 5.6, 2.05) * CFrame.Angles(0, 0, math.rad(4)), DEEP, PEBBLE)
-	part(m, BLOCK, Vector3.new(0.9, 3.0, 0.9),
-		CFrame.new(0.45, 8.6, 2.15) * CFrame.Angles(0, 0, math.rad(-5)), SHADE, PEBBLE)
-
-	-- speckles hugging the body surface: the ellipsoid spans y 6.0..13.2 and lies
-	-- wholly inside the solid middle rows, so no speck can drift into the notch
-	pixels(m, 0, 9.6, 0.0, 5.2, 3.6, 2.25, 7, 1.15, { LIGHT, PALE, SHADE }, 21, FABRIC)
 end
 
 function Meadow.seeds.DaisySeed(m)
-	-- DaisySeed: slim ribbed grey achene, blocky stepped body, soft white pappus tuft.
-	local base  = C(162, 157, 145)
-	local shade = C(103, 100,  92)
-	local light = C(211, 208, 196)
-	local warm  = C(134, 117,  90)
-	local fluff = C(247, 247, 242)
-
-	-- smooth core mass: kept narrower than the rows and stopped inside row 6,
-	-- so it rounds the silhouette instead of swallowing the taper.
-	part(m, CYL, Vector3.new(7.0, 1.8, 1.8),
-		CFrame.new(0, 3.72, 0) * CFrame.Angles(0, 0, math.rad(90)), shade, FABRIC)
-	part(m, BALL, Vector3.new(2.55, 2.55, 2.55),
-		CFrame.new(0.05, 3.6, -0.05), base, FABRIC)
-
-	-- flat foot: the seed sits on the ground and hides the cylinder's bottom cap
-	part(m, BLOCK, Vector3.new(2.05, 0.66, 1.95),
-		CFrame.new(0, 0.33, 0.06) * CFrame.Angles(0, math.rad(9), 0), shade, FABRIC)
-
-	-- stepped block body, widest at the third row
-	local rows = {
-		{y = 0.85, w = 1.70, h = 1.50, d = 1.60, r =   7},
-		{y = 2.05, w = 2.20, h = 1.90, d = 2.10, r =  -5},
-		{y = 3.45, w = 2.60, h = 2.10, d = 2.50, r =  11},
-		{y = 4.85, w = 2.50, h = 2.00, d = 2.40, r =  -8},
-		{y = 6.10, w = 2.20, h = 1.90, d = 2.10, r =   6},
-		{y = 7.25, w = 1.80, h = 1.70, d = 1.70, r = -12},
-		{y = 8.30, w = 1.40, h = 1.40, d = 1.35, r =  15},
-	}
-	for i, rw in ipairs(rows) do
-		local tone = (i % 3 == 1) and base or ((i % 3 == 2) and C(151, 147, 136) or C(171, 166, 152))
-		part(m, BLOCK, Vector3.new(rw.w, rw.h, rw.d),
-			CFrame.new(0.06 * math.sin(i * 2.3), rw.y, 0.05 * math.cos(i * 1.7))
-				* CFrame.Angles(0, math.rad(rw.r), 0), tone, FABRIC)
-
-		-- one chip per row: lit chips on -X/-Z, shadow chips on +X/+Z
-		local sgn = (i % 2 == 0) and 1 or -1
-		local cs = 1.15 + 0.35 * math.abs(math.sin(i * 1.9))
-		part(m, BLOCK, Vector3.new(cs, cs * 0.94, cs * 0.92),
-			CFrame.new(sgn * rw.w * 0.40, rw.y + 0.12 * sgn, sgn * rw.d * 0.34)
-				* CFrame.Angles(0, math.rad(rw.r + 20 * sgn), 0),
-			(sgn < 0) and light or shade, FABRIC)
+	local ACH, ACH_D, ACH_L = C(122, 114, 100), C(84, 78, 68), C(160, 152, 136)
+	local RIB, HAIR, HAIR_D, CAP = C(70, 64, 56), C(250, 248, 240), C(224, 220, 208), C(190, 176, 120)
+	-- ребристая семянка стоит с наклоном, на макушке хохолок-парашют
+	local base = CFrame.new(0.2, 6.6, 0) * CFrame.Angles(math.rad(-6), math.rad(10), math.rad(-14))
+	kernel(m, base, 3.0, 6.0, 3.0, ACH, ACH_D, ACH_L, FABRIC)
+	part(m, BALL, Vector3.new(4.6, 5.6, 4.6), base * CFrame.new(0, 2.0, 0), ACH, FABRIC)
+	part(m, BALL, Vector3.new(2.6, 2.4, 2.6), base * CFrame.new(0, -5.2, 0), ACH_D, FABRIC)
+	local ribs = many(8, 4)
+	for i = 1, ribs do
+		local a = (i / ribs) * math.pi * 2
+		seam(m, base, 3.1, 6.1, 3.1, a, -0.75, 0.82, 6, (i % 2 == 0) and 0.55 or 0.4, (i % 2 == 0) and RIB or ACH_L, FABRIC)
 	end
-
-	-- ribs running up the spindle, unevenly spaced, each riding the core surface
-	local ribYaw = { 18, 104, 197, 289 }
-	for i, yaw in ipairs(ribYaw) do
-		local a = math.rad(yaw)
-		local len = 5.4 + 0.5 * math.sin(i * 2.4)
-		part(m, BLOCK, Vector3.new(0.42, len, 0.42),
-			CFrame.new(math.cos(a) * 1.02, 4.3 + 0.15 * math.cos(i * 1.6), math.sin(a) * 1.02)
-				* CFrame.Angles(0, -a, 0),
-			(i % 2 == 0) and warm or shade, FABRIC)
-	end
-
-	-- seam band just under the shoulder
-	part(m, BLOCK, Vector3.new(2.45, 0.34, 2.35),
-		CFrame.new(0, 5.85, 0) * CFrame.Angles(0, math.rad(13), math.rad(2)), warm, FABRIC)
-
-	-- speckles on the husk
-	pixels(m, 0, 4.2, 0, 1.12, 3.1, 1.08, 9, 0.55, { shade, warm, light }, 8123, FABRIC)
-
-	-- beak: thin stalk carrying the tuft, leaning slightly forward
-	part(m, BLOCK, Vector3.new(1.15, 0.9, 1.1),
-		CFrame.new(0.04, 9.05, 0.06) * CFrame.Angles(0, math.rad(22), 0), light, FABRIC)
-	part(m, CYL, Vector3.new(3.2, 0.8, 0.8),
-		CFrame.new(0.06, 10.1, 0.14) * CFrame.Angles(math.rad(4), 0, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		warm, FABRIC)
-
-	-- pappus hub
-	local hx, hy, hz = 0.08, 11.85, 0.28
-	part(m, BALL, Vector3.new(1.9, 1.9, 1.9), CFrame.new(hx, hy, hz), fluff, FABRIC)
-
-	-- feathery filaments radiating up and out
-	local fil = many(8, 5)
-	for i = 1, fil do
-		local yaw  = (i - 1) * (math.pi * 2 / fil) + 0.31 + 0.11 * math.sin(i * 3.1)
-		local tilt = math.rad(51 + 13 * math.sin(i * 2.1) + 4 * math.cos(i * 1.3))
-		local len  = 4.7 + 0.9 * math.sin(i * 1.7 + 0.6)
-		local dx = math.sin(tilt) * math.cos(yaw)
-		local dy = math.cos(tilt)
-		local dz = -math.sin(tilt) * math.sin(yaw)
-		local cf = CFrame.new(hx + dx * len * 0.42, hy + dy * len * 0.42, hz + dz * len * 0.42)
-			* CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, -tilt)
-		local lit = (dx + dz) < 0
-		part(m, BLOCK, Vector3.new(0.72, len, 0.66), cf, lit and fluff or light, FABRIC)
-
-		-- three of them carry a soft blocky tip
-		if i == 2 or i == 5 or i == 7 then
-			part(m, BLOCK, Vector3.new(1.25, 1.15, 1.15),
-				CFrame.new(hx + dx * len * 0.9, hy + dy * len * 0.9, hz + dz * len * 0.9)
-					* CFrame.Angles(0, yaw, math.rad(9 * (i % 2 == 0 and 1 or -1))),
-				lit and fluff or light, FABRIC)
-		end
-	end
+	-- воротничок и хохолок: щетинки веером, как парашют, чуть растрёпанный
+	local top = (base * CFrame.new(0, 6.0, 0)).Position
+	part(m, BALL, Vector3.new(2.6, 1.2, 2.6), base * CFrame.new(0, 6.0, 0), CAP, FABRIC)
+	tuft(m, top, base.UpVector, 16, 6.4, 0.34, 0.95, { HAIR, HAIR_D }, 1601, GRASS)
+	tuft(m, top, base.UpVector, 8, 4.8, 0.28, 1.25, { HAIR_D, HAIR }, 1602, GRASS)
+	-- пара семянок, выпавших из корзинки, у подножия
+	part(m, BALL, Vector3.new(2.0, 3.6, 2.0), CFrame.new(4.4, 1.2, 1.0) * CFrame.Angles(0.3, 0.6, math.rad(80)), ACH_D, FABRIC)
+	part(m, BALL, Vector3.new(1.8, 3.2, 1.8), CFrame.new(-3.8, 1.1, 2.2) * CFrame.Angles(-0.2, -0.4, math.rad(84)), ACH, FABRIC)
 end
 
 ----------------------------------------------------------------
@@ -836,13 +324,16 @@ function Meadow.plants.AppleTree(m)
 	local UNRIPE, UNRIPE_D = C(152, 182, 78), C(112, 148, 58)
 	local MOSS, LICHEN, STONE = C(96, 158, 70), C(164, 190, 152), C(146, 144, 136)
 	local PET, PET_D, POLLEN = C(250, 240, 242), C(232, 198, 212), C(248, 216, 116)
-	mound(m, 15, C(104, 152, 74), C(84, 130, 62), GRASS)
+	-- Насыпь ужата с 15 до 9: под деревом в 60 студов она читалась
+	-- курганом, а на грядке съедала половину участка. Всё, что лежит
+	-- на земле, пересчитано на новый радиус.
+	mound(m, 9, C(104, 152, 74), C(84, 130, 62), GRASS)
 
 	-- the ground under an orchard tree: turf at the collar, windfall leaves
 	-- further out, stones half buried at the rim where the grass gives up
-	ring(m, Vector3.new(0, domeY(15, 6.6) - 0.9, 0), 6.6, 11, 2.8, { MOSS, LEAF_D }, 1101, GRASS, 1.5, 0.65)
-	ring(m, Vector3.new(0, domeY(15, 12.4) - 0.6, 0), 12.4, 13, 2.9, { LEAF, LEAF_D, C(172, 134, 64) }, 1102, GRASS, 0.5, 0.28)
-	ring(m, Vector3.new(0, 1.2, 0), 17.2, 7, 2.6, { STONE, C(118, 116, 110) }, 1103, PEBBLE, 0.5, 0.7)
+	ring(m, Vector3.new(0, domeY(9, 4.0) - 0.9, 0), 4.0, 11, 2.4, { MOSS, LEAF_D }, 1101, GRASS, 1.5, 0.65)
+	ring(m, Vector3.new(0, domeY(9, 7.2) - 0.6, 0), 7.2, 13, 2.6, { LEAF, LEAF_D, C(172, 134, 64) }, 1102, GRASS, 0.5, 0.28)
+	ring(m, Vector3.new(0, 1.0, 0), 10.4, 7, 2.4, { STONE, C(118, 116, 110) }, 1103, PEBBLE, 0.5, 0.7)
 
 	local spine = {}
 	for i = 0, 7 do
@@ -890,9 +381,9 @@ function Meadow.plants.AppleTree(m)
 	for k = 0, flares - 1 do
 		local a = (k / flares) * math.pi * 2 + br:NextNumber(-0.15, 0.15)
 		local w = br:NextNumber(0.85, 1.2)
-		part(m, BALL, Vector3.new(5.4 * w, 4.4 * w, 9.4 * w),
-			CFrame.lookAt(Vector3.new(math.cos(a) * 4.4, 3.0, math.sin(a) * 4.4),
-				Vector3.new(math.cos(a) * 12, 0.6, math.sin(a) * 12)), BARK_D, WOOD)
+		part(m, BALL, Vector3.new(4.6 * w, 4.0 * w, 8.0 * w),
+			CFrame.lookAt(Vector3.new(math.cos(a) * 3.8, 3.4, math.sin(a) * 3.8),
+				Vector3.new(math.cos(a) * 9.5, 1.2, math.sin(a) * 9.5)), BARK_D, WOOD)
 	end
 
 	local fork = spine[8]
@@ -969,8 +460,8 @@ function Meadow.plants.AppleTree(m)
 	-- windfalls in the grass, each with a leaf blown down beside it
 	for k = 1, many(3, 1) do
 		local a = k * 2.3
-		local d = r:NextNumber(9, 15)
-		local at = Vector3.new(math.cos(a) * d, domeY(15, d) + 2.6, math.sin(a) * d)
+		local d = r:NextNumber(5.5, 8.5)
+		local at = Vector3.new(math.cos(a) * d, domeY(9, d) + 2.6, math.sin(a) * d)
 		fruit(m, at, 3.4, 3.2, 3.4, (k % 2 == 0) and RED or RED_D, C(132, 24, 30), RED_L, nil, nil)
 		part(m, BALL, Vector3.new(3.4, 0.8, 5.0),
 			CFrame.new(at + Vector3.new(2.4, -1.9, 1.6)) * CFrame.Angles(0, a, 0), LEAF_D, GRASS)
@@ -986,12 +477,12 @@ function Meadow.plants.CherryTree(m)
 	local CH, CH_D, CH_L = C(198, 40, 62), C(150, 22, 46), C(232, 92, 104)
 	local UNRIPE, UNRIPE_D = C(212, 186, 92), C(168, 146, 62)
 	local POLLEN, MOSS, STONE = C(250, 226, 130), C(96, 158, 70), C(146, 144, 136)
-	mound(m, 15, C(104, 152, 74), C(84, 130, 62), GRASS)
+	mound(m, 9, C(104, 152, 74), C(84, 130, 62), GRASS)
 
 	-- the drift of spent blossom a cherry always stands in
-	ring(m, Vector3.new(0, domeY(15, 7.0) - 0.7, 0), 7.0, 12, 2.4, { PINK_L, PINK, MOSS }, 1201, GRASS, 1.2, 0.4)
-	ring(m, Vector3.new(0, domeY(15, 12.6) - 0.5, 0), 12.6, 14, 2.6, { PINK_L, PINK_D, LEAF_D }, 1202, GRASS, 0.5, 0.28)
-	ring(m, Vector3.new(0, 1.2, 0), 17.4, 8, 2.4, { STONE, MOSS }, 1203, PEBBLE, 0.5, 0.7)
+	ring(m, Vector3.new(0, domeY(9, 4.2) - 0.7, 0), 4.2, 12, 2.2, { PINK_L, PINK, MOSS }, 1201, GRASS, 1.2, 0.4)
+	ring(m, Vector3.new(0, domeY(9, 7.4) - 0.5, 0), 7.4, 14, 2.4, { PINK_L, PINK_D, LEAF_D }, 1202, GRASS, 0.5, 0.28)
+	ring(m, Vector3.new(0, 1.0, 0), 10.4, 8, 2.2, { STONE, MOSS }, 1203, PEBBLE, 0.5, 0.7)
 
 	local spine = {}
 	for i = 0, 6 do
@@ -1097,57 +588,59 @@ function Meadow.plants.StrawberryBush(m)
 	local UNRIPE, UNRIPE_D, UNRIPE_L = C(228, 226, 178), C(160, 186, 100), C(242, 244, 208)
 	local SEEDC, PET, PET_D, CORE = C(248, 226, 150), C(250, 250, 246), C(228, 232, 236), C(248, 214, 96)
 	local RIB, MOSS, STONE = C(46, 96, 46), C(96, 158, 70), C(146, 144, 136)
-	mound(m, 15, C(96, 72, 54), C(78, 58, 44), GRASS)
-	ring(m, Vector3.new(0, domeY(15, 8.0) - 0.8, 0), 8.0, 12, 2.4, { MOSS, LEAF_D }, 1301, GRASS, 1.2, 0.6)
-	ring(m, Vector3.new(0, 1.2, 0), 17.0, 9, 2.2, { STONE, C(120, 118, 112), MOSS }, 1302, PEBBLE, 0.5, 0.7)
-	speck(m, Vector3.new(0, 13, 0), 18, 7, 12, 0.7, { PET, CORE, LEAF_L }, 1303)
+	mound(m, 9, C(96, 72, 54), C(78, 58, 44), GRASS)
+	ring(m, Vector3.new(0, domeY(9, 4.8) - 0.8, 0), 4.8, 10, 2.2, { MOSS, LEAF_D }, 1301, GRASS, 1.2, 0.6)
+	ring(m, Vector3.new(0, 1.0, 0), 10.2, 8, 2.0, { STONE, C(120, 118, 112), MOSS }, 1302, PEBBLE, 0.5, 0.7)
+	speck(m, Vector3.new(0, 13, 0), 14, 6, 10, 0.7, { PET, CORE, LEAF_L }, 1303)
 
-	-- a low rosette of trifoliate leaves, each leaflet its own toothed blade
+	-- A low rosette of trifoliate leaves. Six hubs, not nine, and the three
+	-- leaflets of each fan 40 degrees apart: with nine hubs and 24-degree
+	-- fans the blades stacked three deep and the bush read as a green
+	-- scramble in which no leaf could be told from the next. Each leaflet
+	-- is a blade, a pair of rounded teeth on the rim and a midrib.
 	local r = Random.new(1310)
-	local hubs = many(9, 5)
+	local hubs = many(6, 4)
 	for k = 0, hubs - 1 do
 		local yaw = (k / hubs) * math.pi * 2 + 0.2
 		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
-		local hub = dir * r:NextNumber(7, 11) + Vector3.new(0, r:NextNumber(8, 14), 0)
+		local hub = dir * (6.0 + (k % 2) * 2.4) + Vector3.new(0, 8 + (k % 3) * 2.4, 0)
 		tube(m, { Vector3.new(0, 3, 0), hub * 0.6 + Vector3.new(0, 2, 0), hub }, 1.8, 1.2, STEMC, LEAF_D, GRASS)
+		part(m, BALL, Vector3.new(2.2, 1.6, 2.2), CFrame.new(hub), STEMC, GRASS)
 		for l = -1, 1 do
-			local ly = yaw + l * 0.62
-			local pts = arc(hub, ly, 9.4, 1.6, 3.4, 3, 0)
-			blade(m, pts, 8.4, 18, (k % 2 == 0) and LEAF or LEAF_L, LEAF_D, nil, GRASS)
-			-- the serrated rim, made from overlapping lobes rather than teeth
-			local teeth = many(3, 2)
+			local ly = yaw + l * 0.70
+			local pts = arc(hub, ly, 7.6, 1.2, 2.6, 3, 0)
+			blade(m, pts, 6.2, 16, (k % 2 == 0) and LEAF or LEAF_L, LEAF_D, nil, GRASS)
 			for s = -1, 1, 2 do
-				for j = 1, teeth do
-					part(m, BALL, Vector3.new(3.4, 0.9, 3.4),
-						CFrame.new(pts[j + 1] + Vector3.new(-math.sin(ly) * s * 4.0, 0.3, math.cos(ly) * s * 4.0)),
+				for j = 1, many(2, 1) do
+					part(m, BALL, Vector3.new(2.6, 0.9, 2.6),
+						CFrame.new(pts[j + 1] + Vector3.new(-math.sin(ly) * s * 3.0, 0.3, math.cos(ly) * s * 3.0)),
 						LEAF_D, GRASS)
 				end
 			end
-			-- the sunken midrib and side ribs a strawberry leaf is quilted with
-			vein(m, pts[1] + Vector3.new(0, 0.6, 0), pts[4] + Vector3.new(0, 0.6, 0), 1.0, RIB)
-			for j = 1, many(3, 1) do
-				local base = pts[math.min(j + 1, 4)]
+			vein(m, pts[1] + Vector3.new(0, 0.6, 0), pts[4] + Vector3.new(0, 0.6, 0), 0.9, RIB)
+			for j = 1, many(2, 1) do
+				local base = pts[j + 1]
 				local sg = (j % 2 == 0) and 1 or -1
 				vein(m, base + Vector3.new(0, 0.7, 0),
-					base + Vector3.new(-math.sin(ly) * sg * 3.6, 0.8, math.cos(ly) * sg * 3.6), 0.6, RIB)
+					base + Vector3.new(-math.sin(ly) * sg * 2.8, 0.8, math.cos(ly) * sg * 2.8), 0.55, RIB)
 			end
 		end
 	end
 
 	-- runners crawling out over the soil, each ending in a daughter plant.
 	-- That is how a strawberry actually spreads, and it gives the clump an age
-	local runs = many(5, 2)
+	local runs = many(4, 2)
 	for k = 0, runs - 1 do
 		local a = (k / runs) * math.pi * 2 + 0.8
-		local endAt = Vector3.new(math.cos(a) * 16, 2.8, math.sin(a) * 16)
-		tube(m, { Vector3.new(0, 3.4, 0), Vector3.new(math.cos(a) * 8, 5.4, math.sin(a) * 8), endAt },
-			1.4, 1.0, STEMC, LEAF_D, GRASS)
+		local endAt = Vector3.new(math.cos(a) * 12.5, 1.6, math.sin(a) * 12.5)
+		tube(m, { Vector3.new(0, 3.4, 0), Vector3.new(math.cos(a) * 6, domeY(9, 6) + 0.8, math.sin(a) * 6), endAt },
+			1.3, 0.9, STEMC, LEAF_D, GRASS)
 		part(m, BALL, Vector3.new(2.6, 1.8, 2.6), CFrame.new(endAt), STEMC, GRASS)
 		for l = 1, many(3, 2) do
 			local la = a + (l - 2) * 1.1
-			local at = endAt + Vector3.new(math.cos(la) * 3.0, 1.6, math.sin(la) * 3.0)
-			leafy(m, CFrame.lookAt(at, at + Vector3.new(math.cos(la) * 4, -0.8, math.sin(la) * 4)),
-				5.4, 4.4, LEAF_L, LEAF_D, RIB, 1)
+			local at = endAt + Vector3.new(math.cos(la) * 2.6, 1.2, math.sin(la) * 2.6)
+			leafy(m, CFrame.lookAt(at, at + Vector3.new(math.cos(la) * 4, -0.5, math.sin(la) * 4)),
+				4.8, 3.8, LEAF_L, LEAF_D, RIB, 1)
 		end
 	end
 
@@ -1156,11 +649,11 @@ function Meadow.plants.StrawberryBush(m)
 	local berries = many(10, 5)
 	for k = 0, berries - 1 do
 		local a = (k / berries) * math.pi * 2 + 0.4
-		local d = r:NextNumber(15, 20)
-		local top = Vector3.new(math.cos(a) * d, r:NextNumber(7, 11), math.sin(a) * d)
+		local d = r:NextNumber(13, 16)
+		local top = Vector3.new(math.cos(a) * d, r:NextNumber(6.5, 9.5), math.sin(a) * d)
 		tube(m, { Vector3.new(math.cos(a) * 2, 3.4, math.sin(a) * 2),
-			Vector3.new(math.cos(a) * d * 0.6, 12, math.sin(a) * d * 0.6), top + Vector3.new(0, 2.4, 0) },
-			1.6, 1.0, STEMC, LEAF_D, GRASS)
+			Vector3.new(math.cos(a) * d * 0.6, 11, math.sin(a) * d * 0.6), top + Vector3.new(0, 2.4, 0) },
+			1.5, 1.0, STEMC, LEAF_D, GRASS)
 		if k % 4 == 2 then
 			-- a flower where a berry has not set yet, and the bud behind it
 			blossom(m, top, a, 1.15, PET, PET_D, PET_D, CORE, top + Vector3.new(math.cos(a) * 3.0, 1.2, math.sin(a) * 3.0))
@@ -1183,10 +676,10 @@ function Meadow.plants.LuckyClover(m)
 	local BAND, RIB = C(198, 240, 156), C(60, 122, 48)
 	local PET, PET_D, CORE = C(250, 250, 248), C(226, 232, 236), C(246, 216, 128)
 	local BROWN, MOSS, STONE = C(196, 172, 108), C(88, 152, 64), C(146, 144, 136)
-	mound(m, 14, C(92, 148, 66), C(74, 124, 56), GRASS)
-	ring(m, Vector3.new(0, domeY(14, 7.4) - 0.8, 0), 7.4, 13, 2.4, { MOSS, LEAF_D, LEAF }, 1401, GRASS, 1.4, 0.6)
-	ring(m, Vector3.new(0, 1.1, 0), 15.6, 9, 2.0, { STONE, MOSS }, 1402, PEBBLE, 0.5, 0.7)
-	speck(m, Vector3.new(0, 18, 0), 16, 9, 12, 0.7, { CORE, PET, LEAF_L }, 1403)
+	mound(m, 8.5, C(92, 148, 66), C(74, 124, 56), GRASS)
+	ring(m, Vector3.new(0, domeY(8.5, 4.4) - 0.8, 0), 4.4, 12, 2.2, { MOSS, LEAF_D, LEAF }, 1401, GRASS, 1.4, 0.6)
+	ring(m, Vector3.new(0, 1.0, 0), 9.6, 9, 1.9, { STONE, MOSS }, 1402, PEBBLE, 0.5, 0.7)
+	speck(m, Vector3.new(0, 18, 0), 14, 8, 10, 0.7, { CORE, PET, LEAF_L }, 1403)
 
 	-- One leaflet. The lobes are splayed 31 degrees off the petiole axis: any
 	-- less and their outer ends touch, the notch closes and the heart is a blob
@@ -1214,37 +707,44 @@ function Meadow.plants.LuckyClover(m)
 		end
 	end
 
+	-- Six heads on a smaller footprint. Four big ones on 8.4-stud reaches
+	-- tilted up to 38 degrees stood the leaflets on edge and left the two
+	-- halves of a lobe crossing each other: the head read as broken. The
+	-- tilt now stays under 24 degrees, the leaflets are shorter than the
+	-- petiole is tall, and each head faces its own way.
 	local heads = {
-		{ yaw = 0.4, reach = 7.4, lift = 20, tilt = 26, s = 1.15 },
-		{ yaw = 1.9, reach = 9.4, lift = 15, tilt = 32, s = 0.95 },
-		{ yaw = 3.5, reach = 6.4, lift = 24, tilt = 20, s = 1.05 },
-		{ yaw = 5.0, reach = 10.0, lift = 12, tilt = 38, s = 0.85 },
+		{ yaw = 0.4, reach = 5.4, lift = 19, tilt = 18, s = 1.0 },
+		{ yaw = 1.5, reach = 7.0, lift = 14, tilt = 24, s = 0.86 },
+		{ yaw = 2.6, reach = 4.6, lift = 23, tilt = 14, s = 0.94 },
+		{ yaw = 3.7, reach = 7.4, lift = 11, tilt = 22, s = 0.80 },
+		{ yaw = 4.8, reach = 5.8, lift = 17, tilt = 20, s = 0.9 },
+		{ yaw = 5.8, reach = 6.6, lift = 13, tilt = 24, s = 0.78 },
 	}
-	for hi = 1, many(#heads, 3) do
+	for hi = 1, many(#heads, 4) do
 		local h = heads[hi]
 		local dir = Vector3.new(math.cos(h.yaw), 0, math.sin(h.yaw))
 		local hub = dir * h.reach + Vector3.new(0, h.lift, 0)
-		tube(m, { Vector3.new(0, 2.4, 0), dir * (h.reach * 0.4) + Vector3.new(0, h.lift * 0.6, 0), hub },
-			2.2, 1.5, STEMC, STEM_D, GRASS)
-		part(m, BALL, Vector3.new(2.6, 1.8, 2.6), CFrame.new(hub), STEM_D, GRASS)
+		tube(m, { Vector3.new(0, 2.4, 0), dir * (h.reach * 0.35) + Vector3.new(0, h.lift * 0.55, 0), hub },
+			2.0, 1.4, STEMC, STEM_D, GRASS)
+		part(m, BALL, Vector3.new(2.4, 1.7, 2.4), CFrame.new(hub), STEM_D, GRASS)
 		-- the stipules at the foot of the petiole, where it clasps the stolon
-		part(m, BALL, Vector3.new(2.2, 3.0, 1.4),
+		part(m, BALL, Vector3.new(2.0, 2.8, 1.3),
 			CFrame.new(dir * 1.6 + Vector3.new(0, 4.0, 0)) * CFrame.Angles(0, -h.yaw, math.rad(14)), STEM_D, GRASS)
 		-- four leaflets, each a pair of lobes with a notch between them
 		for l = 0, 3 do
 			local la = h.yaw + (l / 4) * math.pi * 2 + 0.4
 			local face = CFrame.new(hub) * CFrame.Angles(0, -la, 0) * CFrame.Angles(math.rad(-h.tilt), 0, 0)
-			local reach = 8.4 * h.s
-			tube(m, { hub, (face * CFrame.new(0, 0, -reach * 0.42)).Position }, 1.2, 1.0, STEM_D, LEAF_D, GRASS)
-			leaflet(face * CFrame.new(0, 0, -reach * 0.42), 7.8 * h.s, (l % 2 == 0) and LEAF or LEAF_L, LEAF_D)
+			local reach = 6.6 * h.s
+			tube(m, { hub, (face * CFrame.new(0, 0, -reach * 0.42)).Position }, 1.1, 0.9, STEM_D, LEAF_D, GRASS)
+			leaflet(face * CFrame.new(0, 0, -reach * 0.42), 6.2 * h.s, (l % 2 == 0) and LEAF or LEAF_L, LEAF_D)
 		end
 	end
 
 	-- a young head that has not unfolded: the leaflets are still pinched
 	-- together and pointing up, which is what a clover shoot looks like
 	do
-		local dir = Vector3.new(math.cos(2.6), 0, math.sin(2.6))
-		local hub = dir * 4.6 + Vector3.new(0, 26, 0)
+		local dir = Vector3.new(math.cos(3.2), 0, math.sin(3.2))
+		local hub = dir * 3.2 + Vector3.new(0, 25, 0)
 		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.0 + Vector3.new(0, 16, 0), hub }, 1.8, 1.2, STEMC, STEM_D, GRASS)
 		local nl = many(4, 3)
 		for l = 1, nl do
@@ -1262,46 +762,60 @@ function Meadow.plants.LuckyClover(m)
 	for fi = 1, many(3, 2) do
 		local fy = yaws[fi]
 		local dir = Vector3.new(math.cos(fy), 0, math.sin(fy))
-		local top = dir * 5.4 + Vector3.new(0, 26 - fi * 5, 0)
-		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.6 + Vector3.new(0, top.Y * 0.6, 0), top }, 1.8, 1.2, STEMC, STEM_D, GRASS)
+		local top = dir * 4.4 + Vector3.new(0, 27 - fi * 4, 0)
+		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.2 + Vector3.new(0, top.Y * 0.6, 0), top }, 1.7, 1.2, STEMC, STEM_D, GRASS)
 		local r = Random.new(1410 + fi)
-		local florets = many(30, 12)
+		-- a head the size of a leaflet, not of the whole plant: at radius
+		-- four with florets two wide it read as three white puffballs
+		-- sitting on the clover instead of flowers in it
+		local florets = many(26, 10)
 		for _ = 1, florets do
 			local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.7, 1.1)
 			local ce = math.cos(e)
-			local at = top + Vector3.new(math.cos(a) * ce * 4.0, math.sin(e) * 4.4, math.sin(a) * ce * 4.0)
-			part(m, BALL, Vector3.new(2.0, 3.4, 2.0), CFrame.lookAt(at, at + (at - top)),
+			local at = top + Vector3.new(math.cos(a) * ce * 2.8, math.sin(e) * 3.2, math.sin(a) * ce * 2.8)
+			part(m, BALL, Vector3.new(1.4, 2.6, 1.4), CFrame.lookAt(at, at + (at - top)),
 				(r:NextNumber() > 0.35) and PET or PET_D, FABRIC)
 		end
-		part(m, BALL, Vector3.new(4.4, 4.0, 4.4), CFrame.new(top), CORE, FABRIC)
+		part(m, BALL, Vector3.new(3.2, 3.0, 3.2), CFrame.new(top), CORE, FABRIC)
 		-- the spent ring hanging under the head, plus the green collar it sits in
-		ring(m, top - Vector3.new(0, 3.4, 0), 3.6, 8, 2.2, { BROWN, PET_D }, 1420 + fi, FABRIC, 0.8, 1.4)
-		ring(m, top - Vector3.new(0, 4.6, 0), 2.8, 7, 2.0, { LEAF_D, STEM_D }, 1430 + fi, GRASS, 0.6, 0.7)
+		ring(m, top - Vector3.new(0, 2.6, 0), 2.6, 8, 1.6, { BROWN, PET_D }, 1420 + fi, FABRIC, 0.6, 1.4)
+		ring(m, top - Vector3.new(0, 3.5, 0), 2.1, 7, 1.5, { LEAF_D, STEM_D }, 1430 + fi, GRASS, 0.5, 0.7)
 	end
 end
 
 function Meadow.plants.WheatStalk(m)
 	local STALKC, STALK_D, STALK_L = C(206, 184, 96), C(170, 146, 66), C(232, 214, 138)
 	local GRAIN, GRAIN_D, GRAIN_L = C(226, 186, 78), C(186, 146, 48), C(246, 220, 130)
-	local BLADE, BLADE_D, RIB = C(160, 176, 82), C(126, 146, 62), C(140, 122, 54)
+	-- Blades in ripe-straw tones, not spring green: the green ones sat on
+	-- golden culms like a different plant. The ripe field is one colour
+	-- family, blades a shade duller than the stems
+	local BLADE, BLADE_D, RIB = C(196, 178, 94), C(158, 140, 70), C(140, 122, 54)
 	local CHAFF, STONE = C(238, 220, 160), C(146, 144, 136)
-	mound(m, 15, C(112, 96, 62), C(92, 78, 52), GRASS)
+	mound(m, 9, C(112, 96, 62), C(92, 78, 52), GRASS)
 	-- straw litter at the foot, stones at the rim, chaff in the air
-	ring(m, Vector3.new(0, domeY(15, 8.4) - 0.7, 0), 8.4, 14, 2.4, { STALK_D, BLADE_D, GRAIN_D }, 1501, GRASS, 1.0, 0.4)
-	ring(m, Vector3.new(0, 1.1, 0), 16.8, 8, 2.2, { STONE, C(120, 118, 112) }, 1502, PEBBLE, 0.5, 0.7)
-	speck(m, Vector3.new(0, 30, 0), 16, 14, 14, 0.7, { CHAFF, GRAIN_L, STALK_L }, 1503)
+	ring(m, Vector3.new(0, domeY(9, 5.0) - 0.7, 0), 5.0, 12, 2.2, { STALK_D, BLADE_D, GRAIN_D }, 1501, GRASS, 1.0, 0.4)
+	ring(m, Vector3.new(0, 1.0, 0), 10.2, 8, 2.0, { STONE, C(120, 118, 112) }, 1502, PEBBLE, 0.5, 0.7)
+	speck(m, Vector3.new(0, 30, 0), 14, 14, 12, 0.7, { CHAFF, GRAIN_L, STALK_L }, 1503)
 
+	-- Seven culms on a ring, not scattered at random: two ears seven studs
+	-- wide inside a nine-stud circle cannot help crossing, and the random
+	-- draw put three of them through one another. Each culm rises from the
+	-- dome height at its own radius, so the foot sits IN the soil instead
+	-- of on a flat plane three studs up, and leans outward, away from its
+	-- neighbours
 	local r = Random.new(1510)
 	local stalks = many(7, 4)
-	for _ = 1, stalks do
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 9)
+	for k = 1, stalks do
+		local a = (k / stalks) * math.pi * 2 + r:NextNumber(-0.2, 0.2)
+		local d = (k == stalks) and 0 or r:NextNumber(4.2, 6.0)
 		local x, z = math.cos(a) * d, math.sin(a) * d
-		local h = r:NextNumber(30, 44)
-		local lean = r:NextNumber(-0.22, 0.22)
+		local h = r:NextNumber(30, 42)
+		local lean = (d > 0) and r:NextNumber(0.10, 0.22) or 0.04
+		local y0 = domeY(9, d) - 0.6
 		local spine = {}
 		for i = 0, 5 do
 			local t = i / 5
-			spine[i + 1] = Vector3.new(x + lean * t * t * 14, 3 + t * h, z + lean * t * t * 6)
+			spine[i + 1] = Vector3.new(x + math.cos(a) * lean * t * t * 14, y0 + t * h, z + math.sin(a) * lean * t * t * 14)
 		end
 		tube(m, spine, 2.0, 1.3, STALKC, STALK_D, GRASS)
 		-- the swollen node a culm carries at every joint
@@ -1355,6 +869,9 @@ function Meadow.plants.WheatStalk(m)
 			end
 		end
 		part(m, BALL, Vector3.new(2.6, 3.4, 2.6), CFrame.new(top + Vector3.new(lean * 2, 13.4, 0)), GRAIN_L, FABRIC)
+		-- the sheath where the culm leaves the ground: a pale collar of dry
+		-- leaf base, so the stem does not just pierce the soil
+		part(m, BALL, Vector3.new(3.6, 3.0, 3.6), CFrame.new(spine[1] + Vector3.new(0, 0.8, 0)), BLADE_D, GRASS)
 	end
 end
 
@@ -1365,17 +882,17 @@ function Meadow.plants.DaisyCluster(m)
 	local BLUSH = C(244, 200, 210)
 	local CORE, CORE_D, CORE_L = C(248, 206, 76), C(214, 164, 44), C(252, 232, 132)
 	local RIB, MOSS, STONE = C(52, 112, 52), C(96, 158, 70), C(146, 144, 136)
-	mound(m, 15, C(96, 148, 68), C(78, 126, 58), GRASS)
-	ring(m, Vector3.new(0, domeY(15, 8.2) - 0.8, 0), 8.2, 13, 2.4, { MOSS, LEAF_D }, 1601, GRASS, 1.3, 0.6)
-	ring(m, Vector3.new(0, 1.1, 0), 16.6, 9, 2.2, { STONE, MOSS, PET_D }, 1602, PEBBLE, 0.5, 0.7)
-	speck(m, Vector3.new(0, 24, 0), 20, 10, 14, 0.7, { CORE_L, PET, LEAF_L }, 1603)
+	mound(m, 9, C(96, 148, 68), C(78, 126, 58), GRASS)
+	ring(m, Vector3.new(0, domeY(9, 5.0) - 0.8, 0), 5.0, 12, 2.2, { MOSS, LEAF_D }, 1601, GRASS, 1.3, 0.6)
+	ring(m, Vector3.new(0, 1.0, 0), 10.2, 9, 2.0, { STONE, MOSS, PET_D }, 1602, PEBBLE, 0.5, 0.7)
+	speck(m, Vector3.new(0, 24, 0), 18, 10, 12, 0.7, { CORE_L, PET, LEAF_L }, 1603)
 
 	-- a basal rosette, so the stems rise out of leaves and not out of soil
 	local rosette = many(11, 5)
 	for k = 0, rosette - 1 do
 		local yaw = (k / rosette) * math.pi * 2 + 0.3
-		local pts = arc(Vector3.new(0, 3.0, 0), yaw, 13, 3.4, 3.0, 3, 0)
-		blade(m, pts, 5.4, 20, (k % 2 == 0) and LEAF or LEAF_D, LEAF_D, nil, GRASS)
+		local pts = arc(Vector3.new(0, 3.0, 0), yaw, 11, 3.0, 3.6, 3, 0)
+		blade(m, pts, 5.0, 20, (k % 2 == 0) and LEAF or LEAF_D, LEAF_D, nil, GRASS)
 		vein(m, pts[1] + Vector3.new(0, 0.6, 0), pts[4] + Vector3.new(0, 0.6, 0), 0.7, RIB)
 		-- the rounded teeth a daisy leaf is scalloped with
 		for j = 1, many(2, 1) do
@@ -1480,11 +997,11 @@ function Meadow.plants.Sunflower(m)
 	local DISC, DISC_D, DISC_L = C(96, 62, 34), C(66, 40, 22), C(140, 96, 48)
 	local RIB, POLLEN = C(44, 100, 44), C(250, 222, 108)
 	local MOSS, STONE = C(96, 158, 70), C(146, 144, 136)
-	mound(m, 16, C(96, 74, 54), C(78, 60, 44), GRASS)
+	mound(m, 9.5, C(96, 74, 54), C(78, 60, 44), GRASS)
 	-- turf at the collar, dropped petals further out, stones at the rim
-	ring(m, Vector3.new(0, domeY(16, 8.6) - 0.8, 0), 8.6, 13, 2.6, { MOSS, LEAF_D, C(150, 120, 60) }, 1701, GRASS, 1.3, 0.6)
-	ring(m, Vector3.new(0, domeY(16, 13.4) - 0.5, 0), 13.4, 11, 2.4, { PET_D, LEAF_D, PET }, 1702, GRASS, 0.5, 0.3)
-	ring(m, Vector3.new(0, 1.2, 0), 18.2, 8, 2.4, { STONE, MOSS }, 1703, PEBBLE, 0.5, 0.7)
+	ring(m, Vector3.new(0, domeY(9.5, 5.0) - 0.8, 0), 5.0, 12, 2.4, { MOSS, LEAF_D, C(150, 120, 60) }, 1701, GRASS, 1.3, 0.6)
+	ring(m, Vector3.new(0, domeY(9.5, 7.8) - 0.5, 0), 7.8, 11, 2.2, { PET_D, LEAF_D, PET }, 1702, GRASS, 0.5, 0.3)
+	ring(m, Vector3.new(0, 1.0, 0), 10.8, 8, 2.2, { STONE, MOSS }, 1703, PEBBLE, 0.5, 0.7)
 	speck(m, Vector3.new(0, 46, 0), 22, 16, 16, 0.8, { POLLEN, PET_L, LEAF_L }, 1704)
 
 	local heads = { { 0, 0, 58, 1.0 }, { -12, 9, 38, 0.66 } }
@@ -1529,14 +1046,25 @@ function Meadow.plants.Sunflower(m)
 		end
 
 		local top = spine[7]
-		local face = CFrame.new(top + Vector3.new(0, 3 * s, 0)) * CFrame.Angles(math.rad(-64), hi * 1.3, 0)
-		-- the head from behind: green bracts, then three ranks of ray florets
-		part(m, BALL, Vector3.new(20 * s, 6 * s, 20 * s), face * CFrame.new(0, 0, 3.4 * s), LEAF_D, GRASS)
+		-- THE HEAD FRAME: local +Y is the flower's normal, the petals and
+		-- the disc lie in local XZ. The first version laid the disc in XZ
+		-- but the seed spiral and the pollen ring in XY — a plane at right
+		-- angles to the flower — so the seeds showed as one vertical strip
+		-- down the middle and the bract disc, offset sideways instead of
+		-- backwards, peeked out as a green half-moon. Pitch first, then yaw
+		-- about the world axis: the yaw turns where the head looks, not
+		-- just how the petals are phased. The big head faces the viewer
+		-- side (+Z) and up, the small one turns off to the side
+		local face = CFrame.new(top + Vector3.new(0, 3 * s, 0))
+			* CFrame.Angles(0, (hi - 1) * 0.9, 0) * CFrame.Angles(math.rad(64), 0, 0)
+		-- from the back forward: the bract disc, the bracts, three ranks of
+		-- ray florets, the seed disc, the seeds on its dome, pollen at the rim
+		part(m, BALL, Vector3.new(20 * s, 5 * s, 20 * s), face * CFrame.new(0, -1.8 * s, 0), LEAF_D, GRASS)
 		local bracts = many(18, 7)
 		for k = 0, bracts - 1 do
 			local a = (k / bracts) * math.pi * 2
 			part(m, BALL, Vector3.new(4.4 * s, 1.2, 9.4 * s),
-				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -9.4 * s) * CFrame.Angles(math.rad(22), 0, 0), LEAF, GRASS)
+				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, -0.6 * s, -9.4 * s) * CFrame.Angles(math.rad(-22), 0, 0), LEAF, GRASS)
 		end
 		for rank = 0, 2 do
 			local n = many(15 - rank * 4, 6)
@@ -1544,11 +1072,11 @@ function Meadow.plants.Sunflower(m)
 				local a = (k / n) * math.pi * 2 + rank * 0.2
 				local ln = (17 - rank * 4) * s
 				local turn = face * CFrame.Angles(0, -a, 0)
-				local lay = CFrame.new(0, rank * 0.9, -ln * 0.62) * CFrame.Angles(math.rad(-13 - rank * 9), 0, 0)
+				local lay = CFrame.new(0, rank * 0.9, -ln * 0.62) * CFrame.Angles(math.rad(13 + rank * 9), 0, 0)
 				part(m, BALL, Vector3.new(6.0 * s, 1.3, ln), turn * lay,
 					((k + rank) % 3 == 0) and PET_L or PET, FABRIC)
 				part(m, BALL, Vector3.new(4.4 * s, 0.8, ln * 0.8),
-					turn * CFrame.new(0, rank * 0.9 - 0.8, -ln * 0.62) * CFrame.Angles(math.rad(-13 - rank * 9), 0, 0),
+					turn * CFrame.new(0, rank * 0.9 - 0.8, -ln * 0.62) * CFrame.Angles(math.rad(13 + rank * 9), 0, 0),
 					PET_D, FABRIC)
 				-- the crease down a ray floret. A petal without one is a shard
 				if rank < 2 then
@@ -1557,24 +1085,30 @@ function Meadow.plants.Sunflower(m)
 				end
 			end
 		end
-		-- the disc: seeds packed in a spiral, which is the detail everybody knows
-		part(m, BALL, Vector3.new(19 * s, 5 * s, 19 * s), face * CFrame.new(0, 0, -1.4 * s), DISC, FABRIC)
-		part(m, BALL, Vector3.new(15 * s, 4 * s, 15 * s), face * CFrame.new(0, 0, -2.2 * s), DISC_D, FABRIC)
-		local seeds = many(math.floor(70 * s), 16)
+		-- the disc: seeds packed in a spiral, which is the detail everybody
+		-- knows. Each sits ON the dome of the disc at the surface height for
+		-- its radius, poking out by two thirds. Dark seeds, dense spiral,
+		-- the light ones rare: pale seeds all over read as a plate of gravel
+		local dr, dt = 9.5 * s, 2.4 * s
+		part(m, BALL, Vector3.new(dr * 2, dt * 2, dr * 2), face * CFrame.new(0, 1.0 * s, 0), DISC, FABRIC)
+		part(m, BALL, Vector3.new(15 * s, 4 * s, 15 * s), face * CFrame.new(0, 1.5 * s, 0), DISC_D, FABRIC)
+		local seeds = many(math.floor(110 * s), 24)
 		for i = 1, seeds do
 			local t = i / seeds
-			local rad = 9.0 * s * math.sqrt(t)
+			local rad = 8.8 * s * math.sqrt(t)
 			local a = i * 2.39996
-			part(m, BALL, Vector3.new(1.7 * s, 1.7 * s, 1.4 * s),
-				face * CFrame.new(math.cos(a) * rad, math.sin(a) * rad, -2.8 * s),
-				(i % 4 == 0) and DISC_L or ((i % 3 == 0) and DISC or DISC_D), FABRIC)
+			local lift = 1.0 * s + dt * math.sqrt(math.max(0, 1 - (rad / dr) ^ 2)) - 0.25 * s
+			local sz = 1.5 * s
+			part(m, BALL, Vector3.new(sz, sz * 0.9, sz),
+				face * CFrame.new(math.cos(a) * rad, lift, math.sin(a) * rad),
+				(i % 9 == 0) and DISC_L or ((i % 2 == 0) and DISC_D or C(78, 50, 28)), FABRIC)
 		end
 		-- the ring of disc florets in flower at the rim, where the pollen is
-		local nf = many(16, 7)
+		local nf = many(18, 7)
 		for k = 1, nf do
 			local a = (k / nf) * math.pi * 2 + 0.4
-			part(m, BALL, Vector3.new(1.8 * s, 1.8 * s, 2.6 * s),
-				face * CFrame.new(math.cos(a) * 10.4 * s, math.sin(a) * 10.4 * s, -3.0 * s), POLLEN, FABRIC)
+			part(m, BALL, Vector3.new(1.7 * s, 2.2 * s, 1.7 * s),
+				face * CFrame.new(math.cos(a) * 9.0 * s, 1.9 * s, math.sin(a) * 9.0 * s), POLLEN, FABRIC)
 		end
 	end
 

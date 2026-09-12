@@ -1,10 +1,11 @@
 --!nonstrict
 -- Shared building blocks for every biome's plant and seed models.
 --
--- Two rules run through all of them:
---   Seeds  are pixel-forward — a stepped, blocky silhouette over a smooth core.
---   Plants are smooth-forward — overlapping ellipsoids and tapered cylinders,
---          with cubes only where angularity is natural.
+-- One language for everything, seeds included: overlapping ellipsoids and
+-- tapered tubes, with cubes only where angularity is natural. The seeds were
+-- pixel-forward for a while (a stepped, blocky silhouette over a smooth core);
+-- that was dropped by request — they read as a different game next to the
+-- smooth plants. `pixels` stays for the biomes not yet redrawn.
 --
 -- Each biome module fills a table of builder functions. A builder receives an
 -- empty Model and fills it; nothing is parented or positioned here.
@@ -484,6 +485,77 @@ function Common.speck(m, at, rx, ry, n, size, colors, seed, mat)
 		Common.part(m, Common.BALL, Vector3.new(sz, sz, sz),
 			CFrame.new(at.X + math.cos(a) * d, at.Y + r:NextNumber(-ry, ry), at.Z + math.sin(a) * d),
 			colors[r:NextInteger(1, #colors)], mat)
+	end
+end
+
+----------------------------------------------------------------
+-- Семечки
+----------------------------------------------------------------
+-- Гладкое зерно: тело, тёмное подбрюшье и блик на плече по одной раме.
+-- То же, что `fruit`, только рама задаётся целиком — семечко лежит боком,
+-- стоит на носу или висит на черенке, и вертикаль у него своя.
+function Common.kernel(m, cf, rx, ry, rz, body, shade, sheen, mat)
+	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rz * 2), cf, body, mat)
+	Common.part(m, Common.BALL, Vector3.new(rx * 1.6, ry * 1.45, rz * 1.6), cf * CFrame.new(0, -ry * 0.3, 0), shade, mat)
+	if sheen then
+		Common.part(m, Common.BALL, Vector3.new(rx * 0.95, ry * 0.55, rz * 0.8),
+			cf * CFrame.new(rx * 0.3, ry * 0.52, rz * 0.28), sheen, mat)
+	end
+end
+
+-- Шов по меридиану зерна: цепочка жилок, лежащих на поверхности эллипсоида
+-- под азимутом `a`, от `e0` до `e1` по высоте (доли от −1 до 1). Ребро
+-- косточки, крестец пшеничного зерна, бороздка боба — всё это одна функция.
+function Common.seam(m, cf, rx, ry, rz, a, e0, e1, n, wid, color, mat)
+	n = dense(n, 3)
+	local prev
+	for i = 0, n do
+		local e = e0 + (e1 - e0) * i / n
+		local el = math.asin(math.clamp(e, -0.98, 0.98))
+		local ce = math.cos(el)
+		local p = (cf * CFrame.new(math.cos(a) * ce * rx, math.sin(el) * ry, math.sin(a) * ce * rz)).Position
+		if prev then
+			Common.vein(m, prev, p, wid, color, mat)
+		end
+		prev = p
+	end
+end
+
+-- Крап по коже зерна: плоские капли, каждая положена по нормали
+-- к эллипсоиду, а не плашмя в мировых осях — иначе на боках они торчат
+-- ребром. Тон и размер гуляют, чтобы не было сетки.
+function Common.freckle(m, cf, rx, ry, rz, n, size, colors, seed, mat, band)
+	n = dense(n, 3)
+	local r = Random.new(seed or 3)
+	local lo, hi = -0.85, 0.85
+	if band then lo, hi = band[1], band[2] end
+	for _ = 1, n do
+		local a, b = r:NextNumber(0, math.pi * 2), r:NextNumber(lo, hi)
+		local s = math.sqrt(1 - b * b)
+		local d = size * r:NextNumber(0.65, 1.35)
+		local lp = Vector3.new(math.cos(a) * s * rx, b * ry, math.sin(a) * s * rz)
+		local nrm = Vector3.new(lp.X / (rx * rx), lp.Y / (ry * ry), lp.Z / (rz * rz)).Unit
+		local at = cf:PointToWorldSpace(lp)
+		local out = cf:VectorToWorldSpace(nrm)
+		Common.part(m, Common.BALL, Vector3.new(d, d * 0.8, d * 0.5), CFrame.lookAt(at, at + out),
+			colors[r:NextInteger(1, #colors)], mat)
+	end
+end
+
+-- Пучок волосков или щетинок из точки: хохолок на пшеничном зерне, кисть
+-- на семянке, ворс на кокосе. Каждый волосок — одна деталь, веером по конусу.
+function Common.tuft(m, at, dir, n, len, wid, spread, colors, seed, mat)
+	n = dense(n, 3)
+	local r = Random.new(seed or 5)
+	local up = dir.Unit
+	local side = math.abs(up.Y) < 0.9 and up:Cross(Vector3.yAxis).Unit or up:Cross(Vector3.xAxis).Unit
+	local fwd = up:Cross(side)
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2 + r:NextNumber(-0.4, 0.4)
+		local t = spread * r:NextNumber(0.4, 1)
+		local d = (up * math.cos(t) + (side * math.cos(a) + fwd * math.sin(a)) * math.sin(t)).Unit
+		local l = len * r:NextNumber(0.7, 1.2)
+		Common.limb(m, at, at + d * l, wid, colors[r:NextInteger(1, #colors)], mat or Common.GRASS)
 	end
 end
 
