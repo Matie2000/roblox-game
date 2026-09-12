@@ -2,6 +2,12 @@
 -- Biome 6: mushroom grove. Bioluminescence becomes the theme rather than a
 -- one-slot treat: most plants here carry some Neon. Only the rarest gets an
 -- actual light source, so the biome still has a peak.
+--
+-- Anatomy is what this row trades on. Seen from above a mushroom is a smooth
+-- dome and nothing more; everything that reads as fungus lives underneath and
+-- around the foot — gills with the short gills between them, the ring and the
+-- torn veil hanging off it, the volva, the mycelium fanning into the loam, and
+-- the spores drifting off the whole clump.
 
 local Common = require(script.Parent.Common)
 local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
@@ -9,6 +15,7 @@ local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy
 local C = Common.C
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage
+local vein, ring, speck, many = Common.vein, Common.ring, Common.speck, Common.many
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, FABRIC, GLASS, NEON, SLATE = Common.GRASS, Common.WOOD, Common.FABRIC, Common.GLASS, Common.NEON, Common.SLATE
 
@@ -29,27 +36,32 @@ Mushroom.order = {
 local LOAM, LOAM_D = C(74, 62, 74), C(52, 42, 54)
 local STEM_C, STEM_D = C(228, 220, 206), C(188, 178, 166)
 local GILL = C(206, 190, 186)
+local MOSS, MOSS_D = C(86, 128, 74), C(64, 100, 60)
+local STONE, STONE_D = C(118, 112, 116), C(88, 82, 90)
+local LITTER = C(126, 96, 66)
+local THREAD = C(216, 210, 198)
 
 -- Damp forest floor. Every mushroom stands on one, so nothing sprouts from air.
 local function loam(m, rx, seed, mossy)
 	part(m, BALL, Vector3.new(rx * 2, rx * 0.7, rx * 1.9), CFrame.new(0, rx * 0.24, 0), LOAM, SLATE)
 	pixels(m, 0, rx * 0.26, 0, rx * 0.9, rx * 0.18, rx * 0.9, 12, rx * 0.2,
-		mossy and { LOAM_D, C(86, 118, 78) } or { LOAM_D, C(96, 82, 92) }, seed, SLATE)
+		mossy and { LOAM_D, MOSS } or { LOAM_D, C(96, 82, 92) }, seed, SLATE)
 end
 
 -- Cap with gills underneath and a skirt where it meets the stem.
 local function cap(m, x, y, z, dia, height, top, topD, spots, seed)
 	part(m, BALL, Vector3.new(dia, height, dia), CFrame.new(x, y, z), top, FABRIC)
 	part(m, BALL, Vector3.new(dia * 0.78, height * 0.55, dia * 0.78), CFrame.new(x, y + height * 0.28, z), topD, FABRIC)
-	for k = 0, 11 do
-		local a = (k / 12) * math.pi * 2
+	local n = many(12, 6)
+	for k = 0, n - 1 do
+		local a = (k / n) * math.pi * 2
 		part(m, BLOCK, Vector3.new(dia * 0.42, 0.8, 2.0),
 			CFrame.new(x + math.cos(a) * dia * 0.26, y - height * 0.34, z + math.sin(a) * dia * 0.26) * CFrame.Angles(0, -a, 0),
 			GILL, FABRIC)
 	end
 	if spots then
 		local r = Random.new(seed)
-		for _ = 1, 7 do
+		for _ = 1, many(7, 3) do
 			local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(1, dia * 0.34)
 			part(m, BALL, Vector3.new(dia * 0.13, height * 0.16, dia * 0.13),
 				CFrame.new(x + math.cos(a) * d, y + height * 0.44, z + math.sin(a) * d), spots, FABRIC)
@@ -78,14 +90,19 @@ end
 
 function Mushroom.seeds.ButtonSpore(m)
 	sporeSeed(m, C(206, 190, 172), C(158, 142, 126), C(228, 216, 200), nil, 6101, true)
+	-- two flecks of the veil still stuck to the capsule
+	part(m, BLOCK, Vector3.new(2.0, 2.0, 2.0), CFrame.new(3.8, 8.6, 1.6) * CFrame.Angles(0, 0.6, 0), C(240, 232, 218), FABRIC)
+	part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6), CFrame.new(-2.4, 4.6, 3.4) * CFrame.Angles(0, 1.3, 0), C(240, 232, 218), FABRIC)
 end
 
 function Mushroom.seeds.ToadstoolSpore(m)
 	sporeSeed(m, C(198, 62, 58), C(148, 36, 38), C(246, 236, 226), nil, 6201)
-	for k = 0, 4 do
-		local a = (k / 5) * math.pi * 2
+	local n = many(5, 3)
+	for k = 0, n - 1 do
+		local a = (k / n) * math.pi * 2
 		part(m, BALL, Vector3.new(2.2, 1.6, 2.2), CFrame.new(math.cos(a) * 3.4, 11.6, math.sin(a) * 3.4), C(248, 240, 232), FABRIC)
 	end
+	part(m, BLOCK, Vector3.new(1.8, 1.8, 1.8), CFrame.new(3.2, 7.4, -2.6) * CFrame.Angles(0, 0.8, 0), C(248, 240, 232), FABRIC)
 end
 
 function Mushroom.seeds.ShelfSpore(m)
@@ -105,7 +122,7 @@ function Mushroom.seeds.PuffballSpore(m)
 	-- already venting spores from the crown
 	part(m, CYL, Vector3.new(1.4, 4.4, 4.4), CFrame.new(0, 12.4, 0) * CFrame.Angles(0, 0, math.rad(90)), DUST, FABRIC)
 	local r = Random.new(6402)
-	for i = 1, 10 do
+	for i = 1, many(10, 4) do
 		local d = r:NextNumber(1.2, 2.6)
 		local p = part(m, BALL, Vector3.new(d, d, d),
 			CFrame.new(r:NextNumber(-3, 3), 13.4 + i * 0.9, r:NextNumber(-3, 3)), DUST, FABRIC)
@@ -168,41 +185,101 @@ function Mushroom.seeds.LanternSpore(m)
 end
 
 ----------------------------------------------------------------
--- Plants
------------------------------------------------------------------------------------------------------------------
 -- Plants. Smooth language throughout. The grove's step up is light: most of
 -- these carry Neon somewhere, and the anatomy is pushed further than any
--- earlier biome — gills, rings, volvas and spore prints are all modelled.
+-- earlier biome — gills, lamellulae, rings, volvas, pore surfaces, mycelium
+-- and spore prints are all modelled.
 ----------------------------------------------------------------
 
--- Damp forest floor with moss cushions. Nothing here sprouts out of nothing.
+-- Damp forest floor: moss cushions, pebbles on the outer slope, leaf litter
+-- inside them, and pinheads of the same species a week younger. The pinheads
+-- are what say these grew here rather than being placed here.
 local function floor3(m, rx, seed, mossy)
 	mound(m, rx, LOAM, LOAM_D, SLATE)
 	local r = Random.new(seed)
-	for _ = 1, 12 do
+	for _ = 1, many(12, 4) do
 		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(rx * 0.25, rx * 0.95)
 		local s = r:NextNumber(4, 9)
 		part(m, BALL, Vector3.new(s, s * 0.5, s * 0.85),
 			CFrame.new(math.cos(a) * d, rx * 0.32, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
-			mossy and ((r:NextNumber() > 0.5) and C(86, 128, 74) or C(64, 100, 60)) or LOAM_D, GRASS)
+			mossy and ((r:NextNumber() > 0.5) and MOSS or MOSS_D) or LOAM_D, GRASS)
+	end
+	-- two rings rather than one even sprinkle: stone reads far, litter reads near
+	ring(m, Vector3.new(0, rx * 0.30, 0), rx * 0.92, 14, rx * 0.11,
+		{ STONE, STONE_D, LOAM_D }, seed + 3, SLATE, rx * 0.05, 0.62)
+	ring(m, Vector3.new(0, rx * 0.34, 0), rx * 0.58, 11, rx * 0.13,
+		mossy and { LITTER, MOSS_D, LOAM_D } or { LITTER, LOAM_D }, seed + 4, FABRIC, rx * 0.03, 0.34)
+	for _ = 1, many(5, 2) do
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(rx * 0.4, rx * 0.92)
+		local px, pz = math.cos(a) * d, math.sin(a) * d
+		local ph = r:NextNumber(2.0, 4.2)
+		part(m, CYL, Vector3.new(ph, 1.5, 1.5),
+			CFrame.new(px, rx * 0.3 + ph * 0.5, pz) * CFrame.Angles(0, 0, math.rad(90)), STEM_D, FABRIC)
+		part(m, BALL, Vector3.new(3.4, 2.6, 3.4), CFrame.new(px, rx * 0.3 + ph + 0.7, pz), STEM_C, FABRIC)
+	end
+	-- mycelium crawling out from under the mound: one part per strand
+	local threads = many(6, 2)
+	for i = 1, threads do
+		local a = (i / threads) * math.pi * 2 + r:NextNumber(-0.35, 0.35)
+		local d0, d1 = rx * 0.45, rx * r:NextNumber(0.82, 1.04)
+		vein(m, Vector3.new(math.cos(a) * d0, rx * 0.33, math.sin(a) * d0),
+			Vector3.new(math.cos(a + 0.4) * d1, rx * 0.30, math.sin(a + 0.4) * d1), 0.9, THREAD, FABRIC)
 	end
 end
 
--- A cap with real gills radiating underneath and a rolled margin.
+-- A point on the skin of a cap, at radius `r` and bearing `a`. A cap here is
+-- two stacked domes, and whichever of them is on top at that radius is the one
+-- a rib has to ride: interpolate straight between two radii instead and the
+-- stroke cuts a chord under the flesh, where none of it is ever seen.
+local function skin(cx, cy, cz, a, r, domes)
+	local top = -math.huge
+	for _, d in ipairs(domes) do
+		local t = math.min(1, r / d[3])
+		top = math.max(top, d[1] + d[2] * math.sqrt(math.max(0, 1 - t * t)))
+	end
+	return Vector3.new(cx + math.cos(a) * r, cy + top, cz + math.sin(a) * r)
+end
+
+-- A cap with real gills radiating underneath and a rolled margin. Short gills
+-- run between the long ones and stop short of the stem, the way an agaric's
+-- lamellulae do — that alternation is the whole difference between an
+-- underside and a fan.
 local function cap2(m, x, y, z, dia, height, top, topD, gill, seed, spots)
+	seed = seed or 0
 	part(m, BALL, Vector3.new(dia, height, dia), CFrame.new(x, y, z), top, FABRIC)
 	part(m, BALL, Vector3.new(dia * 0.74, height * 0.62, dia * 0.74), CFrame.new(x, y + height * 0.26, z), topD, FABRIC)
 	-- the margin: a thin rim rolled under, which is what stops a cap reading as a ball
 	part(m, BALL, Vector3.new(dia * 1.02, height * 0.34, dia * 1.02), CFrame.new(x, y - height * 0.2, z), topD, FABRIC)
-	for k = 0, 19 do
-		local a = (k / 20) * math.pi * 2
+	local ng = many(20, 8)
+	for k = 0, ng - 1 do
+		local a = (k / ng) * math.pi * 2
 		part(m, BALL, Vector3.new(dia * 0.44, 1.0, 2.4),
 			CFrame.new(x + math.cos(a) * dia * 0.26, y - height * 0.36, z + math.sin(a) * dia * 0.26) * CFrame.Angles(0, -a, 0),
 			(k % 2 == 0) and gill or topD, FABRIC)
 	end
+	local ns = many(14, 6)
+	for k = 0, ns - 1 do
+		local a = ((k + 0.5) / ns) * math.pi * 2
+		part(m, BALL, Vector3.new(dia * 0.26, 0.9, 2.0),
+			CFrame.new(x + math.cos(a) * dia * 0.37, y - height * 0.34, z + math.sin(a) * dia * 0.37) * CFrame.Angles(0, -a, 0),
+			gill, FABRIC)
+	end
+	-- ribs pressed into the skin, in two strokes so they follow its curve.
+	-- Lengths wander, or the top reads as a wheel.
+	local domes = { { 0, height * 0.52, dia * 0.5 }, { height * 0.26, height * 0.33, dia * 0.37 } }
+	local rv = Random.new(seed + 91)
+	local nv = many(8, 3)
+	for k = 0, nv - 1 do
+		local a = (k / nv) * math.pi * 2 + rv:NextNumber(-0.16, 0.16)
+		local rEnd = dia * rv:NextNumber(0.38, 0.48)
+		local p0 = skin(x, y, z, a, dia * 0.07, domes)
+		local p1 = skin(x, y, z, a, rEnd * 0.55, domes)
+		vein(m, p0, p1, dia * 0.038, topD, FABRIC)
+		vein(m, p1, skin(x, y, z, a, rEnd, domes), dia * 0.033, topD, FABRIC)
+	end
 	if spots then
 		local r = Random.new(seed)
-		for _ = 1, 9 do
+		for _ = 1, many(9, 4) do
 			local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(1, dia * 0.34)
 			local s = r:NextNumber(dia * 0.09, dia * 0.16)
 			part(m, BALL, Vector3.new(s, s * 0.5, s), CFrame.new(x + math.cos(a) * d, y + height * 0.44, z + math.sin(a) * d), spots, FABRIC)
@@ -210,8 +287,10 @@ local function cap2(m, x, y, z, dia, height, top, topD, gill, seed, spots)
 	end
 end
 
--- A stipe: swollen at the base, tapering to the cap, with an annulus.
-local function stipe(m, x, z, h, r0, r1, colA, colB, ring, ringCol)
+-- A stipe: swollen at the base, tapering to the cap, fibrous along its length,
+-- with an annulus and the veil torn away from it in scraps.
+local function stipe(m, x, z, h, r0, r1, colA, colB, annulus, ringCol, seed)
+	seed = seed or 1
 	local pts = {}
 	for i = 0, 5 do
 		local t = i / 5
@@ -219,9 +298,26 @@ local function stipe(m, x, z, h, r0, r1, colA, colB, ring, ringCol)
 	end
 	tube(m, pts, r0 * 2, r1 * 2, colA, colB, FABRIC)
 	part(m, BALL, Vector3.new(r0 * 3.0, r0 * 1.8, r0 * 3.0), CFrame.new(x, 3.4, z), colB, FABRIC)
-	if ring then
+	-- fibres wound up the stipe. They spiral on purpose: two points on the same
+	-- vertical line give lookAt nothing to orient against.
+	local rs = Random.new(seed)
+	local fib = many(6, 3)
+	for k = 1, fib do
+		local a = (k / fib) * math.pi * 2 + rs:NextNumber(-0.2, 0.2)
+		local t0, t1 = rs:NextNumber(0.04, 0.28), rs:NextNumber(0.62, 0.98)
+		local rr0, rr1 = (r0 + (r1 - r0) * t0) * 0.94, (r0 + (r1 - r0) * t1) * 0.94
+		vein(m, pts[1]:Lerp(pts[6], t0) + Vector3.new(math.cos(a) * rr0, 0, math.sin(a) * rr0),
+			pts[1]:Lerp(pts[6], t1) + Vector3.new(math.cos(a + 0.5) * rr1, 0, math.sin(a + 0.5) * rr1),
+			r0 * 0.24, colB, FABRIC)
+	end
+	-- the foot fanning into the loam, so the stipe is joined and not planted
+	ring(m, Vector3.new(x, 3.2, z), r0 * 2.2, 7, r0 * 0.5, { colA, THREAD }, seed + 5, FABRIC, r0 * 0.25, 0.5)
+	if annulus then
 		part(m, BALL, Vector3.new(r1 * 5.4, 2.2, r1 * 5.4), CFrame.new(x, 3 + h * 0.66, z), ringCol or colA, FABRIC)
 		part(m, BALL, Vector3.new(r1 * 4.4, 1.4, r1 * 4.4), CFrame.new(x, 3 + h * 0.66 - 1.2, z), colB, FABRIC)
+		-- negative rise: the scraps hang below the ring rather than sit on it
+		ring(m, Vector3.new(x, 3 + h * 0.66 - 2.0, z), r1 * 2.4, 9, r1 * 1.05,
+			{ ringCol or colA, colB }, seed + 11, FABRIC, -r1 * 0.7, 1.5)
 	end
 	return pts[6]
 end
@@ -233,16 +329,25 @@ function Mushroom.plants.ButtonCap(m)
 		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 10)
 		local x, z = math.cos(a) * d, math.sin(a) * d
 		local h, dia = r:NextNumber(9, 20), r:NextNumber(10, 17)
-		local top = stipe(m, x, z, h, dia * 0.16, dia * 0.13, STEM_C, STEM_D, i % 3 == 0, C(238, 232, 220))
-		cap2(m, top.X, top.Y + 1.4, top.Z, dia, dia * 0.62, C(228, 216, 198), C(196, 182, 164), GILL, 0)
+		local top = stipe(m, x, z, h, dia * 0.16, dia * 0.13, STEM_C, STEM_D, i % 3 == 0, C(238, 232, 220), 6120 + i)
+		cap2(m, top.X, top.Y + 1.4, top.Z, dia, dia * 0.62, C(228, 216, 198), C(196, 182, 164), GILL, 6130 + i)
 	end
-	-- a couple still buttoned up, and one knocked over showing its gills
+	-- three ages of the same mushroom in one clump: still buttoned up, the veil
+	-- unbroken and stretched over the shoulder of the cap
 	for k = 0, 2 do
 		local a = k * 2.3 + 0.7
 		local at = Vector3.new(math.cos(a) * 13, 5.4, math.sin(a) * 13)
 		part(m, BALL, Vector3.new(7.4, 8.4, 7.4), CFrame.new(at), C(222, 210, 192), FABRIC)
 		part(m, BALL, Vector3.new(5.0, 4.4, 5.0), CFrame.new(at + Vector3.new(0, -3, 0)), STEM_C, FABRIC)
+		ring(m, at + Vector3.new(0, -1.6, 0), 3.6, 8, 1.7, { C(240, 234, 224), STEM_D }, 6140 + k, FABRIC, 1.4, 0.9)
+		local nv = many(5, 2)
+		for j = 1, nv do
+			local va = (j / nv) * math.pi * 2
+			vein(m, at + Vector3.new(math.cos(va) * 0.7, 3.9, math.sin(va) * 0.7),
+				at + Vector3.new(math.cos(va + 0.3) * 3.5, 0.4, math.sin(va + 0.3) * 3.5), 0.55, C(206, 192, 172), FABRIC)
+		end
 	end
+	speck(m, Vector3.new(0, 21, 0), 18, 10, 18, 0.7, { C(238, 232, 220), GILL }, 6150, FABRIC)
 end
 
 function Mushroom.plants.Toadstool(m)
@@ -250,21 +355,30 @@ function Mushroom.plants.Toadstool(m)
 	local shrooms = { { 0, 0, 30, 26 }, { -13, 9, 20, 18 }, { 11, -10, 16, 15 }, { 7, 12, 12, 12 }, { -9, -13, 9, 10 } }
 	for i, s in ipairs(shrooms) do
 		local x, z, h, dia = s[1], s[2], s[3], s[4]
-		local top = stipe(m, x, z, h, dia * 0.15, dia * 0.12, STEM_C, STEM_D, true, C(244, 238, 228))
+		local top = stipe(m, x, z, h, dia * 0.15, dia * 0.12, STEM_C, STEM_D, true, C(244, 238, 228), 6240 + i * 7)
 		-- the volva: the ragged cup a fly agaric leaves at its foot
-		for k = 0, 6 do
-			local a = (k / 7) * math.pi * 2
+		local nv = many(7, 4)
+		for k = 0, nv - 1 do
+			local a = (k / nv) * math.pi * 2
 			part(m, BALL, Vector3.new(3.4, 4.4, 3.4),
 				CFrame.new(x + math.cos(a) * dia * 0.2, 5.4, z + math.sin(a) * dia * 0.2) * CFrame.Angles(math.cos(a) * 0.3, -a, math.sin(a) * 0.3),
 				C(238, 232, 220), FABRIC)
 		end
 		cap2(m, top.X, top.Y + 1.4, top.Z, dia, dia * 0.66, C(202, 58, 56), C(166, 36, 40), GILL, 6220 + i, C(248, 242, 234))
 	end
+	-- flakes shed off the caps, lying where they fell
+	ring(m, Vector3.new(0, 4.2, 0), 15, 14, 2.2, { C(244, 238, 228), C(226, 218, 206) }, 6230, FABRIC, 0.6, 0.4)
+	-- and one that has not opened at all yet, its veil still whole
+	part(m, BALL, Vector3.new(9, 10, 9), CFrame.new(15, 8.4, -14), C(198, 64, 60), FABRIC)
+	part(m, BALL, Vector3.new(6.4, 5.4, 6.4), CFrame.new(15, 4.0, -14), STEM_C, FABRIC)
+	ring(m, Vector3.new(15, 10.8, -14), 3.0, 9, 2.0, { C(248, 242, 234) }, 6231, FABRIC, 1.2, 0.7)
+	speck(m, Vector3.new(0, 26, 0), 20, 12, 16, 0.8, { C(248, 242, 234), C(214, 198, 192) }, 6232, FABRIC)
 end
 
 function Mushroom.plants.ShelfFungus(m)
 	local A, B, EDGE = C(172, 130, 84), C(126, 90, 54), C(238, 226, 204)
 	local WOODC, WOODC_D = C(96, 78, 62), C(70, 56, 44)
+	local BAND, PORE = C(198, 160, 108), C(228, 214, 186)
 	floor3(m, 16, 6310, true)
 	-- a rotting stump, split and softened at the top
 	local pts = {}
@@ -276,28 +390,61 @@ function Mushroom.plants.ShelfFungus(m)
 	part(m, BALL, Vector3.new(24, 8, 24), CFrame.new(0, 3.4, 0), WOODC_D, WOOD)
 	part(m, BALL, Vector3.new(17, 7, 17), CFrame.new(1.4, 37, 0), C(72, 58, 46), WOOD)
 	local r = Random.new(6311)
-	for _ = 1, 10 do
+	-- bark: long grooves twisting up the stump, and the moss that always takes
+	-- the damp side of a dead trunk
+	local grooves = many(12, 5)
+	for k = 1, grooves do
+		local a = (k / grooves) * math.pi * 2 + r:NextNumber(-0.18, 0.18)
+		local y0, y1 = r:NextNumber(4, 12), r:NextNumber(24, 36)
+		vein(m, Vector3.new(math.cos(a) * 9.0, y0, math.sin(a) * 9.0),
+			Vector3.new(math.cos(a + 0.22) * 8.2, y1, math.sin(a + 0.22) * 8.2), 1.6, WOODC_D, WOOD)
+	end
+	ring(m, Vector3.new(0, 6.5, 0), 9.8, 13, 4.6, { MOSS, MOSS_D, WOODC_D }, 6312, GRASS, 3.4, 0.7)
+	for _ = 1, many(10, 4) do
 		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 7)
 		part(m, BALL, Vector3.new(r:NextNumber(5, 9), 2.6, r:NextNumber(5, 9)),
-			CFrame.new(math.cos(a) * d, 38.4, math.sin(a) * d), (r:NextNumber() > 0.5) and C(86, 128, 74) or C(64, 100, 60), GRASS)
+			CFrame.new(math.cos(a) * d, 38.4, math.sin(a) * d), (r:NextNumber() > 0.5) and MOSS or MOSS_D, GRASS)
 	end
-	-- brackets stepping up the trunk, each with growth bands and a pale rim
-	for i = 1, 18 do
-		local a = i * 1.42
-		local y = 6 + i * 1.8
+	-- brackets stepping up the trunk. The count is taken from the lever but the
+	-- spiral is rebuilt from a fraction, so a lighter build gets the same column
+	-- height and the same number of turns, just fewer shelves on it.
+	local nb = many(18, 10)
+	for i = 1, nb do
+		local t = i / nb
+		local a = t * 18 * 1.42
+		local y = 6 + t * 32
 		local w = r:NextNumber(14, 24)
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 		local c = dir * 8.4 + Vector3.new(0, y, 0)
 		local cf = CFrame.new(c) * CFrame.Angles(0, -a, math.rad(-9))
 		part(m, BALL, Vector3.new(w, 3.4, w * 0.72), cf, (i % 2 == 0) and A or B, FABRIC)
-		for k = 1, 4 do
+		for k = 1, many(4, 2) do
 			part(m, BALL, Vector3.new(w - k * 2.8, 3.6, w * 0.72 - k * 1.8), cf * CFrame.new(0, 0.3, k * 0.8),
-				(k % 2 == 0) and A or C(198, 160, 108), FABRIC)
+				(k % 2 == 0) and A or BAND, FABRIC)
 		end
 		part(m, BALL, Vector3.new(w * 0.96, 1.4, w * 0.64), cf * CFrame.new(0, -1.6, -1.4), EDGE, FABRIC)
 		-- the pore surface underneath, which is what a bracket has instead of gills
-		part(m, BALL, Vector3.new(w * 0.82, 1.0, w * 0.56), cf * CFrame.new(0, -2.2, 0), C(228, 214, 186), FABRIC)
+		part(m, BALL, Vector3.new(w * 0.82, 1.0, w * 0.56), cf * CFrame.new(0, -2.2, 0), PORE, FABRIC)
+		-- zone lines: one ridge per season the shelf has been growing
+		for k = 1, many(3, 1) do
+			local zw = w * (0.9 - k * 0.16)
+			vein(m, cf * Vector3.new(-zw * 0.42, 1.8, -w * 0.06 + k * 1.7),
+				cf * Vector3.new(zw * 0.42, 1.8, -w * 0.06 + k * 1.7), 1.1, BAND, FABRIC)
+		end
+		local pores = many(4, 2)
+		for k = 1, pores do
+			local px = (k / (pores + 1) - 0.5) * w * 0.7
+			part(m, BALL, Vector3.new(w * 0.2, 0.7, w * 0.34),
+				cf * CFrame.new(px, -2.8, r:NextNumber(-1.4, 1.4)), C(240, 230, 208), FABRIC)
+		end
+		-- guttation: a young margin sweats, and the drop hangs off the lip it
+		-- came from rather than out of the air
+		if i % 3 == 0 then
+			part(m, BALL, Vector3.new(1.8, 2.6, 1.8),
+				cf * CFrame.new(r:NextNumber(-w * 0.2, w * 0.2), -3.4, -w * 0.3), C(246, 240, 224), GLASS)
+		end
 	end
+	speck(m, Vector3.new(0, 22, 0), 20, 14, 14, 0.7, { PORE, EDGE }, 6330, FABRIC)
 end
 
 function Mushroom.plants.Puffball(m)
@@ -306,35 +453,57 @@ function Mushroom.plants.Puffball(m)
 	local balls = { { 0, 0, 25, 1.0 }, { -15, 7, 17, 0.7 }, { 13, -12, 14, 0.58 }, { 7, 14, 11, 0.46 },
 		{ -9, -14, 9, 0.4 }, { 17, 6, 8, 0.36 }, { -4, 17, 7, 0.32 } }
 	for i, b in ipairs(balls) do
-		local x, z, dia, s = b[1], b[2], b[3], b[4]
-		part(m, BALL, Vector3.new(dia, dia * 0.94, dia), CFrame.new(x, dia * 0.48 + 3, z), A, FABRIC)
+		local x, z, dia = b[1], b[2], b[3]
+		local cy, R = dia * 0.48 + 3, dia * 0.5
+		part(m, BALL, Vector3.new(dia, dia * 0.94, dia), CFrame.new(x, cy, z), A, FABRIC)
 		part(m, BALL, Vector3.new(dia * 0.7, dia * 0.42, dia * 0.7), CFrame.new(x, 3.6, z), B, FABRIC)
+		local function surf(a, e, k)
+			local ce = math.cos(e)
+			return Vector3.new(x + math.cos(a) * ce * R * k, cy + math.sin(e) * R * 0.94 * k, z + math.sin(a) * ce * R * k)
+		end
 		-- the warted skin, in rounded bosses rather than cubes
 		local rr = Random.new(6420 + i)
-		for _ = 1, 30 do
+		for _ = 1, many(30, 10) do
 			local a, e = rr:NextNumber(0, math.pi * 2), math.asin(rr:NextNumber(-0.8, 1))
-			local ce = math.cos(e)
 			local ws = dia * rr:NextNumber(0.1, 0.17)
-			part(m, BALL, Vector3.new(ws, ws * 0.6, ws),
-				CFrame.new(x + math.cos(a) * ce * dia * 0.48, dia * 0.48 + 3 + math.sin(e) * dia * 0.46, z + math.sin(a) * ce * dia * 0.48),
+			part(m, BALL, Vector3.new(ws, ws * 0.6, ws), CFrame.new(surf(a, e, 0.97)),
 				(rr:NextNumber() > 0.5) and B or C(238, 232, 216), FABRIC)
 		end
+		-- a finer stipple in the gaps: at this scale it is the difference
+		-- between warty skin and a golf ball
+		for _ = 1, many(14, 5) do
+			local a, e = rr:NextNumber(0, math.pi * 2), math.asin(rr:NextNumber(-0.7, 1))
+			local ws = dia * rr:NextNumber(0.04, 0.075)
+			part(m, BALL, Vector3.new(ws, ws * 0.7, ws), CFrame.new(surf(a, e, 1.0)), C(244, 238, 224), FABRIC)
+		end
+		-- drying cracks, split in two so the stroke follows the curve instead
+		-- of cutting a chord through it
+		local cracks = many(5, 2)
+		for k = 1, cracks do
+			local a = (k / cracks) * math.pi * 2 + rr:NextNumber(-0.3, 0.3)
+			vein(m, surf(a, 0.88, 1.02), surf(a + 0.1, 0.46, 1.02), dia * 0.05, B, FABRIC)
+			vein(m, surf(a + 0.1, 0.46, 1.02), surf(a + 0.16, 0.06, 1.02), dia * 0.045, B, FABRIC)
+		end
+		ring(m, Vector3.new(x, 3.4, z), dia * 0.5, 9, dia * 0.11, { B, C(238, 232, 216), LOAM_D }, 6440 + i, FABRIC, 1.0, 0.5)
 		-- the biggest one has split open and is venting
 		if i == 1 then
 			part(m, BALL, Vector3.new(dia * 0.44, dia * 0.2, dia * 0.44), CFrame.new(x, dia * 0.94 + 3, z), C(96, 88, 84), FABRIC)
+			ring(m, Vector3.new(x, dia * 0.92 + 3, z), dia * 0.26, 9, dia * 0.13, { A, B }, 6431, FABRIC, dia * 0.06, 1.2)
 			local r2 = Random.new(6430)
-			for k = 1, 18 do
+			for k = 1, many(18, 6) do
 				local d = r2:NextNumber(2.4, 6.4)
 				local p = part(m, BALL, Vector3.new(d, d, d),
 					CFrame.new(x + r2:NextNumber(-8, 8), dia + 5 + k * 2.6, z + r2:NextNumber(-8, 8)), DUST, FABRIC)
 				p.Transparency = 0.3 + k * 0.035
 			end
+			speck(m, Vector3.new(x, dia + 26, z), 16, 14, 16, 1.3, { DUST, C(160, 150, 156) }, 6432, FABRIC)
 		end
 	end
 end
 
 function Mushroom.plants.CoralFungus(m)
 	local A, B, TIP = C(238, 186, 132), C(196, 138, 84), C(252, 226, 190)
+	local BLOOM = C(255, 238, 208)
 	floor3(m, 16, 6510, true)
 	local function fork(from, dir, len, dia, depth, seed)
 		if depth > 4 or len < 2.5 then return end
@@ -342,6 +511,20 @@ function Mushroom.plants.CoralFungus(m)
 		tube(m, { from, to }, dia, dia * 0.82, (depth % 2 == 0) and A or B, TIP, FABRIC)
 		if depth >= 3 then
 			part(m, BALL, Vector3.new(dia * 1.4, dia * 2.4, dia * 1.4), CFrame.new(to), TIP, FABRIC)
+		end
+		-- a coral fungus branches out of a swollen node, not off a bare bend:
+		-- without the collar of buds the antlers read as bent wire
+		if depth <= 2 then
+			ring(m, to, dia * 0.85, 6, dia * 0.6, { A, B, TIP }, seed + 3, FABRIC, dia * 0.3, 0.9)
+		end
+		-- only the outermost tips carry the grove's light, and faintly: this is
+		-- slot 5, so the glow is material and never a lamp
+		if depth == 4 then
+			for j = 1, many(2, 1) do
+				local bs = dia * (1.6 - j * 0.3)
+				local p = part(m, BALL, Vector3.new(bs, bs * 1.5, bs), CFrame.new(from:Lerp(to, 0.7 + j * 0.15)), BLOOM, NEON)
+				p.Transparency = 0.36 + j * 0.1
+			end
 		end
 		local r = Random.new(seed)
 		for _, turn in ipairs({ -0.44, 0.44 }) do
@@ -354,10 +537,12 @@ function Mushroom.plants.CoralFungus(m)
 	end
 	for k = 0, 4 do
 		local a = (k / 5) * math.pi * 2
-		part(m, BALL, Vector3.new(9.4, 5.4, 9.4), CFrame.new(math.cos(a) * 5, 4, math.sin(a) * 5), B, FABRIC)
-		fork(Vector3.new(math.cos(a) * 5, 5, math.sin(a) * 5),
-			Vector3.new(math.cos(a) * 0.24, 1, math.sin(a) * 0.24).Unit, 11, 3.4, 0, 6520 + k * 17)
+		local bx, bz = math.cos(a) * 5, math.sin(a) * 5
+		part(m, BALL, Vector3.new(9.4, 5.4, 9.4), CFrame.new(bx, 4, bz), B, FABRIC)
+		ring(m, Vector3.new(bx, 4.4, bz), 5.4, 8, 2.6, { B, MOSS_D, LOAM_D }, 6560 + k, FABRIC, 1.2, 0.7)
+		fork(Vector3.new(bx, 5, bz), Vector3.new(math.cos(a) * 0.24, 1, math.sin(a) * 0.24).Unit, 11, 3.4, 0, 6520 + k * 17)
 	end
+	speck(m, Vector3.new(0, 24, 0), 19, 13, 20, 0.9, { TIP, BLOOM }, 6570, FABRIC)
 end
 
 function Mushroom.plants.GlowCap(m)
@@ -368,22 +553,46 @@ function Mushroom.plants.GlowCap(m)
 		{ -11, -13, 12, 11 }, { 18, 7, 10, 9 }, { -5, 18, 9, 8 } }
 	for i, s in ipairs(shrooms) do
 		local x, z, h, dia = s[1], s[2], s[3], s[4]
-		local top = stipe(m, x, z, h, dia * 0.13, dia * 0.10, C(212, 232, 226), C(168, 196, 192), i % 2 == 0, LIGHT)
+		local top = stipe(m, x, z, h, dia * 0.13, dia * 0.10, C(212, 232, 226), C(168, 196, 192), i % 2 == 0, LIGHT, 6630 + i * 5)
 		part(m, BALL, Vector3.new(dia, dia * 0.6, dia), CFrame.new(top.X, top.Y + 1.4, top.Z), A, FABRIC)
 		part(m, BALL, Vector3.new(dia * 0.72, dia * 0.4, dia * 0.72), CFrame.new(top.X, top.Y + 3.0, top.Z), B, FABRIC)
 		part(m, BALL, Vector3.new(dia * 1.02, dia * 0.2, dia * 1.02), CFrame.new(top.X, top.Y - 0.6, top.Z), B, FABRIC)
 		-- the gills are what light up, and they are the whole reason for the plant
-		local ring = part(m, BALL, Vector3.new(dia * 0.9, 2.2, dia * 0.9), CFrame.new(top.X, top.Y - 1.6, top.Z), LIGHT, NEON)
-		ring.Transparency = 0.32
-		for k = 0, 19 do
-			local a = (k / 20) * math.pi * 2
+		local halo = part(m, BALL, Vector3.new(dia * 0.9, 2.2, dia * 0.9), CFrame.new(top.X, top.Y - 1.6, top.Z), LIGHT, NEON)
+		halo.Transparency = 0.32
+		local ng = many(20, 8)
+		for k = 0, ng - 1 do
+			local a = (k / ng) * math.pi * 2
 			part(m, BALL, Vector3.new(dia * 0.42, 1.0, 2.4),
 				CFrame.new(top.X + math.cos(a) * dia * 0.24, top.Y - 1.9, top.Z + math.sin(a) * dia * 0.24) * CFrame.Angles(0, -a, 0),
 				GILLC, NEON)
 		end
+		local ns = many(12, 5)
+		for k = 0, ns - 1 do
+			local a = ((k + 0.5) / ns) * math.pi * 2
+			part(m, BALL, Vector3.new(dia * 0.24, 0.9, 2.0),
+				CFrame.new(top.X + math.cos(a) * dia * 0.36, top.Y - 1.8, top.Z + math.sin(a) * dia * 0.36) * CFrame.Angles(0, -a, 0),
+				GILLC, NEON)
+		end
+		-- the light bleeds up through the flesh along the ribs of the cap
+		local domes = { { 1.4, dia * 0.31, dia * 0.5 }, { 3.0, dia * 0.21, dia * 0.36 } }
+		local rv = Random.new(6650 + i)
+		local nv = many(8, 3)
+		for k = 0, nv - 1 do
+			local a = (k / nv) * math.pi * 2 + rv:NextNumber(-0.18, 0.18)
+			local rEnd = dia * rv:NextNumber(0.36, 0.47)
+			local p0 = skin(top.X, top.Y, top.Z, a, dia * 0.08, domes)
+			local p1 = skin(top.X, top.Y, top.Z, a, rEnd * 0.55, domes)
+			local v1 = vein(m, p0, p1, dia * 0.042, LIGHT, NEON)
+			local v2 = vein(m, p1, skin(top.X, top.Y, top.Z, a, rEnd, domes), dia * 0.036, LIGHT, NEON)
+			if v1 then v1.Transparency = 0.45 end
+			if v2 then v2.Transparency = 0.45 end
+		end
 	end
+	-- spores that have already fallen and are still alight on the loam
+	ring(m, Vector3.new(0, 5.6, 0), 15, 12, 1.6, { LIGHT, GILLC }, 6621, NEON, 0.8, 0.7)
 	local r = Random.new(6620)
-	for i = 1, 16 do
+	for _ = 1, many(16, 5) do
 		local d = r:NextNumber(1.4, 2.6)
 		local p = part(m, BALL, Vector3.new(d, d, d),
 			CFrame.new(r:NextNumber(-17, 17), r:NextNumber(8, 44), r:NextNumber(-17, 17)), LIGHT, NEON)
@@ -393,6 +602,7 @@ end
 
 function Mushroom.plants.SporeTower(m)
 	local A, B, RIM, LIGHT = C(134, 96, 172), C(94, 60, 126), C(206, 176, 232), C(212, 156, 250)
+	local GILLC = C(226, 206, 244)
 	floor3(m, 18, 6710, true)
 	-- tiers stacked up one stalk, each smaller and each lit underneath
 	local y = 3
@@ -400,23 +610,54 @@ function Mushroom.plants.SporeTower(m)
 		local dia = 36 - tier * 4.0
 		local hgt = 10 - tier * 0.8
 		part(m, BALL, Vector3.new(dia * 0.3, hgt, dia * 0.3), CFrame.new(0, y + hgt * 0.5, 0), RIM, FABRIC)
+		local y0 = y
 		y = y + hgt
+		-- the stalk between tiers is plated, and the light escapes at the seams
+		local rs = Random.new(6740 + tier)
+		local seams = many(6, 2)
+		for k = 1, seams do
+			local a = (k / seams) * math.pi * 2 + rs:NextNumber(-0.2, 0.2)
+			local rr = dia * 0.15
+			vein(m, Vector3.new(math.cos(a) * rr, y0 + hgt * 0.12, math.sin(a) * rr),
+				Vector3.new(math.cos(a + 0.45) * rr, y - hgt * 0.12, math.sin(a + 0.45) * rr), dia * 0.03, B, FABRIC)
+		end
 		part(m, BALL, Vector3.new(dia, dia * 0.36, dia), CFrame.new(0, y, 0), (tier % 2 == 0) and A or B, FABRIC)
 		part(m, BALL, Vector3.new(dia * 0.7, dia * 0.24, dia * 0.7), CFrame.new(0, y + dia * 0.1, 0), RIM, FABRIC)
 		part(m, BALL, Vector3.new(dia * 1.02, dia * 0.14, dia * 1.02), CFrame.new(0, y - dia * 0.08, 0), B, FABRIC)
-		local ring = part(m, BALL, Vector3.new(dia * 0.86, 1.6, dia * 0.86), CFrame.new(0, y - dia * 0.13, 0), LIGHT, NEON)
-		ring.Transparency = 0.42
-		for k = 0, 19 do
-			local a = (k / 20) * math.pi * 2
+		local halo = part(m, BALL, Vector3.new(dia * 0.86, 1.6, dia * 0.86), CFrame.new(0, y - dia * 0.13, 0), LIGHT, NEON)
+		halo.Transparency = 0.42
+		local ng = many(20, 8)
+		for k = 0, ng - 1 do
+			local a = (k / ng) * math.pi * 2
 			part(m, BALL, Vector3.new(dia * 0.3, 1.0, 2.4),
-				CFrame.new(math.cos(a) * dia * 0.28, y - dia * 0.15, math.sin(a) * dia * 0.28) * CFrame.Angles(0, -a, 0), C(226, 206, 244), FABRIC)
+				CFrame.new(math.cos(a) * dia * 0.28, y - dia * 0.15, math.sin(a) * dia * 0.28) * CFrame.Angles(0, -a, 0), GILLC, FABRIC)
 		end
+		local ns = many(14, 5)
+		for k = 0, ns - 1 do
+			local a = ((k + 0.5) / ns) * math.pi * 2
+			part(m, BALL, Vector3.new(dia * 0.18, 0.9, 2.0),
+				CFrame.new(math.cos(a) * dia * 0.4, y - dia * 0.14, math.sin(a) * dia * 0.4) * CFrame.Angles(0, -a, 0), GILLC, FABRIC)
+		end
+		-- threads of spore trailing off the rim of every tier, hanging from the
+		-- lip they came off rather than out of the air
+		local drips = many(5, 2)
+		for k = 1, drips do
+			local a = (k / drips) * math.pi * 2 + tier * 0.4
+			local rr = dia * 0.48
+			vein(m, Vector3.new(math.cos(a) * rr, y - dia * 0.1, math.sin(a) * rr),
+				Vector3.new(math.cos(a + 0.12) * rr * 1.05, y - dia * 0.1 - rs:NextNumber(3, 7), math.sin(a + 0.12) * rr * 1.05),
+				1.1, RIM, FABRIC)
+		end
+		-- the rim itself, scalloped so the tier is not a plate
+		ring(m, Vector3.new(0, y - dia * 0.06, 0), dia * 0.49, 11, dia * 0.11, { A, B, RIM }, 6750 + tier, FABRIC, dia * 0.02, 0.6)
 		y = y + 1.6
 	end
 	part(m, BALL, Vector3.new(11, 11, 11), CFrame.new(0, y + 4, 0), RIM, FABRIC)
 	part(m, BALL, Vector3.new(6.4, 6.4, 6.4), CFrame.new(0, y + 9, 0), LIGHT, NEON)
+	ring(m, Vector3.new(0, y + 4, 0), 5.6, 9, 2.6, { RIM, A, LIGHT }, 6760, FABRIC, 2.4, 0.9)
+	ring(m, Vector3.new(0, 6.0, 0), 16, 12, 1.7, { LIGHT, GILLC }, 6761, NEON, 0.9, 0.7)
 	local r = Random.new(6720)
-	for i = 1, 20 do
+	for _ = 1, many(20, 6) do
 		local d = r:NextNumber(1.4, 2.8)
 		local p = part(m, BALL, Vector3.new(d, d, d),
 			CFrame.new(r:NextNumber(-18, 18), r:NextNumber(10, 62), r:NextNumber(-18, 18)), LIGHT, NEON)
@@ -444,6 +685,17 @@ function Mushroom.plants.LanternShroom(m)
 		local seam = part(m, BALL, Vector3.new(d + 1.6, 1.8, d + 1.6), CFrame.new(pts[i]), LIGHT, NEON)
 		seam.Transparency = 0.38
 	end
+	-- the plates themselves, wound up the stalk between the seams
+	local rp = Random.new(6812)
+	local plates = many(12, 4)
+	for k = 1, plates do
+		local a = (k / plates) * math.pi * 2 + rp:NextNumber(-0.2, 0.2)
+		local t0, t1 = rp:NextNumber(0.06, 0.3), rp:NextNumber(0.6, 0.95)
+		local d0, d1 = (13 + (8.4 - 13) * t0) * 0.48, (13 + (8.4 - 13) * t1) * 0.48
+		vein(m, pts[1]:Lerp(pts[8], t0) + Vector3.new(math.cos(a) * d0, 0, math.sin(a) * d0),
+			pts[1]:Lerp(pts[8], t1) + Vector3.new(math.cos(a + 0.55) * d1, 0, math.sin(a + 0.55) * d1),
+			1.7, STALK_D, FABRIC)
+	end
 	local crown = pts[8]
 	part(m, BALL, Vector3.new(21, 6.4, 21), CFrame.new(crown + Vector3.new(0, -2, 0)), LIGHT, NEON).Transparency = 0.44
 
@@ -453,20 +705,49 @@ function Mushroom.plants.LanternShroom(m)
 	part(m, BALL, Vector3.new(34, 14, 34), CFrame.new(0, capY + 5, 0), CAP_D, FABRIC)
 	part(m, BALL, Vector3.new(47, 8, 47), CFrame.new(0, capY - 5.4, 0), CAP_D, FABRIC)
 	local r = Random.new(6811)
-	for _ = 1, 22 do
+	for _ = 1, many(22, 8) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.2, 0.9)
 		local ce = math.cos(e)
 		local s = r:NextNumber(5, 10)
 		part(m, BALL, Vector3.new(s, s * 0.5, s),
 			CFrame.new(math.cos(a) * ce * 21, capY + math.sin(e) * 10, math.sin(a) * ce * 21), (r:NextNumber() > 0.5) and CAPC or CAP_D, FABRIC)
 	end
+	-- ridges running down the shell, with the furnace showing through the deepest
+	local nr = many(12, 4)
+	for k = 0, nr - 1 do
+		local a = (k / nr) * math.pi * 2 + r:NextNumber(-0.12, 0.12)
+		vein(m, Vector3.new(math.cos(a) * 5, capY + 10.4, math.sin(a) * 5),
+			Vector3.new(math.cos(a) * 22, capY - 2.4, math.sin(a) * 22), 2.2, CAP_D, FABRIC)
+		if k % 3 == 0 then
+			local v = vein(m, Vector3.new(math.cos(a) * 9, capY + 7.4, math.sin(a) * 9),
+				Vector3.new(math.cos(a) * 21, capY - 2.8, math.sin(a) * 21), 1.0, LIGHT, NEON)
+			if v then v.Transparency = 0.4 end
+		end
+	end
 	local under = part(m, BALL, Vector3.new(40, 9, 40), CFrame.new(0, capY - 7.4, 0), LIGHT, NEON)
 	under.Transparency = 0.26
 	glow(under, LIGHT_W, 52, 3.2)
-	for k = 0, 25 do
-		local a = (k / 26) * math.pi * 2
+	local ng = many(26, 10)
+	for k = 0, ng - 1 do
+		local a = (k / ng) * math.pi * 2
 		part(m, BALL, Vector3.new(14, 1.4, 2.8),
 			CFrame.new(math.cos(a) * 13, capY - 8.4, math.sin(a) * 13) * CFrame.Angles(0, -a, 0), LIGHT_W, NEON)
+	end
+	local ns = many(20, 8)
+	for k = 0, ns - 1 do
+		local a = ((k + 0.5) / ns) * math.pi * 2
+		part(m, BALL, Vector3.new(8, 1.1, 2.2),
+			CFrame.new(math.cos(a) * 17.4, capY - 8.0, math.sin(a) * 17.4) * CFrame.Angles(0, -a, 0), LIGHT_W, NEON)
+	end
+	-- strands of veil hanging off the rim, each one rooted in the lip above it
+	local strands = many(9, 3)
+	for k = 1, strands do
+		local a = (k / strands) * math.pi * 2 + 0.3
+		local hang = r:NextNumber(5, 11)
+		local at = Vector3.new(math.cos(a) * 21.5, capY - 7.6, math.sin(a) * 21.5)
+		vein(m, at, at + Vector3.new(math.cos(a) * 1.2, -hang, math.sin(a) * 1.2), 1.4, STALK_D, FABRIC)
+		local bead = part(m, BALL, Vector3.new(2.4, 2.8, 2.4), CFrame.new(at + Vector3.new(math.cos(a) * 1.3, -hang - 1.0, math.sin(a) * 1.3)), LIGHT, NEON)
+		bead.Transparency = 0.3
 	end
 
 	-- a ring of smaller lanterns at the foot
@@ -478,14 +759,30 @@ function Mushroom.plants.LanternShroom(m)
 		part(m, BALL, Vector3.new(17, 8, 17), CFrame.new(x, 3 + h + 2, z), CAPC, FABRIC)
 		local u = part(m, BALL, Vector3.new(14, 3.4, 14), CFrame.new(x, 3 + h - 0.4, z), LIGHT, NEON)
 		u.Transparency = 0.28
-		for j = 0, 11 do
-			local ja = (j / 12) * math.pi * 2
+		local nj = many(12, 6)
+		for j = 0, nj - 1 do
+			local ja = (j / nj) * math.pi * 2
 			part(m, BALL, Vector3.new(5.4, 0.9, 1.8),
 				CFrame.new(x + math.cos(ja) * 4.4, 3 + h - 1.2, z + math.sin(ja) * 4.4) * CFrame.Angles(0, -ja, 0), LIGHT_W, NEON)
 		end
+		local nk = many(8, 3)
+		for j = 0, nk - 1 do
+			local ja = ((j + 0.5) / nk) * math.pi * 2
+			part(m, BALL, Vector3.new(3.2, 0.8, 1.5),
+				CFrame.new(x + math.cos(ja) * 6.2, 3 + h - 1.0, z + math.sin(ja) * 6.2) * CFrame.Angles(0, -ja, 0), LIGHT_W, NEON)
+		end
+		ring(m, Vector3.new(x, 3 + h + 4.2, z), 6.4, 7, 3.0, { CAPC, CAP_D }, 6820 + k, FABRIC, 1.6, 0.7)
+		local vn = many(4, 2)
+		for j = 1, vn do
+			local ja = (j / vn) * math.pi * 2
+			vein(m, Vector3.new(x + math.cos(ja) * 2.4, 5.0, z + math.sin(ja) * 2.4),
+				Vector3.new(x + math.cos(ja + 0.5) * 2.0, 3 + h - 3.0, z + math.sin(ja + 0.5) * 2.0), 0.9, STALK_D, FABRIC)
+		end
 	end
 
-	for i = 1, 26 do
+	-- spores that fell and are still alight where they landed
+	ring(m, Vector3.new(0, 6.4, 0), 24, 14, 1.9, { LIGHT, LIGHT_W }, 6830, NEON, 1.0, 0.7)
+	for _ = 1, many(26, 8) do
 		local d = r:NextNumber(1.4, 3.0)
 		local p = part(m, BALL, Vector3.new(d, d, d),
 			CFrame.new(r:NextNumber(-24, 24), r:NextNumber(8, 72), r:NextNumber(-24, 24)), LIGHT_W, NEON)

@@ -40,6 +40,72 @@ local function dense(n: number, floor: number?): number
 	return math.max(floor or 2, math.floor(n * Common.detail + 0.5))
 end
 
+-- ЛЮБОЕ ЧИСЛО ПОВТОРОВ В УКРАШЕНИИ ПРОПУСКАЕТСЯ ЧЕРЕЗ ЭТО. Рычаг детализации
+-- работает ровно настолько, насколько через него проходят счётчики: пока им
+-- пользовались четыре функции из тридцати, `detail = 0.5` экономил три
+-- процента вместо половины. Строитель, который добавляет двадцать лепестков
+-- циклом, обязан взять `Common.many(20, 6)`, а не двадцать.
+Common.many = dense
+
+----------------------------------------------------------------
+-- Цвет: один подъём на весь проект
+----------------------------------------------------------------
+-- Игра детская, и палитры, написанные «ботанически честно», на экране
+-- выглядят пыльными: лист 70,142,66 рядом с ярко-зелёной травой карты
+-- читается сухим. Поднимать шестьсот с лишним констант в восьми файлах
+-- руками — это шестьсот шансов промахнуться и ни одного способа откатить.
+--
+-- Поэтому подъём живёт В ОДНОМ МЕСТЕ, в `Common.part`, через которое
+-- проходит КАЖДАЯ деталь всех 126 моделей. Палитры в файлах биомов остаются
+-- такими, как их задумал автор модели, — они документируют замысел, — а на
+-- экран уходит поднятая версия. Выключается одним нулём.
+--
+-- ДВЕ РАЗНЫЕ КРИВЫЕ, И ЭТО НЕ ПРИДИРКА. Насыщенность идёт АСИМПТОТОЙ
+-- к единице (`s + (1-s)*0.26`): умножение крушило её в чистый тон, и яблоко
+-- 206,54,52 выходило 236,3,0 — плоским пятном без единой тени. Чем цвет
+-- насыщеннее, тем меньше ему добавляют.
+--
+-- Яркость идёт ПРОПОРЦИОНАЛЬНО (`v * 1.16`): палитры написаны тройками
+-- «основной, тень, блик», и тень обязана остаться темнее основного во
+-- столько же раз. Прибавка к яркости вместо умножения подняла бы обсидиан
+-- с 28,26,32 до серого — а он чёрный намеренно.
+--
+-- СЕРОЕ ОСТАЁТСЯ СЕРЫМ. Обсидиан, кварц и базальт написаны почти без
+-- насыщенности намеренно; умножать её у них значит выкрасить камень
+-- в случайный оттенок, который никто не выбирал.
+Common.vivid = 1
+
+local liftCache = {}
+local function lift(c: Color3): Color3
+	if Common.vivid <= 0 then return c end
+	local key = math.floor(c.R * 255 + 0.5) * 65536
+		+ math.floor(c.G * 255 + 0.5) * 256
+		+ math.floor(c.B * 255 + 0.5)
+	local hit = liftCache[key]
+	if hit then return hit end
+	local h, sat, val = c:ToHSV()
+	-- Насыщенность поднимается ПЛАВНО ОТ ПОРОГА, а не рубильником. Кварц
+	-- 176,176,182 имеет насыщенность 0.033: рубильник на 0.03 пропускал его
+	-- и красил серый камень в сине-фиолетовый, которого никто не выбирал.
+	-- Ниже 0.10 не трогаем вовсе, к 0.24 выходим на полную силу — так между
+	-- двумя соседними почти-серыми деталями нет ступеньки.
+	local k = math.clamp((sat - 0.10) / 0.14, 0, 1)
+	-- Яркость поднимается ВСЕГДА, включая серое: у серого нет тона, портить
+	-- нечего, а тёмный камень детской игре ни к чему.
+	local out = Color3.fromHSV(h,
+		sat + (1 - sat) * 0.26 * Common.vivid * k,
+		math.min(1, val * (1 + 0.16 * Common.vivid)))
+	liftCache[key] = out
+	return out
+end
+
+-- Кеш держится на значении Common.vivid: сменил рычаг — сбрось таблицу,
+-- иначе половина модели останется поднятой по-старому.
+function Common.setVivid(v: number)
+	Common.vivid = v
+	liftCache = {}
+end
+
 -- A Part whose Shape is Ball ALWAYS renders a round sphere: the engine takes the
 -- smallest axis and throws the other two away. Every flattened petal, leaf,
 -- shell and canopy written as a ball therefore collapsed into a small bead.
@@ -51,7 +117,7 @@ end
 -- down along +Z, the tall edge sits at -Z.
 function Common.wedge(m, size, cf, color, mat)
 	local p = Instance.new("WedgePart")
-	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Size, p.CFrame, p.Color = size, cf, lift(color)
 	p.Material = mat or Enum.Material.SmoothPlastic
 	p.Anchored, p.CanCollide, p.CastShadow = true, false, false
 	p.Parent = m
@@ -63,7 +129,7 @@ function Common.part(m, shape, size, cf, color, mat)
 	local ellipsoid = shape == Enum.PartType.Ball
 		and (math.abs(size.X - size.Y) > 0.01 or math.abs(size.X - size.Z) > 0.01)
 	p.Shape = ellipsoid and Enum.PartType.Block or shape
-	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Size, p.CFrame, p.Color = size, cf, lift(color)
 	p.Material = mat or Enum.Material.SmoothPlastic
 	p.Anchored, p.CanCollide, p.CastShadow = true, false, false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
@@ -354,5 +420,65 @@ function Common.foliage(m, at, rx, ry, tones, blobs, leaves, leafLen, leafWid, s
 	end
 end
 
+----------------------------------------------------------------
+-- Мелочь второго порядка
+----------------------------------------------------------------
+-- Три кирпичика, ради которых модель перестаёт быть набором гладких пятен
+-- и становится растением. Все три пропускают счётчик через `Common.many`,
+-- то есть честно исчезают на облегчённой сборке грядки.
+
+-- Тонкая выпуклая жилка от точки к точке: прожилка листа, борозда коры,
+-- трещина в лаве, шов на створке. Без жилок крона читается кучей долек;
+-- с ними — листвой. Самая дешёвая деталь в проекте: одна деталь на штрих.
+function Common.vein(m, from, to, wid, color, mat)
+	local d = to - from
+	local len = d.Magnitude
+	if len < 0.02 then return nil end
+	return Common.part(m, Common.BLOCK, Vector3.new(wid, wid * 0.62, len),
+		CFrame.lookAt(from + d * 0.5, to), color, mat or Common.GRASS)
+end
+
+-- Кольцо мелочи вокруг точки: воротник чашелистиков под цветком, мох
+-- у комля, галька по насыпи, пена по краю чаши.
+--
+-- Радиус, размер и угол ОБЯЗАНЫ гулять. Ровное кольцо одинаковых шариков
+-- читается шестерёнкой, а не природой, — то же правило, по которому в этом
+-- проекте уже переписаны концентрические круги на песке и кольца лозы.
+function Common.ring(m, at, radius, n, size, colors, seed, mat, rise, squash)
+	n = dense(n, 3)
+	local r = Random.new(seed or 1)
+	for i = 1, n do
+		local a = (i - 1) / n * math.pi * 2 + r:NextNumber(-0.2, 0.2)
+		local rad = radius * r:NextNumber(0.84, 1.16)
+		local s = size * r:NextNumber(0.68, 1.32)
+		Common.part(m, Common.BALL, Vector3.new(s, s * (squash or 0.8), s),
+			CFrame.new(at.X + math.cos(a) * rad,
+				at.Y + (rise or 0) * r:NextNumber(0, 1),
+				at.Z + math.sin(a) * rad) * CFrame.Angles(0, a, 0),
+			colors[r:NextInteger(1, #colors)], mat)
+	end
+end
+
+-- Мошкара, пыльца, споры, искры, пузырьки — мелочь В ВОЗДУХЕ вокруг
+-- растения. Для силуэта она не значит ничего, зато модель перестаёт быть
+-- выставочным экспонатом и начинает выглядеть живой.
+--
+-- Материал по умолчанию обычный, а НЕ неон. Свечение в этом проекте —
+-- лестница: им отличаются глубокие биомы от мелких, и рассыпать светящиеся
+-- искры вокруг луговой ромашки значит стереть разницу, которую восемь
+-- биомов и зарабатывают. Неон сюда передают осознанно и только там,
+-- где биому положено светиться.
+function Common.speck(m, at, rx, ry, n, size, colors, seed, mat)
+	n = dense(n, 2)
+	local r = Random.new(seed or 7)
+	for _ = 1, n do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = rx * math.sqrt(r:NextNumber(0.12, 1))
+		local sz = size * r:NextNumber(0.55, 1.45)
+		Common.part(m, Common.BALL, Vector3.new(sz, sz, sz),
+			CFrame.new(at.X + math.cos(a) * d, at.Y + r:NextNumber(-ry, ry), at.Z + math.sin(a) * d),
+			colors[r:NextInteger(1, #colors)], mat)
+	end
+end
 
 return Common

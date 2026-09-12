@@ -9,6 +9,7 @@ local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy
 local C = Common.C
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage
+local vein, ring, speck, many = Common.vein, Common.ring, Common.speck, Common.many
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, FABRIC, GLASS, NEON, SLATE, METAL = Common.GRASS, Common.WOOD, Common.FABRIC, Common.GLASS, Common.NEON, Common.SLATE, Common.METAL
 
@@ -30,18 +31,6 @@ local BARK, BARK_D = C(94, 72, 68), C(66, 48, 46)
 local PINK, PINK_D, PINK_L = C(244, 172, 200), C(216, 130, 168), C(252, 218, 232)
 local GOLD, GOLD_D = C(226, 186, 96), C(178, 138, 56)
 
--- Petals drifted on the ground. Every sakura plant gets a few: it is the
--- cheapest way to say the whole biome is shedding blossom.
-local function drift(m, radius, tones, count, seed)
-	local r = Random.new(seed)
-	for _ = 1, count do
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(radius * 0.3, radius)
-		part(m, BALL, Vector3.new(2.4, 0.5, 3.4),
-			CFrame.new(math.cos(a) * d, 0.5, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 6), 0),
-			tones[r:NextInteger(1, #tones)], FABRIC)
-	end
-end
-
 ----------------------------------------------------------------
 -- Seeds
 ----------------------------------------------------------------
@@ -53,6 +42,12 @@ function Sakura.seeds.PlumSeed(m)
 	-- the deep suture a stone fruit pit always carries
 	for k = -3, 3 do
 		part(m, BLOCK, Vector3.new(1.2, 2.4, 5.4), CFrame.new(0, 7 + k * 1.8, 0) * CFrame.Angles(0, 0, math.rad(k * 4)), GROOVE, FABRIC)
+	end
+	-- the pitted face: a stone is never smooth between its ridges
+	for k = 1, many(6, 3) do
+		local a = k * 1.13
+		part(m, BLOCK, Vector3.new(1.4, 1.4, 1.4),
+			CFrame.new(math.cos(a) * 4.6, 4.4 + k * 1.1, math.sin(a) * 4.2) * CFrame.Angles(0, a, 0), GROOVE, FABRIC)
 	end
 end
 
@@ -67,6 +62,12 @@ function Sakura.seeds.SakuraSeed(m)
 	local face = CFrame.new(0, 13.4, 0) * CFrame.Angles(math.rad(-26), 0.4, 0)
 	petals(m, face, 5, 6.4, 4.0, 1.2, PINK, PINK_L)
 	part(m, BALL, Vector3.new(2.2, 1.6, 2.2), face, C(250, 232, 168), FABRIC)
+	-- and a bud beside it, so the seed reads as about to break open
+	for k = 1, many(4, 2) do
+		local a = k * 1.6
+		part(m, BLOCK, Vector3.new(1.8, 1.8, 1.8),
+			CFrame.new(math.cos(a) * 3.2, 11.4, math.sin(a) * 3.2) * CFrame.Angles(0, a, 0), PINK_D, FABRIC)
+	end
 end
 
 function Sakura.seeds.MapleSeed(m)
@@ -83,6 +84,11 @@ function Sakura.seeds.MapleSeed(m)
 	for i = 0, 3 do
 		part(m, BLOCK, Vector3.new(0.7, 3.4, 0.7), CFrame.new(3.4 + i * 1.6, 9.4 + i * 2.4, 0) * CFrame.Angles(0, 0, math.rad(-38)), A, FABRIC)
 	end
+	-- the ribs that run out through the paper of the wing
+	for k = 0, many(3, 2) - 1 do
+		part(m, BLOCK, Vector3.new(3.4, 0.6, 0.6),
+			CFrame.new(4.4 + k * 2.2, 10.4 + k * 3.0, 1.4) * CFrame.Angles(0, 0, math.rad(-40)), C(214, 152, 104), FABRIC)
+	end
 end
 
 function Sakura.seeds.WisteriaSeed(m)
@@ -94,6 +100,10 @@ function Sakura.seeds.WisteriaSeed(m)
 		part(m, BALL, Vector3.new(4.4, 4.4, 4.4), CFrame.new(0, 8.4 + i * 4.4, 2.4), BEAN, FABRIC)
 	end
 	pixels(m, 0, 8.4, 0, 3.6, 7.0, 3.2, 12, 0.9, { C(196, 190, 158) }, 5402, FABRIC)
+	-- the seam the pod splits along
+	for k = 0, many(4, 2) - 1 do
+		part(m, BLOCK, Vector3.new(1.0, 3.6, 1.0), CFrame.new(0, 3.0 + k * 3.4, 3.6) * CFrame.Angles(math.rad(4), 0, 0), POD_D, FABRIC)
+	end
 end
 
 function Sakura.seeds.PeonySeed(m)
@@ -104,6 +114,10 @@ function Sakura.seeds.PeonySeed(m)
 	pixels(m, 0, 6.4, 0, 4.8, 4.8, 4.8, 10, 1.6, { SHEEN, A }, 5502, FABRIC)
 	local s = part(m, BALL, Vector3.new(6.4, 6.4, 6.4), CFrame.new(-1.4, 7.4, -1.4), SHEEN, FABRIC)
 	s.Transparency = 0.55
+	-- the pale scar where it sat in the pod
+	for k = 0, many(3, 2) - 1 do
+		part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6), CFrame.new(1.2 + k * 1.4, 1.6 + k * 0.4, 4.0), C(168, 140, 128), FABRIC)
+	end
 end
 
 function Sakura.seeds.LotusSeed(m)
@@ -118,6 +132,12 @@ function Sakura.seeds.LotusSeed(m)
 		part(m, BALL, Vector3.new(3.4, 3.4, 3.4), CFrame.new(math.cos(a) * d, 12.4, math.sin(a) * d), SEED, FABRIC)
 	end
 	part(m, CYL, Vector3.new(6, 4.4, 4.4), CFrame.new(0, 2.4, 0) * CFrame.Angles(0, 0, math.rad(90)), POD_D, GRASS)
+	-- the dried rim of the pod, gone brown at the edge
+	for k = 0, many(6, 3) - 1 do
+		local a = (k / 6) * math.pi * 2 + 0.3
+		part(m, BLOCK, Vector3.new(2.0, 1.4, 2.0),
+			CFrame.new(math.cos(a) * 7.2, 10.2, math.sin(a) * 7.2) * CFrame.Angles(0, a, 0), C(146, 128, 76), GRASS)
+	end
 end
 
 function Sakura.seeds.BonsaiSeed(m)
@@ -128,7 +148,7 @@ function Sakura.seeds.BonsaiSeed(m)
 	for row = 0, 7 do
 		local t = -0.85 + row * 0.24
 		local f = math.sqrt(math.max(0.05, 1 - t * t))
-		for k = 0, 5 do
+		for k = 0, many(6, 4) - 1 do
 			local a = (k / 6) * math.pi * 2 + row * 0.52
 			local lit = -(math.cos(a) + math.sin(a)) * 0.7071
 			part(m, BALL, Vector3.new(3.6, 1.8, 3.0),
@@ -138,6 +158,12 @@ function Sakura.seeds.BonsaiSeed(m)
 		end
 	end
 	part(m, BLOCK, Vector3.new(1.4, 2.6, 1.4), CFrame.new(0, 18.4, 0), B, WOOD)
+	-- resin beads caught between the scales
+	for k = 1, many(4, 2) do
+		local a = r:NextNumber(0, math.pi * 2)
+		part(m, BLOCK, Vector3.new(1.2, 1.2, 1.2),
+			CFrame.new(math.cos(a) * 4.4, r:NextNumber(5, 14), math.sin(a) * 4.4) * CFrame.Angles(0, a, math.rad(20)), C(212, 176, 104), FABRIC)
+	end
 end
 
 function Sakura.seeds.GoldenSeed(m)
@@ -150,67 +176,196 @@ function Sakura.seeds.GoldenSeed(m)
 	local core = part(m, BALL, Vector3.new(5.4, 6.4, 5.4), CFrame.new(0, 7.4, 0), C(255, 226, 140), NEON)
 	core.Transparency = 0.42
 	-- filigree band around the middle
-	for k = 0, 7 do
+	for k = 0, many(8, 4) - 1 do
 		local a = (k / 8) * math.pi * 2
 		part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6), CFrame.new(math.cos(a) * 5.2, 7.4, math.sin(a) * 5.2) * CFrame.Angles(0, -a, math.rad(45)), C(250, 234, 176), METAL)
+	end
+	-- a second, finer band at the shoulder
+	for k = 0, many(6, 3) - 1 do
+		local a = (k / 6) * math.pi * 2 + 0.4
+		part(m, BLOCK, Vector3.new(1.1, 1.1, 1.1), CFrame.new(math.cos(a) * 3.6, 11.4, math.sin(a) * 3.6) * CFrame.Angles(0, -a, math.rad(45)), GOLD, METAL)
 	end
 	local face = CFrame.new(0, 15.4, 0) * CFrame.Angles(math.rad(-24), 0.5, 0)
 	petals(m, face, 5, 7.4, 4.4, 1.2, C(250, 226, 158), GOLD)
 end
 
 ----------------------------------------------------------------
--- Plants
------------------------------------------------------------------------------------------------------------------
 -- Plants. Smooth language throughout. This biome's step up is petal work:
 -- every flower here is built from individually placed petals rather than from
 -- a blossom-coloured blob, and three of the eight drop petals on the ground.
 ----------------------------------------------------------------
 
--- Fallen petals, so a blossom tree stands in its own drift.
-local function drift2(m, radius, tones, count, seed)
+-- Height of the mound's skin at a given distance from the trunk. Common.mound
+-- is an ellipsoid, so litter dropped at one flat height either floats above
+-- the rim or sinks into the middle of it.
+local function soilY(rx, d)
+	local t = math.clamp(d / rx, 0, 1)
+	return rx * 0.22 + rx * 0.35 * math.sqrt(1 - t * t) - 0.5
+end
+
+-- A vein has to be the leaf's own colour taken down, not bark. A brown rib on
+-- a yellow maple leaf does not read as a vein at all: it reads as a black bar
+-- laid across the leaf.
+local function darker(c, k)
+	return C(math.floor(c.R * 255 * k), math.floor(c.G * 255 * k), math.floor(c.B * 255 * k))
+end
+
+-- Petals on the way down. Common.speck makes round motes, which is right for
+-- pollen and wrong for a petal: a petal is flat, and without that the tree
+-- looks like it is shedding bubbles.
+local function petalfall(m, at, rx, ry, n, tones, seed)
 	local r = Random.new(seed)
-	for i = 1, count do
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(radius * 0.2, radius)
-		local at = Vector3.new(math.cos(a) * d, 3.4, math.sin(a) * d)
-		part(m, BALL, Vector3.new(3.0, 0.5, 4.0),
-			CFrame.new(at) * CFrame.Angles(0, r:NextNumber(0, 3), math.rad(r:NextNumber(-8, 8))),
+	for i = 1, many(n, 3) do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = rx * math.sqrt(r:NextNumber(0.15, 1))
+		local p = at + Vector3.new(math.cos(a) * d, r:NextNumber(-ry, ry), math.sin(a) * d)
+		part(m, BALL, Vector3.new(2.4, 0.5, 3.2),
+			CFrame.new(p) * CFrame.Angles(r:NextNumber(-1.2, 1.2), r:NextNumber(0, 6), r:NextNumber(-1.2, 1.2)),
 			tones[(i % #tones) + 1], FABRIC)
 	end
 end
 
+-- Fallen petals, so a blossom tree stands in its own drift.
+local function drift2(m, radius, tones, count, seed, moundR)
+	local r = Random.new(seed)
+	for i = 1, many(count, 7) do
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(radius * 0.2, radius)
+		local y = moundR and soilY(moundR, d) + 0.6 or 3.4
+		local at = Vector3.new(math.cos(a) * d, y, math.sin(a) * d)
+		local cf = CFrame.new(at) * CFrame.Angles(0, r:NextNumber(0, 3), math.rad(r:NextNumber(-8, 8)))
+		part(m, BALL, Vector3.new(3.0, 0.5, 4.0), cf, tones[(i % #tones) + 1], FABRIC)
+		-- every third petal is curled: a drift of flat chips reads as confetti
+		if i % 3 == 0 then
+			part(m, BALL, Vector3.new(2.2, 0.9, 1.6), cf * CFrame.new(0, 0.3, 1.5) * CFrame.Angles(math.rad(34), 0, 0),
+				tones[((i + 1) % #tones) + 1], FABRIC)
+		end
+	end
+end
+
 -- A five petal blossom sitting flat on the wood, the way plum and cherry bloom.
-local function blossom(m, at, face, s, colA, colB, colCore, stamens)
+-- Five is the identity of the flower, so the outer rank never thins; the ranks
+-- layered over it — inner petals, sepals, veins, stamens — are decoration and
+-- go through many.
+local function blossom(m, at, face, s, colA, colB, colCore, stamens, sepal)
+	if sepal then
+		for k = 0, many(5, 3) - 1 do
+			local a = (k / 5) * math.pi * 2 + 0.62
+			part(m, BALL, Vector3.new(2.6 * s, 0.9, 5.0 * s),
+				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, -0.7 * s, -3.0 * s) * CFrame.Angles(math.rad(16), 0, 0),
+				sepal, GRASS)
+		end
+	end
 	for k = 0, 4 do
 		local a = (k / 5) * math.pi * 2
-		part(m, BALL, Vector3.new(5.4 * s, 1.0, 6.4 * s),
-			face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -3.4 * s) * CFrame.Angles(math.rad(-14), 0, 0),
-			(k % 2 == 0) and colA or colB, FABRIC)
+		local pf = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -3.4 * s) * CFrame.Angles(math.rad(-14), 0, 0)
+		part(m, BALL, Vector3.new(5.4 * s, 1.0, 6.4 * s), pf, (k % 2 == 0) and colA or colB, FABRIC)
 		-- the notch at the tip that makes a petal read as a petal
 		part(m, BALL, Vector3.new(1.8 * s, 1.2, 2.2 * s),
 			face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0.4, -6.4 * s) * CFrame.Angles(math.rad(-14), 0, 0), colB, FABRIC)
 	end
+	-- veins struck on the petal's own frame, not on the ring: the petals tilt,
+	-- and a vein laid at a flat height leaves the surface at the tip
+	local vn = many(5, 2)
+	for k = 0, vn - 1 do
+		local a = (k / 5) * math.pi * 2
+		local pf = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -3.4 * s) * CFrame.Angles(math.rad(-14), 0, 0)
+		vein(m, (pf * CFrame.new(0, 0.6, 2.4 * s)).Position, (pf * CFrame.new(0, 0.6, -2.9 * s)).Position, 0.55 * s, colB, FABRIC)
+	end
+	-- an inner rank, smaller and cupped harder, riding above the outer one
+	for k = 0, many(5, 3) - 1 do
+		local a = (k / 5) * math.pi * 2 + 0.62
+		part(m, BALL, Vector3.new(3.8 * s, 0.9, 4.6 * s),
+			face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0.55 * s, -2.4 * s) * CFrame.Angles(math.rad(-34), 0, 0),
+			colA, FABRIC)
+	end
 	part(m, BALL, Vector3.new(2.6 * s, 2.0 * s, 2.6 * s), face * CFrame.new(0, 0, -0.4), colCore, FABRIC)
 	if stamens then
-		for k = 0, 5 do
+		for k = 0, many(6, 3) - 1 do
 			local a = (k / 6) * math.pi * 2
-			part(m, BALL, Vector3.new(0.8, 0.8, 3.4 * s),
-				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -1.6 * s) * CFrame.Angles(math.rad(-38), 0, 0), colCore, FABRIC)
+			local sf = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -1.6 * s) * CFrame.Angles(math.rad(-38), 0, 0)
+			part(m, BALL, Vector3.new(0.8, 0.8, 3.4 * s), sf, colCore, FABRIC)
+			-- the anther: the yellow head is most of what a stamen is worth
+			part(m, BALL, Vector3.new(1.3, 1.3, 1.3), sf * CFrame.new(0, 0, -1.7 * s), C(252, 234, 168), FABRIC)
 		end
 	end
+end
+
+-- A bud. `open` runs 0..1 from a tight spiral of scales to a flower about to
+-- break: standing next to an open blossom it is what says the tree is still
+-- coming into bloom rather than frozen at full flower.
+local function bud(m, at, s, colA, colB, sepal, open)
+	local n = many(5, 3)
+	for k = 0, n - 1 do
+		local a = (k / n) * math.pi * 2
+		local rr = (1.1 + open * 1.7) * s
+		part(m, BALL, Vector3.new(1.8 * s, 4.6 * s, 2.6 * s),
+			CFrame.new(at + Vector3.new(math.cos(a) * rr, 0, math.sin(a) * rr))
+				* CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, math.rad(-(9 + open * 44))),
+			(k % 2 == 0) and colA or colB, FABRIC)
+	end
+	part(m, BALL, Vector3.new(2.6 * s, 3.4 * s, 2.6 * s), CFrame.new(at + Vector3.new(0, 0.5 * s, 0)), colB, FABRIC)
+	for k = 0, many(3, 2) - 1 do
+		local a = (k / 3) * math.pi * 2 + 0.5
+		part(m, BALL, Vector3.new(1.4 * s, 3.0 * s, 2.2 * s),
+			CFrame.new(at + Vector3.new(math.cos(a) * 1.5 * s, -1.5 * s, math.sin(a) * 1.5 * s))
+				* CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, math.rad(-30)), sepal, GRASS)
+	end
+	if open > 0.4 then
+		part(m, BALL, Vector3.new(1.8 * s, 1.6 * s, 1.8 * s), CFrame.new(at + Vector3.new(0, 2.4 * s, 0)), colA, FABRIC)
+	end
+end
+
+-- A pinnate spray: a rachis with paired leaflets. Wisteria leaves are compound,
+-- and a single flat blob per leaf was the reason the pergola read as plastic.
+local function spray(m, at, yaw, len, colA, colB, colVein)
+	local pts, dir, side = arc(at, yaw, len, len * 0.18, len * 0.42, 3, 0)
+	tube(m, pts, 1.2, 0.6, colB, colA, GRASS)
+	local n = many(3, 2)
+	for i = 1, n do
+		local p = pts[i + 1]
+		local ll = len * (0.40 - i * 0.045)
+		for sgn = -1, 1, 2 do
+			local out = side * sgn
+			local mid = p + out * (ll * 0.5) - Vector3.new(0, 0.4, 0)
+			part(m, BALL, Vector3.new(ll * 0.6, 0.9, ll), CFrame.lookAt(mid, p + out * (ll * 1.4)),
+				(i % 2 == 0) and colA or colB, GRASS)
+			vein(m, p, p + out * (ll * 0.85) - Vector3.new(0, 0.5, 0), 0.42, colVein, GRASS)
+		end
+	end
+	part(m, BALL, Vector3.new(len * 0.2, 0.9, len * 0.3), CFrame.lookAt(pts[#pts], pts[#pts] + dir * 4), colA, GRASS)
 end
 
 function Sakura.plants.PlumBlossom(m)
 	-- plum blooms on bare wood, so the branches have to carry the flowers
 	-- directly. The earlier version scattered a few dots and read as a dead tree.
 	local BARK, BARK_D, BARK_L = C(62, 48, 46), C(40, 30, 30), C(92, 74, 70)
-	local PET, PET_D, CORE = C(248, 208, 224), C(226, 168, 198), C(222, 92, 122)
+	local PET, PET_D, PET_L, CORE = C(248, 208, 224), C(226, 168, 198), C(255, 242, 248), C(222, 92, 122)
+	local SEPAL, MOSS = C(126, 84, 78), C(96, 142, 74)
 	mound(m, 16, C(96, 88, 76), C(78, 70, 60), SLATE)
+	-- the litter a blossoming tree stands in: moss at the collar, grit further out
+	ring(m, Vector3.new(0, soilY(16, 7.4), 0), 7.4, 11, 3.4, { MOSS, C(76, 118, 62), C(112, 104, 88) }, 5101, GRASS, 0.7, 0.42)
+	ring(m, Vector3.new(0, soilY(16, 13), 0), 13.0, 13, 2.6, { C(122, 114, 98), C(92, 84, 72) }, 5102, SLATE, 0.5, 0.55)
 	local spine = {}
 	for i = 0, 6 do
 		local t = i / 6
 		spine[i + 1] = Vector3.new(math.sin(t * 1.7) * 7, 3 + t * 18, math.sin(t * 0.9) * 3)
 	end
 	tube(m, spine, 11, 6.4, BARK, BARK_D, WOOD)
+	-- plum bark is deeply fissured, and the fissures are the whole difference
+	-- between a trunk and a length of pipe
+	local br = Random.new(5103)
+	for k = 1, many(12, 4) do
+		local i = 1 + (k % 5)
+		local d = (11 + (6.4 - 11) * ((i - 1) / 5)) * 0.46
+		local a = br:NextNumber(0, math.pi * 2)
+		local off = Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		vein(m, spine[i] + off, spine[i + 1] + off * 0.9, br:NextNumber(0.9, 1.7), (k % 3 == 0) and BARK_L or BARK_D, WOOD)
+	end
+	-- a burl at the collar, where an old plum always thickens
+	for k = 0, many(4, 2) - 1 do
+		local a = (k / 4) * math.pi * 2 + 0.3
+		part(m, BALL, Vector3.new(5.4, 4.4, 5.4), CFrame.new(math.cos(a) * 4.4, 4.4, math.sin(a) * 4.4), BARK_L, WOOD)
+	end
 	local tips = {}
 	local function twig(from, dir, len, dia, depth, seed)
 		if depth > 2 then tips[#tips + 1] = from return end
@@ -229,25 +384,38 @@ function Sakura.plants.PlumBlossom(m)
 		local a = (k / 4) * math.pi * 2 + 0.4
 		twig(spine[7], Vector3.new(math.cos(a) * 0.7, 1, math.sin(a) * 0.7).Unit, 17, 4.4, 0, 5110 + k * 13)
 	end
-	-- blossoms crowding the twigs, plus tight buds among them
+	-- Flowers crowd the twigs, and every fifth site is still a bud. The sites
+	-- are thinned by striding through the list rather than by cutting its tail:
+	-- on a light build the tree has to lose flowers all over, not go bald on
+	-- one side.
 	local r = Random.new(5120)
-	for i, tip in ipairs(tips) do
-		if i % 2 == 0 then
-			local face = CFrame.new(tip) * CFrame.Angles(r:NextNumber(-1, 1), r:NextNumber(0, 6), 0)
-			blossom(m, tip, face, r:NextNumber(0.85, 1.25), PET, PET_D, CORE, true)
+	local keep = many(#tips, 12)
+	for j = 0, keep - 1 do
+		local tip = tips[math.floor(j * #tips / keep) + 1]
+		local at = tip + Vector3.new(r:NextNumber(-1.6, 1.6), r:NextNumber(-1.2, 1.6), r:NextNumber(-1.6, 1.6))
+		local kind = j % 5
+		if kind <= 1 then
+			local face = CFrame.new(at) * CFrame.Angles(r:NextNumber(-1, 1), r:NextNumber(0, 6), 0)
+			blossom(m, at, face, r:NextNumber(0.85, 1.25), PET, PET_D, CORE, true, SEPAL)
+		elseif kind <= 3 then
+			bud(m, at, r:NextNumber(0.8, 1.1), PET, PET_D, SEPAL, 0.62)
 		else
-			part(m, BALL, Vector3.new(3.4, 4.0, 3.4), CFrame.new(tip), PET_D, FABRIC)
-			part(m, BALL, Vector3.new(2.2, 2.6, 2.2), CFrame.new(tip + Vector3.new(0, 1.2, 0)), PET, FABRIC)
+			bud(m, at, r:NextNumber(0.7, 1.0), PET_D, CORE, SEPAL, 0)
 		end
 	end
-	drift2(m, 17, { PET, PET_D }, 20, 5130)
+	-- pollen, kept up among the flowers and kept small: motes of a stud and a
+	-- half hanging in clear air below the tree read as dropped marbles
+	speck(m, Vector3.new(0, 31, 0), 14, 7, 16, 0.6, { C(252, 238, 202), PET_L }, 5140, FABRIC)
+	drift2(m, 17, { PET, PET_D, PET_L }, 24, 5130, 16)
 end
 
 function Sakura.plants.SakuraTree(m)
 	local BARK, BARK_D, BARK_L = C(88, 66, 62), C(62, 44, 42), C(120, 96, 90)
 	local PET, PET_D, PET_L = C(248, 196, 218), C(230, 160, 192), C(254, 226, 238)
-	local CORE = C(226, 122, 154)
+	local CORE, SEPAL = C(226, 122, 154), C(142, 96, 92)
 	mound(m, 17, C(104, 148, 82), C(84, 124, 68), GRASS)
+	ring(m, Vector3.new(0, soilY(17, 8), 0), 8.0, 12, 3.6, { C(118, 166, 88), C(88, 132, 70) }, 5201, GRASS, 0.9, 0.5)
+	ring(m, Vector3.new(0, soilY(17, 14), 0), 14.0, 12, 2.6, { C(126, 118, 100), C(96, 90, 76) }, 5202, SLATE, 0.4, 0.6)
 	local spine = {}
 	for i = 0, 7 do
 		local t = i / 7
@@ -257,6 +425,24 @@ function Sakura.plants.SakuraTree(m)
 	for i = 2, 8 do
 		local d = 13 + (7.4 - 13) * ((i - 1) / 7)
 		part(m, BALL, Vector3.new(d + 1.0, 1.0, d + 1.0), CFrame.new(spine[i]), BARK_L, WOOD)
+	end
+	-- cherry bark is banded across, not furrowed down it: the lenticels are the
+	-- one marking that names the species from thirty studs away
+	local br = Random.new(5203)
+	for k = 1, many(14, 5) do
+		local i = 1 + (k % 6)
+		local d = (13 + (7.4 - 13) * ((i - 1) / 7)) * 0.5
+		local a = br:NextNumber(0, math.pi * 2)
+		local at = spine[i]:Lerp(spine[i + 1], br:NextNumber(0, 1))
+		local off = Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		local along = Vector3.new(-math.sin(a), 0, math.cos(a)) * br:NextNumber(2.4, 4.4)
+		vein(m, at + off - along, at + off + along, br:NextNumber(0.8, 1.4), (k % 3 == 0) and BARK_L or BARK_D, WOOD)
+	end
+	-- roots spreading off the collar, so the trunk lands on the ground instead
+	-- of being pushed into it
+	for k = 0, many(6, 3) - 1 do
+		local a = (k / 6) * math.pi * 2 + 0.5
+		tube(m, { Vector3.new(0, 5, 0), Vector3.new(math.cos(a) * 11, soilY(17, 11), math.sin(a) * 9) }, 4.4, 1.8, BARK, BARK_D, WOOD)
 	end
 	local fork = spine[8]
 	local ends = {}
@@ -272,28 +458,67 @@ function Sakura.plants.SakuraTree(m)
 		foliage(m, tip + Vector3.new(0, 3, 0), 16, 5.4, { PET, PET_L, PET_D }, 5, 12, 5.4, 5.0, 5210 + i * 7, FABRIC)
 	end
 	foliage(m, Vector3.new(0, 48, 0), 21, 6.4, { PET, PET_D, PET_L }, 6, 20, 5.4, 5.0, 5230, FABRIC)
-	-- individual flowers on the outside of the canopy, where they can be seen
+	-- twigs carrying their own little clusters out past the shelves, which is
+	-- what breaks the outline of a sakura into lace instead of cloud
+	for i, tip in ipairs(ends) do
+		local a = ((i - 1) / 6) * math.pi * 2 + 0.3
+		for j = 1, many(3, 1) do
+			local ta = a + (j - 2) * 0.55
+			local tt = tip + Vector3.new(math.cos(ta) * 7, 4 - j * 1.4, math.sin(ta) * 7)
+			tube(m, { tip, tt }, 2.2, 1.1, BARK_D, BARK_L, WOOD)
+			ring(m, tt, 3.6, 5, 3.6, { PET, PET_L, PET_D }, 5260 + i * 5 + j, FABRIC, 1.4, 0.7)
+		end
+	end
+	-- Individual flowers OUTSIDE the canopy, not on the radius the blossom
+	-- shelves already occupy: at 20 studs against a crown of 21 they are eaten
+	-- whole, the same way apples once vanished into an apple tree.
 	local r = Random.new(5240)
-	for _ = 1, 14 do
+	for _ = 1, many(16, 5) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 0.9)
-		local ce, rad = math.cos(e), r:NextNumber(20, 26)
+		local ce, rad = math.cos(e), r:NextNumber(23, 28)
 		local at = Vector3.new(math.cos(a) * ce * rad, 42 + math.sin(e) * 12, math.sin(a) * ce * rad)
 		blossom(m, at, CFrame.lookAt(at, at + Vector3.new(math.cos(a) * 4, math.sin(e) * 2 - 1, math.sin(a) * 4)),
-			r:NextNumber(0.9, 1.4), PET_L, PET, CORE, true)
+			r:NextNumber(0.9, 1.4), PET_L, PET, CORE, true, SEPAL)
 	end
-	drift2(m, 19, { PET, PET_L, PET_D }, 26, 5250)
+	-- buds among them: a cherry never opens all at once
+	for _ = 1, many(9, 3) do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.4, 0.8)
+		local ce, rad = math.cos(e), r:NextNumber(22, 27)
+		bud(m, Vector3.new(math.cos(a) * ce * rad, 42 + math.sin(e) * 12, math.sin(a) * ce * rad),
+			r:NextNumber(0.7, 1.0), PET_L, PET_D, SEPAL, r:NextNumber(0, 0.7))
+	end
+	-- petals still on the way down, under the skirt of the crown
+	petalfall(m, Vector3.new(0, 28, 0), 22, 12, 18, { PET, PET_L, PET_D }, 5270)
+	drift2(m, 19, { PET, PET_L, PET_D }, 26, 5250, 17)
 end
 
 function Sakura.plants.MapleTree(m)
-	local BARK, BARK_D = C(94, 68, 54), C(66, 46, 38)
+	local BARK, BARK_D, BARK_L = C(94, 68, 54), C(66, 46, 38), C(126, 96, 74)
 	local RED, RED_D, ORANGE, GOLD = C(198, 62, 44), C(158, 34, 30), C(226, 118, 44), C(238, 178, 62)
+	local GREEN = C(126, 168, 76)
 	mound(m, 17, C(104, 132, 76), C(82, 108, 62), GRASS)
+	ring(m, Vector3.new(0, soilY(17, 8), 0), 8.0, 11, 3.4, { C(118, 150, 84), C(86, 116, 66) }, 5301, GRASS, 0.8, 0.5)
+	-- last year's leaves, gone brown, banked against the roots
+	ring(m, Vector3.new(0, soilY(17, 13), 0), 13.0, 14, 3.4, { C(154, 88, 48), C(120, 66, 40), ORANGE }, 5302, FABRIC, 0.4, 0.32)
 	local spine = {}
 	for i = 0, 7 do
 		local t = i / 7
 		spine[i + 1] = Vector3.new(math.sin(t * 1.1) * 4, 3 + t * 24, math.sin(t * 0.6) * 3)
 	end
 	tube(m, spine, 12, 7.0, BARK, BARK_D, WOOD)
+	-- maple bark splits into long vertical plates
+	local br = Random.new(5303)
+	for k = 1, many(16, 5) do
+		local i = 1 + (k % 6)
+		local d = (12 + (7.0 - 12) * ((i - 1) / 7)) * 0.47
+		local a = br:NextNumber(0, math.pi * 2)
+		local off = Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		vein(m, spine[i] + off, spine[i + 1] + off * 0.94, br:NextNumber(1.0, 1.9), (k % 3 == 0) and BARK_L or BARK_D, WOOD)
+	end
+	for k = 0, many(5, 3) - 1 do
+		local a = (k / 5) * math.pi * 2 + 0.2
+		tube(m, { Vector3.new(0, 5, 0), Vector3.new(math.cos(a) * 10, soilY(17, 10), math.sin(a) * 8) }, 4.0, 1.6, BARK, BARK_D, WOOD)
+	end
 	local ends = {}
 	for k = 0, 5 do
 		local a = (k / 6) * math.pi * 2 + 0.4
@@ -305,54 +530,109 @@ function Sakura.plants.MapleTree(m)
 	for i, tip in ipairs(ends) do
 		foliage(m, tip + Vector3.new(0, 3, 0), 13, 9, { RED, ORANGE, RED_D }, 4, 6, 7.4, 6.4, 5310 + i, FABRIC)
 	end
-	foliage(m, Vector3.new(0, 46, 0), 22, 14, { RED, RED_D, ORANGE }, 6, 8, 7.4, 6.4, 5320, FABRIC)
+	foliage(m, Vector3.new(0, 46, 0), 19, 13, { RED, RED_D, ORANGE }, 6, 8, 7.4, 6.4, 5320, FABRIC)
+	-- a second, lower tier with sky between it and the first: one solid mass
+	-- reads as a ball of colour whatever it is made of
+	local fr = Random.new(5325)
+	for i = 1, many(6, 3) do
+		local a = (i / 6) * math.pi * 2 + 0.9
+		local rad = fr:NextNumber(13, 17)
+		foliage(m, Vector3.new(math.cos(a) * rad, fr:NextNumber(30, 38), math.sin(a) * rad), 9, 7,
+			{ ORANGE, RED, GOLD }, 3, 5, 6.4, 5.4, 5326 + i, FABRIC)
+	end
 
 	-- and the thing that makes a maple a maple: five lobed leaves, placed one
-	-- by one over the skin of the canopy
+	-- by one over the skin of the canopy. The lobes fan around the leaf's own
+	-- up axis — rolling them about the long axis, as this once did, builds a
+	-- five bladed propeller instead of a leaf.
 	local r = Random.new(5330)
-	for _ = 1, 34 do
+	for _ = 1, many(34, 12) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 1.0)
-		local ce, rad = math.cos(e), r:NextNumber(20, 25)
-		local at = Vector3.new(math.cos(a) * ce * rad, 44 + math.sin(e) * 14, math.sin(a) * ce * rad)
+		local ce, rad = math.cos(e), r:NextNumber(21, 26)
+		local at = Vector3.new(math.cos(a) * ce * rad, 44 + math.sin(e) * 13, math.sin(a) * ce * rad)
 		local face = CFrame.lookAt(at, at + Vector3.new(math.cos(a) * 4, math.sin(e) * 2 - 1.2, math.sin(a) * 4))
-		local tone = ({ RED, ORANGE, GOLD, RED_D })[r:NextInteger(1, 4)]
+		local tone = ({ RED, ORANGE, GOLD, RED_D, GREEN })[r:NextInteger(1, 5)]
+		local rib = darker(tone, 0.66)
 		for l = -2, 2 do
 			local ll = 7.4 - math.abs(l) * 1.6
-			part(m, BALL, Vector3.new(3.4 - math.abs(l) * 0.5, 0.9, ll),
-				face * CFrame.Angles(0, 0, l * 0.6) * CFrame.new(0, 0, -ll * 0.5), tone, FABRIC)
+			local lf = face * CFrame.Angles(0, l * 0.62, 0)
+			part(m, BALL, Vector3.new(3.4 - math.abs(l) * 0.5, 0.9, ll), lf * CFrame.new(0, 0, -ll * 0.5), tone, FABRIC)
+			-- the drawn-out point every maple lobe ends in
+			part(m, BALL, Vector3.new(1.2, 0.8, 2.4), lf * CFrame.new(0, 0.1, -ll * 1.02), tone, FABRIC)
+		end
+		local vn = many(5, 2)
+		for vi = 0, vn - 1 do
+			local l = -2 + vi * 4 / (vn - 1)
+			local ll = 7.4 - math.abs(l) * 1.6
+			vein(m, (face * CFrame.new(0, 0.55, 0)).Position,
+				(face * CFrame.Angles(0, l * 0.62, 0) * CFrame.new(0, 0.55, -ll * 0.86)).Position, 0.45, rib, FABRIC)
 		end
 		part(m, BALL, Vector3.new(1.2, 1.0, 3.4), face * CFrame.new(0, 0, 1.4), BARK_D, WOOD)
 	end
-	-- winged seeds spinning off the branches
-	for k = 0, 5 do
-		local a = (k / 6) * math.pi * 2
-		local at = Vector3.new(math.cos(a) * 17, 34 - (k % 3) * 5, math.sin(a) * 17)
+	-- winged seeds, hung off the branch ends rather than floating near them
+	for k = 1, many(8, 3) do
+		local tip = ends[(k - 1) % #ends + 1]
+		local a = math.atan2(tip.Z, tip.X) + (k > #ends and 0.4 or -0.4)
+		local hang = tip + Vector3.new(math.cos(a) * 3, -3, math.sin(a) * 3)
+		local at = hang + Vector3.new(0, -5.4, 0)
+		tube(m, { hang, at + Vector3.new(0, 1.4, 0) }, 1.0, 0.8, C(146, 92, 52), BARK_D, WOOD)
 		for s = -1, 1, 2 do
 			part(m, BALL, Vector3.new(2.6, 0.8, 8.4),
 				CFrame.new(at) * CFrame.Angles(0, -a, 0) * CFrame.new(s * 3.4, 0, 0) * CFrame.Angles(0, 0, math.rad(s * 26)), GOLD, FABRIC)
+			vein(m, at, (CFrame.new(at) * CFrame.Angles(0, -a, 0) * CFrame.new(s * 6.4, 0.4, 0)).Position, 0.5, C(180, 118, 54), FABRIC)
 		end
 		part(m, BALL, Vector3.new(2.4, 2.4, 2.4), CFrame.new(at), C(146, 92, 52), FABRIC)
 	end
-	drift2(m, 19, { RED, ORANGE, GOLD }, 24, 5340)
+	-- leaves still coming down
+	petalfall(m, Vector3.new(0, 28, 0), 21, 11, 12, { RED, ORANGE, GOLD }, 5345)
+	drift2(m, 19, { RED, ORANGE, GOLD }, 24, 5340, 17)
 end
 
 function Sakura.plants.Wisteria(m)
 	local POST, POST_D = C(150, 118, 82), C(112, 86, 58)
 	local VINE, VINE_D = C(92, 76, 58), C(66, 52, 40)
-	local LEAF2, LEAF2_D = C(96, 156, 78), C(66, 122, 62)
+	local LEAF2, LEAF2_D, LEAF2_V = C(96, 156, 78), C(66, 122, 62), C(52, 100, 52)
 	local V1, V2, V3 = C(158, 128, 220), C(128, 96, 196), C(196, 172, 240)
+	local STONE = C(140, 136, 126)
 	mound(m, 18, C(104, 148, 82), C(84, 124, 68), GRASS)
 	-- a pergola: wisteria is always trained on something
 	for _, sx in ipairs({ -17, 17 }) do
 		for _, sz in ipairs({ -11, 11 }) do
 			tube(m, { Vector3.new(sx, 3, sz), Vector3.new(sx, 40, sz) }, 6.4, 5.4, POST, POST_D, WOOD)
+			-- a stone footing, so the post is stood on something and not planted
+			part(m, BALL, Vector3.new(11, 4.4, 11), CFrame.new(sx, 3.4, sz), STONE, SLATE)
+			part(m, BALL, Vector3.new(8.4, 3.0, 8.4), CFrame.new(sx, 5.4, sz), C(158, 154, 144), SLATE)
+			ring(m, Vector3.new(sx, 5.0, sz), 6.4, 7, 2.6, { C(96, 142, 74), C(72, 116, 62) }, 5401 + sx + sz, GRASS, 0.5, 0.5)
+			-- the bracket under the beam, which is what carries the load
+			for s = -1, 1, 2 do
+				part(m, BLOCK, Vector3.new(2.4, 5.4, 2.4),
+					CFrame.new(sx + s * 2.6, 37.4, sz) * CFrame.Angles(0, 0, math.rad(s * 22)), POST_D, WOOD)
+			end
 		end
+	end
+	-- wood grain: the posts are the largest flat faces in the model
+	local gr = Random.new(5402)
+	for k = 1, many(14, 5) do
+		local sx = (k % 2 == 0) and 17 or -17
+		local sz = (k % 4 < 2) and 11 or -11
+		local a = gr:NextNumber(0, math.pi * 2)
+		local y = gr:NextNumber(6, 36)
+		local off = Vector3.new(math.cos(a) * 3.1, 0, math.sin(a) * 3.1)
+		vein(m, Vector3.new(sx, y, sz) + off, Vector3.new(sx, y + gr:NextNumber(4, 11), sz) + off, gr:NextNumber(0.7, 1.3), POST_D, WOOD)
 	end
 	for _, sz in ipairs({ -11, 11 }) do
 		tube(m, { Vector3.new(-20, 41, sz), Vector3.new(20, 41, sz) }, 4.4, 4.4, POST_D, POST, WOOD)
 	end
 	for b = -2, 2 do
 		tube(m, { Vector3.new(b * 9, 44, -14), Vector3.new(b * 9, 44, 14) }, 3.4, 3.4, POST, POST_D, WOOD)
+		-- rafter tails, cut on a slant the way garden joinery is
+		for _, sz in ipairs({ -14.4, 14.4 }) do
+			part(m, BALL, Vector3.new(3.0, 2.6, 3.4), CFrame.new(b * 9, 43.6, sz), POST_D, WOOD)
+		end
+		-- the peg through beam and rafter
+		for _, sz in ipairs({ -11, 11 }) do
+			part(m, CYL, Vector3.new(6.4, 1.6, 1.6), CFrame.new(b * 9, 42.6, sz), C(88, 66, 46), WOOD)
+		end
 	end
 	-- the twisted stems climbing the posts
 	for _, sx in ipairs({ -17, 17 }) do
@@ -366,47 +646,91 @@ function Sakura.plants.Wisteria(m)
 			tube(m, pts, 3.0, 2.0, VINE, VINE_D, WOOD)
 		end
 	end
+	-- runners along the rafters. Every raceme below hangs off one of these:
+	-- before, they started four studs under a beam that was nowhere near them.
+	for b = -2, 2 do
+		local x = b * 9
+		local pts = {}
+		for i = 0, 4 do
+			local t = i / 4
+			pts[i + 1] = Vector3.new(x + math.sin(t * 6) * 1.8, 45.4 + math.cos(t * 5) * 0.8, -14 + t * 28)
+		end
+		tube(m, pts, 2.2, 1.6, VINE, VINE_D, WOOD)
+	end
 	local r = Random.new(5410)
-	for _ = 1, 40 do
+	-- tendrils, curling off the runners with nothing to hold
+	for k = 1, many(7, 3) do
+		local x = ((k % 5) - 2) * 9
+		local z = r:NextNumber(-13, 13)
+		local pts = {}
+		for i = 0, 5 do
+			local t = i / 5
+			pts[i + 1] = Vector3.new(x + math.cos(t * 9) * (1.6 + t * 1.6), 45.4 - t * 6.4, z + math.sin(t * 9) * (1.6 + t * 1.6))
+		end
+		tube(m, pts, 1.2, 0.5, VINE, VINE_D, WOOD)
+	end
+	-- pinnate leaf sprays over the roof, plus loose leaflets filling between
+	for k = 1, many(12, 5) do
+		local at = Vector3.new(r:NextNumber(-19, 19), r:NextNumber(43, 46), r:NextNumber(-13, 13))
+		spray(m, at, r:NextNumber(0, math.pi * 2), r:NextNumber(11, 15), LEAF2, LEAF2_D, LEAF2_V)
+	end
+	for k = 1, many(22, 8) do
 		local at = Vector3.new(r:NextNumber(-20, 20), r:NextNumber(41, 46), r:NextNumber(-14, 14))
 		local a = r:NextNumber(0, math.pi * 2)
 		local cf = CFrame.lookAt(at, at + Vector3.new(math.cos(a) * 4, -1.4, math.sin(a) * 4))
-		part(m, BALL, Vector3.new(4.4, 1.0, 9.4), cf, (r:NextNumber() > 0.5) and LEAF2 or LEAF2_D, GRASS)
+		part(m, BALL, Vector3.new(4.4, 1.0, 9.4), cf, (k % 2 == 0) and LEAF2 or LEAF2_D, GRASS)
+		vein(m, (cf * CFrame.new(0, 0.6, 4.2)).Position, (cf * CFrame.new(0, 0.6, -4.2)).Position, 0.5, LEAF2_V, GRASS)
 	end
-	-- the racemes: long tapering strings of pea flowers, the whole point
-	for k = 0, 7 do
-		local x = -19 + k * 5.4
-		local z = ((k % 3) - 1) * 8.4
-		local drop = r:NextNumber(22, 40)
-		local top = Vector3.new(x, 41, z)
-		tube(m, { top, top + Vector3.new(0, -4, 0) }, 1.6, 1.2, VINE_D, VINE, WOOD)
-		local rows = math.floor(drop / 6)
-		for i = 0, rows do
-			local t = i / rows
-			local w = 5.4 * (1 - t * 0.72)
-			local y = 37 - t * drop
-			for f = 0, 3 do
-				local fa = (f / 4) * math.pi * 2 + i * 0.8
-				local at = Vector3.new(x + math.cos(fa) * w, y, z + math.sin(fa) * w)
-				local tone = (i < 2) and V3 or ((i % 2 == 0) and V1 or V2)
-				part(m, BALL, Vector3.new(3.4, 2.6, 3.4), CFrame.new(at), tone, FABRIC)
-				part(m, BALL, Vector3.new(2.2, 3.4, 2.2),
-					CFrame.new(at + Vector3.new(math.cos(fa) * 1.4, -1.4, math.sin(fa) * 1.4)) * CFrame.Angles(0, -fa, math.rad(24)), V2, FABRIC)
+	-- the racemes: long tapering strings of pea flowers, the whole point of the
+	-- plant. Each pea is a banner, a pair of wings and a green calyx behind.
+	for b = -2, 2 do
+		local x = b * 9
+		for j = 1, many(2, 1) do
+			local z = -7 + (j - 1) * 9 + r:NextNumber(-3.4, 3.4)
+			local drop = r:NextNumber(22, 40)
+			local top = Vector3.new(x, 44, z)
+			tube(m, { top, top + Vector3.new(0, -5, 0) }, 1.8, 1.2, VINE_D, VINE, WOOD)
+			local rows = math.floor(drop / 6)
+			for i = 0, rows do
+				local t = i / rows
+				local w = 5.4 * (1 - t * 0.72)
+				local y = 39 - t * drop
+				for f = 0, many(4, 3) - 1 do
+					local fa = (f / 4) * math.pi * 2 + i * 0.8
+					local at = Vector3.new(x + math.cos(fa) * w, y, z + math.sin(fa) * w)
+					local tone = (i < 2) and V3 or ((i % 2 == 0) and V1 or V2)
+					-- banner up, wings hanging under it, calyx behind
+					part(m, BALL, Vector3.new(3.6, 3.0, 2.4), CFrame.new(at) * CFrame.Angles(0, -fa, math.rad(-14)), tone, FABRIC)
+					part(m, BALL, Vector3.new(2.2, 2.6, 3.4),
+						CFrame.new(at + Vector3.new(math.cos(fa) * 1.2, -1.8, math.sin(fa) * 1.2)) * CFrame.Angles(0, -fa, math.rad(26)), V2, FABRIC)
+					part(m, BALL, Vector3.new(1.6, 1.6, 1.6),
+						CFrame.new(at - Vector3.new(math.cos(fa) * 1.2, 0.4, math.sin(fa) * 1.2)), LEAF2_D, GRASS)
+				end
+				tube(m, { Vector3.new(x, y + 2, z), Vector3.new(x, y - 2, z) }, 1.2, 1.0, VINE_D, VINE_D, WOOD)
 			end
-			tube(m, { Vector3.new(x, y + 2, z), Vector3.new(x, y - 2, z) }, 1.2, 1.0, VINE_D, VINE_D, WOOD)
+			-- the tip is always buds: a raceme opens from the top down
+			for i = 1, many(3, 2) do
+				local y = 37 - drop - i * 1.6
+				part(m, BALL, Vector3.new(2.4 - i * 0.3, 3.0 - i * 0.4, 2.4 - i * 0.3),
+					CFrame.new(x + math.cos(i * 2.1) * 1.2, y, z + math.sin(i * 2.1) * 1.2), V3, FABRIC)
+			end
 		end
-		part(m, BALL, Vector3.new(2.6, 3.4, 2.6), CFrame.new(x, 37 - drop - 1.4, z), V3, FABRIC)
 	end
-	drift2(m, 19, { V1, V2, V3 }, 22, 5420)
+	-- bees working the flowers
+	speck(m, Vector3.new(0, 32, 0), 19, 8, 12, 1.1, { C(240, 208, 80), C(60, 52, 46) }, 5430, FABRIC)
+	ring(m, Vector3.new(0, soilY(18, 12), 0), 12.0, 12, 3.0, { C(112, 160, 84), C(84, 128, 70) }, 5440, GRASS, 0.6, 0.5)
+	drift2(m, 19, { V1, V2, V3 }, 24, 5420, 18)
 end
 
 function Sakura.plants.Peony(m)
 	local STEMC, STEM_D = C(88, 130, 66), C(62, 100, 52)
-	local LEAF2, LEAF2_D = C(74, 138, 66), C(50, 106, 54)
+	local LEAF2, LEAF2_D, LEAF2_B = C(74, 138, 66), C(50, 106, 54), C(112, 160, 88)
 	local PET, PET_D, PET_L, HEART = C(238, 128, 168), C(214, 88, 140), C(250, 196, 216), C(250, 232, 160)
 	mound(m, 16, C(96, 82, 62), C(76, 66, 50), GRASS)
+	ring(m, Vector3.new(0, soilY(16, 8), 0), 8.0, 12, 3.0, { C(104, 148, 76), C(78, 118, 62) }, 5501, GRASS, 0.6, 0.5)
+	ring(m, Vector3.new(0, soilY(16, 13), 0), 13.0, 10, 2.4, { C(126, 116, 96), C(96, 88, 72) }, 5502, SLATE, 0.4, 0.6)
 	-- compound leaves first: a peony bush is mostly leaf
-	for k = 0, 8 do
+	for k = 0, many(9, 5) - 1 do
 		local yaw = (k / 9) * math.pi * 2 + 0.2
 		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
 		local hub = dir * 9 + Vector3.new(0, 12 + (k % 3) * 5, 0)
@@ -415,7 +739,15 @@ function Sakura.plants.Peony(m)
 			local ly = yaw + l * 0.66
 			local pts = arc(hub, ly, 13, 3.4, 6.4, 3, 0)
 			tube(m, pts, 1.2, 0.7, STEM_D, STEMC, GRASS)
-			blade(m, pts, 7.4, 18, (l == 0) and LEAF2 or LEAF2_D, LEAF2_D, nil, GRASS)
+			blade(m, pts, 7.4, 18, (l == 0) and LEAF2 or LEAF2_D, LEAF2_D, LEAF2_B, GRASS)
+			-- lateral veins running out to the edge of each leaflet
+			local side = Vector3.new(-math.sin(ly), 0, math.cos(ly))
+			for vi = 1, many(3, 1) do
+				local p = pts[vi + 1]
+				for s = -1, 1, 2 do
+					vein(m, p + Vector3.new(0, 0.6, 0), p + side * (s * 3.6) + Vector3.new(0, 0.2, 0), 0.42, LEAF2_D, GRASS)
+				end
+			end
 		end
 	end
 	-- three blooms, each a deep bowl of ruffled petals in four ranks
@@ -431,29 +763,50 @@ function Sakura.plants.Peony(m)
 			part(m, BALL, Vector3.new(6.4 * s, 1.6, 8.4 * s),
 				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -5.4 * s) * CFrame.Angles(math.rad(34), 0, 0), LEAF2_D, GRASS)
 		end
-		for ring = 0, 2 do
-			local n = 11 - ring * 2
-			local ln = (15 - ring * 3.4) * s
+		-- guard petals: the outermost rank always hangs, and without it the
+		-- flower sits on its calyx like a lid
+		for k = 0, many(9, 4) - 1 do
+			local a = (k / 9) * math.pi * 2 + 0.2
+			part(m, BALL, Vector3.new(9.4 * s, 1.4, 17 * s),
+				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, -1.2 * s, -8.4 * s) * CFrame.Angles(math.rad(18), 0, 0),
+				(k % 2 == 0) and PET_D or PET, FABRIC)
+		end
+		for rank = 0, 3 do
+			local n = many(12 - rank * 2, 5)
+			local ln = (15 - rank * 3.0) * s
 			for k = 0, n - 1 do
-				local a = (k / n) * math.pi * 2 + ring * 0.42
-				local tilt = math.rad(-8 - ring * 15)
-				part(m, BALL, Vector3.new((8.4 - ring * 1.4) * s, 1.5, ln),
-					face * CFrame.Angles(0, -a, 0) * CFrame.new(0, ring * 1.2 * s, -ln * 0.52) * CFrame.Angles(tilt, 0, 0),
-					(ring == 0) and PET_L or ((k % 2 == 0) and PET or PET_D), FABRIC)
+				local a = (k / n) * math.pi * 2 + rank * 0.42
+				local tilt = math.rad(-8 - rank * 15)
+				local pf = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, rank * 1.2 * s, -ln * 0.52) * CFrame.Angles(tilt, 0, 0)
+				part(m, BALL, Vector3.new((8.4 - rank * 1.4) * s, 1.5, ln), pf,
+					(rank == 0) and PET_L or ((k % 2 == 0) and PET or PET_D), FABRIC)
 				-- the ruffle: a smaller lobe riding on the petal edge
-				part(m, BALL, Vector3.new((5.4 - ring) * s, 1.0, ln * 0.5),
-					face * CFrame.Angles(0, -a, 0) * CFrame.new(0, ring * 1.2 * s + 0.8, -ln * 0.86) * CFrame.Angles(tilt, 0, 0),
-					PET_L, FABRIC)
+				part(m, BALL, Vector3.new((5.4 - rank) * s, 1.0, ln * 0.5),
+					pf * CFrame.new(0, 0.8, -ln * 0.34), PET_L, FABRIC)
+				if rank == 0 then
+					vein(m, (pf * CFrame.new(0, 0.9, ln * 0.34)).Position, (pf * CFrame.new(0, 0.9, -ln * 0.4)).Position, 0.5 * s, PET_D, FABRIC)
+				end
 			end
 		end
 		part(m, BALL, Vector3.new(5.4 * s, 3.4 * s, 5.4 * s), face * CFrame.new(0, 5.4 * s, 0), HEART, FABRIC)
-		for k = 0, 7 do
-			local a = (k / 8) * math.pi * 2
-			part(m, BALL, Vector3.new(1.0, 1.0, 4.4 * s),
-				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 4.4 * s, -2.2 * s) * CFrame.Angles(math.rad(-46), 0, 0), HEART, FABRIC)
+		for k = 0, many(10, 4) - 1 do
+			local a = (k / 10) * math.pi * 2
+			local sf = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 4.4 * s, -2.2 * s) * CFrame.Angles(math.rad(-46), 0, 0)
+			part(m, BALL, Vector3.new(1.0, 1.0, 4.4 * s), sf, HEART, FABRIC)
+			part(m, BALL, Vector3.new(1.6, 1.6, 1.6), sf * CFrame.new(0, 0, -2.2 * s), C(252, 226, 130), FABRIC)
 		end
 	end
-	drift2(m, 17, { PET, PET_L }, 16, 5510)
+	-- one bud tight, one splitting: a peony bush is never all at one stage
+	for _, b in ipairs({ { -9, -12, 24, 1.5, 0 }, { 14, 6, 20, 1.4, 0.7 } }) do
+		local bx, bz, h, s, open = b[1], b[2], b[3], b[4], b[5]
+		tube(m, { Vector3.new(bx * 0.2, 3, bz * 0.2), Vector3.new(bx * 0.7, h * 0.6, bz * 0.7), Vector3.new(bx, h, bz) },
+			3.0, 2.0, STEMC, STEM_D, GRASS)
+		bud(m, Vector3.new(bx, h + 3.4, bz), s, (open > 0) and PET or PET_D, PET_D, LEAF2_D, open)
+		-- ants, which is what a peony bud always has on it
+		speck(m, Vector3.new(bx, h + 4.4, bz), 3.4, 2.6, 4, 0.7, { C(46, 38, 36) }, 5520 + h, FABRIC)
+	end
+	speck(m, Vector3.new(0, 26, 0), 15, 9, 10, 0.9, { C(252, 240, 200), PET_L }, 5530, FABRIC)
+	drift2(m, 17, { PET, PET_L, PET_D }, 20, 5510, 16)
 end
 
 function Sakura.plants.Lotus(m)
@@ -461,15 +814,22 @@ function Sakura.plants.Lotus(m)
 	local PAD, PAD_D, PAD_L = C(72, 138, 82), C(48, 106, 62), C(120, 178, 108)
 	local PET, PET_D, PET_L = C(250, 196, 214), C(232, 152, 184), C(254, 234, 240)
 	local POD, SEEDC = C(146, 176, 96), C(90, 122, 62)
-	mound(m, 17, C(96, 90, 74), C(78, 72, 58), SLATE)
+	local SOIL2, STONE = C(96, 90, 74), C(132, 128, 118)
+	-- A basin, not a mound. Common.mound peaks at a third of its own radius,
+	-- which pushed an island of soil up through the middle of the pool and
+	-- buried every pad within twelve studs of the centre.
+	part(m, BALL, Vector3.new(38, 6.0, 35), CFrame.new(0, 0.9, 0), SOIL2, SLATE)
+	part(m, BALL, Vector3.new(28, 4.6, 26), CFrame.new(0, 1.2, 0), C(78, 72, 58), SLATE)
+	ring(m, Vector3.new(0, 3.4, 0), 19.5, 22, 7.4, { SOIL2, C(78, 72, 58), STONE }, 5601, SLATE, 1.6, 0.62)
+	ring(m, Vector3.new(0, 3.6, 0), 21.8, 16, 4.4, { STONE, C(150, 146, 136) }, 5602, SLATE, 1.0, 0.7)
 	local water = part(m, CYL, Vector3.new(2.6, 40, 40), CFrame.new(0, 5.4, 0) * CFrame.Angles(0, 0, math.rad(90)), WATER, GLASS)
 	water.Transparency, water.Reflectance = 0.42, 0.32
 	part(m, CYL, Vector3.new(1.4, 43, 43), CFrame.new(0, 4.4, 0) * CFrame.Angles(0, 0, math.rad(90)), WATER_D, SLATE)
 
 	-- lily pads: a disc with a notch cut to the centre
 	local r = Random.new(5610)
-	for k = 0, 9 do
-		local a = (k / 10) * math.pi * 2 + 0.3
+	for k = 0, many(11, 5) - 1 do
+		local a = (k / 11) * math.pi * 2 + 0.3
 		local d = r:NextNumber(8, 18)
 		local at = Vector3.new(math.cos(a) * d, 6.8, math.sin(a) * d)
 		local rad = r:NextNumber(7, 11)
@@ -478,66 +838,119 @@ function Sakura.plants.Lotus(m)
 		-- the notch, and the radiating veins
 		part(m, BALL, Vector3.new(rad * 0.6, 1.8, rad * 0.9),
 			CFrame.new(at + Vector3.new(math.cos(a) * rad * 0.75, 0, math.sin(a) * rad * 0.75)) * CFrame.Angles(0, -a, 0), WATER, GLASS)
-		for v = 0, 6 do
+		for v = 0, many(7, 4) - 1 do
 			local va = (v / 7) * math.pi * 2
 			part(m, BALL, Vector3.new(0.9, 1.3, rad * 1.5),
 				CFrame.new(at) * CFrame.Angles(0, -va, 0) * CFrame.new(0, 0.3, -rad * 0.5), PAD_D, FABRIC)
 		end
+		-- the rim of a pad turns up, and it is never a clean circle
+		ring(m, at + Vector3.new(0, 0.3, 0), rad * 0.94, 9, 2.8, { PAD_L, PAD }, 5611 + k, FABRIC, 0.5, 0.42)
+		-- water beading on the wax, which is the one thing everybody knows
+		-- about a lily pad
+		speck(m, at + Vector3.new(0, 1.1, 0), rad * 0.62, 0.2, 4, 1.2, { C(198, 230, 238) }, 5620 + k, GLASS)
 	end
 	-- three flowers: deep cups of pointed petals in three ranks
 	local blooms = { { 0, 0, 24, 1.2 }, { -12, 8, 17, 0.9 }, { 10, -10, 14, 0.78 } }
 	for bi, b in ipairs(blooms) do
 		local bx, bz, h, s = b[1], b[2], b[3], b[4]
 		tube(m, { Vector3.new(bx, 5, bz), Vector3.new(bx, h, bz) }, 2.6 * s, 2.0 * s, PAD_D, PAD, GRASS)
+		-- a lotus stem is covered in fine prickles, and a ripple where it
+		-- breaks the surface
+		for pk = 1, many(5, 2) do
+			local t = pk / 6
+			local pa = pk * 2.3
+			part(m, BALL, Vector3.new(0.7, 0.7, 0.7),
+				CFrame.new(bx + math.cos(pa) * 1.4 * s, 7 + t * (h - 8), bz + math.sin(pa) * 1.4 * s), PAD_D, GRASS)
+		end
+		local rip = part(m, CYL, Vector3.new(0.4, 9 * s, 9 * s), CFrame.new(bx, 6.7, bz) * CFrame.Angles(0, 0, math.rad(90)), PAD_L, GLASS)
+		rip.Transparency = 0.62
 		local face = CFrame.new(bx, h, bz) * CFrame.Angles(math.rad(-84), bi * 1.3, 0)
-		for ring = 0, 3 do
-			local n = 11 - ring * 2
-			local ln = (17 - ring * 3.0) * s
+		for rank = 0, 3 do
+			local n = many(11 - rank * 2, 5)
+			local ln = (17 - rank * 3.0) * s
 			for k = 0, n - 1 do
-				local a = (k / n) * math.pi * 2 + ring * 0.4
-				part(m, BALL, Vector3.new(6.4 * s - ring, 1.4, ln),
-					face * CFrame.Angles(0, -a, 0) * CFrame.new(0, ring * 1.6 * s, -ln * 0.5) * CFrame.Angles(math.rad(-26 + ring * 16), 0, 0),
-					(ring == 2) and PET_L or ((k % 2 == 0) and PET or PET_D), FABRIC)
+				local a = (k / n) * math.pi * 2 + rank * 0.4
+				local pf = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, rank * 1.6 * s, -ln * 0.5)
+					* CFrame.Angles(math.rad(-26 + rank * 16), 0, 0)
+				part(m, BALL, Vector3.new(6.4 * s - rank, 1.4, ln), pf,
+					(rank == 2) and PET_L or ((k % 2 == 0) and PET or PET_D), FABRIC)
+				-- the darker rib down a lotus petal, and the flush at its tip
+				if rank <= 1 then
+					vein(m, (pf * CFrame.new(0, 0.8, ln * 0.36)).Position, (pf * CFrame.new(0, 0.8, -ln * 0.42)).Position, 0.5, PET_D, FABRIC)
+					part(m, BALL, Vector3.new(2.2 * s, 1.0, 3.4 * s), pf * CFrame.new(0, 0.3, -ln * 0.44), PET_D, FABRIC)
+				end
 			end
 		end
 		-- the seed pod: a flat green disc pitted with holes
 		part(m, CYL, Vector3.new(3.4 * s, 8.4 * s, 8.4 * s), face * CFrame.new(0, 4.4 * s, 0) * CFrame.Angles(0, 0, math.rad(90)), POD, FABRIC)
-		for k = 0, 6 do
+		for k = 0, many(7, 4) - 1 do
 			local a = (k / 7) * math.pi * 2
 			part(m, BALL, Vector3.new(1.8 * s, 1.8 * s, 1.8 * s),
 				face * CFrame.new(math.cos(a) * 2.6 * s, 6.0 * s, math.sin(a) * 2.6 * s), SEEDC, FABRIC)
+			-- the raised lip each seed sits in
+			part(m, BALL, Vector3.new(2.8 * s, 1.0 * s, 2.8 * s),
+				face * CFrame.new(math.cos(a) * 2.6 * s, 5.2 * s, math.sin(a) * 2.6 * s), POD, FABRIC)
 		end
 		part(m, BALL, Vector3.new(2.0 * s, 2.0 * s, 2.0 * s), face * CFrame.new(0, 6.0 * s, 0), SEEDC, FABRIC)
+		for k = 0, many(8, 4) - 1 do
+			local a = (k / 8) * math.pi * 2 + 0.3
+			part(m, BALL, Vector3.new(0.8, 0.8, 3.4 * s),
+				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 4.0 * s, -3.0 * s) * CFrame.Angles(math.rad(-56), 0, 0),
+				C(250, 226, 140), FABRIC)
+		end
+	end
+	-- pads held up on their own stems, clear of the water
+	for k = 1, many(3, 1) do
+		local a = k * 2.1 + 0.6
+		local d = 11 + k
+		local at = Vector3.new(math.cos(a) * d, 14 + k * 1.6, math.sin(a) * d)
+		tube(m, { Vector3.new(at.X, 5, at.Z), at }, 2.0, 1.4, PAD_D, PAD, GRASS)
+		part(m, BALL, Vector3.new(13, 1.4, 13), CFrame.new(at) * CFrame.Angles(math.rad(-8), 0, math.rad(6)), PAD, FABRIC)
+		part(m, BALL, Vector3.new(9, 1.0, 9), CFrame.new(at + Vector3.new(0, -0.7, 0)), PAD_D, FABRIC)
+		for v = 0, many(7, 4) - 1 do
+			local va = (v / 7) * math.pi * 2
+			part(m, BALL, Vector3.new(0.9, 1.2, 9.4), CFrame.new(at) * CFrame.Angles(0, -va, 0) * CFrame.new(0, 0.5, -3.2), PAD_D, FABRIC)
+		end
 	end
 	-- reeds at the edge of the pool, so the water has a bank
-	for k = 0, 11 do
+	for k = 0, many(12, 6) - 1 do
 		local a = (k / 12) * math.pi * 2 + 0.2
 		local d = r:NextNumber(17, 20)
 		local x, z = math.cos(a) * d, math.sin(a) * d
 		local h = r:NextNumber(16, 30)
 		local pts = arc(Vector3.new(x, 5, z), a, 5, h, h * 0.3, 4, 0)
 		tube(m, pts, 1.6, 0.8, PAD_D, PAD, GRASS)
-		blade(m, pts, 3.4, 22, PAD, PAD_D, nil, GRASS)
+		blade(m, pts, 3.4, 22, PAD, PAD_D, PAD_L, GRASS)
 		if k % 3 == 0 then
 			part(m, BALL, Vector3.new(3.0, 8.4, 3.0), CFrame.new(pts[5]), C(122, 92, 62), FABRIC)
+			part(m, BALL, Vector3.new(1.6, 3.0, 1.6), CFrame.new(pts[5] + Vector3.new(0, 5.4, 0)), C(150, 118, 82), FABRIC)
 		end
 	end
 
-	-- one bud still closed
-	tube(m, { Vector3.new(14, 5, 9), Vector3.new(14, 21, 9) }, 2.2, 1.8, PAD_D, PAD, GRASS)
-	for k = 0, 5 do
-		local a = (k / 6) * math.pi * 2
-		part(m, BALL, Vector3.new(3.4, 11, 3.4),
-			CFrame.new(14 + math.cos(a) * 2.2, 25, 9 + math.sin(a) * 2.2) * CFrame.Angles(math.cos(a) * 0.16, -a, math.sin(a) * 0.16),
-			(k % 2 == 0) and PET or PET_D, FABRIC)
+	-- two buds, one tight and one splitting, on their own stems
+	for _, b in ipairs({ { 14, 9, 21, 0 }, { -8, -14, 17, 0.6 } }) do
+		local bx, bz, h, open = b[1], b[2], b[3], b[4]
+		tube(m, { Vector3.new(bx, 5, bz), Vector3.new(bx, h, bz) }, 2.2, 1.6, PAD_D, PAD, GRASS)
+		for k = 0, many(6, 4) - 1 do
+			local a = (k / 6) * math.pi * 2
+			local rr = 2.2 + open * 2.0
+			part(m, BALL, Vector3.new(3.4, 11, 3.4),
+				CFrame.new(bx + math.cos(a) * rr, h + 4, bz + math.sin(a) * rr)
+					* CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, math.rad(-(6 + open * 30))),
+				(k % 2 == 0) and PET or PET_D, FABRIC)
+		end
+		part(m, BALL, Vector3.new(3.0, 6.4, 3.0), CFrame.new(bx, h + 2.4, bz), PET_D, FABRIC)
 	end
+	-- petals already on the water, and midges over it
+	ring(m, Vector3.new(0, 6.9, 0), 14.0, 10, 3.0, { PET, PET_L, PET_D }, 5640, FABRIC, 0.2, 0.22)
+	speck(m, Vector3.new(0, 12, 0), 17, 6, 12, 0.8, { C(60, 56, 50), C(220, 226, 214) }, 5650, FABRIC)
 end
 
 function Sakura.plants.BonsaiPine(m)
 	local POT, POT_D, SOIL2 = C(96, 62, 58), C(70, 42, 40), C(66, 56, 46)
 	local BARK, BARK_D, DEAD = C(104, 82, 66), C(74, 56, 44), C(212, 204, 186)
 	local NEEDLE, NEEDLE_D, NEEDLE_L = C(48, 106, 62), C(32, 78, 50), C(88, 146, 80)
-	local MOSS = C(96, 148, 76)
+	local MOSS, COPPER, STONE = C(96, 148, 76), C(184, 110, 62), C(126, 122, 114)
 	-- the pot, which is half the object in a bonsai
 	for i = 0, 3 do
 		local t = i / 3
@@ -545,17 +958,35 @@ function Sakura.plants.BonsaiPine(m)
 		part(m, BALL, Vector3.new(w, 5.4, w * 0.72), CFrame.new(0, 3 + i * 4.0, 0), (i % 2 == 0) and POT or POT_D, SLATE)
 	end
 	part(m, BALL, Vector3.new(46, 3.4, 34), CFrame.new(0, 16, 0), POT_D, SLATE)
+	part(m, BALL, Vector3.new(43, 2.2, 31), CFrame.new(0, 17.2, 0), C(118, 78, 70), SLATE)
 	part(m, BALL, Vector3.new(38, 3.0, 27), CFrame.new(0, 16.4, 0), SOIL2, SLATE)
+	-- a glazed band of tiles round the belly of the pot
+	for k = 0, many(18, 7) - 1 do
+		local a = (k / 18) * math.pi * 2
+		part(m, BLOCK, Vector3.new(2.6, 2.6, 2.6),
+			CFrame.new(math.cos(a) * 21.4, 9.4, math.sin(a) * 15.4) * CFrame.Angles(0, -a, math.rad(45)),
+			(k % 3 == 0) and C(214, 176, 118) or C(150, 96, 88), SLATE)
+	end
 	for _, fx in ipairs({ -15, 15 }) do
 		for _, fz in ipairs({ -10, 10 }) do
 			part(m, BALL, Vector3.new(7.4, 5.4, 7.4), CFrame.new(fx, 2.4, fz), POT_D, SLATE)
 		end
 	end
 	local r = Random.new(5710)
-	for _ = 1, 12 do
+	for _ = 1, many(14, 5) do
 		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 15)
 		part(m, BALL, Vector3.new(r:NextNumber(4, 8), 2.0, r:NextNumber(4, 8)),
 			CFrame.new(math.cos(a) * d, 17.4, math.sin(a) * d * 0.7), MOSS, GRASS)
+	end
+	-- grit over the soil, an accent stone, and a tuft of grass in the corner:
+	-- the pot surface is the part of a bonsai people look at closest
+	ring(m, Vector3.new(0, 17.6, 0), 15.0, 14, 2.4, { STONE, C(150, 146, 136), SOIL2 }, 5711, SLATE, 0.3, 0.6)
+	part(m, BALL, Vector3.new(9.4, 6.4, 7.4), CFrame.new(12, 19.4, -6) * CFrame.Angles(0, 0.6, math.rad(9)), STONE, SLATE)
+	part(m, BALL, Vector3.new(6.4, 3.4, 5.0), CFrame.new(14.4, 20.4, -4.4) * CFrame.Angles(0, 0.9, math.rad(-12)), C(150, 146, 136), SLATE)
+	for k = 1, many(9, 4) do
+		local a = k * 1.7
+		local at = Vector3.new(-13 + math.cos(a) * 2.2, 18, 7 + math.sin(a) * 2.2)
+		part(m, BALL, Vector3.new(1.2, 7.4, 1.2), CFrame.new(at + Vector3.new(0, 3, 0)) * CFrame.Angles(math.rad(14), a, math.rad(math.cos(a) * 18)), MOSS, GRASS)
 	end
 	-- the formal slant: one confident curve, nothing symmetric
 	local spine = {
@@ -563,23 +994,48 @@ function Sakura.plants.BonsaiPine(m)
 		Vector3.new(-7, 41, -3), Vector3.new(-1, 47, -4), Vector3.new(6, 51, -1),
 	}
 	tube(m, spine, 11, 4.4, BARK, BARK_D, WOOD)
+	-- pine bark breaks into plates, and the plates are the age of the tree
+	local br = Random.new(5712)
+	for k = 1, many(12, 5) do
+		local i = 1 + (k % 4)
+		local d = (11 + (4.4 - 11) * ((i - 1) / 4)) * 0.48
+		local a = br:NextNumber(0, math.pi * 2)
+		local off = Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		vein(m, spine[i] + off, spine[i + 1] + off * 0.9, br:NextNumber(1.0, 1.8), (k % 3 == 0) and C(140, 112, 88) or BARK_D, WOOD)
+	end
 	-- exposed roots gripping the soil, and one bleached deadwood branch
-	for k = 0, 4 do
+	for k = 0, many(5, 3) - 1 do
 		local a = (k / 5) * math.pi * 2
 		tube(m, { Vector3.new(0, 18, 0), Vector3.new(math.cos(a) * 11, 17.4, math.sin(a) * 8) }, 4.4, 2.0, BARK, BARK_D, WOOD)
 	end
 	tube(m, { Vector3.new(-9, 33, 1), Vector3.new(-19, 36, 6), Vector3.new(-26, 33, 9) }, 3.4, 1.2, DEAD, C(190, 182, 164), WOOD)
+	-- training wire spiralling the trunk: the one detail that says bonsai
+	-- rather than small tree
+	for i = 2, 4 do
+		local wn = many(5, 2)
+		for j = 0, wn - 1 do
+			local t = j / wn
+			local p = spine[i]:Lerp(spine[i + 1], t)
+			local a = (i * wn + j) * 0.95
+			local rad = 5.0 - (i - 2) * 0.8
+			part(m, BALL, Vector3.new(1.3, 1.3, 1.3), CFrame.new(p + Vector3.new(math.cos(a) * rad, 0, math.sin(a) * rad)), COPPER, METAL)
+		end
+	end
 
 	-- needle pads: flat, layered, with a clear gap of sky between them
 	local pads = { { -14, 34, 5, 13, 1.0 }, { 4, 42, -8, 11, 0.85 }, { 10, 52, 0, 14, 1.15 },
-		{ -4, 46, 8, 9, 0.7 }, { -17, 41, -4, 8, 0.65 }, { 13, 45, 7, 8, 0.6 } }
+		{ -4, 46, 8, 9, 0.7 }, { -17, 41, -4, 8, 0.65 }, { 13, 45, 7, 8, 0.6 },
+		{ -12, 49, -6, 7, 0.6 }, { 2, 37, 10, 7, 0.55 } }
 	for pi, p in ipairs(pads) do
 		local px, py, pz, prad, ps = p[1], p[2], p[3], p[4], p[5]
-		local from = spine[math.min(#spine, 2 + pi)]
+		local from = spine[math.min(#spine, 2 + math.floor(pi / 2))]
 		tube(m, { from, Vector3.new(px, py - 2, pz) }, 3.0 * ps, 1.6, BARK_D, BARK, WOOD)
 		part(m, BALL, Vector3.new(prad * 2, 3.4, prad * 1.7), CFrame.new(px, py, pz), NEEDLE_D, GRASS)
+		-- a second, smaller mass offset off the first: a pad is a cloud of
+		-- shoots, not a disc
+		part(m, BALL, Vector3.new(prad * 1.3, 2.6, prad * 1.2), CFrame.new(px + prad * 0.4, py + 1.4, pz - prad * 0.3), NEEDLE, GRASS)
 		local rr = Random.new(5720 + pi)
-		for _ = 1, 34 do
+		for _ = 1, many(34, 12) do
 			local a, d = rr:NextNumber(0, math.pi * 2), rr:NextNumber(0, prad)
 			local at = Vector3.new(px + math.cos(a) * d, py + rr:NextNumber(0.6, 2.6), pz + math.sin(a) * d * 0.85)
 			local na = rr:NextNumber(0, math.pi * 2)
@@ -587,7 +1043,23 @@ function Sakura.plants.BonsaiPine(m)
 				CFrame.lookAt(at, at + Vector3.new(math.cos(na) * 4, -0.6, math.sin(na) * 4)),
 				(rr:NextNumber() > 0.5) and NEEDLE or NEEDLE_L, GRASS)
 		end
+		-- candles: the pale new growth stands up at the edge of every pad
+		for k = 1, many(4, 2) do
+			local a = rr:NextNumber(0, math.pi * 2)
+			local at = Vector3.new(px + math.cos(a) * prad * 0.9, py + 2.4, pz + math.sin(a) * prad * 0.8)
+			part(m, BALL, Vector3.new(1.8, 4.4, 1.8), CFrame.new(at) * CFrame.Angles(math.rad(math.cos(a) * 14), 0, math.rad(math.sin(a) * 14)),
+				C(178, 200, 130), GRASS)
+		end
+		-- a cone or two, hung under a pad rather than sitting on it
+		if pi % 3 == 1 then
+			local at = Vector3.new(px - prad * 0.5, py - 3.4, pz + prad * 0.3)
+			tube(m, { at + Vector3.new(0, 3.0, 0), at }, 1.0, 0.8, BARK_D, BARK, WOOD)
+			part(m, BALL, Vector3.new(3.4, 5.4, 3.4), CFrame.new(at), C(112, 86, 58), WOOD)
+			ring(m, at, 1.8, 6, 2.0, { C(140, 112, 76), C(96, 72, 48) }, 5740 + pi, WOOD, 1.4, 0.7)
+		end
 	end
+	-- shed needles on the soil, the way they gather round a pot
+	ring(m, Vector3.new(0, 17.8, 0), 12.0, 12, 2.6, { C(150, 118, 72), C(120, 92, 58) }, 5750, FABRIC, 0.2, 0.28)
 end
 
 function Sakura.plants.GoldenSakura(m)
@@ -597,6 +1069,8 @@ function Sakura.plants.GoldenSakura(m)
 	local PET, PET_D, PET_L = C(250, 210, 224), C(232, 172, 200), C(255, 240, 246)
 	local FLAME = C(255, 216, 140)
 	mound(m, 18, C(104, 148, 82), C(84, 124, 68), GRASS)
+	ring(m, Vector3.new(0, soilY(18, 8.4), 0), 8.4, 12, 3.6, { C(118, 166, 88), C(88, 132, 70), GOLD_L }, 5801, GRASS, 0.9, 0.5)
+	ring(m, Vector3.new(0, soilY(18, 14), 0), 14.0, 12, 2.6, { GOLD_D, C(126, 118, 100) }, 5802, METAL, 0.4, 0.6)
 	local spine = {}
 	for i = 0, 8 do
 		local t = i / 8
@@ -608,47 +1082,100 @@ function Sakura.plants.GoldenSakura(m)
 		local d = 14 + (7.4 - 14) * ((i - 1) / 8)
 		part(m, BALL, Vector3.new(d + 2.2, 2.4, d + 2.2), CFrame.new(spine[i]), (i % 2 == 0) and GOLD or GOLD_D, METAL)
 	end
+	-- gold run into the fissures between the bands, the way a repair is filled
+	local br = Random.new(5803)
+	for k = 1, many(16, 5) do
+		local i = 1 + (k % 7)
+		local d = (14 + (7.4 - 14) * ((i - 1) / 8)) * 0.5
+		local a = br:NextNumber(0, math.pi * 2)
+		local off = Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+		vein(m, spine[i] + off, spine[i + 1] + off * 0.92, br:NextNumber(0.8, 1.6), (k % 2 == 0) and GOLD_D or BARK_D, METAL)
+	end
+	for k = 0, many(6, 3) - 1 do
+		local a = (k / 6) * math.pi * 2 + 0.4
+		tube(m, { Vector3.new(0, 5, 0), Vector3.new(math.cos(a) * 12, soilY(18, 12), math.sin(a) * 10) }, 4.6, 1.8, BARK, GOLD_D, WOOD)
+	end
 	local fork = spine[9]
-	local ends = {}
+	local ends, mids = {}, {}
 	for k = 0, 6 do
 		local a = (k / 7) * math.pi * 2 + 0.25
 		local mid = fork + Vector3.new(math.cos(a) * 13, 10, math.sin(a) * 13)
 		local tip = mid + Vector3.new(math.cos(a) * 14, 5, math.sin(a) * 14)
 		tube(m, { fork, mid, tip }, 6.4, 2.6, BARK_D, GOLD_D, WOOD)
 		ends[#ends + 1] = tip
+		mids[#mids + 1] = mid
 	end
 	for i, tip in ipairs(ends) do
 		foliage(m, tip + Vector3.new(0, 3, 0), 16, 5.4, { PET, PET_L, GOLD_L }, 5, 12, 5.4, 5.0, 5810 + i * 7, FABRIC)
 	end
 	foliage(m, Vector3.new(0, 54, 0), 23, 7, { PET, PET_L, GOLD_L }, 7, 22, 5.4, 5.0, 5830, FABRIC)
+	for i, tip in ipairs(ends) do
+		local a = ((i - 1) / 7) * math.pi * 2 + 0.25
+		for j = 1, many(3, 1) do
+			local ta = a + (j - 2) * 0.5
+			local tt = tip + Vector3.new(math.cos(ta) * 7, 4 - j * 1.4, math.sin(ta) * 7)
+			tube(m, { tip, tt }, 2.2, 1.1, BARK_D, GOLD_D, WOOD)
+			ring(m, tt, 3.6, 5, 3.8, { PET, PET_L, GOLD_L }, 5860 + i * 5 + j, FABRIC, 1.4, 0.7)
+		end
+	end
 	local r = Random.new(5840)
-	for _ = 1, 16 do
+	for _ = 1, many(18, 6) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 0.9)
-		local ce, rad = math.cos(e), r:NextNumber(22, 28)
+		local ce, rad = math.cos(e), r:NextNumber(25, 31)
 		local at = Vector3.new(math.cos(a) * ce * rad, 48 + math.sin(e) * 13, math.sin(a) * ce * rad)
 		local face = CFrame.lookAt(at, at + Vector3.new(math.cos(a) * 4, math.sin(e) * 2 - 1, math.sin(a) * 4))
-		blossom(m, at, face, r:NextNumber(1.0, 1.5), (r:NextNumber() > 0.7) and GOLD_L or PET_L, PET_D, GOLD, true)
+		blossom(m, at, face, r:NextNumber(1.0, 1.5), (r:NextNumber() > 0.7) and GOLD_L or PET_L, PET_D, GOLD, true, GOLD_D)
+	end
+	for _ = 1, many(9, 3) do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.4, 0.8)
+		local ce, rad = math.cos(e), r:NextNumber(24, 29)
+		bud(m, Vector3.new(math.cos(a) * ce * rad, 48 + math.sin(e) * 13, math.sin(a) * ce * rad),
+			r:NextNumber(0.8, 1.1), GOLD_L, PET_D, GOLD_D, r:NextNumber(0, 0.7))
 	end
 
 	-- a paper lantern hung from a bough, the only light in the biome
-	local hang = Vector3.new(17, 40, 8)
-	tube(m, { Vector3.new(13, 46, 6), hang + Vector3.new(0, 7, 0) }, 1.2, 1.0, GOLD_D, GOLD_D, METAL)
+	local bough = mids[1]
+	local hang = bough + Vector3.new(0, -13, 0)
+	tube(m, { bough, hang + Vector3.new(0, 7, 0) }, 1.2, 1.0, GOLD_D, GOLD_D, METAL)
 	part(m, CYL, Vector3.new(2.4, 12, 12), CFrame.new(hang + Vector3.new(0, 7.4, 0)) * CFrame.Angles(0, 0, math.rad(90)), GOLD_D, METAL)
+	part(m, CYL, Vector3.new(1.4, 8.4, 8.4), CFrame.new(hang + Vector3.new(0, 9.0, 0)) * CFrame.Angles(0, 0, math.rad(90)), GOLD, METAL)
 	for i = 0, 5 do
 		local t = i / 5
 		local w = 17 * math.sin((t * 0.82 + 0.16) * math.pi)
 		local shell = part(m, BALL, Vector3.new(w, 3.4, w), CFrame.new(hang + Vector3.new(0, 4.4 - t * 13, 0)), C(250, 232, 208), FABRIC)
 		shell.Transparency = 0.28
 	end
+	-- the ribs of the frame, seen through the paper
+	for k = 0, many(8, 4) - 1 do
+		local a = (k / 8) * math.pi * 2
+		for i = 0, 2 do
+			local w = 17 * math.sin(((i * 0.4 + 0.2) * 0.82 + 0.16) * math.pi) * 0.52
+			part(m, BALL, Vector3.new(1.0, 5.4, 1.0),
+				CFrame.new(hang + Vector3.new(math.cos(a) * w, 2.4 - i * 4.4, math.sin(a) * w)) * CFrame.Angles(0, -a, math.rad(math.cos(a) * 4)),
+				GOLD_D, METAL)
+		end
+	end
 	local flame = part(m, BALL, Vector3.new(8.4, 11, 8.4), CFrame.new(hang + Vector3.new(0, -1.4, 0)), FLAME, NEON)
 	flame.Transparency = 0.3
 	glow(flame, FLAME, 32, 2.1)
 	part(m, CYL, Vector3.new(2.0, 10, 10), CFrame.new(hang + Vector3.new(0, -9.4, 0)) * CFrame.Angles(0, 0, math.rad(90)), GOLD_D, METAL)
-	for k = 0, 5 do
-		local a = (k / 6) * math.pi * 2
+	for k = 0, many(8, 4) - 1 do
+		local a = (k / 8) * math.pi * 2
 		part(m, BALL, Vector3.new(1.2, 7.4, 1.2), CFrame.new(hang + Vector3.new(math.cos(a) * 2.6, -14, math.sin(a) * 2.6)), GOLD, METAL)
 	end
-	drift2(m, 20, { PET, PET_L, GOLD_L }, 28, 5850)
+	-- prayer tags tied to the boughs, the way a shrine tree carries them
+	for k = 1, many(4, 2) do
+		local from = mids[(k % #mids) + 1]
+		local at = from + Vector3.new(0, -7.4, 0)
+		tube(m, { from, at + Vector3.new(0, 2.6, 0) }, 0.9, 0.7, GOLD_D, GOLD, METAL)
+		part(m, BLOCK, Vector3.new(4.4, 5.4, 0.6), CFrame.new(at) * CFrame.Angles(0, k * 1.3, math.rad(6)), C(250, 240, 220), WOOD)
+		part(m, BLOCK, Vector3.new(4.6, 1.2, 0.8), CFrame.new(at + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, k * 1.3, 0), GOLD, METAL)
+	end
+	-- gold in the air. Slot 8 is the only place in this biome allowed to glow,
+	-- and this is the whole reason it is the rare one.
+	speck(m, Vector3.new(0, 40, 0), 26, 15, 16, 1.0, { C(255, 232, 170), C(255, 214, 120) }, 5870, NEON)
+	petalfall(m, Vector3.new(0, 34, 0), 24, 13, 14, { PET, PET_L, GOLD_L }, 5872)
+	drift2(m, 20, { PET, PET_L, GOLD_L }, 28, 5850, 18)
 end
 
 return Sakura

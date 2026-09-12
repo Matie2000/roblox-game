@@ -10,10 +10,11 @@
 -- ни увидеть в диффе. Отсюда эта папка: код в git, результат в месте.
 --
 -- ЧТО СОХРАНЯЕТСЯ НЕПРИКОСНОВЕННЫМ. Скрипт трогает только декорацию:
--- сносит детали, лежащие прямо в Plot, и папки Frame, Glass, Gate.
--- Атрибуты самого огорода (Index, Center, Width, Depth, Side, SoilTop,
--- Accent), папки Shield, Bugs и модели Tiers/Tier1..3 остаются на месте —
--- на них завязан сервер. У ярусов переписываются только границы посадки
+-- сносит детали, лежащие прямо в Plot, и папки Frame, Glass, Gate. Из щита
+-- пересобирает ТОЛЬКО стену с калиткой — её проём обязан совпадать с тем,
+-- что видно глазами. Атрибуты самого огорода (Index, Center, Width, Depth,
+-- Side, SoilTop, Accent), папка Bugs и модели Tiers/Tier1..3 остаются
+-- на месте — на них завязан сервер. У ярусов переписываются только границы посадки
 -- MinX/MaxX/MinZ/MaxZ, потому что грядка сменила размер.
 --
 -- ПЕРВЫМ РЕБЁНКОМ Gate ОБЯЗАН БЫТЬ Header. Plots.label вешает табличку
@@ -30,10 +31,15 @@ local C = {
 	lamp    = Color3.fromRGB(255, 252, 238),
 	glass   = Color3.fromRGB(214, 238, 248),
 	streak  = Color3.fromRGB(255, 255, 255),
-	rim     = Color3.fromRGB(150, 104,  60),
-	divider = Color3.fromRGB(182, 128,  72),
-	bedWall = Color3.fromRGB( 92,  64,  44),
-	soil    = Color3.fromRGB(112,  78,  56),
+	-- Земля и дерево ТЕПЛЕЕ, чем просятся на глаз в редакторе. Материал
+	-- Ground кладёт поверх цвета серую крапчатую текстуру и съедает
+	-- насыщенность: честный коричневый 112,78,56 на карте читался пыльно-
+	-- серым. Растения свой подъём цвета получают в Common.part, а сюда он
+	-- не достаёт — огород строится отдельно, и подъём ему вписан руками.
+	rim     = Color3.fromRGB(168, 112,  60),
+	divider = Color3.fromRGB(202, 142,  76),
+	bedWall = Color3.fromRGB(104,  68,  42),
+	soil    = Color3.fromRGB(128,  84,  50),
 	bar     = Color3.fromRGB(255,  56,  52),
 	mat     = Color3.fromRGB(255,  84,  24),
 	leafA   = Color3.fromRGB( 74, 150,  56),
@@ -188,6 +194,30 @@ local function rebuild(plot)
 	part(gate, "Mat", Vector3.new(8.5, 0.3, zspan - 3), at(gx, FLOOR_TOP + 0.16, c.Z), C.mat, NE,
 		{ Transparency = 0.12 })
 	part(gate, "Step", Vector3.new(6.5, 1.2, zspan - 12), at(gx + s * 5, 1.4, c.Z), C.wood, WP, { CanCollide = true })
+
+	-- НЕВИДИМАЯ СТЕНА ОБЯЗАНА СОВПАДАТЬ С ПРОЁМОМ, И ЭТО НЕ МЕЛОЧЬ.
+	-- Щит калитки остался от прежней раскладки: открыт был на 20 студов
+	-- и только до Y=17, тогда как новый проём 30 студов и высотой под
+	-- перекладину. Игрок упирался в пустоту по пять студов с каждого края
+	-- и не проходил в собственную калитку — снаружи ничего не видно,
+	-- изнутри непонятно, что сломано. Пересобираем ровно три детали стены
+	-- с калиткой, остальные пять щита не трогаем.
+	local shield = plot:FindFirstChild("Shield")
+	if shield then
+		for _, p in ipairs(shield:GetChildren()) do
+			if p:IsA("BasePart") and math.abs(p.Position.X - gx) < 1 then p:Destroy() end
+		end
+		local lintel = 24.4 - 1.5 / 2      -- низ перекладины калитки
+		local function wall(size, cf)
+			local p = Instance.new("Part")
+			p.Name, p.Size, p.CFrame = "Part", size, cf
+			p.Transparency, p.CanCollide, p.Anchored, p.CastShadow = 1, true, true, false
+			p.Parent = shield
+		end
+		wall(Vector3.new(1, 83, zspan), at(gx, 43.5, z0 + zspan / 2))
+		wall(Vector3.new(1, 83, zspan), at(gx, 43.5, z1 - zspan / 2))
+		wall(Vector3.new(1, 85 - lintel, zspan), at(gx, (85 + lintel) / 2, c.Z))
+	end
 
 	for _, dz in ipairs({ -36, -25, 25, 36 }) do bush(decor, gx + s * 6, c.Z + dz, dz == -25 and A or nil) end
 	for _, dx in ipairs({ -52, -26, 0, 26, 52 }) do
