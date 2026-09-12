@@ -503,9 +503,10 @@ function Garden.steal(thief: Player, owner: Player, entryId: number): (boolean, 
 	if Carry.holding(thief) then return false, "Your hands are full" end
 	local plot = Plots.of(owner)
 	if not plot then return false, "" end
-	local hrp = tchar:FindFirstChild("HumanoidRootPart")
-	if not hrp or not Defense.inside(plot, hrp.Position) then
-		return false, "Get inside the garden first"
+	-- Не «внутри по координатам», а «вошёл через проём и внутри»: клиент
+	-- владеет персонажем, и координаты подделываются, а касание поля — нет.
+	if not Defense.entered(plot, thief) then
+		return false, "Walk in through the gate first"
 	end
 	if Defense.locked(plot) then return false, "That garden is locked" end
 	local data = Profile.get(owner)

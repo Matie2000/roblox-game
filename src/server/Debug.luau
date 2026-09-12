@@ -180,6 +180,26 @@ function COMMANDS.lockleft(player, seconds)
 	return ("часы калитки: %s с"):format(tostring(seconds or 3))
 end
 
+-- Стою ли я «внутри чужого огорода, войдя через проём» — то, что проверяет
+-- кража. Через живой модуль: у консольного require своя пустая таблица.
+function COMMANDS.entered(player, index)
+	local Defense = require(script.Parent.Defense)
+	local Plots = require(script.Parent.Plots)
+	for _, plot in ipairs(Plots.all()) do
+		if plot:GetAttribute("Index") == (tonumber(index) or 1) then
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			return ("inside=%s entered=%s"):format(
+				tostring(hrp and Defense.inside(plot, hrp.Position)), tostring(Defense.entered(plot, player)))
+		end
+	end
+	return "нет такого огорода"
+end
+
+function COMMANDS.open(player, index)
+	require(script.Parent.Defense)._open(tonumber(index) or 1)
+	return ("огород %s открыт"):format(tostring(index or 1))
+end
+
 function COMMANDS.disown(player, seconds)
 	local Plots = require(script.Parent.Plots)
 	local plot = Plots.of(player)

@@ -51,6 +51,12 @@ local MAT_OFF = Color3.fromRGB(96, 72, 60)
 local state: { [number]: any } = {}
 -- Антидребезг: поле трогают несколько деталей персонажа за кадр.
 local lastHit: { [number]: number } = {}
+-- entered[userId] = plotIndex — чужак, который ВОШЁЛ ЧЕРЕЗ ПРОЁМ. Коробка
+-- огорода одна не годится: персонажем владеет клиент, и читер с noclip
+-- проходит сквозь стекло, оказываясь «внутри» по координатам, не переступив
+-- ни одного лазера. Метка ставится только касанием поля при выключенных
+-- лазерах и снимается, когда персонаж покидает коробку или гибнет.
+local entered: { [number]: number } = {}
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
@@ -84,6 +90,13 @@ function Defense.inside(plot: Instance, at: Vector3): boolean
 	return math.abs(at.X - c.X) <= hw and math.abs(at.Z - c.Z) <= hd and at.Y < c.Y + 60
 end
 
+-- Чужак внутри огорода, И вошёл он через проём. Это и есть условие кражи.
+function Defense.entered(plot: Instance, player: Player): boolean
+	if entered[player.UserId] ~= plot:GetAttribute("Index") then return false end
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return hrp ~= nil and Defense.inside(plot, hrp.Position)
+end
+
 local function hrpOf(player: Player?): BasePart?
 	local ch = player and player.Character
 	return ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -107,7 +120,9 @@ local function paintGate(plot: Instance, on: boolean)
 		elseif p.Name == "Mat" then
 			p.Color = on and MAT_ON or MAT_OFF
 		elseif p.Name == "Field" then
-			p.CanTouch = on
+			-- Поле трогается ВСЕГДА: при выключенных лазерах оно ставит
+			-- чужаку метку «вошёл через проём», при включённых — убивает.
+			p.CanTouch = true
 		end
 	end
 end
@@ -238,10 +253,13 @@ local function arm(plot: Instance)
 	field:SetAttribute("Armed", true)
 	field.Touched:Connect(function(hit: BasePart)
 		local st = stateOf(plot)
-		if not st.on then return end
 		local character = hit:FindFirstAncestorOfClass("Model")
 		local player = character and Players:GetPlayerFromCharacter(character)
 		if not player or player.UserId == st.owner then return end
+		if not st.on then
+			entered[player.UserId] = plot:GetAttribute("Index")
+			return
+		end
 		local t = os.clock()
 		if t - (lastHit[player.UserId] or 0) < 1.0 then return end
 		lastHit[player.UserId] = t
@@ -261,6 +279,20 @@ end
 -- в прыжке — та же история, что у кругов перед лавками.
 local function tick()
 	local t = now()
+	-- Метка «вошёл» живёт, пока чужак в коробке того же огорода.
+	for _, player in ipairs(Players:GetPlayers()) do
+		local idx = entered[player.UserId]
+		if idx then
+			local hrp = hrpOf(player)
+			local plot
+			for _, p in ipairs(Plots.all()) do
+				if p:GetAttribute("Index") == idx then plot = p end
+			end
+			if not hrp or not plot or not Defense.inside(plot, hrp.Position) then
+				entered[player.UserId] = nil
+			end
+		end
+	end
 	for _, plot in ipairs(Plots.all()) do
 		local st = stateOf(plot)
 		local ownerId = plot:GetAttribute("Owner")
@@ -324,8 +356,25 @@ function Defense._setUntil(plot: Instance, untilAt: number)
 	end
 end
 
+-- Служебный вход для отладки: открыть калитку огорода по номеру, чужую тоже.
+function Defense._open(index: number)
+	for _, plot in ipairs(Plots.all()) do
+		if plot:GetAttribute("Index") == index then disengage(plot, stateOf(plot)) end
+	end
+end
+
 function Defense.start()
-	Players.PlayerRemoving:Connect(function(player) lastHit[player.UserId] = nil end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastHit[player.UserId] = nil
+		entered[player.UserId] = nil
+	end)
+	-- Смерть снимает метку: воскресший у своей калитки внутри чужого огорода
+	-- не стоит, а старая метка пустила бы его красть с порога.
+	local function hook(player: Player)
+		player.CharacterAdded:Connect(function() entered[player.UserId] = nil end)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do hook(player) end
+	Players.PlayerAdded:Connect(hook)
 	task.spawn(function()
 		while true do
 			task.wait(TICK)
