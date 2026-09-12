@@ -46,118 +46,283 @@ local function soilTop(rx: number, r: number): number
 end
 
 ----------------------------------------------------------------
--- Seeds
+-- Семечки. Гладкие, тем же языком, что растения. У джунглей семечко —
+-- это чаще не зерно, а зачаток: улитка папоротника, черенок бамбука,
+-- кувшинчик, захлопнутая ловушка, бутон раффлезии.
 ----------------------------------------------------------------
 
+local kernel, seam, freckle, tuft = Common.kernel, Common.seam, Common.freckle, Common.tuft
+
 function Jungle.seeds.FernSpore(m)
-	local A, B, L = C(94, 78, 46), C(64, 52, 30), C(140, 158, 96)
-	part(m, BALL, Vector3.new(10, 11, 10), CFrame.new(0, 6, 0), B, FABRIC)
-	husk(m, 6, 5.2, 4.6, 4.6, 6, 2.3, function(_, lit) return (lit > 0.35) and A or B end, 3101)
-	-- a fern spore case is a cluster of tiny capsules
-	pixels(m, 0, 7, 0, 4.6, 4.6, 4.6, 16, 1.3, { L, A }, 3102, FABRIC)
-	part(m, BALL, Vector3.new(3.4, 3.0, 3.4), CFrame.new(0, 11.4, 0), L, GRASS)
+	local STEM, STEM_D, FUZZ, FUZZ_D = C(96, 150, 74), C(66, 116, 56), C(150, 108, 62), C(104, 72, 42)
+	local RHIZ = C(84, 62, 40)
+	-- улитка папоротника: стебель дугой, на конце спираль в два оборота
+	local pts = {}
+	local n = 14
+	for i = 0, n do
+		local t = i / n
+		if t < 0.4 then
+			pts[i + 1] = Vector3.new(-1.2 + t * 2, 2.4 + t * 22, 0)
+		else
+			local u = (t - 0.4) / 0.6
+			local a = u * math.pi * 2 * 1.75
+			local r = 4.6 - u * 3.2
+			pts[i + 1] = Vector3.new(-0.4 + math.sin(a) * r, 11.2 + 4.8 - math.cos(a) * r, 0)
+		end
+	end
+	tube(m, pts, 2.6, 1.2, STEM, STEM_D, GRASS)
+	-- рыжий пух по всей улитке
+	for i = 2, n, 2 do
+		local at = pts[i]
+		tuft(m, at, Vector3.new((i % 4 == 0) and 1 or -1, 0.4, 0.6), 4, 1.6, 0.28, 0.9, { FUZZ, FUZZ_D }, 3100 + i, FABRIC)
+	end
+	-- два первых пера, ещё сложенных, у основания дуги
+	for _, sx in ipairs({ -1, 1 }) do
+		local at = pts[4] + Vector3.new(sx * 0.8, 0, 0.4)
+		local d = Vector3.new(sx * 0.7, 0.8, 0.3).Unit
+		part(m, BALL, Vector3.new(1.8, 0.8, 4.0), CFrame.lookAt(at + d * 1.6, at + d * 4.4), STEM_D, GRASS)
+		part(m, BALL, Vector3.new(1.1, 0.6, 2.4), CFrame.lookAt(at + d * 3.4, at + d * 5.4), STEM, GRASS)
+	end
+	-- корневище, из которого всё растёт
+	part(m, BALL, Vector3.new(7.4, 3.6, 5.4), CFrame.new(0, 1.6, 0) * CFrame.Angles(0, 0.3, 0), RHIZ, WOOD)
+	freckle(m, CFrame.new(0, 1.6, 0), 3.7, 1.8, 2.7, 7, 1.0, { FUZZ_D, C(112, 84, 52) }, 3105, FABRIC, { -0.2, 0.9 })
+	tuft(m, Vector3.new(2.4, 1.2, 1.6), Vector3.new(1, 0.4, 0.5), 5, 2.6, 0.3, 0.8, { FUZZ_D, RHIZ }, 3106, WOOD)
 end
 
 function Jungle.seeds.BambooNode(m)
-	local S, S_D, RING = C(146, 190, 96), C(112, 156, 72), C(214, 222, 168)
-	part(m, CYL, Vector3.new(15, 8.4, 8.4), CFrame.new(0, 7.6, 0) * CFrame.Angles(0, 0, math.rad(90)), S_D, GRASS)
-	for i = 0, 2 do
-		part(m, CYL, Vector3.new(1.6, 9.2, 9.2), CFrame.new(0, 2.4 + i * 5.0, 0) * CFrame.Angles(0, 0, math.rad(90)), RING, GRASS)
+	local S, S_D, S_L, RING = C(146, 190, 96), C(112, 156, 72), C(184, 214, 130), C(216, 224, 172)
+	local LEAF, LEAF_D, ROOT = C(84, 150, 66), C(58, 118, 52), C(196, 186, 140)
+	-- черенок бамбука стоит торчком: два узла, из верхнего бьёт почка,
+	-- из нижнего корешки
+	local up = CFrame.Angles(0, 0, math.rad(90))
+	local base = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(4))
+	part(m, CYL, Vector3.new(14.0, 6.8, 6.8), base * CFrame.new(0, 8.0, 0) * up, S_D, GRASS)
+	part(m, CYL, Vector3.new(6.2, 6.5, 6.5), base * CFrame.new(0, 11.6, 0) * up, S, GRASS)
+	part(m, CYL, Vector3.new(1.6, 7.6, 7.6), base * CFrame.new(0, 5.4, 0) * up, RING, GRASS)
+	part(m, CYL, Vector3.new(1.6, 7.6, 7.6), base * CFrame.new(0, 11.0, 0) * up, RING, GRASS)
+	-- срез сверху: светлый диск с тёмной сердцевиной
+	part(m, CYL, Vector3.new(0.4, 6.6, 6.6), base * CFrame.new(0, 15.0, 0) * up, S_L, GRASS)
+	part(m, CYL, Vector3.new(0.5, 4.2, 4.2), base * CFrame.new(0, 15.1, 0) * up, C(232, 236, 200), GRASS)
+	-- полосы вдоль междоузлия
+	for k = 0, 4 do
+		local a = k * 1.26 + 0.3
+		vein(m, (base * CFrame.new(math.cos(a) * 3.35, 6.2, math.sin(a) * 3.35)).Position,
+			(base * CFrame.new(math.cos(a + 0.08) * 3.35, 10.4, math.sin(a + 0.08) * 3.35)).Position, 0.5, (k % 2 == 0) and S_L or S_D, GRASS)
 	end
-	husk(m, 7.6, 6.4, 4.1, 4.1, 6, 2.2, function(t, lit)
-		if math.abs(t) > 0.7 then return RING end
-		return (lit > 0.3) and S or S_D
-	end, 3201, GRASS)
+	-- почка из верхнего узла с двумя листьями
+	local budAt = (base * CFrame.new(3.2, 11.4, 0.8)).Position
+	local bd = Vector3.new(0.8, 0.9, 0.25).Unit
+	part(m, BALL, Vector3.new(2.2, 2.2, 5.0), CFrame.lookAt(budAt + bd * 2.0, budAt + bd * 5), S, GRASS)
+	for i, o in ipairs({ { 0.9, 0.6, -0.4 }, { 0.4, 0.5, 0.9 } }) do
+		local d = Vector3.new(o[1], o[2], o[3]).Unit
+		local from = budAt + bd * 3.2
+		part(m, BALL, Vector3.new(1.8, 0.7, 6.4), CFrame.lookAt(from + d * 2.6, from + d * 6.4), (i == 1) and LEAF or LEAF_D, GRASS)
+		vein(m, from + d * 0.6, from + d * 5.6, 0.35, C(196, 224, 150), GRASS)
+	end
+	-- корешки из нижнего узла
+	for k = 0, 4 do
+		local a = k * 1.26 + 0.9
+		local from = (base * CFrame.new(math.cos(a) * 3.0, 5.0, math.sin(a) * 3.0)).Position
+		tube(m, { from, from + Vector3.new(math.cos(a) * 2.2, -2.6, math.sin(a) * 2.2), from + Vector3.new(math.cos(a) * 3.4, -4.6, math.sin(a) * 3.4) }, 0.7, 0.35, ROOT, C(168, 156, 112), FABRIC)
+	end
 end
 
 function Jungle.seeds.VineSeed(m)
-	local A, B, HOOK = C(84, 118, 58), C(56, 86, 40), C(158, 122, 72)
-	part(m, BALL, Vector3.new(11, 12, 8), CFrame.new(0, 6.4, 0), B, FABRIC)
-	husk(m, 6.4, 5.6, 5.0, 3.6, 7, 2.4, function(_, lit) return (lit > 0.3) and A or B end, 3301)
-	-- a curling tendril, the thing a vine seed is really for
-	local prev = Vector3.new(0, 12, 0)
-	for i = 1, many(5, 3) do
-		local a = i * 1.1
-		local nxt = Vector3.new(math.cos(a) * i * 0.9, 12 + i * 1.5, math.sin(a) * i * 0.9)
-		limb(m, prev, nxt, 1.1, HOOK, WOOD)
-		prev = nxt
+	local POD, POD_D, POD_L = C(94, 124, 62), C(60, 88, 44), C(136, 166, 92)
+	local HOOK, HOOK_D, LEAF = C(160, 124, 74), C(120, 88, 52), C(72, 138, 62)
+	-- стручок лежит на боку, из его носа выкручивается усик. Ровно 90°,
+	-- не 78: габаритная коробка считается по невидимому блоку эллипсоида,
+	-- и у длинного зерна, положенного наискось, углы блока уходят под
+	-- видимое тело — семечко висело над постаментом на пять студов
+	local base = CFrame.new(0, 3.3, 0) * CFrame.Angles(0, math.rad(25), math.rad(90))
+	kernel(m, base, 3.2, 7.0, 3.0, POD, POD_D, POD_L, FABRIC)
+	part(m, BALL, Vector3.new(6.8, 8.0, 6.2), base * CFrame.new(0, -2.0, 0), POD, FABRIC)
+	seam(m, base, 3.25, 7.05, 3.05, math.rad(90), -0.9, 0.9, 7, 0.7, POD_D, FABRIC)
+	seam(m, base, 3.25, 7.05, 3.05, math.rad(-90), -0.9, 0.9, 7, 0.7, POD_D, FABRIC)
+	-- бугорки семян сквозь стенку стручка
+	for i = -1, 1 do
+		part(m, BALL, Vector3.new(3.4, 3.0, 3.4), base * CFrame.new(0, i * 3.4, 0), POD, FABRIC)
 	end
+	-- усик: спираль в полтора оборота, поднимающаяся от носа стручка
+	local nose = (base * CFrame.new(0, 7.2, 0)).Position
+	local pts = { nose }
+	local n = 16
+	for i = 1, n do
+		local t = i / n
+		local a = t * math.pi * 2 * 1.6
+		local r = 1.0 + t * 3.4
+		pts[i + 1] = nose + Vector3.new(math.cos(a) * r, 1.4 + t * 11, math.sin(a) * r)
+	end
+	tube(m, pts, 1.3, 0.5, HOOK, HOOK_D, WOOD)
+	-- один молодой листок у основания усика
+	local lf = pts[3]
+	local d = Vector3.new(-0.6, 0.7, 0.5).Unit
+	part(m, BALL, Vector3.new(3.0, 0.8, 4.4), CFrame.lookAt(lf + d * 2.0, lf + d * 5), LEAF, GRASS)
+	part(m, BALL, Vector3.new(1.4, 0.9, 1.4), CFrame.new(lf + d * 4.6), POD_D, GRASS)
 end
 
 function Jungle.seeds.OrchidSeed(m)
-	local A, B, DUST = C(206, 176, 214), C(158, 122, 172), C(240, 226, 244)
-	-- orchid seeds are dust-fine: a husk that has half burst open
-	part(m, BALL, Vector3.new(8, 15, 8), CFrame.new(0, 8, 0), B, FABRIC)
-	husk(m, 8, 6.8, 3.6, 3.6, 7, 2.1, function(t, lit)
-		if t > 0.5 then return DUST end
-		return (lit > 0.35) and A or B
-	end, 3401)
-	local nv = many(4, 3)
-	for k = 0, nv - 1 do
-		local a = (k / nv) * math.pi * 2 + 0.5
-		part(m, BALL, Vector3.new(2.4, 6.5, 1.4),
-			CFrame.new(math.cos(a) * 3.4, 13.5, math.sin(a) * 3.4) * CFrame.Angles(math.rad(26), -a, 0), A, FABRIC)
+	local CAP, CAP_D, CAP_L = C(150, 172, 96), C(104, 128, 66), C(196, 210, 132)
+	local SLIT, DUST, STEM = C(70, 88, 46), C(240, 226, 244), C(120, 146, 76)
+	-- ребристая коробочка стоит на сухой цветоножке, три щели раскрыты,
+	-- из них сыплется пыль — семена орхидеи и есть пыль
+	local base = CFrame.new(0.4, 9.6, 0) * CFrame.Angles(math.rad(6), math.rad(10), math.rad(-8))
+	kernel(m, base, 3.8, 6.8, 3.8, CAP, CAP_D, CAP_L, FABRIC)
+	part(m, BALL, Vector3.new(6.4, 9.0, 6.4), base * CFrame.new(0, 1.2, 0), CAP, FABRIC)
+	local n = many(6, 6)
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		seam(m, base, 3.9, 6.9, 3.9, a, -0.85, 0.85, 7, (i % 2 == 0) and 0.9 or 0.6, (i % 2 == 0) and CAP_L or SLIT, FABRIC)
 	end
-	pixels(m, 0, 15.5, 0, 3.0, 2.0, 3.0, 12, 0.8, { DUST }, 3402, FABRIC)
+	-- три щели-раскрытия: тёмные пластины между рёбрами, верх отогнут
+	for i = 1, 3 do
+		local a = (i / 3) * math.pi * 2 + 0.5
+		local el = 0.45
+		local ce = math.cos(el)
+		local at = (base * CFrame.new(math.cos(a) * ce * 3.6, math.sin(el) * 6.6, math.sin(a) * ce * 3.6)).Position
+		local nrm = base:VectorToWorldSpace(Vector3.new(math.cos(a) * ce, math.sin(el), math.sin(a) * ce))
+		part(m, BALL, Vector3.new(1.4, 4.6, 0.9), CFrame.lookAt(at, at + nrm) * CFrame.Angles(0, 0, 0), SLIT, FABRIC)
+		part(m, BALL, Vector3.new(2.2, 1.0, 3.4), CFrame.lookAt(at + nrm * 0.6 + base.UpVector * 2.0, at + nrm * 4 + base.UpVector * 4.4), CAP_L, FABRIC)
+	end
+	-- шапочка засохшего цветка на макушке и цветоножка снизу
+	part(m, BALL, Vector3.new(2.6, 1.6, 2.6), base * CFrame.new(0, 7.0, 0), C(196, 176, 148), FABRIC)
+	tuft(m, (base * CFrame.new(0, 7.2, 0)).Position, base.UpVector, 5, 2.2, 0.3, 0.9, { C(176, 156, 128), C(204, 186, 160) }, 3401, FABRIC)
+	tube(m, { Vector3.new(0.3, 0.4, 0.2), Vector3.new(0.3, 2.6, 0.1), (base * CFrame.new(0, -6.4, 0)).Position }, 1.4, 1.0, STEM, C(96, 118, 60), GRASS)
+	-- пыль
+	speck(m, (base * CFrame.new(0, 3.0, 0)).Position, 5.6, 4.0, 14, 0.42, { DUST, C(226, 214, 190) }, 3402, FABRIC)
 end
 
 function Jungle.seeds.KapokSeed(m)
-	local A, B, FLOSS = C(72, 62, 52), C(46, 40, 34), C(238, 232, 216)
-	part(m, BALL, Vector3.new(9, 10, 9), CFrame.new(0, 5.6, 0), B, FABRIC)
-	husk(m, 5.6, 4.6, 4.0, 4.0, 6, 2.2, function(_, lit) return (lit > 0.35) and A or B end, 3501)
-	-- the silky floss kapok seeds travel on
-	pixels(m, 0, 12, 0, 5.4, 4.4, 5.4, 22, 2.0, { FLOSS, C(214, 208, 192) }, 3502, FABRIC)
-	part(m, BALL, Vector3.new(9, 7, 9), CFrame.new(0, 12.5, 0), FLOSS, FABRIC).Transparency = 0.25
+	local FLOSS, FLOSS_D, FLOSS_L = C(238, 232, 216), C(206, 198, 180), C(250, 248, 240)
+	local SEED, SEED_D, POD, POD_D = C(70, 60, 50), C(44, 38, 32), C(126, 108, 78), C(92, 78, 54)
+	-- половинка коробочки-лодочки, из неё вываливается ком пуха с семенами
+	local pod = CFrame.new(0, 2.8, 0) * CFrame.Angles(math.rad(-14), math.rad(20), 0)
+	part(m, BALL, Vector3.new(9.4, 4.0, 15.0), pod, POD, WOOD)
+	part(m, BALL, Vector3.new(7.4, 3.0, 12.4), pod * CFrame.new(0, 1.2, 0), POD_D, WOOD)
+	vein(m, (pod * CFrame.new(0, -1.6, -7.0)).Position, (pod * CFrame.new(0, -1.6, 7.0)).Position, 0.8, POD_D, WOOD)
+	-- пух: россыпь перекрывающихся шариков, тон гуляет
+	local r = Random.new(3501)
+	local at = Vector3.new(0, 7.6, 0)
+	part(m, BALL, Vector3.new(10.4, 8.4, 9.4), CFrame.new(at), FLOSS, FABRIC)
+	for i = 1, many(16, 8) do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 1.2)
+		local ce = math.cos(e)
+		local d = r:NextNumber(3.6, 5.2)
+		local sz = r:NextNumber(2.6, 4.4)
+		part(m, BALL, Vector3.new(sz, sz * 0.85, sz),
+			CFrame.new(at + Vector3.new(math.cos(a) * ce * d, math.sin(e) * d * 0.8, math.sin(a) * ce * d)),
+			(i % 3 == 0) and FLOSS_D or ((i % 2 == 0) and FLOSS or FLOSS_L), FABRIC)
+	end
+	-- отдельные волокна, торчащие из кома
+	for i = 1, many(8, 4) do
+		local a = i * 0.8
+		local d = Vector3.new(math.cos(a), r:NextNumber(-0.2, 0.9), math.sin(a)).Unit
+		tuft(m, at + d * 4.6, d, 3, 3.0, 0.22, 0.5, { FLOSS_L, FLOSS }, 3510 + i, FABRIC)
+	end
+	-- семена, застрявшие в пуху
+	for i, o in ipairs({ { 2.6, 1.4, 3.2 }, { -3.4, 2.6, 1.6 }, { 0.6, 4.4, -3.8 }, { -1.6, -1.2, 3.4 } }) do
+		local sb = CFrame.new(at + Vector3.new(o[1], o[2], o[3])) * CFrame.Angles(i, i * 0.7, 0)
+		kernel(m, sb, 1.3, 1.5, 1.2, SEED, SEED_D, C(104, 92, 80), FABRIC)
+	end
 end
 
 function Jungle.seeds.PitcherSeed(m)
-	local A, B, LIP = C(148, 88, 78), C(104, 56, 52), C(206, 142, 120)
-	-- shaped like the trap it becomes: narrow foot, flared mouth
-	part(m, BALL, Vector3.new(7, 9, 7), CFrame.new(0, 5, 0), B, FABRIC)
-	part(m, BALL, Vector3.new(10, 8, 10), CFrame.new(0, 11.5, 0), B, FABRIC)
-	husk(m, 5, 4.0, 3.0, 3.0, 5, 2.0, function(_, lit) return (lit > 0.3) and A or B end, 3601)
-	husk(m, 11.5, 3.6, 4.4, 4.4, 5, 2.2, function(_, lit) return (lit > 0.3) and A or B end, 3602)
-	part(m, CYL, Vector3.new(1.6, 10.5, 10.5), CFrame.new(0, 15.2, 0) * CFrame.Angles(0, 0, math.rad(90)), LIP, FABRIC)
-	-- a few dark speckles, the mottling the grown trap will carry
-	local nd = many(5, 3)
-	for k = 0, nd - 1 do
-		local a = (k / nd) * math.pi * 2 + 0.4
-		part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6),
-			CFrame.new(math.cos(a) * 4.6, 11.8, math.sin(a) * 4.6) * CFrame.Angles(0, -a, 0), C(96, 34, 40), FABRIC)
+	local JUG, JUG_D, JUG_L, LIP = C(150, 88, 76), C(104, 56, 52), C(190, 126, 106), C(212, 150, 122)
+	local SPOT, TEND, LEAF = C(112, 32, 40), C(120, 150, 78), C(84, 140, 66)
+	-- кувшинчик размером с семечко: узкая ножка, брюхо, шейка, обод и крышка
+	local base = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(-6))
+	local function L(y)
+		return base * CFrame.new(0, y, 0)
 	end
+	part(m, BALL, Vector3.new(4.6, 5.0, 4.4), L(3.6), JUG_D, FABRIC)
+	kernel(m, L(7.6), 4.3, 4.4, 4.1, JUG, JUG_D, JUG_L, FABRIC)
+	part(m, BALL, Vector3.new(6.4, 5.4, 6.0), L(10.6), JUG, FABRIC)
+	part(m, BALL, Vector3.new(5.0, 3.4, 4.8), L(13.4), JUG_L, FABRIC)
+	-- обод: кольцо валиков, и крышка над горлом
+	ring(m, L(15.0).Position, 2.7, 9, 1.5, { LIP, JUG_L }, 3601, FABRIC, 0.2, 0.7)
+	part(m, CYL, Vector3.new(0.7, 5.6, 5.6), L(15.1) * CFrame.Angles(0, 0, math.rad(90)), SPOT, FABRIC)
+	local lid = L(16.2) * CFrame.new(0, 0.6, -1.4) * CFrame.Angles(math.rad(-28), 0, 0)
+	part(m, BALL, Vector3.new(5.6, 1.1, 6.0), lid, JUG, FABRIC)
+	part(m, BALL, Vector3.new(4.0, 0.7, 4.4), lid * CFrame.new(0, -0.5, 0), JUG_D, FABRIC)
+	vein(m, (lid * CFrame.new(0, 0.6, -2.6)).Position, (lid * CFrame.new(0, 0.6, 2.4)).Position, 0.5, LIP, FABRIC)
+	-- крапины и два крыла-гребня по передней стенке
+	freckle(m, L(9.4), 3.0, 3.6, 2.9, 10, 1.1, { SPOT, C(140, 52, 56) }, 3602, FABRIC)
+	for _, sx in ipairs({ -1, 1 }) do
+		seam(m, L(9.4), 3.05, 3.7, 3.0, math.rad(90 + sx * 14), -0.9, 0.75, 6, 0.7, JUG_L, FABRIC)
+	end
+	-- усик, на котором кувшин висит, и краешек листа у ножки
+	tube(m, { L(0.6).Position + Vector3.new(0.3, 0, 0.2), Vector3.new(3.0, 0.8, 2.4), Vector3.new(6.4, 1.6, 3.2) }, 1.0, 0.6, TEND, C(96, 124, 62), GRASS)
+	part(m, BALL, Vector3.new(3.4, 0.8, 5.0), CFrame.lookAt(Vector3.new(7.6, 1.6, 3.6), Vector3.new(10, 1.4, 4.6)), LEAF, GRASS)
 end
 
 function Jungle.seeds.FlytrapSeed(m)
-	local A, B, TOOTH = C(58, 106, 52), C(38, 76, 40), C(216, 62, 58)
-	part(m, BALL, Vector3.new(11, 11, 8), CFrame.new(0, 6, 0), B, FABRIC)
-	husk(m, 6, 5.0, 5.0, 3.6, 6, 2.4, function(t, lit)
-		if t > 0.55 then return TOOTH end
-		return (lit > 0.3) and A or B
-	end, 3701)
-	-- interlocking teeth along the seam, the flytrap's signature
-	local nt = many(7, 5)
-	local half = (nt - 1) * 0.5
-	for i = 0, nt - 1 do
-		local k = i - half
-		part(m, BLOCK, Vector3.new(1.0, 2.6, 1.0),
-			CFrame.new(k * 1.5, 11.6, 0) * CFrame.Angles(0, 0, math.rad(k * 9)), TOOTH, FABRIC)
+	local TRAP, TRAP_D, TRAP_IN = C(72, 138, 60), C(48, 106, 48), C(196, 46, 52)
+	local TOOTH, STEMC, SEED = C(226, 206, 92), C(96, 158, 70), C(34, 30, 34)
+	-- захлопнутая ловушка на коротком черешке, зубцы сцеплены; у подножия
+	-- три чёрных семечка — это и есть семена, ловушка лишь говорит, чьи
+	local pet = { Vector3.new(0, 0.6, 0), Vector3.new(0.6, 4.0, 0.4), Vector3.new(1.4, 7.0, 0.8) }
+	tube(m, pet, 2.4, 1.6, STEMC, TRAP_D, GRASS)
+	part(m, BALL, Vector3.new(4.4, 0.9, 6.0), CFrame.lookAt(pet[2] + Vector3.new(0, 0, 0), pet[3]) * CFrame.new(0, 0, 0), TRAP, GRASS)
+	local hinge = CFrame.new(pet[3] + Vector3.new(0.6, 1.4, 0)) * CFrame.Angles(math.rad(-18), math.rad(30), 0)
+	for _, side in ipairs({ -1, 1 }) do
+		local lobe = hinge * CFrame.Angles(0, 0, math.rad(side * 10))
+		part(m, BALL, Vector3.new(5.4, 2.4, 7.4), lobe * CFrame.new(side * 2.6, 0, 0), TRAP, GRASS)
+		part(m, BALL, Vector3.new(4.0, 1.6, 5.6), lobe * CFrame.new(side * 2.4, side * 0.9, 0), TRAP_IN, FABRIC)
+		-- рёбра по спинке
+		for v = -1, 1 do
+			part(m, BALL, Vector3.new(0.7, 0.9, 6.4), lobe * CFrame.new(side * (1.6 + math.abs(v) * 1.2), -side * 0.7, 0), TRAP_D, GRASS)
+		end
+		-- зубцы: по семь на створку, сцеплены через один
+		local nc = many(7, 5)
+		for k = 1, nc do
+			local t = (k - (nc + 1) * 0.5) / ((nc - 1) * 0.5)
+			local at = (lobe * CFrame.new(side * 5.0, side * 0.9, t * 3.0)).Position
+			local outv = (lobe * CFrame.new(side * 7.6, -side * 1.4, t * 3.6)).Position
+			part(m, BALL, Vector3.new(0.7, 0.7, 3.4), CFrame.lookAt(at, outv), TOOTH, FABRIC)
+		end
 	end
+	-- семена у подножия черешка
+	for i, o in ipairs({ { 2.8, 0.9, 1.6 }, { -2.2, 0.8, 2.4 }, { 0.4, 0.8, -2.8 } }) do
+		local sb = CFrame.new(o[1], o[2], o[3]) * CFrame.Angles(0, i * 1.1, 0.3)
+		kernel(m, sb, 1.4, 1.1, 1.0, SEED, C(16, 14, 16), C(80, 74, 80), FABRIC)
+	end
+	ring(m, Vector3.new(0, 0.3, 0), 3.0, 6, 0.9, { C(110, 128, 64), C(84, 100, 52) }, 3701, GRASS, 0.2, 0.6)
 end
 
 function Jungle.seeds.RafflesiaSeed(m)
-	-- rarest of the jungle: the only seed here that carries any light
-	local A, B, SPOT = C(168, 58, 46), C(118, 32, 28), C(244, 228, 206)
-	part(m, BALL, Vector3.new(13, 11, 13), CFrame.new(0, 6, 0), B, FABRIC)
-	husk(m, 6, 5.0, 5.8, 5.8, 6, 2.7, function(_, lit) return (lit > 0.3) and A or B end, 3801)
-	local ns = many(6, 4)
-	for k = 0, ns - 1 do
-		local a = (k / ns) * math.pi * 2
-		part(m, BLOCK, Vector3.new(2.2, 2.0, 2.2), CFrame.new(math.cos(a) * 4.2, 11.4, math.sin(a) * 4.2), SPOT, FABRIC)
-		part(m, BLOCK, Vector3.new(1.2, 1.2, 1.2),
-			CFrame.new(math.cos(a + 0.4) * 5.4, 9.4, math.sin(a + 0.4) * 5.4) * CFrame.Angles(0, -a, 0), SPOT, FABRIC)
+	-- редчайший в джунглях: бутон-кочан, единственное семечко ряда со светом
+	local BRACT, BRACT_D, BRACT_L = C(118, 34, 30), C(78, 18, 18), C(168, 58, 46)
+	local WART, ROOT = C(244, 228, 206), C(96, 76, 58)
+	-- корешок-хозяин снизу, из него вылез бутон
+	tube(m, { Vector3.new(-7, 1.4, 1.6), Vector3.new(0, 2.0, 0.4), Vector3.new(7, 1.4, -1.8) }, 3.2, 2.4, ROOT, C(70, 54, 42), WOOD)
+	local at = Vector3.new(0, 6.6, 0)
+	part(m, BALL, Vector3.new(10.4, 9.6, 10.4), CFrame.new(at), BRACT_D, FABRIC)
+	part(m, BALL, Vector3.new(6.4, 5.4, 6.4), CFrame.new(at + Vector3.new(0, 3.8, 0)), C(96, 22, 20), FABRIC)
+	-- чешуи-прицветники в три ряда, каждый ряд плотнее прижат к макушке
+	for row = 0, 2 do
+		local n = many(7 - row, 4)
+		local el = -0.35 + row * 0.55
+		for k = 1, n do
+			local a = (k / n) * math.pi * 2 + row * 0.5
+			local ce = math.cos(el)
+			local root = at + Vector3.new(math.cos(a) * ce * 5.0, math.sin(el) * 4.6, math.sin(a) * ce * 5.0)
+			local nrm = Vector3.new(math.cos(a) * ce, math.sin(el) * 0.9, math.sin(a) * ce).Unit
+			local up = (Vector3.yAxis - nrm * nrm.Y).Unit
+			local along = (up * 0.8 + nrm * 0.45).Unit
+			local cf = CFrame.lookAt(root + along * 2.4, root + along * 7)
+			part(m, BALL, Vector3.new(4.6 - row * 0.6, 1.4, 6.4 - row * 0.8), cf, (k % 2 == 0) and BRACT or BRACT_L, FABRIC)
+			vein(m, (cf * CFrame.new(0, 0.75, 2.4)).Position, (cf * CFrame.new(0, 0.75, -2.4)).Position, 0.5, BRACT_D, FABRIC)
+			if (k + row) % 3 == 0 then
+				part(m, BALL, Vector3.new(1.4, 0.8, 1.4), cf * CFrame.new(0.8, 0.8, -0.6), WART, FABRIC)
+			end
+		end
 	end
-	local core = part(m, BALL, Vector3.new(5.4, 4.0, 5.4), CFrame.new(0, 11.4, 0), C(255, 156, 120), NEON)
-	core.Transparency = 0.5
+	-- макушка приоткрыта, изнутри свет
+	local core = part(m, BALL, Vector3.new(4.4, 3.0, 4.4), CFrame.new(at + Vector3.new(0, 6.8, 0)), C(255, 150, 112), NEON)
+	core.Transparency = 0.45
+	ring(m, at + Vector3.new(0, 7.2, 0), 2.4, 7, 1.2, { WART, BRACT_L }, 3801, FABRIC, 0.4, 0.8)
+	-- мухи уже слетелись
+	speck(m, at + Vector3.new(0, 6, 0), 6.4, 3.0, 6, 0.5, { C(30, 28, 32), C(60, 54, 50) }, 3802, FABRIC)
 end
 
 ----------------------------------------------------------------
@@ -172,24 +337,44 @@ function Jungle.plants.GiantFern(m)
 	-- A midrib has to be PALER than the lamina. Painted in the leaf's own shade
 	-- it reads as a slot cut through the pinna, not as a rib standing on it.
 	local RIB = C(126, 190, 98)
-	mound(m, 16, SOIL, C(58, 48, 34), WOOD)
-	-- leaf litter, so the crown grows out of a forest floor
+	-- A TREE fern: a short fibrous trunk lifts the crown off the soil.
+	-- The first pass spread the fronds straight out of a brown ball on a
+	-- sixteen-stud mound, and the foot read as broken — fronds, scales and
+	-- soil all fighting for the same three studs. Mound 16 → 9.5.
+	mound(m, 9.5, SOIL, C(58, 48, 34), WOOD)
 	local lit = Random.new(3401)
-	for _ = 1, many(20, 6) do
-		local a, d = lit:NextNumber(0, math.pi * 2), lit:NextNumber(6, 16)
-		local at = Vector3.new(math.cos(a) * d, soilTop(16, d) - 0.3, math.sin(a) * d)
-		part(m, BALL, Vector3.new(4.4, 0.8, 8.4), CFrame.lookAt(at, at + Vector3.new(math.cos(a + 1), 0, math.sin(a + 1))),
+	for _ = 1, many(14, 5) do
+		local a, d = lit:NextNumber(0, math.pi * 2), lit:NextNumber(4, 9.5)
+		local at = Vector3.new(math.cos(a) * d, soilTop(9.5, d) - 0.3, math.sin(a) * d)
+		part(m, BALL, Vector3.new(3.6, 0.8, 6.4), CFrame.lookAt(at, at + Vector3.new(math.cos(a + 1), 0, math.sin(a + 1))),
 			(lit:NextNumber() > 0.5) and C(96, 78, 52) or MOSS, GRASS)
 	end
-	ring(m, Vector3.new(0, soilTop(16, 13.5) - 0.8, 0), 13.5, 17, 3.6, { MOSS, C(56, 98, 50), C(104, 90, 60) }, 3403, GRASS, 1.2, 0.5)
-	part(m, BALL, Vector3.new(15, 8, 15), CFrame.new(0, 4.4, 0), C(84, 70, 50), WOOD)
+	ring(m, Vector3.new(0, soilTop(9.5, 8.2) - 0.8, 0), 8.2, 14, 3.0, { MOSS, C(56, 98, 50), C(104, 90, 60) }, 3403, GRASS, 1.2, 0.5)
+	local TRUNK_H = 13
+	tube(m, { Vector3.new(0, 2, 0), Vector3.new(0.4, TRUNK_H * 0.5, 0.2), Vector3.new(0.2, TRUNK_H + 2, 0) }, 7.4, 6.2, C(84, 70, 50), C(66, 54, 40), WOOD)
+	-- the fibrous coat: old leaf bases and root fibre running down the trunk
+	local nfb = many(16, 6)
+	for i = 1, nfb do
+		local a = (i / nfb) * math.pi * 2 + (i % 2) * 0.2
+		local y0 = 3 + (i % 4) * 2.4
+		vein(m, Vector3.new(math.cos(a) * 3.5, y0, math.sin(a) * 3.5),
+			Vector3.new(math.cos(a + 0.15) * 3.4, y0 + 6.0, math.sin(a + 0.15) * 3.4), 0.8, (i % 2 == 0) and SCALE_D or C(74, 60, 44), WOOD)
+	end
+	local nlb = many(9, 4)
+	for i = 1, nlb do
+		local a = (i / nlb) * math.pi * 2 + 0.3
+		local y = 4 + (i % 3) * 3.4
+		part(m, BALL, Vector3.new(2.6, 2.0, 3.0), CFrame.new(math.cos(a) * 3.8, y, math.sin(a) * 3.8) * CFrame.Angles(0, -a, 0), SCALE, FABRIC)
+	end
+	local CROWN = Vector3.new(0.2, TRUNK_H + 2, 0)
+	part(m, BALL, Vector3.new(11, 7, 11), CFrame.new(CROWN), C(84, 70, 50), WOOD)
 	-- the crown of a tree fern is wrapped in papery scales, and they are what
-	-- keeps the base from reading as a plain brown ball
+	-- keeps the top of the trunk from reading as a plain brown ball
 	local nsc = many(13, 5)
 	for k = 1, nsc do
 		local a = (k / nsc) * math.pi * 2 + 0.4
-		wedge(m, Vector3.new(4.4, 6.4, 3.0),
-			CFrame.new(math.cos(a) * 7.0, 6.2, math.sin(a) * 7.0)
+		wedge(m, Vector3.new(3.6, 5.4, 2.6),
+			CFrame.new(CROWN + Vector3.new(math.cos(a) * 5.4, 1.4, math.sin(a) * 5.4))
 				* CFrame.Angles(0, -a, 0) * CFrame.Angles(math.rad(-24), 0, 0),
 			(k % 2 == 0) and SCALE or SCALE_D, FABRIC)
 	end
@@ -209,10 +394,10 @@ function Jungle.plants.GiantFern(m)
 				local d = Vector3.new(math.cos(sweep), -0.18 - t * 0.34, math.sin(sweep)).Unit
 				local mid = at + d * (pl * 0.5)
 				local cf = CFrame.lookAt(mid, at + d * pl)
-				part(m, BALL, Vector3.new(4.0 * span, 1.0, pl), cf, (i % 2 == 0) and LEAF or LEAF_L, GRASS)
-				part(m, BALL, Vector3.new(2.6 * span, 0.7, pl * 0.8), cf * CFrame.new(0, -0.7, 0), LEAF_D, GRASS)
+				part(m, BALL, Vector3.new(3.2 * span, 1.0, pl), cf, (i % 2 == 0) and LEAF or LEAF_L, GRASS)
+				part(m, BALL, Vector3.new(2.2 * span, 0.7, pl * 0.8), cf * CFrame.new(0, -0.7, 0), LEAF_D, GRASS)
 				-- the toothed rim of a fern pinna
-				part(m, BALL, Vector3.new(1.8 * span, 0.8, pl * 0.55), cf * CFrame.new(s * 1.9 * span, 0.2, 0), LEAF_L, GRASS)
+				part(m, BALL, Vector3.new(1.5 * span, 0.8, pl * 0.55), cf * CFrame.new(s * 1.6 * span, 0.2, 0), LEAF_L, GRASS)
 				vein(m, (cf * CFrame.new(0, 0.5, -pl * 0.44)).Position,
 					(cf * CFrame.new(0, 0.5, pl * 0.42)).Position, 0.6 * span, RIB, GRASS)
 				if withSori then
@@ -228,13 +413,28 @@ function Jungle.plants.GiantFern(m)
 		return pts
 	end
 
-	for k = 0, 6 do
-		frondAt(Vector3.new(0, 6, 0), (k / 7) * math.pi * 2 + 0.25, 27, 28, 22, 8, (k % 2 == 0) and 0.4 or -0.4, 1, true)
+	for k = 0, 7 do
+		frondAt(CROWN + Vector3.new(0, 1.5, 0), (k / 8) * math.pi * 2 + 0.25, 26, 24, 26, 9, (k % 2 == 0) and 0.4 or -0.4, 1, true)
 	end
 	-- a shorter inner rank: a fern crown is never one flat wheel of fronds
-	local nin = many(3, 1)
+	local nin = many(4, 2)
 	for k = 0, nin - 1 do
-		frondAt(Vector3.new(0, 7.4, 0), (k / nin) * math.pi * 2 + 1.3, 16, 20, 11, 5, (k % 2 == 0) and -0.35 or 0.35, 0.72, false)
+		frondAt(CROWN + Vector3.new(0, 3.0, 0), (k / nin) * math.pi * 2 + 1.3, 15, 18, 10, 5, (k % 2 == 0) and -0.35 or 0.35, 0.72, false)
+	end
+	-- two spent fronds hanging down the trunk, the way a tree fern keeps its
+	-- old leaves as a skirt
+	for k = 0, 1 do
+		local a = k * 2.9 + 0.8
+		local pts = arc(CROWN + Vector3.new(0, -1.0, 0), a, 12, -2, 16, 5, (k == 0) and 0.3 or -0.3)
+		tube(m, pts, 1.8, 0.6, SCALE_D, SCALE, WOOD)
+		for i = 2, 5 do
+			local at = pts[i]
+			for sd = -1, 1, 2 do
+				local sweep = a + sd * 1.2
+				local d = Vector3.new(math.cos(sweep), -0.5, math.sin(sweep)).Unit
+				part(m, BALL, Vector3.new(2.0, 0.8, 5.4), CFrame.lookAt(at + d * 2.8, at + d * 6), (i % 2 == 0) and SCALE or C(150, 118, 70), FABRIC)
+			end
+		end
 	end
 
 	-- fiddleheads still uncurling, the detail that says fern and nothing else
@@ -242,11 +442,11 @@ function Jungle.plants.GiantFern(m)
 	for ci = 1, many(#croziers, 3) do
 		local s = croziers[ci]
 		local a = s[1]
-		local base = Vector3.new(math.cos(a) * 5, 5, math.sin(a) * 5)
+		local base = CROWN + Vector3.new(math.cos(a) * 3.4, 2.0, math.sin(a) * 3.4)
 		local pts = {}
 		for i = 0, 5 do
 			local t = i / 5
-			pts[i + 1] = base + Vector3.new(math.cos(a) * t * 6, t * (18 + ci), math.sin(a) * t * 6)
+			pts[i + 1] = base + Vector3.new(math.cos(a) * t * 5, t * (14 + ci), math.sin(a) * t * 5)
 		end
 		tube(m, pts, 2.4, 1.2, LEAF_D, LEAF, GRASS)
 		local head = pts[6]
@@ -268,7 +468,7 @@ function Jungle.plants.GiantFern(m)
 		end
 	end
 	-- spores drifting out of the crown
-	speck(m, Vector3.new(0, 22, 0), 25, 13, 18, 0.9, { SORI, C(216, 198, 128), C(150, 190, 124) }, 3405, FABRIC)
+	speck(m, CROWN + Vector3.new(0, 14, 0), 22, 12, 16, 0.9, { SORI, C(216, 198, 128), C(150, 190, 124) }, 3405, FABRIC)
 end
 
 function Jungle.plants.BambooCluster(m)
@@ -276,13 +476,17 @@ function Jungle.plants.BambooCluster(m)
 	local NODE = C(214, 226, 176)
 	local SHEATH, SHEATH_D = C(190, 172, 110), C(142, 124, 76)
 	local LITTER, DRY = C(160, 150, 94), C(180, 170, 106)
-	mound(m, 16, C(84, 72, 52), C(66, 56, 40), WOOD)
+	mound(m, 9.5, C(84, 72, 52), C(66, 56, 40), WOOD)
 	-- bamboo sheds litter constantly: dry leaves and old sheaths ring the clump
-	ring(m, Vector3.new(0, soilTop(16, 13) - 0.7, 0), 13, 18, 4.4, { LITTER, C(126, 132, 78), C(96, 82, 56) }, 3211, GRASS, 0.8, 0.3)
+	ring(m, Vector3.new(0, soilTop(9.5, 8) - 0.7, 0), 8, 15, 3.6, { LITTER, C(126, 132, 78), C(96, 82, 56) }, 3211, GRASS, 0.8, 0.3)
 
+	-- The culms are the plant. The first pass hung five sprays of six
+	-- leaves off every one of seven culms — two hundred blades — and the
+	-- clump read as a green cloud on sticks. Now only every second culm
+	-- branches, two sprays each, four leaves a spray, at the very top
 	local r = Random.new(3210)
 	for k = 1, 7 do
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 9)
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 6)
 		local x, z = math.cos(a) * d, math.sin(a) * d
 		local h = r:NextNumber(38, 62)
 		local lean = r:NextNumber(-0.16, 0.16)
@@ -312,14 +516,15 @@ function Jungle.plants.BambooCluster(m)
 					* CFrame.Angles(0, -sa, 0) * CFrame.Angles(math.rad(-16), 0, 0),
 				(i % 2 == 0) and SHEATH or SHEATH_D, FABRIC)
 		end
-		-- side branches with lance leaves, only on the upper third
-		local nbr = many(5, 2)
+		-- side branches with lance leaves, only at the very top and only
+		-- on every second culm
+		local nbr = (k % 2 == 1) and many(2, 1) or 0
 		for i = math.max(2, segs + 2 - nbr), segs + 1 do
 			local ba = a + i * 1.7
 			local from = pts[i]
 			local to = from + Vector3.new(math.cos(ba) * 9, 5, math.sin(ba) * 9)
 			tube(m, { from, to }, 1.6, 0.9, CULM_D, CULM, GRASS)
-			local nl = many(6, 3)
+			local nl = many(4, 2)
 			for l = 0, nl - 1 do
 				local la = ba + (l - (nl - 1) * 0.5) * 0.34
 				local at = to + Vector3.new(math.cos(la) * 5, r:NextNumber(-2, 3), math.sin(la) * 5)
@@ -334,7 +539,7 @@ function Jungle.plants.BambooCluster(m)
 	end
 
 	-- one culm has come down and lies drying across the clump
-	local fell = { Vector3.new(-15, 5.4, 9), Vector3.new(-2, 6.6, 3), Vector3.new(13, 5.0, -4) }
+	local fell = { Vector3.new(-10, 4.6, 7), Vector3.new(-1, 5.8, 2), Vector3.new(9, 4.4, -3) }
 	tube(m, fell, 4.6, 3.2, DRY, C(140, 128, 74), WOOD)
 	local nfn = many(4, 2)
 	for i = 1, nfn do
@@ -342,16 +547,16 @@ function Jungle.plants.BambooCluster(m)
 		part(m, BALL, Vector3.new(5.6, 1.5, 5.6), CFrame.new(at), C(210, 200, 148), WOOD)
 	end
 	-- and the stumps of two that were cut, hollow inside
-	for _, sx in ipairs({ -11, 9 }) do
-		part(m, CYL, Vector3.new(6.4, 6.4, 6.4), CFrame.new(sx, 6, -12) * CFrame.Angles(0, 0, math.rad(90)), CULM_D, GRASS)
-		part(m, CYL, Vector3.new(1.2, 4.4, 4.4), CFrame.new(sx, 9.1, -12) * CFrame.Angles(0, 0, math.rad(90)), C(74, 62, 44), GRASS)
+	for _, sx in ipairs({ -7, 6 }) do
+		part(m, CYL, Vector3.new(6.4, 5.6, 5.6), CFrame.new(sx, 5.2, -7) * CFrame.Angles(0, 0, math.rad(90)), CULM_D, GRASS)
+		part(m, CYL, Vector3.new(1.2, 4.0, 4.0), CFrame.new(sx, 8.3, -7) * CFrame.Angles(0, 0, math.rad(90)), C(74, 62, 44), GRASS)
 	end
 
 	-- young shoots pushing out of the litter, still wrapped in their sheaths
 	local nsp = many(5, 3)
 	for k = 0, nsp - 1 do
 		local a = (k / nsp) * math.pi * 2 + 0.7
-		local at = Vector3.new(math.cos(a) * 12, 3, math.sin(a) * 12)
+		local at = Vector3.new(math.cos(a) * 7.4, soilTop(9.5, 7.4) - 1.0, math.sin(a) * 7.4)
 		for i = 0, 4 do
 			local t = i / 5
 			part(m, BALL, Vector3.new(6.4 - t * 4, 5.4, 6.4 - t * 4),
@@ -366,7 +571,7 @@ function Jungle.plants.BambooCluster(m)
 		end
 	end
 	-- stubby aerial rootlets at the foot of the clump
-	ring(m, Vector3.new(0, soilTop(16, 8.4) - 1.2, 0), 8.4, 11, 2.4, { C(126, 108, 70), C(96, 82, 54) }, 3213, WOOD, 1.6, 1.0)
+	ring(m, Vector3.new(0, soilTop(9.5, 5.4) - 1.2, 0), 5.4, 10, 2.2, { C(126, 108, 70), C(96, 82, 54) }, 3213, WOOD, 1.6, 1.0)
 	-- midges over the leaf litter
 	speck(m, Vector3.new(0, 14, 0), 20, 10, 14, 0.7, { C(52, 48, 40), C(84, 78, 58) }, 3214, FABRIC)
 end
@@ -378,8 +583,8 @@ function Jungle.plants.LianaVine(m)
 	local HEART_RIB = C(132, 194, 104)
 	local FLOWER, FLOWER_D, FLOWER_L = C(224, 132, 178), C(186, 88, 142), C(246, 190, 214)
 	local ROOTLET = C(150, 128, 92)
-	mound(m, 17, C(78, 66, 48), C(60, 50, 38), WOOD)
-	ring(m, Vector3.new(0, soilTop(17, 14) - 0.8, 0), 14, 16, 4.0, { C(92, 78, 52), C(66, 108, 54), C(120, 100, 66) }, 3315, GRASS, 1.0, 0.4)
+	mound(m, 10, C(78, 66, 48), C(60, 50, 38), WOOD)
+	ring(m, Vector3.new(0, soilTop(10, 8.4) - 0.8, 0), 8.4, 14, 3.4, { C(92, 78, 52), C(66, 108, 54), C(120, 100, 66) }, 3315, GRASS, 1.0, 0.4)
 
 	-- the host tree, mostly bare: the liana is the subject
 	local spine = {}
@@ -415,25 +620,32 @@ function Jungle.plants.LianaVine(m)
 			pts[i + 1] = Vector3.new(math.cos(a) * (8.4 - t * 1.4), 4 + t * 48, math.sin(a) * (8.4 - t * 1.4))
 		end
 		tube(m, pts, 3.4, 2.4, VINE, VINE_D, GRASS)
-		-- heart leaves clasping the trunk all the way up
-		local nhl = many(7, 4)
+		-- Heart leaves HANGING off the strand, tips down. The first pass held
+		-- them out flat on five-stud stalks, and each read as a green plate
+		-- nailed to the trunk. A liana leaf droops from a short petiole with
+		-- the notch at the top, and it is smaller than the strand is long
+		local nhl = many(9, 5)
 		for q = 1, nhl do
-			local i = 3 + math.floor((q - 1) * (14 / nhl))
+			local i = 2 + math.floor((q - 1) * (14 / nhl))
 			local at = pts[i]
 			local out = Vector3.new(at.X, 0, at.Z).Unit
-			local cf = CFrame.lookAt(at + out * 5, at + out * 12 + Vector3.new(0, -2, 0))
-			part(m, BALL, Vector3.new(11, 1.2, 12), cf, (i % 4 == 0) and HEART_L or HEART, GRASS)
-			part(m, BALL, Vector3.new(8.4, 0.8, 9.4), cf * CFrame.new(0, -0.8, 0), HEART_D, GRASS)
-			-- the notch that makes it a heart and not a disc
-			part(m, BALL, Vector3.new(4.4, 1.6, 4.4), cf * CFrame.new(0, 0.3, 5.4), VINE_D, GRASS)
-			tube(m, { at, at + out * 5 }, 1.2, 1.0, VINE_D, VINE, GRASS)
+			local side = Vector3.new(-out.Z, 0, out.X) * ((q % 2 == 0) and 1 or -1)
+			local hang = (out * 0.55 + side * 0.3 + Vector3.new(0, -1, 0)).Unit
+			local from = at + out * 1.2 + side * 0.6
+			local cf = CFrame.lookAt(from + hang * 4.4, from + hang * 9)
+			part(m, BALL, Vector3.new(7.0, 1.1, 8.0), cf, (i % 4 == 0) and HEART_L or HEART, GRASS)
+			part(m, BALL, Vector3.new(5.4, 0.7, 6.2), cf * CFrame.new(0, -0.7, 0), HEART_D, GRASS)
+			-- the notch that makes it a heart and not a disc: two shoulders
+			-- either side of the petiole
+			for sd = -1, 1, 2 do
+				part(m, BALL, Vector3.new(3.4, 1.0, 3.6), cf * CFrame.new(sd * 1.7, 0.1, 3.0), (i % 4 == 0) and HEART_L or HEART, GRASS)
+			end
+			tube(m, { at, from + hang * 0.6 }, 1.1, 0.8, VINE_D, VINE, GRASS)
 			-- midrib and two laterals: a heart leaf without veins is a green plate
-			vein(m, (cf * CFrame.new(0, 0.55, 4.8)).Position, (cf * CFrame.new(0, 0.55, -5.4)).Position, 0.8, HEART_RIB, GRASS)
-			local nlv = many(2, 1)
-			for v = 1, nlv do
-				local sd = (v % 2 == 0) and 1 or -1
-				vein(m, (cf * CFrame.new(0, 0.55, 3.4)).Position,
-					(cf * CFrame.new(sd * 4.4, 0.55, -3.4)).Position, 0.55, HEART_RIB, GRASS)
+			vein(m, (cf * CFrame.new(0, 0.55, 3.2)).Position, (cf * CFrame.new(0, 0.55, -3.6)).Position, 0.7, HEART_RIB, GRASS)
+			for sd = -1, 1, 2 do
+				vein(m, (cf * CFrame.new(0, 0.55, 1.6)).Position,
+					(cf * CFrame.new(sd * 2.8, 0.55, -2.0)).Position, 0.45, HEART_RIB, GRASS)
 			end
 		end
 		-- a loop of vine swinging free off the crown
@@ -471,10 +683,12 @@ function Jungle.plants.LianaVine(m)
 	local nfl = many(7, 3)
 	for k = 0, nfl - 1 do
 		local a = k * 1.3
+		-- each flower grows off the STRAND, on a short stalk, not off the air
+		-- beside the trunk: the stalk starts at the vine's own radius
 		local at = Vector3.new(math.cos(a) * 11, 15 + k * 5.4, math.sin(a) * 11)
 		local outw = Vector3.new(math.cos(a), 0, math.sin(a))
 		local face = CFrame.lookAt(at, at + outw)
-		tube(m, { at - outw * 3.4, at }, 1.3, 0.9, VINE_D, VINE, GRASS)
+		tube(m, { outw * 6.8 + Vector3.new(0, at.Y - 0.6, 0), at }, 1.3, 0.9, VINE_D, VINE, GRASS)
 		local stage = k % 3
 		if stage == 0 then
 			part(m, BALL, Vector3.new(3.6, 5.0, 3.6), CFrame.new(at), FLOWER_D, FABRIC)
@@ -506,7 +720,7 @@ function Jungle.plants.LianaVine(m)
 	-- pollen drifting around the flowering side of the trunk
 	speck(m, Vector3.new(6, 30, 4), 16, 15, 16, 0.7, { C(252, 234, 160), C(236, 200, 210) }, 3335, FABRIC)
 	-- fallen petals under it, so the bloom has a history
-	ring(m, Vector3.new(2, soilTop(17, 11) - 0.5, 2), 11, 9, 2.8, { FLOWER, FLOWER_L, FLOWER_D }, 3336, FABRIC, 0.3, 0.28)
+	ring(m, Vector3.new(1, soilTop(10, 6.6) - 0.5, 1), 6.6, 9, 2.4, { FLOWER, FLOWER_L, FLOWER_D }, 3336, FABRIC, 0.3, 0.28)
 end
 
 function Jungle.plants.Orchid(m)
@@ -515,17 +729,19 @@ function Jungle.plants.Orchid(m)
 	local PET, PET_D, LIP, LIP_D = C(226, 168, 220), C(196, 128, 196), C(146, 62, 158), C(108, 40, 118)
 	local THROAT, ROOT, ROOT_TIP = C(248, 226, 140), C(196, 200, 176), C(150, 186, 140)
 	local SHELF, SHELF_D = C(216, 196, 158), C(160, 134, 96)
-	mound(m, 16, C(74, 62, 46), C(58, 48, 36), WOOD)
+	mound(m, 10, C(74, 62, 46), C(58, 48, 36), WOOD)
 
-	-- a fallen log, the way an epiphyte actually presents itself
-	local log = { Vector3.new(-17, 8, -3), Vector3.new(-4, 9.4, 1), Vector3.new(10, 8.4, -2), Vector3.new(20, 6.4, 2) }
-	tube(m, log, 15, 11, LOG, LOG_D, WOOD)
-	part(m, BALL, Vector3.new(15, 15, 4), CFrame.lookAt(Vector3.new(-19, 8, -3.4), Vector3.new(-24, 8, -4)), C(58, 44, 34), WOOD)
+	-- a fallen log, the way an epiphyte actually presents itself. Shorter
+	-- and lower than the first pass: on a ten-stud mound the old log's ends
+	-- hung three studs over the plot
+	local log = { Vector3.new(-13, 6.4, -2), Vector3.new(-3, 7.4, 1), Vector3.new(8, 6.8, -2), Vector3.new(15, 5.4, 2) }
+	tube(m, log, 13, 9.4, LOG, LOG_D, WOOD)
+	part(m, BALL, Vector3.new(13, 13, 4), CFrame.lookAt(Vector3.new(-14.6, 6.4, -2.4), Vector3.new(-20, 6.4, -3)), C(58, 44, 34), WOOD)
 	-- growth rings on the cut end: a stack of discs, each smaller and a hair
 	-- further out. Coplanar discs would fight for the same pixels.
 	local nrg = many(3, 2)
 	for i = 1, nrg do
-		part(m, CYL, Vector3.new(0.6, 12 - i * 3, 12 - i * 3), CFrame.new(-21.0 - i * 0.12, 8, -3.5),
+		part(m, CYL, Vector3.new(0.6, 10.4 - i * 2.6, 10.4 - i * 2.6), CFrame.new(-16.4 - i * 0.12, 6.4, -2.5),
 			(i % 2 == 0) and C(84, 66, 50) or C(48, 36, 28), WOOD)
 	end
 	-- split bark down the flank
@@ -534,20 +750,20 @@ function Jungle.plants.Orchid(m)
 		local t = (i - 1) / nbk
 		local at = log[1]:Lerp(log[4], t + 0.03)
 		local ang = 1.2 + t * 3.4
-		vein(m, at + Vector3.new(-3.4, math.sin(ang) * 6.0, math.cos(ang) * 6.0),
-			at + Vector3.new(4.4, math.sin(ang + 0.4) * 6.0, math.cos(ang + 0.4) * 6.0), 1.2, LOG_D, WOOD)
+		vein(m, at + Vector3.new(-3.0, math.sin(ang) * 5.2, math.cos(ang) * 5.2),
+			at + Vector3.new(3.8, math.sin(ang + 0.4) * 5.2, math.cos(ang + 0.4) * 5.2), 1.1, LOG_D, WOOD)
 	end
 	local r = Random.new(3410)
 	for _ = 1, many(26, 8) do
 		local t = r:NextNumber(0, 1)
-		local at = log[1]:Lerp(log[4], t) + Vector3.new(0, 6.4, 0) + Vector3.new(r:NextNumber(-2, 2), r:NextNumber(-1, 1), r:NextNumber(-4, 4))
-		part(m, BALL, Vector3.new(r:NextNumber(4, 8), 2.4, r:NextNumber(4, 8)), CFrame.new(at),
+		local at = log[1]:Lerp(log[4], t) + Vector3.new(0, 5.4, 0) + Vector3.new(r:NextNumber(-2, 2), r:NextNumber(-1, 1), r:NextNumber(-3.4, 3.4))
+		part(m, BALL, Vector3.new(r:NextNumber(3.4, 6.4), 2.2, r:NextNumber(3.4, 6.4)), CFrame.new(at),
 			(r:NextNumber() > 0.7) and MOSS_L or MOSS, GRASS)
 	end
 	-- bracket fungus stepping up the shaded flank
-	for _, br in ipairs({ { -12, 0.9 }, { 2, 1.15 }, { 14, 0.75 } }) do
+	for _, br in ipairs({ { -9, 0.8 }, { 1, 1.0 }, { 10, 0.7 } }) do
 		local bx, bs = br[1], br[2]
-		local at = Vector3.new(bx, 11.4, -6.4)
+		local at = Vector3.new(bx, 9.4, -5.6)
 		part(m, BALL, Vector3.new(11 * bs, 2.2 * bs, 8 * bs), CFrame.new(at) * CFrame.Angles(math.rad(-12), 0, 0), SHELF, FABRIC)
 		part(m, BALL, Vector3.new(8.4 * bs, 1.4 * bs, 6.4 * bs), CFrame.new(at + Vector3.new(0, -1.4 * bs, -0.8)) * CFrame.Angles(math.rad(-12), 0, 0), SHELF_D, FABRIC)
 		local ngl = many(5, 3)
@@ -560,29 +776,32 @@ function Jungle.plants.Orchid(m)
 	local nrt = many(10, 4)
 	for k = 0, nrt - 1 do
 		local t = 0.16 + k * (0.7 / nrt)
-		local at = log[1]:Lerp(log[4], t) + Vector3.new(0, 2, 0)
-		local to = at + Vector3.new(r:NextNumber(-6, 6), -6, r:NextNumber(4, 9))
+		local at = log[1]:Lerp(log[4], t) + Vector3.new(0, 1.6, 0)
+		local to = at + Vector3.new(r:NextNumber(-4, 4), -4.6, r:NextNumber(3.4, 7))
 		tube(m, { at, to }, 1.6, 1.0, ROOT, C(168, 172, 150), FABRIC)
 		part(m, BALL, Vector3.new(1.8, 1.8, 2.6), CFrame.lookAt(to, to + Vector3.new(0, -2, 1)), ROOT_TIP, FABRIC)
 	end
 
 	-- four plants along the log: strap leaves, then a raceme of flowers
 	for pi, t in ipairs({ 0.16, 0.42, 0.66, 0.88 }) do
-		local base = log[1]:Lerp(log[4], t) + Vector3.new(0, 7.4, 0)
-		part(m, BALL, Vector3.new(7.4, 6.4, 7.4), CFrame.new(base), LEAF2_D, GRASS)
+		local base = log[1]:Lerp(log[4], t) + Vector3.new(0, 6.2, 0)
+		part(m, BALL, Vector3.new(6.4, 5.4, 6.4), CFrame.new(base), LEAF2_D, GRASS)
 		local nlf = many(5, 3)
 		for l = 0, nlf - 1 do
 			local la = pi * 1.7 + l * (6.3 / nlf)
-			local pts = arc(base, la, 16, 7, 12, 4, (l % 2 == 0) and 0.4 or -0.4)
-			tube(m, pts, 1.6, 0.8, LEAF2_D, LEAF2, GRASS)
-			blade(m, pts, 7.4, 20, LEAF2, LEAF2_D, nil, GRASS)
+			local pts = arc(base, la, 13, 6, 9, 4, (l % 2 == 0) and 0.4 or -0.4)
+			tube(m, pts, 1.5, 0.8, LEAF2_D, LEAF2, GRASS)
+			blade(m, pts, 6.0, 20, LEAF2, LEAF2_D, nil, GRASS)
 			-- the pale midrib every strap leaf carries
 			vein(m, pts[2] + Vector3.new(0, 0.8, 0), pts[5] + Vector3.new(0, 0.6, 0), 0.7, C(96, 156, 92), GRASS)
 		end
 		-- the raceme: an arching spike carrying flowers, buds still shut at the tip
-		local spike = arc(base + Vector3.new(0, 2, 0), pi * 2.1, 26, 16, 10, 6, 0.5)
-		tube(m, spike, 1.8, 1.0, LEAF2_D, LEAF2, GRASS)
-		local nfw = many(5, 3)
+		-- The flowers at two thirds of the first size. Twenty blooms of
+		-- twelve studs on a plant this size piled into one purple heap and
+		-- no single orchid could be picked out of it
+		local spike = arc(base + Vector3.new(0, 2, 0), pi * 2.1, 22, 15, 9, 6, 0.5)
+		tube(m, spike, 1.7, 0.9, LEAF2_D, LEAF2, GRASS)
+		local nfw = many(4, 3)
 		for fi = 2, 1 + nfw do
 			local at = spike[fi]
 			local face = CFrame.new(at) * CFrame.Angles(0, pi * 2.1 + fi, math.rad(-24))
@@ -590,35 +809,35 @@ function Jungle.plants.Orchid(m)
 			for k = 0, 2 do
 				local a = (k / 3) * math.pi * 2 + math.pi / 2
 				local sep = face * CFrame.Angles(0, -a, 0) * CFrame.new(0, 0, -4.0) * CFrame.Angles(math.rad(-8), 0, 0)
-				part(m, BALL, Vector3.new(3.4, 0.9, 8.4), sep, PET_D, FABRIC)
-				vein(m, (sep * CFrame.new(0, 0.5, -3.4)).Position, (sep * CFrame.new(0, 0.5, 3.4)).Position, 0.4, PET, FABRIC)
+				part(m, BALL, Vector3.new(2.4, 0.8, 5.6), sep, PET_D, FABRIC)
+				vein(m, (sep * CFrame.new(0, 0.45, -2.2)).Position, (sep * CFrame.new(0, 0.45, 2.2)).Position, 0.35, PET, FABRIC)
 			end
 			for s = -1, 1, 2 do
-				local pet = face * CFrame.new(s * 3.4, 0.6, -3.0) * CFrame.Angles(math.rad(-10), 0, 0)
-				part(m, BALL, Vector3.new(7.4, 1.0, 7.4), pet, PET, FABRIC)
+				local pet = face * CFrame.new(s * 2.4, 0.5, -2.2) * CFrame.Angles(math.rad(-10), 0, 0)
+				part(m, BALL, Vector3.new(5.0, 0.9, 5.0), pet, PET, FABRIC)
 				-- three veins fanning out of the base of each petal
 				local nvn = many(3, 1)
 				for v = 1, nvn do
-					local off = (v - (nvn + 1) * 0.5) * 2.0
-					vein(m, (pet * CFrame.new(-s * 2.6, 0.55, 0)).Position,
-						(pet * CFrame.new(s * 3.0, 0.55, off)).Position, 0.4, PET_D, FABRIC)
+					local off = (v - (nvn + 1) * 0.5) * 1.4
+					vein(m, (pet * CFrame.new(-s * 1.8, 0.5, 0)).Position,
+						(pet * CFrame.new(s * 2.0, 0.5, off)).Position, 0.35, PET_D, FABRIC)
 				end
 			end
-			local lipCf = face * CFrame.new(0, -3.4, -3.4) * CFrame.Angles(math.rad(24), 0, 0)
-			part(m, BALL, Vector3.new(6.4, 1.4, 7.4), lipCf, LIP, FABRIC)
-			part(m, BALL, Vector3.new(4.0, 1.2, 4.4), face * CFrame.new(0, -4.4, -5.4) * CFrame.Angles(math.rad(34), 0, 0), LIP_D, FABRIC)
+			local lipCf = face * CFrame.new(0, -2.4, -2.4) * CFrame.Angles(math.rad(24), 0, 0)
+			part(m, BALL, Vector3.new(4.4, 1.2, 5.0), lipCf, LIP, FABRIC)
+			part(m, BALL, Vector3.new(2.8, 1.0, 3.0), face * CFrame.new(0, -3.2, -3.8) * CFrame.Angles(math.rad(34), 0, 0), LIP_D, FABRIC)
 			-- the streaked throat markings that guide the pollinator in
 			local nst = many(4, 2)
 			for v = 1, nst do
-				local off = (v - (nst + 1) * 0.5) * 1.5
-				vein(m, (lipCf * CFrame.new(off * 0.4, 0.8, -3.0)).Position,
-					(lipCf * CFrame.new(off, 0.8, 2.6)).Position, 0.45, LIP_D, FABRIC)
+				local off = (v - (nst + 1) * 0.5) * 1.0
+				vein(m, (lipCf * CFrame.new(off * 0.4, 0.7, -2.0)).Position,
+					(lipCf * CFrame.new(off, 0.7, 1.8)).Position, 0.4, LIP_D, FABRIC)
 			end
-			part(m, BALL, Vector3.new(2.6, 2.6, 3.4), face * CFrame.new(0, -0.8, -1.4), THROAT, FABRIC)
+			part(m, BALL, Vector3.new(1.9, 1.9, 2.4), face * CFrame.new(0, -0.6, -1.0), THROAT, FABRIC)
 			-- the column, with two pollinia capped on its face
-			part(m, BALL, Vector3.new(2.0, 2.0, 4.4), face * CFrame.new(0, -1.0, -3.0) * CFrame.Angles(math.rad(14), 0, 0), C(238, 214, 232), FABRIC)
+			part(m, BALL, Vector3.new(1.4, 1.4, 3.0), face * CFrame.new(0, -0.7, -2.1) * CFrame.Angles(math.rad(14), 0, 0), C(238, 214, 232), FABRIC)
 			for s = -1, 1, 2 do
-				part(m, BALL, Vector3.new(1.1, 1.1, 1.1), face * CFrame.new(s * 0.7, -1.4, -5.0), C(250, 214, 96), FABRIC)
+				part(m, BALL, Vector3.new(0.8, 0.8, 0.8), face * CFrame.new(s * 0.5, -1.0, -3.5), C(250, 214, 96), FABRIC)
 			end
 			tube(m, { at, face:PointToWorldSpace(Vector3.new(0, 0, -1.4)) }, 1.0, 0.8, LEAF2_D, LEAF2, GRASS)
 		end
@@ -626,13 +845,13 @@ function Jungle.plants.Orchid(m)
 		local nbd = many(3, 2)
 		for bi = 1, nbd do
 			local at = spike[math.min(#spike, 2 + nfw + bi - 1)]
-			part(m, BALL, Vector3.new(3.0, 3.0, 5.4), CFrame.new(at) * CFrame.Angles(math.rad(-30), pi * 2.1 + bi, 0),
+			part(m, BALL, Vector3.new(2.2, 2.2, 4.0), CFrame.new(at) * CFrame.Angles(math.rad(-30), pi * 2.1 + bi, 0),
 				(bi == 1) and PET or PET_D, FABRIC)
-			part(m, BALL, Vector3.new(2.0, 2.0, 2.6), CFrame.new(at + Vector3.new(0, -1.6, 0)), LEAF2, GRASS)
+			part(m, BALL, Vector3.new(1.5, 1.5, 2.0), CFrame.new(at + Vector3.new(0, -1.2, 0)), LEAF2, GRASS)
 		end
 	end
 	-- fallen petals on the soil under the log, and gnats over the moss
-	ring(m, Vector3.new(0, soilTop(16, 12) - 0.5, 1), 12, 12, 2.6, { PET, PET_D, C(210, 190, 150) }, 3418, FABRIC, 0.3, 0.3)
+	ring(m, Vector3.new(0, soilTop(10, 7.4) - 0.5, 1), 7.4, 12, 2.2, { PET, PET_D, C(210, 190, 150) }, 3418, FABRIC, 0.3, 0.3)
 	speck(m, Vector3.new(0, 16, 0), 20, 9, 14, 0.65, { C(60, 52, 46), C(220, 210, 180) }, 3419, FABRIC)
 end
 
@@ -644,7 +863,7 @@ function Jungle.plants.KapokTree(m)
 	local BROM, BROM_D = C(96, 150, 96), C(58, 112, 78)
 	local BLOOM, BLOOM_D = C(244, 232, 198), C(206, 186, 138)
 	local POD, POD_D, FLOSS = C(126, 116, 88), C(96, 88, 66), C(240, 238, 228)
-	mound(m, 19, C(74, 62, 46), C(58, 48, 36), WOOD)
+	mound(m, 11, C(74, 62, 46), C(58, 48, 36), WOOD)
 	local spine = {}
 	for i = 0, 8 do
 		local t = i / 8
@@ -774,8 +993,8 @@ function Jungle.plants.KapokTree(m)
 		end
 	end
 	-- floss and fallen pods drifted against the buttresses
-	ring(m, Vector3.new(0, soilTop(19, 14.5) - 0.8, 0), 14.5, 14, 3.4, { FLOSS, POD_D, C(104, 88, 62) }, 3560, FABRIC, 0.8, 0.42)
-	ring(m, Vector3.new(0, soilTop(19, 18) - 0.6, 0), 18, 10, 4.4, { C(92, 78, 52), LEAF_D, C(120, 100, 66) }, 3561, GRASS, 0.4, 0.3)
+	ring(m, Vector3.new(0, soilTop(11, 8.6) - 0.8, 0), 8.6, 13, 3.0, { FLOSS, POD_D, C(104, 88, 62) }, 3560, FABRIC, 0.8, 0.42)
+	ring(m, Vector3.new(0, 1.2, 0), 12.0, 10, 3.6, { C(92, 78, 52), LEAF_D, C(120, 100, 66) }, 3561, GRASS, 0.4, 0.3)
 end
 
 function Jungle.plants.PitcherPlant(m)
@@ -783,19 +1002,19 @@ function Jungle.plants.PitcherPlant(m)
 	-- mouth ring and a lid held over it. A straight barrel reads as a drum.
 	local JUG, JUG_D, LIP, VEIN = C(150, 86, 74), C(104, 54, 50), C(212, 148, 122), C(190, 66, 58)
 	local SPOT, NECTAR, YOUNG = C(120, 34, 40), C(226, 238, 224), C(112, 158, 82)
-	mound(m, 17, C(72, 60, 46), C(56, 46, 36), WOOD)
-	part(m, BALL, Vector3.new(28, 9, 28), CFrame.new(0, 5, 0), LEAF_D, GRASS)
+	mound(m, 10, C(72, 60, 46), C(56, 46, 36), WOOD)
+	part(m, BALL, Vector3.new(18, 8, 18), CFrame.new(0, 5, 0), LEAF_D, GRASS)
 	-- the flat rosette the traps actually hang off, leaves veined and splayed
 	local nro = many(7, 4)
 	for k = 1, nro do
 		local a = (k / nro) * math.pi * 2 + 0.4
 		-- the tips stay inside the mound: a leaf reaching past it cantilevers
 		-- out over nothing once the plant is seated on a plot
-		local at = Vector3.new(math.cos(a) * 10, 6.4, math.sin(a) * 10)
+		local at = Vector3.new(math.cos(a) * 7, 6.2, math.sin(a) * 7)
 		local cf = CFrame.lookAt(at, at + Vector3.new(math.cos(a), -0.22, math.sin(a)))
-		part(m, BALL, Vector3.new(8.4, 1.2, 15), cf, (k % 2 == 0) and LEAF or LEAF_L, GRASS)
-		part(m, BALL, Vector3.new(6.0, 0.8, 11.4), cf * CFrame.new(0, -0.8, 0), LEAF_D, GRASS)
-		vein(m, (cf * CFrame.new(0, 0.75, -6.4)).Position, (cf * CFrame.new(0, 0.75, 6.4)).Position, 0.7, LEAF_L, GRASS)
+		part(m, BALL, Vector3.new(7.0, 1.2, 12), cf, (k % 2 == 0) and LEAF or LEAF_L, GRASS)
+		part(m, BALL, Vector3.new(5.0, 0.8, 9.4), cf * CFrame.new(0, -0.8, 0), LEAF_D, GRASS)
+		vein(m, (cf * CFrame.new(0, 0.75, -5.2)).Position, (cf * CFrame.new(0, 0.75, 5.2)).Position, 0.7, LEAF_L, GRASS)
 	end
 
 	local jugs = { { -10, 7, 22, 0.6, 1.05 }, { 11, -5, 27, 2.4, 1.2 }, { 4, 12, 18, 4.2, 0.86 }, { -6, -11, 15, 5.4, 0.74 }, { 13, 9, 12, 1.5, 0.62 } }
@@ -887,7 +1106,7 @@ function Jungle.plants.PitcherPlant(m)
 		end
 	end
 	-- litter round the rosette, and the flies the traps are advertising to
-	ring(m, Vector3.new(0, soilTop(17, 14.5) - 0.7, 0), 14.5, 14, 3.4, { C(92, 78, 52), C(66, 104, 52), C(126, 106, 70) }, 3620, GRASS, 0.6, 0.36)
+	ring(m, Vector3.new(0, soilTop(10, 8.6) - 0.7, 0), 8.6, 13, 3.0, { C(92, 78, 52), C(66, 104, 52), C(126, 106, 70) }, 3620, GRASS, 0.6, 0.36)
 	speck(m, Vector3.new(0, 20, 0), 19, 11, 16, 0.75, { C(38, 36, 40), C(70, 66, 58) }, 3621, FABRIC)
 end
 
@@ -895,11 +1114,25 @@ function Jungle.plants.VenusFlytrap(m)
 	local TRAP, TRAP_D, TRAP_IN = C(72, 138, 60), C(48, 106, 48), C(196, 46, 52)
 	local IN_D, TOOTH, STEMC = C(148, 22, 36), C(226, 206, 92), C(96, 158, 70)
 	local GLAND, FLY = C(226, 66, 74), C(36, 34, 38)
-	mound(m, 17, C(72, 66, 50), C(56, 50, 38), WOOD)
-	part(m, BALL, Vector3.new(26, 9, 26), CFrame.new(0, 5, 0), C(96, 118, 70), GRASS)
-	ring(m, Vector3.new(0, soilTop(17, 14.5) - 0.8, 0), 14.5, 15, 3.6, { C(96, 128, 66), C(74, 96, 54), C(120, 100, 66) }, 3720, GRASS, 0.8, 0.42)
+	mound(m, 10, C(72, 66, 50), C(56, 50, 38), WOOD)
+	part(m, BALL, Vector3.new(16, 7, 16), CFrame.new(0, 5, 0), C(96, 118, 70), GRASS)
+	ring(m, Vector3.new(0, soilTop(10, 8.6) - 0.8, 0), 8.6, 13, 3.0, { C(96, 128, 66), C(74, 96, 54), C(120, 100, 66) }, 3720, GRASS, 0.8, 0.42)
+	-- a wet bog under the traps: moss cushions and standing water in the
+	-- hollows, the way a flytrap actually grows
+	for k = 1, many(5, 3) do
+		local a = k * 1.3 + 0.4
+		local d = 4.0 + (k % 2) * 3.0
+		local at = Vector3.new(math.cos(a) * d, soilTop(10, d) - 0.6, math.sin(a) * d)
+		part(m, BALL, Vector3.new(4.4, 1.2, 3.6), CFrame.new(at) * CFrame.Angles(0, a, 0), C(150, 190, 128), GRASS)
+		part(m, BALL, Vector3.new(3.0, 0.6, 2.6), CFrame.new(at + Vector3.new(1.4, 0.3, 1.0)), C(196, 216, 168), GRASS)
+	end
+	for k = 1, many(3, 2) do
+		local a = k * 2.1 + 1.0
+		local at = Vector3.new(math.cos(a) * 6.4, soilTop(10, 6.4) - 0.5, math.sin(a) * 6.4)
+		part(m, BALL, Vector3.new(4.6, 0.5, 3.4), CFrame.new(at) * CFrame.Angles(0, a, 0), C(110, 140, 130), GLASS).Transparency = 0.35
+	end
 
-	local traps = { { 0, 0, 22, 0.0, 1.35 }, { -12, 8, 17, 2.2, 1.05 }, { 10, -10, 18, 4.0, 1.1 }, { 7, 12, 13, 5.3, 0.85 }, { -13, -5, 11, 3.2, 0.7 } }
+	local traps = { { 0, 0, 20, 0.0, 1.25 }, { -8.4, 5.6, 16, 2.2, 1.0 }, { 7, -7, 17, 4.0, 1.05 }, { 5, 8.4, 12, 5.3, 0.8 }, { -9, -3.5, 10, 3.2, 0.68 } }
 	for i, tr in ipairs(traps) do
 		local x, z, h, a, s = tr[1], tr[2], tr[3], tr[4], tr[5]
 		-- the winged petiole a flytrap actually grows the trap on
@@ -952,6 +1185,16 @@ function Jungle.plants.VenusFlytrap(m)
 				part(m, BALL, Vector3.new(0.8 * s, 2.6 * s, 0.8 * s),
 					lobe * CFrame.new(side * 4.4 * s, side * 2.6 * s, (1.6 + (k - (nth + 1) * 0.5) * 3.0) * s), IN_D, FABRIC)
 			end
+			-- dew on the outer face: a bog plant is never dry
+			if not shut then
+				for k = 1, many(3, 1) do
+					local dd = (0.9 + (k % 2) * 0.5) * s
+					local drop = part(m, BALL, Vector3.new(dd, dd * 0.8, dd),
+						lobe * CFrame.new(side * (3.0 + k * 1.6) * s, -side * 1.5 * s, (1.6 + (k - 2) * 3.2) * s), C(214, 236, 240), GLASS)
+					drop.Transparency = 0.3
+					drop.Reflectance = 0.2
+				end
+			end
 		end
 		if shut then
 			-- a leg still sticking out of the seam, which is the whole story
@@ -988,7 +1231,15 @@ function Jungle.plants.VenusFlytrap(m)
 		part(m, BALL, Vector3.new(1.8, 1.6, 1.8), CFrame.new(at + Vector3.new(0, -1.8, 0)), STEMC, GRASS)
 	end
 	-- flies working the rosette, which is exactly what the red is advertising for
-	speck(m, Vector3.new(0, 22, 0), 18, 12, 15, 0.75, { FLY, C(74, 70, 60) }, 3745, FABRIC)
+	speck(m, Vector3.new(0, 22, 0), 16, 12, 15, 0.75, { FLY, C(74, 70, 60) }, 3745, FABRIC)
+	-- and one on final approach to the biggest trap, wings out
+	local fly = Vector3.new(4.6, 27, 3.6)
+	part(m, BALL, Vector3.new(1.4, 1.1, 2.2), CFrame.new(fly) * CFrame.Angles(0, 0.6, 0), FLY, FABRIC)
+	part(m, BALL, Vector3.new(0.9, 0.9, 0.9), CFrame.new(fly + Vector3.new(-0.6, 0.2, 0.9)), C(60, 56, 60), FABRIC)
+	for sd = -1, 1, 2 do
+		local wing = part(m, BALL, Vector3.new(2.6, 0.2, 1.2), CFrame.new(fly + Vector3.new(sd * 1.4, 0.5, -0.2)) * CFrame.Angles(0, 0.6, sd * 0.3), C(226, 232, 240), GLASS)
+		wing.Transparency = 0.4
+	end
 end
 
 function Jungle.plants.Rafflesia(m)
@@ -999,10 +1250,10 @@ function Jungle.plants.Rafflesia(m)
 	local WART, PIT, RIM = C(246, 226, 202), C(78, 16, 16), C(148, 36, 30)
 	local BLOTCH, BRACT, BRACT_D = C(96, 20, 20), C(92, 32, 28), C(56, 18, 16)
 	local ROOT, ROOT_D, FLY = C(96, 76, 58), C(70, 54, 42), C(30, 28, 32)
-	mound(m, 19, C(78, 62, 46), C(60, 48, 36), WOOD)
+	mound(m, 12, C(78, 62, 46), C(60, 48, 36), WOOD)
 
 	-- the host root it parasitises, split open where the bud broke out
-	local host = { Vector3.new(-16, 4.4, 6), Vector3.new(-6, 5.4, 3), Vector3.new(11, 4.4, 6), Vector3.new(17, 4.0, 8) }
+	local host = { Vector3.new(-13, 4.4, 5), Vector3.new(-5, 5.4, 2.6), Vector3.new(9, 4.4, 5), Vector3.new(14, 3.6, 7) }
 	tube(m, host, 7.4, 5.4, ROOT, ROOT_D, WOOD)
 	local nhf = many(11, 4)
 	for i = 1, nhf do
@@ -1014,10 +1265,22 @@ function Jungle.plants.Rafflesia(m)
 	end
 	-- two side roots riding the surface of the mound: laid any lower they are
 	-- inside the soil lens, carried any further out they are in open air
-	tube(m, { Vector3.new(-6, 9.6, 3), Vector3.new(-9, 8.6, -6), Vector3.new(-13, 6.6, -12) }, 4.4, 1.8, ROOT_D, ROOT, WOOD)
-	tube(m, { Vector3.new(11, 8.4, 6), Vector3.new(13, 7.2, 10), Vector3.new(14.5, 5.8, 12) }, 4.0, 1.6, ROOT_D, ROOT, WOOD)
+	tube(m, { Vector3.new(-5, 8.0, 2.6), Vector3.new(-7.4, 6.8, -4.6), Vector3.new(-10, 4.4, -9) }, 4.0, 1.8, ROOT_D, ROOT, WOOD)
+	tube(m, { Vector3.new(9, 7.0, 5), Vector3.new(10.6, 5.6, 8), Vector3.new(11.6, 3.8, 10) }, 3.6, 1.6, ROOT_D, ROOT, WOOD)
 	-- the torn bark round the eruption point
-	ring(m, Vector3.new(0, soilTop(19, 12) - 1.0, 0), 12, 11, 4.0, { ROOT_D, C(84, 62, 44), BRACT_D }, 3810, WOOD, 1.2, 0.5)
+	ring(m, Vector3.new(0, soilTop(12, 8.4) - 1.0, 0), 8.4, 11, 3.4, { ROOT_D, C(84, 62, 44), BRACT_D }, 3810, WOOD, 1.2, 0.5)
+	-- fungus and moss on the host root: it is a dead-looking thing being eaten
+	for k = 1, many(4, 2) do
+		local t = 0.15 + k * 0.18
+		local at = host[1]:Lerp(host[4], t) + Vector3.new(0, 2.6, (k % 2 == 0) and 1.6 or -1.6)
+		part(m, BALL, Vector3.new(2.4, 1.0, 2.0), CFrame.new(at), C(214, 196, 160), FABRIC)
+		part(m, BALL, Vector3.new(0.8, 1.4, 0.8), CFrame.new(at + Vector3.new(0, -0.6, 0)), C(190, 172, 140), FABRIC)
+	end
+	for k = 1, many(6, 3) do
+		local t = 0.05 + k * 0.15
+		local at = host[1]:Lerp(host[4], t) + Vector3.new(0, 1.6, (k % 2 == 0) and 2.8 or -2.8)
+		part(m, BALL, Vector3.new(3.2, 1.4, 2.6), CFrame.new(at), C(72, 118, 60), GRASS)
+	end
 
 	-- three ages side by side. A single open bloom is a prop; a bud, a bloom
 	-- and last season's collapse is a plant with a life.
@@ -1049,23 +1312,26 @@ function Jungle.plants.Rafflesia(m)
 		part(m, BALL, Vector3.new(w * 0.66, h * 0.8, w * 0.6),
 			CFrame.new(x + w * 0.1, -2.4 + h * 0.56, z - w * 0.08), C(60, 48, 36), WOOD)
 	end
-	hummock(23, -16, 21, 10.0)
-	bud(Vector3.new(23, 5.4, -16), 1.0, false)
-	hummock(-22, -13, 17, 8.6)
-	bud(Vector3.new(-22, 4.6, -13), 0.62, true)
+	-- the satellites sit closer in on smaller hummocks: the old ones stood
+	-- twenty-three studs out on ten-stud cushions of their own soil, and the
+	-- three of them read as one plate the size of the whole plot
+	hummock(17, -12, 14, 7.0)
+	bud(Vector3.new(17, 4.0, -12), 0.8, false)
+	hummock(-16, -10, 12, 6.2)
+	bud(Vector3.new(-16, 3.6, -10), 0.5, true)
 	-- and last season's bloom, collapsed and blackening on its own hummock
-	hummock(-19, 19, 20, 9.2)
-	part(m, BALL, Vector3.new(19, 2.6, 19), CFrame.new(-19, 6.6, 19) * CFrame.Angles(0, 0.6, 0), BRACT_D, FABRIC)
+	hummock(-14, 14, 13, 6.4)
+	part(m, BALL, Vector3.new(13, 2.2, 13), CFrame.new(-14, 4.8, 14) * CFrame.Angles(0, 0.6, 0), BRACT_D, FABRIC)
 	local nsp = many(6, 3)
 	for k = 1, nsp do
 		local a = (k / nsp) * math.pi * 2
-		part(m, BALL, Vector3.new(11, 1.6, 8.4),
-			CFrame.new(-19 + math.cos(a) * 6.4, 7.0, 19 + math.sin(a) * 6.4) * CFrame.Angles(0, -a, math.rad(8)), C(64, 24, 22), FABRIC)
+		part(m, BALL, Vector3.new(7.4, 1.4, 5.6),
+			CFrame.new(-14 + math.cos(a) * 4.4, 5.1, 14 + math.sin(a) * 4.4) * CFrame.Angles(0, -a, math.rad(8)), C(64, 24, 22), FABRIC)
 	end
 
-	local face = CFrame.new(0, 11, 0) * CFrame.Angles(math.rad(-10), 0, 0)
+	local face = CFrame.new(0, 10, 0) * CFrame.Angles(math.rad(-10), 0, 0)
 	-- a leathery collar of bracts under the bloom, where it meets the root
-	ring(m, Vector3.new(0, 8.4, 0), 15, 10, 6.4, { BRACT, BRACT_D, PETAL_D }, 3815, FABRIC, 1.0, 0.4)
+	ring(m, Vector3.new(0, 7.6, 0), 12, 10, 5.6, { BRACT, BRACT_D, PETAL_D }, 3815, FABRIC, 1.0, 0.4)
 	for k = 0, 4 do
 		local a = (k / 5) * math.pi * 2
 		local lobe = face * CFrame.Angles(0, -a, 0)
@@ -1144,8 +1410,19 @@ function Jungle.plants.Rafflesia(m)
 	-- flies: the whole flower is an advertisement aimed at them, and without
 	-- them a carrion bloom is just a big red plate
 	speck(m, Vector3.new(0, 18, 0), 22, 10, 22, 0.62, { FLY, C(52, 46, 44), C(70, 60, 54) }, 3830, FABRIC)
+	-- flies that have landed: five on the lobes, wings folded
+	local fr = Random.new(3832)
+	for k = 1, many(5, 2) do
+		local a = (k / 5) * math.pi * 2 + 0.3
+		local lobe = face * CFrame.Angles(0, -a, 0)
+		local fcf = lobe * CFrame.new(fr:NextNumber(-5, 5), 2.9 + 2.7 * 0.8, -12 - fr:NextNumber(0, 6)) * CFrame.Angles(0, fr:NextNumber(0, 6), 0)
+		part(m, BALL, Vector3.new(1.3, 1.0, 2.0), fcf, FLY, FABRIC)
+		part(m, BALL, Vector3.new(0.8, 0.8, 0.8), fcf * CFrame.new(0, 0.2, -1.1), C(58, 54, 60), FABRIC)
+		local wing = part(m, BALL, Vector3.new(1.6, 0.16, 2.2), fcf * CFrame.new(0, 0.55, 0.5), C(226, 232, 240), GLASS)
+		wing.Transparency = 0.4
+	end
 	-- litter and shed bracts drifted round the whole thing
-	ring(m, Vector3.new(0, soilTop(19, 17) - 0.7, 0), 17, 16, 4.4, { C(92, 76, 50), BRACT_D, C(120, 98, 62) }, 3831, GRASS, 0.6, 0.32)
+	ring(m, Vector3.new(0, 1.2, 0), 13, 15, 3.8, { C(92, 76, 50), BRACT_D, C(120, 98, 62) }, 3831, GRASS, 0.6, 0.32)
 end
 
 return Jungle

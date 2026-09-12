@@ -245,7 +245,7 @@ function Tropics.seeds.CocoaBean(m)
 	freckle(m, base, 4.4, 6.6, 3.7, 6, 1.0, { BLOOM }, 2701, FABRIC, { 0.2, 0.9 })
 	-- два боба у подножия, боком
 	for i, o in ipairs({ { 5.2, 1.6, 1.8, 0.9 }, { -4.8, 1.5, 2.6, -0.6 } }) do
-		local sb = CFrame.new(o[1], o[2], o[3]) * CFrame.Angles(0, o[4], math.rad(78))
+		local sb = CFrame.new(o[1], o[2], o[3]) * CFrame.Angles(0, o[4], math.rad(90))
 		kernel(m, sb, 2.2, 3.4, 1.9, (i == 1) and BEAN or BEAN_D, BEAN_D, BEAN_L, FABRIC)
 		seam(m, sb, 2.25, 3.45, 1.95, math.rad(90), -0.8, 0.8, 5, 0.5, BEAN_D, FABRIC)
 	end
