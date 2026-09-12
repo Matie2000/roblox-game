@@ -95,15 +95,20 @@ Config.daily = {
 -- with depth: the first three zones stay sparse so the early run is short.
 -- style — ключ венца из BurrowStyles. Базовая форма норы везде одна,
 -- меняется только обод и то, что насыпано вокруг.
+-- КОРИДОР РАСТЯНУТ ВТОРОЙ РАЗ, теперь в 1.5 от порога: 510 + (z − 510)·1.5.
+-- Первый раз был 1.25, итого от исходной длины ×1.875. Дорога за семечком
+-- должна быть длинной — это единственное, что делает скорость воротами
+-- и оправдывает цену велосипеда. Границы ниже — результат ремапа, не круглые
+-- и не должны ими быть: они обязаны совпадать с геометрией стен в месте.
 Config.zones = {
-	{ id = 1, theme = "meadow",   z0 = 510,  z1 = 760,  spots = { 5, 7 },  ref = 16, style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  z0 = 760,  z1 = 1041, spots = { 5, 7 },  ref = 18, style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   z0 = 1041, z1 = 1360, spots = { 5, 7 },  ref = 21, style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    z0 = 1360, z1 = 1723, spots = { 8, 10 }, ref = 25, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   z0 = 1723, z1 = 2129, spots = { 8, 10 }, ref = 30, style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", z0 = 2129, z1 = 2591, spots = { 8, 10 }, ref = 36, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  z0 = 2591, z1 = 3116, spots = { 8, 10 }, ref = 44, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  z0 = 3116, z1 = 3704, spots = { 8, 10 }, ref = 54, style = "volcano_columns" },
+	{ id = 1, theme = "meadow",   z0 = 510,    z1 = 885,    spots = { 5, 7 },  ref = 16, style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  z0 = 885,    z1 = 1306.5, spots = { 5, 7 },  ref = 18, style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   z0 = 1306.5, z1 = 1785,   spots = { 5, 7 },  ref = 21, style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    z0 = 1785,   z1 = 2329.5, spots = { 8, 10 }, ref = 25, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   z0 = 2329.5, z1 = 2938.5, spots = { 8, 10 }, ref = 30, style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", z0 = 2938.5, z1 = 3631.5, spots = { 8, 10 }, ref = 36, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  z0 = 3631.5, z1 = 4419,   spots = { 8, 10 }, ref = 44, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  z0 = 4419,   z1 = 5301,   spots = { 8, 10 }, ref = 54, style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
