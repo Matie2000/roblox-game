@@ -14,7 +14,8 @@ Players.RespawnTime = 3
 -- Carry.refresh не поправит его через полсекунды. Полсекунды на скорости 80
 -- это сорок студов — половина огорода.
 local StarterPlayer = game:GetService("StarterPlayer")
-StarterPlayer.CharacterWalkSpeed = 16
+local Shops = require(game:GetService("ReplicatedStorage").Shared.Shops)
+StarterPlayer.CharacterWalkSpeed = Shops.speedBase
 StarterPlayer.CharacterJumpPower = 50
 
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)

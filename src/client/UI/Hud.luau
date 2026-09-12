@@ -327,7 +327,7 @@ end
 ----------------------------------------------------------------
 local STAT_W, STAT_H = 272, 46
 
-local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel)
+local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame)
 	local box = Widgets.studs({
 		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 21),
 		Position = UDim2.new(0, 12, 1, -12), AnchorPoint = Vector2.new(0, 1),
@@ -375,11 +375,26 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	end
 
 	local speed = row(1, "speed", speedText, Theme.color.speed, true)
+	-- Лента «STOLEN PLANT · SLOWED» поверх счётчика: пока несёшь чужое
+	-- растение, число гаснет в серый, а над ним ложится красная плашка.
+	-- Число не врёт — очки при краже никуда не деваются, — но игрок обязан
+	-- видеть, что прямо сейчас они почти ничего не значат. Ложится ровно
+	-- на поле числа, кнопка «+» справа остаётся открытой.
+	local slow = Widgets.card({
+		Name = "Slow", Visible = false, ZIndex = 3,
+		Size = UDim2.new(1, -100, 0, 30), Position = UDim2.new(0, 48, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Theme.color.danger, Outline = 3, Parent = speed.Parent,
+	}, { Widgets.edge(2), Widgets.bevel(3) })
+	Widgets.label({
+		Text = "STOLEN PLANT · SLOWED", Size = UDim2.fromScale(1, 1), ZIndex = 4,
+		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.text, Parent = slow,
+	})
 	local money = row(2, "money", "$ 0", Theme.color.money, true)
 	-- Третья строка — ради чего всё: сколько сад приносит в секунду. Без неё
 	-- игрок сажает вслепую и не видит разницы между рядовым видом и редким.
 	local income = row(3, "income", "+$ 0 /s", Theme.color.growing)
-	return box, speed, money, income
+	return box, speed, money, income, slow
 end
 
 ----------------------------------------------------------------
@@ -424,7 +439,7 @@ function Hud.start()
 	}, host)
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
-	local statsBox, speedValue, moneyValue, incomeValue = makeStats(gui, "0")
+	local statsBox, speedValue, moneyValue, incomeValue, slowStrip = makeStats(gui, "0")
 	local toast = makeToasts(gui)
 
 	----------------------------------------------------------------
@@ -550,6 +565,11 @@ function Hud.start()
 		-- «27.7» рядом с миллионами очков выдавала бы, что скорости на самом
 		-- деле немного. Пусть игрок видит только, как растёт число.
 		speedValue.Text = Panels.count(livePoints())
+		-- С краденым растением в руках счётчик гаснет, поверх — лента.
+		local ch = player.Character
+		local stealing = (ch and ch:GetAttribute("CarryKind") == "plant") == true
+		slowStrip.Visible = stealing
+		speedValue.TextColor3 = stealing and Theme.color.locked or Theme.color.speed
 	end
 
 	local function paint()

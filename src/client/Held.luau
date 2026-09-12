@@ -490,6 +490,80 @@ end
 
 -- Что персонаж держит прямо сейчас. Наклон корпуса (src/client/Lean.luau)
 -- считается от габарита ноши, и второй раз его вычислять незачем.
+----------------------------------------------------------------
+-- Метка вора
+----------------------------------------------------------------
+-- Красная плашка STEALING над головой, пока несёшь чужое растение. Видна
+-- ВСЕМ и издали: хозяин узнаёт вора с калитки, а соседи понимают, почему
+-- тот еле бежит. Живёт своей таблицей, как счётчик тренировки, и по той же
+-- причине: shown пересобирается по ключу ноши, а низкая детализация
+-- сносит чужую ношу целиком — метка же не косметика, а игровой сигнал,
+-- и прятаться вместе с моделью ей нельзя.
+--
+-- Высота — НАД МАКУШКОЙ РАСТЕНИЯ, пока оно невысокое, и не выше двенадцати
+-- студов над корнем. Билборд здесь не может быть AlwaysOnTop (см. правило
+-- проекта), то есть его загораживает всё, что стоит между ним и камерой;
+-- на высоте головы он оказывался ВНУТРИ кроны куста на поднятой руке
+-- и был виден не с каждой стороны. Над макушкой куста его не закрывает
+-- ничего; у дерева в двадцать студов потолок оставляет его в стволе —
+-- дерево такого размера само читается за полкарты. Наблюдателю с низкой
+-- детализацией, у которого чужая ноша не строится, достаётся высота
+-- над головой.
+local thieves: { [Model]: BillboardGui } = {}
+local STEAL_RED = Color3.fromRGB(226, 52, 52)
+local STEAL_MIN_Y, STEAL_MAX_Y = 4.4, 12
+local HAND_Y = 2.3      -- ладонь над корнем, откуда растёт ноша
+
+local function stealTag(character: Model): BillboardGui
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "StealTag"
+	gui.Size = UDim2.fromOffset(176, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, STEAL_MIN_Y, 0)
+	-- AlwaysOnTop НЕ ставим: с ним билборд в этом месте не рисуется вовсе.
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = 260
+	gui.Adornee = character:FindFirstChild("HumanoidRootPart")
+	gui.Parent = character
+	local plate = Instance.new("Frame")
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.BackgroundColor3 = STEAL_RED
+	plate.BorderSizePixel = 0
+	plate.Parent = gui
+	local ps = Instance.new("UIStroke"); ps.Thickness = 3; ps.Color = Color3.fromRGB(8, 12, 18); ps.Parent = plate
+	local lbl = Instance.new("TextLabel")
+	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
+	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, WHITE
+	lbl.Text = "STEALING"
+	lbl.Parent = plate
+	local cap = Instance.new("UITextSizeConstraint"); cap.MaxTextSize, cap.MinTextSize = 24, 9; cap.Parent = lbl
+	local ts = Instance.new("UIStroke"); ts.Thickness = 2; ts.Color = Color3.fromRGB(8, 12, 18); ts.Parent = lbl
+	return gui
+end
+
+local function drawSteal(character: Model)
+	local stealing = character:GetAttribute("CarryKind") == "plant"
+	local gui = thieves[character]
+	if stealing and not gui then
+		gui = stealTag(character)
+		thieves[character] = gui
+	elseif not stealing and gui then
+		gui:Destroy()
+		thieves[character] = nil
+		return
+	end
+	if not gui then return end
+	if not gui.Adornee then
+		gui.Adornee = character:FindFirstChild("HumanoidRootPart")
+	end
+	-- Над макушкой ноши, если она у этого наблюдателя построена.
+	local slot = shown[character]
+	local half = slot and slot.model and slot.half or 0
+	local y = math.clamp(HAND_Y + half * 2 + 1.2, STEAL_MIN_Y, STEAL_MAX_Y)
+	if math.abs(gui.StudsOffsetWorldSpace.Y - y) > 0.05 then
+		gui.StudsOffsetWorldSpace = Vector3.new(0, y, 0)
+	end
+end
+
 function Held.load(character: Model)
 	local slot = shown[character]
 	if not slot or not slot.model then return nil end
@@ -504,6 +578,8 @@ local function step()
 	local me = Players.LocalPlayer
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
+		-- Метка вора — до среза детализации: она игровой сигнал, не косметика.
+		if character and character.Parent then drawSteal(character) end
 		if lean and player ~= me and character then
 			clear(character)
 			character = nil
@@ -539,6 +615,12 @@ local function step()
 		if not character.Parent then
 			if s.gui then s.gui:Destroy() end
 			trainers[character] = nil
+		end
+	end
+	for character, gui in pairs(thieves) do
+		if not character.Parent then
+			gui:Destroy()
+			thieves[character] = nil
 		end
 	end
 end

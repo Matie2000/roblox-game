@@ -137,7 +137,7 @@ function COMMANDS.speed(player, level)
 	data.speedPoints = tonumber(level) or 0
 	Profile.push(player)
 	Carry.refresh(player)
-	return ("очков скорости %d, ходьба %.1f"):format(data.speedPoints, Carry.speed(data))
+	return ("очков скорости %d, ходьба %.1f"):format(data.speedPoints, Carry.speed(data, player))
 end
 
 function COMMANDS.bike(player, id)
@@ -410,14 +410,14 @@ function COMMANDS.state(player)
 	for _, it in ipairs(data.items) do
 		if it.kind == "plant" then plants += 1 else seeds += 1 end
 	end
-	local held = require(script.Parent.Carry).holding(player)
+	local held = Carry.holding(player)
 	local Garden = require(script.Parent.Garden)
-	return ("деньги %d (за всё %d, +%.1f/с) | семечек %d/%d, растений %d/%d | в руках %s | сад %d/%d огород #%s | очков %d x%s | велосипед %d трейл %d"):format(
+	return ("деньги %d (за всё %d, +%.1f/с) | семечек %d/%d, растений %d/%d | в руках %s | сад %d/%d огород #%s | очков %d x%s ходьба %.1f | велосипед %d трейл %d"):format(
 		math.floor(data.money), math.floor(data.earned or 0), Garden.income(data),
 		seeds, data.bagSize, plants, data.storeSize,
-		held and ("биом %d слот %d"):format(held.biome, held.slot) or "пусто",
+		held and ("%s биом %d слот %d размер %d"):format(held.kind or "seed", held.biome, held.slot, held.size or 1) or "пусто",
 		#data.garden, data.slots, tostring(data.plotIndex), math.floor(data.speedPoints or 0),
-		tostring(data.speedTier), data.bike, data.trail or 0)
+		tostring(data.speedTier), Carry.speed(data, player), data.bike, data.trail or 0)
 		.. ("\n открыто видов: %d из 63"):format((function()
 			local n = 0
 			for _ in pairs(data.known or {}) do n += 1 end

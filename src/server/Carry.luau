@@ -33,7 +33,7 @@ local Defense = require(script.Parent.Defense)
 local Carry = {}
 
 local TICK = 0.25
-local BASE_SPEED = 16
+local BASE_SPEED = Shops.speedBase
 local ROOTED_SECONDS = 5
 -- Сколько стоит дерево, проросшее из погибшего. Дольше, чем сама смерть:
 -- игрок должен УВИДЕТЬ, во что превратился, уже с респауна, и остальные
@@ -138,9 +138,9 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 	if not data then return false, "Loading" end
 
 	-- УКРАДЕННОЕ РАСТЕНИЕ — та же ноша, но без часов. Прорастать ему
-	-- некуда, оно уже выросло; тормозит по размеру так же, как семечко,
-	-- и порог у него другой — не вход в коридор, а СВОЙ огород. Место
-	-- меряется по складу: туда оно и ляжет.
+	-- некуда, оно уже выросло; бежит с ним вор почти на базовой скорости
+	-- (Shops.stealSpeed), и порог у него другой — не вход в коридор,
+	-- а СВОЙ огород. Место меряется по складу: туда оно и ляжет.
 	if seed.kind == "plant" then
 		if not Items.room(player, "plant") then
 			return false, ("Storage full — %d/%d plants"):format(
@@ -420,12 +420,18 @@ end
 function Carry.speed(data, player: Player?): number
 	-- Кривая живёт в общем модуле: то же число рисует счётчик в углу экрана,
 	-- а два места, считающих одно, разъезжаются.
-	local base = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier))
-	local drag = 0
-	if player and carried[player.UserId] then
-		drag = Carry.drag(carried[player.UserId].size)
+	local own = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier))
+	local slot = player and carried[player.UserId]
+	if not slot then return own end
+	-- С КРАДЕНЫМ — почти на базе. Прокачка даёт вору пятнадцать процентов
+	-- своей надбавки, а размер растения отнимает по студу за ступень:
+	-- формула и причина в Shops.stealSpeed. Тормоз семечка сюда не входит —
+	-- вес добычи уже учтён, и складывать два тормоза значило бы наказывать
+	-- за одно дважды.
+	if slot.kind == "plant" then
+		return Shops.stealSpeed(own, slot.size)
 	end
-	return base * (1 - drag)
+	return own * (1 - Carry.drag(slot.size))
 end
 
 function Carry.refresh(player: Player)
@@ -485,6 +491,15 @@ function Carry.start()
 
 			task.wait(0.5)
 			Carry.refresh(player)
+			-- И ещё раз, когда ПРОФИЛЬ ДОЕХАЛ. Полсекунды хватает не всегда:
+			-- одна неудача DataStore откладывает чтение на две секунды, и
+			-- игрок с сорока миллиардами очков бегал бы на базовых 22, пока
+			-- что-нибудь — велосипед, посадка, доставка — не дёрнет refresh
+			-- само. Профиль это единственное, чего скорость ждёт.
+			task.spawn(function()
+				Profile.wait(player, 12)
+				Carry.refresh(player)
+			end)
 			if rootedDeath[player.UserId] then
 				rootedDeath[player.UserId] = nil
 				notify(player, "It rooted you where you stood. You woke up at your gate.", "bad")
