@@ -299,7 +299,10 @@ local function ensure(character: Model)
 	}
 	shown[character] = slot
 
-	if w.mode == "carry" or w.mode == "root" then
+	-- У краденого растения ни часов, ни ростка: оно не прорастает. Первая
+	-- версия рисовала над вором красное «0s» и росток на макушке дерева.
+	local timed = w.mode == "root" or (w.mode == "carry" and w.kind ~= "plant")
+	if timed then
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "CarryClock"
 		gui.Size = UDim2.fromOffset(190, 40)
@@ -321,7 +324,7 @@ local function ensure(character: Model)
 		slot.gui, slot.label = gui, lbl
 	end
 
-	if w.mode == "carry" then
+	if w.mode == "carry" and w.kind ~= "plant" then
 		-- Росток из семечка: он же часы, которые видно без интерфейса.
 		local base = model:FindFirstChildWhichIsA("BasePart", true)
 		local shoot = Instance.new("Part")

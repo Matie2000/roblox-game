@@ -117,10 +117,13 @@ end
 -- не убирается. Показывает, сколько держатся лазеры дома; когда они
 -- погасли — красным зовёт закрыть; когда держатся ношей — янтарным.
 local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
+	-- На тач-экране правый нижний угол занят штатной кнопкой прыжка:
+	-- плашка поднимается над ней, иначе таймер под пальцем.
+	local touch = game:GetService("UserInputService").TouchEnabled
 	local bar = Widgets.card({
 		Name = "Lock",
 		Size = UDim2.fromOffset(214, 52),
-		Position = UDim2.new(1, -12, 1, -12),
+		Position = UDim2.new(1, -12, 1, touch and -132 or -12),
 		AnchorPoint = Vector2.new(1, 1),
 		BackgroundColor3 = Theme.color.panelDeep,
 		Visible = false,
@@ -716,7 +719,8 @@ function Hud.start()
 				elseif on then
 					local rest = math.max(0, (mine:GetAttribute("LockUntil") or 0) - workspace:GetServerTimeNow())
 					lockValue.Text = ("%d:%02d"):format(math.ceil(rest) // 60, math.ceil(rest) % 60)
-					lockValue.TextColor3 = rest <= 10 and Theme.color.danger or Theme.color.text
+					-- Тот же порог, что у таймера перераскладки наверху.
+					lockValue.TextColor3 = rest <= 15 and Theme.color.danger or Theme.color.text
 					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Theme.color.text end
 				else
 					lockValue.Text = "OPEN"

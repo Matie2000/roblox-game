@@ -62,7 +62,8 @@ end
 -- Как называть ношу игроку. В руках всегда семечко, поэтому породу
 -- вслух не произносим — правило и его причина живут в Seeds.callIt.
 -- Обёртка нужна ради артикля: три тоста переноса начинают им предложение.
-local function callIt(): string
+local function callIt(slot): string
+	if slot and slot.kind == "plant" then return "The plant" end
 	return "The " .. Seeds.callIt("seed"):lower()
 end
 
@@ -110,6 +111,21 @@ local function mark(character: Model?, slot)
 		character:SetAttribute("Rooted", nil)
 		character:SetAttribute("RootedUntil", nil)
 	end
+end
+
+-- Вернуть краденое хозяину, если вор не донёс. Ставит Garden при старте:
+-- прямой require замкнул бы круг, Garden сам зовёт Carry.
+Carry.returnPlant = nil :: ((fromUserId: number, entry: any) -> boolean)?
+
+local function giveBack(slot): boolean
+	if slot.kind ~= "plant" or not slot.from or not slot.entry then return false end
+	if not Carry.returnPlant then return false end
+	local ok, res = pcall(Carry.returnPlant, slot.from, slot.entry)
+	if not ok then
+		warn("[Carry] возврат растения: " .. tostring(res))
+		return false
+	end
+	return res == true
 end
 
 function Carry.holding(player: Player)
@@ -169,11 +185,18 @@ function Carry.hurry(player: Player, seconds: number?): boolean
 	return true
 end
 
-function Carry.drop(player: Player)
-	if not carried[player.UserId] then return end
+-- Снять ношу с рук. Краденое растение при этом ВОЗВРАЩАЕТСЯ хозяину —
+-- из любого места, откуда его снимают: перераскладка зон, отладка, что
+-- угодно. Первая версия возвращала только по смерти и выходу, и вор мог
+-- стереть чужое растение навсегда, просто дождавшись перераскладки
+-- с ношей в коридоре — таймер до неё нарисован в HUD.
+function Carry.drop(player: Player): boolean
+	local slot = carried[player.UserId]
+	if not slot then return false end
 	carried[player.UserId] = nil
 	mark(player.Character, nil)
 	Carry.refresh(player)
+	return giveBack(slot)
 end
 
 -- Потерять ношу с объяснением. Молча исчезнувшее семечко читается поломкой,
@@ -181,9 +204,13 @@ end
 function Carry.lose(player: Player, why: string)
 	local slot = carried[player.UserId]
 	if not slot then return end
-	local name = callIt()
-	Carry.drop(player)
-	notify(player, ("%s — %s"):format(name, why), "bad")
+	local name = callIt(slot)
+	local back = Carry.drop(player)
+	if slot.kind == "plant" then
+		notify(player, back and "The plant went back to its owner" or "The plant was lost", "bad")
+	else
+		notify(player, ("%s — %s"):format(name, why), "bad")
+	end
 end
 
 -- Порог. У семечка это вход в коридор: Config.threshold, всё что ближе —
@@ -200,17 +227,6 @@ local function crossed(player: Player, slot): boolean
 	return hrp.Position.Z < Config.threshold - 4
 end
 
--- Вернуть краденое хозяину, если вор не донёс. Ставит Garden при старте:
--- прямой require замкнул бы круг, Garden сам зовёт Carry.
-Carry.returnPlant = nil :: ((fromUserId: number, entry: any) -> boolean)?
-
-local function giveBack(slot)
-	if slot.kind ~= "plant" or not slot.from or not slot.entry then return end
-	if Carry.returnPlant then
-		local ok, err = pcall(Carry.returnPlant, slot.from, slot.entry)
-		if not ok then warn("[Carry] возврат растения: " .. tostring(err)) end
-	end
-end
 
 local function stow(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
@@ -229,8 +245,9 @@ local function stow(player: Player, slot)
 			Net.event("Sound"):FireClient(player, "deliver", 0.9)
 			notify(player, ("%s is yours — it's in your storage"):format(info and info.label or "The plant"), "good")
 		else
-			giveBack(slot)
-			notify(player, "Storage full — the plant went back", "bad")
+			local back = giveBack(slot)
+			notify(player, back and "Storage full — the plant went back to its owner"
+				or "Storage full — the plant was lost", "bad")
 		end
 		return
 	end
@@ -266,7 +283,7 @@ local function stow(player: Player, slot)
 	-- Доставил — калитка, которую держала ноша, отпускается сразу.
 	Defense.refresh(player)
 	notify(player, ok
-		and ("%s is safe — check your backpack"):format(callIt())
+		and ("%s is safe — check your backpack"):format(callIt(slot))
 		or "Backpack full — the seed was lost", ok and "good" or "bad")
 end
 
@@ -367,7 +384,7 @@ local function sprouted(player: Player, slot)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
-	notify(player, ("%s took root in your hands"):format(callIt()), "bad")
+	notify(player, ("%s took root in your hands"):format(callIt(slot)), "bad")
 	-- Треск корней слышат все вокруг: чужая гибель предупреждает остальных,
 	-- что здесь уже кто-то не донёс.
 	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
@@ -449,7 +466,7 @@ function Carry.start()
 			local had = prev ~= nil
 			carried[player.UserId] = nil
 			mark(character, nil)
-			if prev then giveBack(prev) end
+			local backOnSpawn = prev ~= nil and giveBack(prev)
 			-- Скорость правим сразу, а не после паузы: иначе игрок успевает
 			-- сделать шаг на той, что пришла из настроек места.
 			Carry.refresh(player)
@@ -473,7 +490,8 @@ function Carry.start()
 				notify(player, "It rooted you where you stood. You woke up at your gate.", "bad")
 			elseif had then
 				notify(player, prev and prev.kind == "plant"
-					and "You dropped the plant — it went back to its owner"
+					and (backOnSpawn and "You dropped the plant — it went back to its owner"
+						or "You dropped the plant — it was lost")
 					or "You dropped the seed", "bad")
 			end
 		end)

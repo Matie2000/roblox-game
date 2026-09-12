@@ -156,11 +156,25 @@ end
 -- нет, а дорога ноши до своего склада должна быть проверена.
 function COMMANDS.carryplant(player, biome, slot)
 	local Carry = require(script.Parent.Carry)
+	local Profile = require(script.Parent.Profile)
+	-- «Хозяин» — сам игрок, а запись настоящая: так проверяется и возврат
+	-- на грядку (Garden.returnStolen) — оно вернётся в СВОЙ сад.
+	local entry = {
+		id = Profile.nextId(), biome = tonumber(biome) or 1, slot = tonumber(slot) or 1,
+		mutation = "none", size = 2, tier = 1, dx = 0, dz = 0, y = 3.8,
+		planted = os.time() - 100000, paidUntil = os.time(),
+	}
 	local ok, msg = Carry.pickUp(player, {
-		kind = "plant", biome = tonumber(biome) or 1, slot = tonumber(slot) or 1,
-		mutation = "none", size = 2, from = player.UserId,
+		kind = "plant", biome = entry.biome, slot = entry.slot,
+		mutation = "none", size = 2, from = player.UserId, entry = entry,
 	})
 	return (ok and "в руках: " or "отказ: ") .. tostring(msg)
+end
+
+-- Отнять ношу, как это делает перераскладка: краденое обязано вернуться.
+function COMMANDS.loseit(player)
+	require(script.Parent.Carry).lose(player, "debug")
+	return "ноша отнята"
 end
 
 function COMMANDS.lock(player)

@@ -136,34 +136,15 @@ end
 -- Белый таймер над проёмом. Виден со всей базы: MaxDistance 700 при базе
 -- в 465 глубиной. Живёт на перекладине, рядом с табличкой владельца,
 -- но ниже её, чтобы имя и срок не налезали друг на друга.
+-- Срок пишется во ВТОРОЙ РЯД таблички владельца (Plots.label), а не своим
+-- билбордом: два билборда со сдвигом в семь студов с полусотни студов
+-- сходились в точку и налезали друг на друга. Нет таблички — нет хозяина,
+-- писать некому.
 local function tag(plot: Instance): TextLabel?
 	local gate = plot:FindFirstChild("Gate")
 	local header = gate and gate:FindFirstChild("Header")
-	if not header then return nil end
-	local gui = header:FindFirstChild("LockTag")
-	if not gui then
-		gui = Instance.new("BillboardGui")
-		gui.Name = "LockTag"
-		gui.Size = UDim2.fromOffset(220, 44)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
-		gui.AlwaysOnTop = false
-		gui.MaxDistance = 700
-		gui.Parent = header
-		local lbl = Instance.new("TextLabel")
-		lbl.Name = "Text"
-		lbl.Size = UDim2.fromScale(1, 1)
-		lbl.BackgroundTransparency = 1
-		lbl.Font = Enum.Font.GothamBlack
-		lbl.TextScaled = true
-		lbl.TextColor3 = Color3.new(1, 1, 1)
-		lbl.TextStrokeTransparency = 0
-		lbl.TextStrokeColor3 = Color3.fromRGB(8, 12, 18)
-		lbl.Parent = gui
-		local cap = Instance.new("UITextSizeConstraint")
-		cap.MaxTextSize = 30
-		cap.Parent = lbl
-	end
-	return gui:FindFirstChild("Text") :: TextLabel?
+	local gui = header and header:FindFirstChild("PlotTag")
+	return gui and gui:FindFirstChild("Lock") :: TextLabel?
 end
 
 local function clock(sec: number): string
@@ -171,8 +152,15 @@ local function clock(sec: number): string
 	return ("%d:%02d"):format(sec // 60, sec % 60)
 end
 
+local PAD_IDLE = Color3.fromRGB(64, 68, 78)
+
 local function repaint(plot: Instance, st)
 	local lbl = tag(plot)
+	if not st.owner then
+		-- Ничейный: поле выключено, кнопка тёмная — нажимать некому.
+		paintPad(plot, PAD_IDLE)
+		return
+	end
 	if st.on then
 		paintPad(plot, st.held and PAD_HELD or PAD_WAIT)
 		if lbl then
@@ -192,7 +180,13 @@ end
 -- Состояние
 ----------------------------------------------------------------
 function Defense.locked(plot: Instance): boolean
-	return stateOf(plot).on == true
+	local st = stateOf(plot)
+	-- Атрибут Owner уже стоит, а такт ещё не включил поле: в это окно
+	-- Garden.restore уже строит грядки с подсказками. Считаем закрытым,
+	-- пока состояние не догнало атрибут, — иначе первую секунду «запаса
+	-- на вход» можно было бы красть у только что вошедшего.
+	if st.owner ~= plot:GetAttribute("Owner") then return plot:GetAttribute("Owner") ~= nil end
+	return st.on == true
 end
 
 function Defense.remaining(plot: Instance): number
@@ -227,7 +221,7 @@ function Defense.lock(player: Player): (boolean, string)
 	if st.on then return false, "Lasers are already on" end
 	engage(plot, st, Config.lock.seconds)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Lasers on — %ds"):format(Config.lock.seconds), "good")
+	notify(player, ("Lasers on — %s"):format(clock(Config.lock.seconds)), "good")
 	return true, "Locked"
 end
 
@@ -279,7 +273,10 @@ end
 -- в прыжке — та же история, что у кругов перед лавками.
 local function tick()
 	local t = now()
-	-- Метка «вошёл» живёт, пока чужак в коробке того же огорода.
+	-- Метка «вошёл» живёт, пока чужак в коробке того же огорода — С ЗАПАСОМ
+	-- в восемь студов: поле стоит ровно на грани коробки, и в момент касания
+	-- корневая деталь ещё снаружи. Без запаса метка гасла тактом раньше,
+	-- чем персонаж входил, и честный вход через проём отбивался.
 	for _, player in ipairs(Players:GetPlayers()) do
 		local idx = entered[player.UserId]
 		if idx then
@@ -288,9 +285,11 @@ local function tick()
 			for _, p in ipairs(Plots.all()) do
 				if p:GetAttribute("Index") == idx then plot = p end
 			end
-			if not hrp or not plot or not Defense.inside(plot, hrp.Position) then
-				entered[player.UserId] = nil
-			end
+			local c = plot and plot:GetAttribute("Center")
+			local near = hrp and typeof(c) == "Vector3"
+				and math.abs(hrp.Position.X - c.X) <= (plot:GetAttribute("Width") or 150) / 2 + 8
+				and math.abs(hrp.Position.Z - c.Z) <= (plot:GetAttribute("Depth") or 90) / 2 + 8
+			if not near then entered[player.UserId] = nil end
 		end
 	end
 	for _, plot in ipairs(Plots.all()) do
@@ -305,8 +304,6 @@ local function tick()
 				engage(plot, st, Config.lock.joinGrace)
 			else
 				disengage(plot, st)
-				local lbl = tag(plot)
-				if lbl then lbl.Text = "" end
 			end
 			continue
 		end
@@ -330,7 +327,16 @@ local function tick()
 			end
 		end
 
-		if not st.on and owner then
+		-- Кнопка засчитывается, только если хозяин СТОИТ ДОМА несколько
+		-- тактов подряд. Координаты персонажа принадлежат клиенту, и читер
+		-- из коридора мог бы на один такт «поставить» себя на круг. Это
+		-- не защита от читера вообще — движение Roblox не проверяет, — но
+		-- один такт превращается в шестьсот миллисекунд вне коридора.
+		if owner then
+			local hrp = hrpOf(owner)
+			st.home = (hrp and Defense.inside(plot, hrp.Position)) and (st.home or 0) + 1 or 0
+		end
+		if not st.on and owner and (st.home or 0) >= 3 then
 			local hrp = hrpOf(owner)
 			local lock = plot:FindFirstChild("Lock")
 			local spot = lock and lock:GetAttribute("Spot")
@@ -363,7 +369,29 @@ function Defense._open(index: number)
 	end
 end
 
+local function watchOwner(plot: Instance)
+	if plot:GetAttribute("DefenseWatched") then return end
+	plot:SetAttribute("DefenseWatched", true)
+	-- Поле включается В ТОТ ЖЕ МОМЕНТ, когда огород выдан, а не на следующем
+	-- такте: Garden.restore строит грядки сразу за Plots.of, и двухсот
+	-- миллисекунд хватало, чтобы дёрнуть подсказку у ещё открытого проёма.
+	plot:GetAttributeChangedSignal("Owner"):Connect(function()
+		local st = stateOf(plot)
+		local ownerId = plot:GetAttribute("Owner")
+		st.owner = ownerId
+		if ownerId then engage(plot, st, Config.lock.joinGrace) else disengage(plot, st) end
+	end)
+end
+
 function Defense.start()
+	for _, plot in ipairs(Plots.all()) do
+		watchOwner(plot)
+		-- Свежий сервер: ничейные огороды стоят с погашенными прутьями
+		-- и тёмной кнопкой, а не с «включёнными» лазерами, которые не убивают.
+		local st = stateOf(plot)
+		st.owner = plot:GetAttribute("Owner")
+		if st.owner then engage(plot, st, Config.lock.joinGrace) else disengage(plot, st) end
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastHit[player.UserId] = nil
 		entered[player.UserId] = nil

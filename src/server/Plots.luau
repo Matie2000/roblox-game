@@ -116,25 +116,42 @@ local function label(plot: Instance, text: string?)
 	local old = anchor:FindFirstChild("PlotTag")
 	if old then old:Destroy() end
 	if not text then return end
+	-- ОДНА табличка на два ряда: имя сверху, срок лазеров снизу. Два отдельных
+	-- билборда со сдвигом в семь студов с полусотни студов сходились в одну
+	-- точку и налезали друг на друга — билборд в пикселях не мельчает
+	-- с расстоянием. Ряд Lock заполняет Defense; ему же нужна дальность:
+	-- срок должен читаться со всей базы, имя — нет, но табличка одна.
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PlotTag"
-	gui.Size = UDim2.fromOffset(260, 60)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 14, 0)
+	gui.Size = UDim2.fromOffset(260, 92)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 15, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = 260
+	gui.MaxDistance = 700
 	gui.Parent = anchor
-	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.BackgroundTransparency = 1
-	lbl.TextScaled = true
-	lbl.Font = Enum.Font.FredokaOne
-	lbl.TextColor3 = Color3.new(1, 1, 1)
-	lbl.Text = text
-	lbl.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.fromRGB(8, 12, 18)
-	stroke.Parent = lbl
+	local function row(name: string, y: number, h: number, textSize: number, txt: string)
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = name
+		lbl.Size = UDim2.new(1, 0, 0, h)
+		lbl.Position = UDim2.fromOffset(0, y)
+		lbl.BackgroundTransparency = 1
+		lbl.TextScaled = true
+		lbl.Font = Enum.Font.FredokaOne
+		lbl.TextColor3 = Color3.new(1, 1, 1)
+		lbl.Text = txt
+		lbl.Parent = gui
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = textSize
+		cap.Parent = lbl
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.fromRGB(8, 12, 18)
+		stroke.Parent = lbl
+		return lbl
+	end
+	-- Ряд имени зовётся Owner, а не Name: `gui.Name` — это свойство инстанса,
+	-- и ребёнок с таким именем через точку недостижим.
+	row("Owner", 0, 48, 34, text)
+	row("Lock", 50, 40, 30, "")
 end
 
 -- Игрок должен получить ТОТ ЖЕ огород, что и в прошлый раз. Координаты

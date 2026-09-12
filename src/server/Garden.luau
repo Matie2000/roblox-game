@@ -499,16 +499,28 @@ end
 function Garden.steal(thief: Player, owner: Player, entryId: number): (boolean, string)
 	if thief == owner then return false, "" end
 	local tchar = thief.Character
-	if not tchar or tchar:GetAttribute("Rooted") then return false, "You cannot move a finger" end
+	local thum = tchar and tchar:FindFirstChildWhichIsA("Humanoid")
+	-- Труп красть не может: он лежит пять секунд до респавна, и с него
+	-- можно было бы дёргать подсказку в цикле — грядка мигала бы у хозяина.
+	if not tchar or not thum or thum.Health <= 0 then return false, "" end
+	if tchar:GetAttribute("Rooted") then return false, "You cannot move a finger" end
 	if Carry.holding(thief) then return false, "Your hands are full" end
+	-- Без своего огорода донести некуда: растение осталось бы в заложниках.
+	if not Plots.of(thief) then return false, "You need a garden of your own first" end
 	local plot = Plots.of(owner)
 	if not plot then return false, "" end
+	-- Сначала замок, потом вход: отказ «войди через калитку» при включённых
+	-- лазерах звал бы чужака в поле. И с числом: без него замок читается
+	-- поломкой.
+	if Defense.locked(plot) then
+		local left = math.ceil(Defense.remaining(plot))
+		return false, left > 0 and ("Locked — %d:%02d left"):format(left // 60, left % 60) or "Locked"
+	end
 	-- Не «внутри по координатам», а «вошёл через проём и внутри»: клиент
 	-- владеет персонажем, и координаты подделываются, а касание поля — нет.
 	if not Defense.entered(plot, thief) then
 		return false, "Walk in through the gate first"
 	end
-	if Defense.locked(plot) then return false, "That garden is locked" end
 	local data = Profile.get(owner)
 	if not data then return false, "" end
 	for i, e in ipairs(data.garden) do
@@ -532,7 +544,7 @@ function Garden.steal(thief: Player, owner: Player, entryId: number): (boolean, 
 			grown[key] = nil
 			Profile.push(owner)
 			if at then Audio.world("harvest", at) end
-			notify(owner, ("%s stole your %s!"):format(thief.Name, info.label), "bad")
+			notify(owner, ("%s stole your %s!"):format(thief.DisplayName, info.label), "bad")
 			notify(thief, ("Grabbed %s — run it to your garden"):format(info.label), "good")
 			return true, "Stolen"
 		end
@@ -551,19 +563,48 @@ function Garden.returnStolen(fromUserId: number, entry): boolean
 	local data = Profile.get(owner)
 	local plot = Plots.of(owner)
 	if not data or not plot then return false end
-	if #data.garden >= data.slots then return false end
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+	local label = info and info.label or "plant"
 	for _, e in ipairs(data.garden) do
 		if e.id == entry.id then return false end
 	end
-	if not localize(plot, data, entry) then return false end
+	-- Хозяин мог занять освободившееся место — естественная реакция на кражу.
+	-- Тогда растение едет НА СКЛАД, а не в никуда; и только если и склад
+	-- полон, оно пропадает, и хозяину об этом говорят.
+	if #data.garden >= data.slots then
+		local ok = Items.add(owner, {
+			kind = "plant", biome = entry.biome, slot = entry.slot, mutation = entry.mutation,
+			size = entry.size or 1, stored = true,
+		})
+		Profile.push(owner)
+		notify(owner, ok and ("Your %s came back — garden full, it's in storage"):format(label)
+			or ("Your %s came back but garden and storage are full — it was lost"):format(label),
+			ok and "good" or "bad")
+		return ok
+	end
+	-- Прежнее место могло оказаться занятым: localize сверяет только ярус,
+	-- а не соседей. Слишком близко к чужой посадке — на свободное по сетке.
+	if localize(plot, data, entry) then
+		local x, z = world(plot, entry)
+		for _, e in ipairs(data.garden) do
+			local ex, ez = world(plot, e)
+			if Vector2.new(ex - x, ez - z).Magnitude < MIN_GAP then
+				local dx, dz = freeSpot(plot, data, entry.id)
+				if not dx then return false end
+				entry.dx, entry.dz = dx, dz
+				break
+			end
+		end
+	else
+		return false
+	end
 	table.insert(data.garden, entry)
 	if not place(owner, entry, 3) then
 		table.remove(data.garden, #data.garden)
 		return false
 	end
 	Profile.push(owner)
-	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
-	notify(owner, ("Your %s came back"):format(info and info.label or "plant"), "good")
+	notify(owner, ("Your %s came back"):format(label), "good")
 	return true
 end
 
