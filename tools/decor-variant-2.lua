@@ -3,7 +3,11 @@
 -- строил tools/build-plots.lua (кусты и бочку в конце rebuild()): рыхлые
 -- слоёные кусты, рулоны и тюки сена, тачка с землёй и ростком, ящики
 -- у калитки, пугало в заднем углу, тыквы и кабачки под кустами, верёвочный
--- заборчик с гирляндой вдоль аллеи и столб с пустой табличкой.
+-- заборчик с гирляндой вдоль аллеи и столб с пустой табличкой и фонарём.
+-- Второй проход («мало деталей вокруг»): колодец, грядка капусты и скамейка
+-- за задней стеной, пень с топором и поленница, поилка и улей на длинных
+-- сторонах, бидоны, мешки, бочка, инструмент у забора, вертушка на столбе,
+-- камни от порога и кочки травы с цветами по всем четырём сторонам.
 --
 -- КАК ЗАПУСКАТЬ. Из командной строки Studio в режиме Edit:
 --
@@ -61,6 +65,12 @@ return function(plot, Common)
 	local SACK, INK = C(216, 182, 124), C(40, 36, 40)
 	local CROW, BEAK = C(38, 38, 48), C(240, 186, 56)
 	local IRON, RUBBER = C(96, 98, 106), C(64, 64, 70)
+	local IRON_L, IRON_D = C(138, 140, 150), C(62, 64, 72)
+	local STONE, STONE_D, STONE_L = C(150, 148, 140), C(108, 106, 100), C(186, 184, 174)
+	local WATER, WATER_D = C(96, 176, 224), C(58, 132, 190)
+	local BARK, SACK_D = C(96, 66, 42), C(178, 146, 96)
+	local HIVE_Y, CABBAGE, CABBAGE_L, CABBAGE_D = C(240, 200, 88), C(126, 178, 86), C(176, 214, 128), C(88, 138, 66)
+	local MSL = Enum.Material.Slate
 
 	local FLOOR_TOP = 2
 
@@ -458,6 +468,333 @@ return function(plot, Common)
 		part(m, BLOCK, Vector3.new(0.42, 0.28, 4.4), face * CFrame.new(0, 1.15, 0), PLANK_D, MW)
 		part(m, BLOCK, Vector3.new(0.42, 0.28, 4.4), face * CFrame.new(0, -1.15, 0), PLANK_D, MW)
 		ring(m, Vector3.new(p.X, G + 0.3, p.Z), 0.9, 4, 0.85, { LEAF, LEAF_L }, seed + 50, MG, 0.2, 1.5)
+		-- кронштейн и фонарь на нём: тёплый огонёк размером с кулак —
+		-- единственный неон на столбе, по правилу «неон только на мелочи»
+		limb(m, (b * CFrame.new(0, 5.0, 0)).Position, (b * CFrame.new(0, 5.0, -1.6)).Position, 0.24, IRON_D, MM)
+		local lamp = b * CFrame.new(0, 4.05, -1.6)
+		tube(m, { (b * CFrame.new(0.03, 5.0, -1.6)).Position, (lamp * CFrame.new(0, 0.55, 0)).Position }, 0.1, 0.1, IRON_D, IRON_D, MM)
+		part(m, BLOCK, Vector3.new(0.9, 0.16, 0.9), lamp * CFrame.new(0, 0.5, 0), IRON_D, MM)
+		part(m, BLOCK, Vector3.new(0.62, 0.9, 0.62), lamp, C(255, 214, 130), NE)
+		for _, sx in ipairs({ -1, 1 }) do
+			part(m, BLOCK, Vector3.new(0.1, 0.95, 0.72), lamp * CFrame.new(sx * 0.36, 0, 0), IRON_D, MM)
+			part(m, BLOCK, Vector3.new(0.72, 0.95, 0.1), lamp * CFrame.new(0, 0, sx * 0.36), IRON_D, MM)
+		end
+		part(m, BLOCK, Vector3.new(0.9, 0.16, 0.9), lamp * CFrame.new(0, -0.5, 0), IRON_D, MM)
+	end
+
+
+	---------------------------------------------------------------
+	-- Колодец
+	---------------------------------------------------------------
+	-- Каменное кольцо из двух рядов булыжников на тёмном цилиндре-сердцевине,
+	-- две стойки, ворот с ручкой, верёвка и ведро в жерле, двускатная
+	-- крыша из двух досок. Стоит в заднем углу напротив пугала.
+	local function well(u, v)
+		local m = group("Well")
+		local p = P(u, v, G)
+		local b = CFrame.new(p) * CFrame.Angles(0, math.rad(jit(15)), 0)
+		local function L(x, y, z)
+			return b * CFrame.new(x, y, z)
+		end
+		local up = CFrame.Angles(0, 0, math.rad(90))
+		local RR, HH = 2.6, 2.4
+		part(m, CYL, Vector3.new(HH, RR * 2, RR * 2), L(0, HH / 2, 0) * up, STONE_D, MSL)
+		part(m, CYL, Vector3.new(0.3, RR * 1.5, RR * 1.5), L(0, HH + 0.08, 0) * up, INK, SP)
+		for row = 0, 1 do
+			local n = many(9, 6)
+			for i = 1, n do
+				local a = (i + row * 0.5) / n * math.pi * 2
+				part(m, BALL, Vector3.new(1.5, 1.05, 1.15),
+					L(math.cos(a) * RR, 0.62 + row * 1.15, math.sin(a) * RR) * CFrame.Angles(0, -a, 0),
+					(i % 2 == 0) and STONE or STONE_L, MSL)
+			end
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			part(m, CYL, Vector3.new(5.8, 0.5, 0.5), L(sx * 2.2, HH + 1.5, 0) * up, PLANK_D, MW)
+		end
+		part(m, CYL, Vector3.new(4.8, 0.55, 0.55), L(0, HH + 3.2, 0), PLANK, MW)
+		limb(m, L(2.5, HH + 3.2, 0).Position, L(2.5, HH + 3.2, 0.95).Position, 0.28, PLANK_D, MW)
+		limb(m, L(2.5, HH + 3.2, 0.95).Position, L(3.4, HH + 3.2, 0.95).Position, 0.28, PLANK_D, MW)
+		tube(m, { L(0.04, HH + 3.0, 0.03).Position, L(0, HH + 1.15, 0).Position }, 0.14, 0.14, ROPE, ROPE, MF)
+		part(m, CYL, Vector3.new(1.1, 1.0, 1.0), L(0, HH + 0.7, 0) * up, IRON, MM)
+		part(m, CYL, Vector3.new(0.2, 1.06, 1.06), L(0, HH + 1.2, 0) * up, IRON_D, MM)
+		local roofY = HH + 4.4
+		for _, sz in ipairs({ -1, 1 }) do
+			part(m, BLOCK, Vector3.new(5.8, 0.22, 2.5), L(0, roofY, sz * 1.05) * CFrame.Angles(sz * math.rad(32), 0, 0), PLANK_D, MP)
+		end
+		part(m, BLOCK, Vector3.new(6.0, 0.3, 0.5), L(0, roofY + 0.66, 0), PLANK, MW)
+		ring(m, Vector3.new(p.X, G + 0.3, p.Z), RR + 0.7, 7, 0.9, { LEAF, LEAF_L }, seed + 70, MG, 0.2, 1.5)
+	end
+
+	---------------------------------------------------------------
+	-- Поилка с водой
+	---------------------------------------------------------------
+	-- Корыто на козлах: дно, две длинные стенки с развалом, два торца,
+	-- внутри стеклянная пластина воды с бликом.
+	local function trough(u, v, yaw)
+		local m = group("Trough")
+		local b = base(u, v, yaw)
+		local function L(x, y, z)
+			return b * CFrame.new(x, y, z)
+		end
+		local sx, sy, sz = 5.2, 1.6, 2.2
+		part(m, BLOCK, Vector3.new(sx, 0.35, sz), L(0, 0.55, 0), PLANK_D, MP)
+		part(m, BLOCK, Vector3.new(sx, sy, 0.3), L(0, sy / 2 + 0.4, sz / 2 - 0.1) * CFrame.Angles(math.rad(-8), 0, 0), PLANK, MP)
+		part(m, BLOCK, Vector3.new(sx, sy, 0.3), L(0, sy / 2 + 0.4, -sz / 2 + 0.1) * CFrame.Angles(math.rad(8), 0, 0), PLANK, MP)
+		for _, ex in ipairs({ -1, 1 }) do
+			part(m, BLOCK, Vector3.new(0.3, sy, sz + 0.5), L(ex * (sx / 2 - 0.15), sy / 2 + 0.4, 0), PLANK_L, MP)
+			for _, ez in ipairs({ -1, 1 }) do
+				part(m, CYL, Vector3.new(1.3, 0.34, 0.34), L(ex * 1.8, 0.45, ez * 0.75) * CFrame.Angles(ez * math.rad(22), 0, math.rad(90)), PLANK_D, MW)
+			end
+		end
+		part(m, BLOCK, Vector3.new(sx - 0.5, 0.2, sz - 0.5), L(0, sy + 0.02, 0), WATER, Enum.Material.Glass).Transparency = 0.3
+		part(m, BALL, Vector3.new(1.3, 0.08, 0.5), L(0.9, sy + 0.16, 0.3), WHITE, SP)
+		part(m, BALL, Vector3.new(0.7, 0.06, 0.3), L(-1.4, sy + 0.16, -0.4), WHITE, SP)
+	end
+
+	---------------------------------------------------------------
+	-- Бидоны
+	---------------------------------------------------------------
+	local function milkCan(m, cf, h)
+		local function L(x, y, z)
+			return cf * CFrame.new(x, y, z)
+		end
+		local up = CFrame.Angles(0, 0, math.rad(90))
+		part(m, CYL, Vector3.new(h * 0.72, 1.5, 1.5), L(0, h * 0.36, 0) * up, IRON, MM)
+		part(m, BALL, Vector3.new(1.5, 0.9, 1.5), L(0, h * 0.72, 0), IRON, MM)
+		part(m, CYL, Vector3.new(h * 0.2, 0.9, 0.9), L(0, h * 0.82, 0) * up, IRON_L, MM)
+		part(m, CYL, Vector3.new(0.25, 1.1, 1.1), L(0, h * 0.94, 0) * up, IRON_D, MM)
+		part(m, BALL, Vector3.new(0.4, 0.4, 0.4), L(0, h * 0.94 + 0.2, 0), IRON_D, MM)
+		for _, sx in ipairs({ -1, 1 }) do
+			limb(m, L(sx * 0.72, h * 0.6, 0).Position, L(sx * 1.02, h * 0.8, 0).Position, 0.22, IRON_D, MM)
+		end
+	end
+	local function milkCans(u, v)
+		local m = group("MilkCans")
+		milkCan(m, base(u, v, math.rad(jit(30))), 2.7)
+		milkCan(m, base(u + 1.8, v + 0.5, math.rad(jit(30))), 2.3)
+	end
+
+	---------------------------------------------------------------
+	-- Инструмент, прислонённый к чему-нибудь
+	---------------------------------------------------------------
+	-- from — комель на земле, to — где черенок опирается. Зубья вил и грабель
+	-- торчат за точкой опоры, лезвие лопаты лежит у земли.
+	local function pitchfork(m, from, to)
+		local d = (to - from).Unit
+		local side = Vector3.new(-d.Z, 0, d.X)
+		limb(m, from, to, 0.26, PLANK, MW)
+		local tip = to + d * 0.3
+		part(m, BLOCK, Vector3.new(0.18, 0.18, 1.3), CFrame.lookAt(tip, tip + side), IRON, MM)
+		for k = -1, 1 do
+			limb(m, tip + side * k * 0.48, tip + side * k * 0.48 + d * 1.4, 0.13, IRON, MM)
+		end
+	end
+	local function rake(m, from, to)
+		local d = (to - from).Unit
+		local side = Vector3.new(-d.Z, 0, d.X)
+		limb(m, from, to, 0.24, PLANK_L, MW)
+		local tip = to + d * 0.2
+		part(m, BLOCK, Vector3.new(0.2, 0.2, 2.2), CFrame.lookAt(tip, tip + side), IRON_D, MM)
+		for k = -2, 2 do
+			limb(m, tip + side * k * 0.42, tip + side * k * 0.42 + d * 0.55 + Vector3.new(0, 0, 0), 0.1, IRON_D, MM)
+		end
+	end
+	local function shovel(m, from, to)
+		local d = (to - from).Unit
+		limb(m, from + d * 0.9, to, 0.24, PLANK, MW)
+		part(m, BLOCK, Vector3.new(1.1, 0.12, 1.6), CFrame.lookAt(from + d * 0.8, to), IRON, MM)
+		part(m, BLOCK, Vector3.new(0.8, 0.26, 0.26), CFrame.lookAt(to, to + d) , PLANK_D, MW)
+	end
+
+	---------------------------------------------------------------
+	-- Мешки с зерном
+	---------------------------------------------------------------
+	local function sacks(u, v)
+		local m = group("Sacks")
+		local function sack(cf, w, h, lean)
+			local function L(x, y, z)
+				return cf * CFrame.new(x, y, z)
+			end
+			part(m, BALL, Vector3.new(w, h, w * 0.85), L(0, h * 0.48, 0), SACK, MF)
+			part(m, BALL, Vector3.new(w * 0.6, h * 0.36, w * 0.5), L(0, h * 0.88, 0) * CFrame.Angles(0, 0, math.rad(lean)), SACK_D, MF)
+			part(m, CYL, Vector3.new(0.22, w * 0.5, w * 0.5), L(0, h * 0.8, 0) * CFrame.Angles(0, 0, math.rad(90)), TWINE, MF)
+		end
+		sack(base(u, v, math.rad(jit(25))), 2.3, 2.7, 12)
+		sack(base(u + 2.2, v + 0.5, math.rad(jit(25))), 2.0, 2.2, -18)
+		local p = P(u + 1.1, v + 0.3, G)
+		ring(m, Vector3.new(p.X, G + 0.15, p.Z), 1.7, 6, 0.36, { STRAW_L, STRAW }, seed + 80, SP, 0.05, 0.6)
+	end
+
+	---------------------------------------------------------------
+	-- Пень с топором и поленница
+	---------------------------------------------------------------
+	local function stump(u, v)
+		local m = group("Stump")
+		local b = base(u, v, math.rad(jit(30)))
+		local function L(x, y, z)
+			return b * CFrame.new(x, y, z)
+		end
+		local up = CFrame.Angles(0, 0, math.rad(90))
+		part(m, CYL, Vector3.new(1.9, 2.8, 2.8), L(0, 0.95, 0) * up, BARK, MW)
+		part(m, CYL, Vector3.new(0.2, 2.5, 2.5), L(0, 1.95, 0) * up, PLANK_L, MW)
+		part(m, CYL, Vector3.new(0.22, 1.5, 1.5), L(0, 1.98, 0) * up, PLANK, MW)
+		part(m, CYL, Vector3.new(0.24, 0.6, 0.6), L(0, 2.0, 0) * up, PLANK_D, MW)
+		for i = 1, 4 do
+			local a = i * 1.57 + 0.5
+			part(m, BALL, Vector3.new(1.3, 0.62, 0.8), L(math.cos(a) * 1.4, 0.3, math.sin(a) * 1.4) * CFrame.Angles(0, -a, 0), BARK, MW)
+		end
+		local head = L(0.55, 2.55, 0.1)
+		part(m, BLOCK, Vector3.new(1.3, 0.9, 0.3), head, IRON, MM)
+		wedge(m, Vector3.new(0.3, 0.9, 0.5), head * CFrame.new(0.9, 0, 0) * CFrame.Angles(0, math.rad(-90), 0), IRON_L, MM)
+		limb(m, head.Position, L(-1.3, 4.6, 0.95).Position, 0.3, PLANK_D, MW)
+		local bp = b.Position
+		ring(m, Vector3.new(bp.X, G + 0.15, bp.Z), 2.1, 6, 0.42, { PLANK_L, PLANK }, seed + 90, MW, 0.05, 0.5)
+	end
+	local function logs(u, v, yaw)
+		local m = group("Logs")
+		local b = base(u, v, yaw)
+		local rows = { { -1.3, -0.45, 0.45, 1.3 }, { -0.9, 0, 0.9 }, { -0.45, 0.45 } }
+		for r, xs in ipairs(rows) do
+			for _, x in ipairs(xs) do
+				local cf = b * CFrame.new(x, 0.45 + (r - 1) * 0.76, 0) * CFrame.Angles(0, math.rad(90), 0)
+				part(m, CYL, Vector3.new(2.6 + jit(0.3), 0.86, 0.86), cf, BARK, MW)
+				part(m, CYL, Vector3.new(0.2, 0.7, 0.7), cf * CFrame.new(1.35, 0, 0), PLANK_L, MW)
+			end
+		end
+	end
+
+	---------------------------------------------------------------
+	-- Кочки травы с полевыми цветами
+	---------------------------------------------------------------
+	-- Мелочь, ради которой двор перестаёт быть расставленными предметами
+	-- на ровной плите. Цветок — шарик на стебельке, без неона.
+	local function tufts(pts)
+		local m = group("Tufts")
+		local petals = { WHITE, STRAW_L, C(236, 120, 150), A, C(150, 120, 220) }
+		for i, q in ipairs(pts) do
+			local p = P(q[1] + jit(1.0), q[2] + jit(1.0), G)
+			ring(m, Vector3.new(p.X, G + 0.3, p.Z), 0.7, 5, 0.9, { LEAF, LEAF_L, LEAF_D }, seed + 100 + i, MG, 0.25, 1.6)
+			if i % 2 == 0 then
+				local fc = petals[(i // 2) % #petals + 1]
+				for k = 1, many(3, 2) do
+					local a = k * 2.1 + i
+					local at = Vector3.new(p.X + math.cos(a) * 0.6, G + 1.25 + jit(0.25), p.Z + math.sin(a) * 0.6)
+					tube(m, { Vector3.new(at.X + 0.18, G + 0.2, at.Z + 0.12), at }, 0.14, 0.12, STEM, STEM_D, MG)
+					part(m, BALL, Vector3.new(0.52, 0.42, 0.52), CFrame.new(at + Vector3.new(0, 0.2, 0)), fc, SP)
+					part(m, BALL, Vector3.new(0.2, 0.2, 0.2), CFrame.new(at + Vector3.new(0, 0.42, 0)), STRAW_L, SP)
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------
+	-- Улей
+	---------------------------------------------------------------
+	local function beehive(u, v)
+		local m = group("Beehive")
+		local b = base(u, v, math.rad(jit(20)))
+		local function L(x, y, z)
+			return b * CFrame.new(x, y, z)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				part(m, CYL, Vector3.new(1.3, 0.3, 0.3), L(sx * 1.1, 0.6, sz * 0.9) * CFrame.Angles(0, 0, math.rad(90)), PLANK_D, MW)
+			end
+		end
+		part(m, BLOCK, Vector3.new(2.9, 0.25, 2.4), L(0, 1.25, 0), PLANK_D, MP)
+		part(m, BLOCK, Vector3.new(2.6, 2.0, 2.2), L(0, 2.4, 0), WHITE, MP)
+		part(m, BLOCK, Vector3.new(2.6, 1.4, 2.2), L(0, 4.15, 0), HIVE_Y, MP)
+		part(m, BLOCK, Vector3.new(3.0, 0.3, 2.6), L(0, 5.0, 0), PLANK_D, MP)
+		part(m, BLOCK, Vector3.new(1.0, 0.25, 0.12), L(0, 1.6, 1.12), INK, SP)
+		part(m, BLOCK, Vector3.new(1.6, 0.12, 0.6), L(0, 1.42, 1.38), PLANK, MP)
+		for k = 1, many(4, 2) do
+			local a = k * 1.9
+			local at = L(math.cos(a) * 1.9, 3.0 + k * 0.5, math.sin(a) * 1.6 + 0.8).Position
+			part(m, BALL, Vector3.new(0.34, 0.26, 0.44), CFrame.new(at), STRAW_L, SP)
+			part(m, BALL, Vector3.new(0.36, 0.2, 0.16), CFrame.new(at), INK, SP)
+			part(m, BALL, Vector3.new(0.5, 0.06, 0.24), CFrame.new(at + Vector3.new(0, 0.14, 0)), WHITE, SP)
+		end
+	end
+
+	---------------------------------------------------------------
+	-- Грядка капусты вдоль задней стены
+	---------------------------------------------------------------
+	local function cabbages(u, v0, v1, n)
+		local m = group("Cabbages")
+		local a, bpt = P(u, v0, G), P(u, v1, G)
+		local mid = a:Lerp(bpt, 0.5)
+		part(m, BALL, Vector3.new(3.6, 0.5, (bpt - a).Magnitude + 3.6), CFrame.new(mid.X, G + 0.05, mid.Z), SOIL, GR)
+		for i = 1, n do
+			local v = v0 + (v1 - v0) * (i - 1) / (n - 1)
+			local p = P(u + jit(0.4), v + jit(0.4), G)
+			local r = 1.0 + jit(0.15)
+			local cy = G + r * 0.75
+			part(m, BALL, Vector3.new(r * 2, r * 1.7, r * 2), CFrame.new(p.X, cy, p.Z), CABBAGE, SP)
+			part(m, BALL, Vector3.new(r * 1.2, r * 1.0, r * 1.2), CFrame.new(p.X + r * 0.2, cy + r * 0.45, p.Z - r * 0.1), CABBAGE_L, SP)
+			local ln = many(6, 4)
+			for k = 1, ln do
+				local ang = k / ln * math.pi * 2 + i
+				local d = Vector3.new(math.cos(ang), -0.25, math.sin(ang))
+				local on = Vector3.new(p.X, cy - r * 0.1, p.Z) + d * r * 0.9
+				part(m, BALL, Vector3.new(r * 1.3, 0.3, r * 1.6), CFrame.lookAt(on, on + d * 3), (k % 2 == 0) and CABBAGE_D or CABBAGE, MG)
+			end
+		end
+	end
+
+	---------------------------------------------------------------
+	-- Камни от калитки к аллее, скамейка, бочка, вертушка
+	---------------------------------------------------------------
+	local function stones(u0, u1, v, n)
+		local m = group("Stones")
+		for i = 0, n - 1 do
+			local t = (i + 0.5) / n
+			local p = P(u0 + (u1 - u0) * t, v + jit(1.4), G)
+			local w = 2.3 + jit(0.5)
+			part(m, BALL, Vector3.new(w, 0.5, w * 0.78), CFrame.new(p.X, G + 0.06, p.Z) * CFrame.Angles(0, jit(1), 0),
+				(i % 2 == 0) and STONE_L or STONE, MSL)
+		end
+	end
+	local function bench(u, v, yaw)
+		local m = group("Bench")
+		local b = base(u, v, yaw)
+		local function L(x, y, z)
+			return b * CFrame.new(x, y, z)
+		end
+		part(m, BLOCK, Vector3.new(4.6, 0.3, 1.4), L(0, 1.7, 0), PLANK, MP)
+		part(m, BLOCK, Vector3.new(4.6, 0.3, 0.95), L(0, 2.95, -0.7) * CFrame.Angles(math.rad(78), 0, 0), PLANK, MP)
+		for _, sx in ipairs({ -1.7, 1.7 }) do
+			part(m, BLOCK, Vector3.new(0.4, 1.6, 1.2), L(sx, 0.8, 0), PLANK_D, MW)
+			part(m, BLOCK, Vector3.new(0.3, 1.7, 0.3), L(sx, 2.5, -0.68) * CFrame.Angles(math.rad(-12), 0, 0), PLANK_D, MW)
+		end
+	end
+	local function barrel(u, v)
+		local m = group("Barrel")
+		local p = P(u, v, G)
+		local up = CFrame.Angles(0, 0, math.rad(90))
+		local cf = CFrame.new(p.X, G + 1.6, p.Z)
+		part(m, CYL, Vector3.new(3.2, 2.5, 2.5), cf * up, PLANK, MW)
+		part(m, BALL, Vector3.new(2.9, 2.4, 2.9), cf, PLANK, MW)
+		for _, dy in ipairs({ -1.05, 0.0, 1.05 }) do
+			local d = (dy == 0) and 2.98 or 2.64
+			part(m, CYL, Vector3.new(0.3, d, d), cf * CFrame.new(0, dy, 0) * up, IRON, MM)
+		end
+		part(m, CYL, Vector3.new(0.16, 2.2, 2.2), cf * CFrame.new(0, 1.6, 0) * up, WATER_D, Enum.Material.Glass).Transparency = 0.3
+		part(m, BALL, Vector3.new(0.9, 0.06, 0.4), cf * CFrame.new(0.5, 1.72, 0.3), WHITE, SP)
+	end
+	-- Вертушка на крайнем столбике забора: четыре лопасти с крутизной,
+	-- смотрит поперёк аллеи.
+	local function pinwheel(top)
+		local m = group("Pinwheel")
+		local hub = top + Vector3.new(0, 2.3, 0)
+		tube(m, { top + Vector3.new(0.05, 0, 0.04), hub }, 0.16, 0.14, PLANK_L, PLANK_L, MW)
+		local face = CFrame.new(hub) * CFrame.Angles(0, math.rad(jit(15)), 0)
+		part(m, BALL, Vector3.new(0.32, 0.32, 0.32), face, INK, SP)
+		for k = 0, 3 do
+			part(m, BALL, Vector3.new(0.08, 1.15, 0.55),
+				face * CFrame.Angles(k * math.pi / 2, 0, 0) * CFrame.new(0, 0.62, 0) * CFrame.Angles(0, math.rad(28), 0),
+				(k % 2 == 0) and A or WHITE, MF)
+		end
 	end
 
 	---------------------------------------------------------------
@@ -496,8 +833,57 @@ return function(plot, Common)
 	pumpkin(-36, (hv + 7.6) * flip, 1.4, seed + 17)
 	gourd(-32.5, (hv + 9.2) * flip, seed + 18)
 
-	-- Задний угол: пугало лицом в огород.
+	-- Задний угол: пугало лицом в огород; напротив него колодец, между ними
+	-- грядка капусты и скамейка лицом к стеклу. Пень с топором и поленница
+	-- у колодца.
 	scarecrow(-hu - 6, 34 * flip)
+	well(-hu - 6.5, -34 * flip)
+	cabbages(-hu - 8.5, -20 * flip, -4 * flip, 6)
+	bench(-hu - 7.5, 12 * flip, s * math.pi / 2)
+	stump(-hu - 9.5, -25 * flip)
+	logs(-hu - 8, -44 * flip, math.rad(jit(12)))
+
+	-- Дворик у калитки: бидоны и мешки между ящиками и тыквами, бочка
+	-- с водой у тачки, камни от порога к аллее. Инструмент прислонён:
+	-- вилы и грабли к столбу забора, лопата к ящикам.
+	milkCans(gu + 9.6, -26.4)
+	sacks(gu + 3.2, -28.2)
+	barrel(gu + 10.2, 30.5)
+	stones(gu + 1.5, gu + 10.5, 0, 5)
+	do
+		local m = group("Tools")
+		local post = P(gu + 11, -35, G + 3.2)
+		pitchfork(m, P(gu + 8.4, -36.6, G), post + Vector3.new(0, 0, 0.2))
+		rake(m, P(gu + 8.6, -33.2, G), post - Vector3.new(0, 0.1, 0.3))
+		shovel(m, P(gu + 2.4, -18.8, G), P(gu + 3.2, -20.4, G + 4.1))
+	end
+	pinwheel(P(gu + 11, -44, G + 3.75))
+
+	-- Длинные стороны: поилка на одной, улей на другой, второй ряд мелких
+	-- кустов и тыкв дальше от стекла, и кочки травы с цветами вдоль всех
+	-- четырёх сторон.
+	trough(0, (hv + 6.8) * flip, math.rad(jit(10)))
+	beehive(0, -(hv + 7.2) * flip)
+	for i, du in ipairs({ -40, -4, 30, 62 }) do
+		bush(du, (hv + 9.8), 0.55, seed + 130 + i, i % 2 == 0)
+		bush(-du, -(hv + 9.8), 0.55, seed + 134 + i, i % 2 == 1)
+	end
+	pumpkin(-62, (hv + 8.2), 1.3, seed + 140)
+	pumpkin(12, -(hv + 9.0), 1.5, seed + 141)
+	gourd(52, (hv + 9.6), seed + 142)
+	gourd(-14, -(hv + 9.4), seed + 143)
+	local tt = {}
+	for _, du in ipairs({ -66, -45, -27, -9, 9, 27, 45, 66 }) do
+		tt[#tt + 1] = { du, hv + 3.6 }
+		tt[#tt + 1] = { du + 4, -(hv + 3.6) }
+	end
+	for _, dv in ipairs({ -40, -30, -12, 2, 22, 42 }) do
+		tt[#tt + 1] = { -hu - 3.4, dv }
+	end
+	for _, dv in ipairs({ -42, -33, -20, 20, 24, 36, 43 }) do
+		tt[#tt + 1] = { gu + 3.2, dv }
+	end
+	tufts(tt)
 
 	local count = 0
 	for _, m in ipairs(built) do
