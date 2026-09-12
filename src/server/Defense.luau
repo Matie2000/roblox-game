@@ -8,12 +8,14 @@
 -- вернуться и встать на круг. Это и есть риск: пока ты в коридоре дольше
 -- срока, дом открыт, и любой, кто перешёл проём, может унести растение.
 --
--- ИСКЛЮЧЕНИЕ ОДНО, И ОНО ЗДЕСЬ, В ТИКЕ. Срок вышел, пока владелец НЕСЁТ
--- семечко из коридора, — калитка остаётся закрытой до доставки. Иначе
--- забег в вулкан, двести секунд в одну сторону, гарантированно оставлял бы
--- дом нараспашку, и глубокие локации стали бы наказанием. Донёс — поле
--- гаснет, кнопка краснеет, закрывай снова. Тянет только семечко: украденное
--- растение несут ПО базе, за срок не отвечают и калитку не держат.
+-- ИСКЛЮЧЕНИЕ ОДНО, И ОНО ЗДЕСЬ, В ТИКЕ. Срок вышел, пока владелец
+-- В КОРИДОРЕ — за порогом, где лежат семечки, с ношей или без, — калитка
+-- остаётся закрытой, пока он не вернётся на базу. Иначе забег в вулкан,
+-- двести секунд в одну сторону, гарантированно оставлял бы дом нараспашку,
+-- и глубокие локации стали бы наказанием. Вернулся — поле гаснет, кнопка
+-- краснеет, закрывай снова. Дом открыт ровно тогда, когда хозяин НА БАЗЕ
+-- и не закрыл: у лавок, на велосипеде, в чужом огороде. Ушёл воровать —
+-- твой собственный дом стоит открытым, это и есть цена набега.
 --
 -- КТО РЕШАЕТ. Всё здесь: состояние на сервере, клиенту уезжают три атрибута
 -- на папке огорода — LockOn, LockUntil, LockHeld, — по ним HUD рисует таймер
@@ -128,10 +130,18 @@ local function paintGate(plot: Instance, on: boolean)
 	end
 end
 
+-- Кнопка красится ЦЕЛИКОМ, все три диска: серая — спит, красная — зови,
+-- янтарная — держится. Красной одной сердцевины не хватало: с калитки
+-- кнопка читалась серой с красной точкой, а не красной.
 local function paintPad(plot: Instance, color: Color3)
 	local lock = plot:FindFirstChild("Lock")
-	local pad = lock and lock:FindFirstChild("Pad")
+	if not lock then return end
+	local pad, ring, rim = lock:FindFirstChild("Pad"), lock:FindFirstChild("Ring"), lock:FindFirstChild("Rim")
 	if pad and pad.Color ~= color then pad.Color = color end
+	local light = color:Lerp(Color3.new(1, 1, 1), 0.45)
+	local dark = color:Lerp(Color3.new(0, 0, 0), 0.22)
+	if ring and ring.Color ~= light then ring.Color = light end
+	if rim and rim.Color ~= dark then rim.Color = dark end
 end
 
 -- Белый таймер над проёмом. Виден со всей базы: MaxDistance 700 при базе
@@ -196,6 +206,17 @@ function Defense.remaining(plot: Instance): number
 	return math.max(0, st.untilAt - now())
 end
 
+-- Держит ли калитку сам хозяин: он за порогом коридора (с ношей или без)
+-- либо несёт семечко. Одно место на тик и на refresh, чтобы не разъехались.
+local function heldBy(owner: Player?): boolean
+	local character = owner and owner.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return false end
+	if hrp.Position.Z > Config.threshold then return true end
+	return character:GetAttribute("CarryBiome") ~= nil
+		and character:GetAttribute("CarryKind") ~= "plant"
+end
+
 local function engage(plot: Instance, st, seconds: number)
 	st.on = true
 	st.held = false
@@ -232,9 +253,9 @@ function Defense.refresh(player: Player)
 	local plot = Plots.of(player)
 	if not plot then return end
 	local st = stateOf(plot)
-	if st.on and st.held and now() >= st.untilAt then
+	if st.on and st.held and now() >= st.untilAt and not heldBy(player) then
 		disengage(plot, st)
-		notify(player, "Seed delivered — your gate is open, lock it", "info")
+		notify(player, "You're home — your gate is open, lock it", "info")
 	end
 end
 
@@ -311,13 +332,9 @@ local function tick()
 		if not ownerId then continue end
 
 		local owner = Plots.owner(plot)
-		local character = owner and owner.Character
 		if st.on and t >= st.untilAt then
-			-- Срок вышел. Несёт семечко из коридора — держим; иначе открываем.
-			local carrying = character
-				and character:GetAttribute("CarryBiome") ~= nil
-				and character:GetAttribute("CarryKind") ~= "plant"
-			if carrying then
+			-- Срок вышел. Хозяин в коридоре — держим; вернулся на базу — открываем.
+			if heldBy(owner) then
 				if not st.held then
 					st.held = true
 					publish(plot, st)
