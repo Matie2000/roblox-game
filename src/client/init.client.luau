@@ -7,6 +7,7 @@ local Held = require(script.Held)
 local Vines = require(script.Vines)
 local Harvest = require(script.Harvest)
 local Pedals = require(script.Pedals)
+local Gear = require(script.Gear)
 local Hud = require(script.UI.Hud)
 
 Options.start()
@@ -15,6 +16,7 @@ Held.start()
 Vines.start()
 Dig.start()
 Pedals.start()
+Gear.start()
 Harvest.start()
 
 -- Предзагрузка звука после HUD, а не до: без неё первое выкапывание проходит

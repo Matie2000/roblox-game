@@ -68,6 +68,10 @@ local function defaults()
 		pointsScale = 1000, -- в каком масштабе записаны очки; старые записи — в единицах
 		bike = 0,           -- какой велосипед куплен
 		trail = 0,          -- какой трейл куплен: множитель к тренировке
+		-- Гир. Бита у всех с рождения и только прокачивается (batLevel);
+		-- остальное — словарь «куплено», по id из Shops.gear.
+		batLevel = 0,
+		gear = {},
 		-- Одна куча предметов вместо двух списков: и семечко, и собранное
 		-- растение это Tool в инвентаре, различаются только полем kind.
 		items = {},
@@ -262,7 +266,9 @@ function Profile.snapshot(data)
 	-- и не приходится спрашивать сервер дважды. Считаем заодно, сколько занято
 	-- в нижних слотах — по этому числу панель гасит кнопку EQUIP.
 	local bag, store = {}, {}
-	local hotbarUsed = 0
+	-- Бита и купленный гир сидят в тех же слотах, что семечки.
+	local hotbarUsed = 1
+	for _ in pairs(data.gear or {}) do hotbarUsed += 1 end
 	for _, s in ipairs(data.items) do
 		local info = Seeds.info(s.biome, s.slot, s.mutation)
 		if info then
@@ -315,6 +321,8 @@ function Profile.snapshot(data)
 		walkSpeed = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier)),
 		bike = data.bike,
 		trail = data.trail,
+		batLevel = data.batLevel or 0,
+		gear = data.gear or {},
 		backpack = bag,
 		storage = store,
 		storageWorth = worth,

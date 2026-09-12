@@ -127,6 +127,15 @@ Audio.ids = {
 	-- перераскладка зон
 	zone_warn = { id = S .. "electronicpingshort.wav", volume = 0.20, pitch = 0.92 },
 	zone_shut = { id = S .. "impact_explosion_03.mp3", volume = 0.22, pitch = 0.70 },
+
+	-- гир: всё трёхмерное, через Audio.world с сервера
+	gear_swing   = { id = S .. "unsheath.wav",            volume = 0.22, pitch = 1.35, rolloff = 60 },
+	gear_hit     = { id = S .. "hit.wav",                 volume = 0.34, pitch = 0.9,  rolloff = 90, jitter = 0.06 },
+	gear_zap     = { id = S .. "electronicpingshort.wav", volume = 0.30, pitch = 0.6,  rolloff = 90 },
+	gear_trap    = { id = S .. "snap.wav",                volume = 0.26, pitch = 0.7,  rolloff = 60 },
+	gear_cloak   = { id = S .. "switch3.wav",             volume = 0.22, pitch = 0.6,  rolloff = 60 },
+	gear_thunder = { id = S .. "impact_explosion_03.mp3", volume = 0.32, pitch = 1.1,  rolloff = 160 },
+	gear_stop    = { id = S .. "bass.wav",                volume = 0.30, pitch = 0.5,  rolloff = 140 },
 }
 
 ----------------------------------------------------------------
@@ -192,7 +201,7 @@ end
 -- на него оставалась живой и проверку типа проходила. Второе: у звука,
 -- уничтоженного сразу после создания, поведение шины громкости — вопрос
 -- без ответа в документации, а личный регулятор игрока обязан работать
--- на всех двадцати трёх звуках, а не на семнадцати.
+-- на всех тридцати звуках, а не на семнадцати.
 --
 -- Свой якорь снимает оба: точка берётся один раз, деталь живёт ровно
 -- столько, сколько нужно звуку, и группа назначается обычным способом.

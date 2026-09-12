@@ -404,6 +404,50 @@ function COMMANDS.buybag(player)
 	return COMMANDS.state(player)
 end
 
+-- Гир: выдать вещь по имени, поставить уровень биты, оглушить себя на
+-- N секунд — проверить, что скорость и прыжок гаснут.
+--
+-- Строка первым аргументом — это ИМЯ ИГРОКА (см. OnInvoke), поэтому имя
+-- вещи идёт вторым: d:Invoke("gear", "имя", "ray"). Без вещи — выдать всё,
+-- "none" — забрать всё.
+function COMMANDS.gear(player, _, id)
+	local Gear = require(script.Parent.Gear)
+	local ShopList = require(ReplicatedStorage.Shared.Shops)
+	local data = Profile.get(player)
+	data.gear = data.gear or {}
+	if id == "all" or id == nil then
+		for _, g in ipairs(ShopList.gear) do data.gear[g.id] = true end
+	elseif id == "none" then
+		data.gear = {}
+	elseif ShopList.gearSpec(id) then
+		data.gear[id] = true
+	else
+		return "нет такой вещи: " .. tostring(id)
+	end
+	Profile.push(player)
+	Gear.give(player)
+	local names = {}
+	for k in pairs(data.gear) do table.insert(names, k) end
+	table.sort(names)
+	return "гир: " .. table.concat(names, ", ")
+end
+
+function COMMANDS.bat(player, level)
+	local Gear = require(script.Parent.Gear)
+	local ShopList = require(ReplicatedStorage.Shared.Shops)
+	local data = Profile.get(player)
+	data.batLevel = math.clamp(tonumber(level) or 0, 0, #ShopList.bat.costs)
+	Profile.push(player)
+	Gear.give(player)
+	local st = ShopList.batStats(data.batLevel)
+	return ("бита +%d: досягаемость %d, откидывание %d"):format(data.batLevel, st.range, st.knock)
+end
+
+function COMMANDS.stun(player, seconds)
+	require(script.Parent.Gear).stun(player, tonumber(seconds) or 2)
+	return "оглушён"
+end
+
 function COMMANDS.state(player)
 	local data = Profile.get(player)
 	local seeds, plants = 0, 0

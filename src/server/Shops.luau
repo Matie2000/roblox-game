@@ -1,5 +1,5 @@
 --!nonstrict
--- Лавки на площади. Три прилавка между последним огородом и входом в коридор,
+-- Лавки на площади. Шесть прилавков между последним огородом и входом в коридор,
 -- так что игрок проходит мимо них и туда, и обратно.
 --
 -- Геометрия строится кодом, а не руками в Studio: прилавки должны стоять на
@@ -17,6 +17,7 @@ local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
 local Bikes = require(script.Parent.Bikes)
 local Trails = require(script.Parent.Trails)
+local Gear = require(script.Parent.Gear)
 
 local Shops = {}
 
@@ -367,9 +368,21 @@ local HANDLERS = {
 	upgrades = { slots = Shops.buySlot, store = Shops.buyStore, bag = Shops.buyBag },
 	trails = Shops.buyTrail,
 	bikes = Shops.buyBike,
+	-- Гир: мастерская биты — одна покупка «следующий уровень», полка
+	-- вещей — по обработчику на каждую вещь из прайс-листа, тот же белый
+	-- список, что у UPGRADES.
+	bat = Gear.buyBat,
+	gear = (function()
+		local t = {}
+		for _, g in ipairs(ShopList.gear) do
+			t[g.id] = function(player) Gear.buy(player, g.id) end
+		end
+		return t
+	end)(),
 }
 local ACTION = {
 	market = "Browse", upgrades = "Browse", trails = "Browse", bikes = "Browse",
+	bat = "Browse", gear = "Browse",
 }
 -- Проверка близости на сервере. Круг лежит в ZONE_OUT студах от прилавка
 -- и сам радиусом ZONE_R, значит дальняя его кромка — на 22 студах; берём

@@ -94,7 +94,7 @@ local function arm(model: Model)
 	prompt.Triggered:Connect(function(player)
 		if not model.Parent then return end
 		local char = player.Character
-		if char and char:GetAttribute("Rooted") then
+		if Carry.incapacitated(char) then
 			notify(player, "You cannot move a finger", "bad")
 			return
 		end

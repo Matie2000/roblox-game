@@ -140,6 +140,16 @@ function Items.sync(player: Player)
 		have[equipped:GetAttribute("Uid")] = equipped
 	end
 
+	-- Слотов десять, и часть из них занимает гир. Старый профиль мог
+	-- экипировать все десять до появления биты: лишнее убирается в панель
+	-- с конца, иначе одиннадцатый Tool лежит вне видимого хотбара.
+	local room = HOTBAR - Items.gearCount(data)
+	for _, item in ipairs(data.items) do
+		if not item.stored then
+			if room > 0 then room -= 1 else item.stored = true end
+		end
+	end
+
 	-- Tool заводится только для экипированного. Всё, что лежит в панели,
 	-- в want не попадает, и цикл ниже сам снимет с игрока Tool предмета,
 	-- который только что убрали в панель, — в том числе прямо из руки.
@@ -187,10 +197,18 @@ function Items.room(player: Player, kind: string): boolean
 	return Items.countKind(player, kind) < Items.cap(data, kind)
 end
 
+-- Гир занимает те же десять слотов: бита всегда, купленное — по штуке.
+-- Не считать его значило бы экипировать одиннадцатый предмет в никуда.
+function Items.gearCount(data): number
+	local n = 1
+	for _ in pairs(data.gear or {}) do n += 1 end
+	return n
+end
+
 function Items.equippedCount(player: Player): number
 	local data = Profile.get(player)
 	if not data then return 0 end
-	local n = 0
+	local n = Items.gearCount(data)
 	for _, item in ipairs(data.items) do
 		if not item.stored then n += 1 end
 	end

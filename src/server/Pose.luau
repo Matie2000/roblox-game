@@ -147,6 +147,10 @@ local function wants(character: Model): string?
 	if character:GetAttribute("CarryBiome") then return "carry" end
 	local tool = character:FindFirstChildOfClass("Tool")
 	if not tool then return nil end
+	-- Гир держится штатной позой движка: у него настоящий Handle в кисти
+	-- и свой замах (toolslash). Хват IK поверх него уносил бы биту над
+	-- голову, как семечко, и съедал бы анимацию удара.
+	if tool:GetAttribute("Gear") then return nil end
 	return tool:GetAttribute("Kind") == "plant" and "heavy" or "hold"
 end
 

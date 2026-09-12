@@ -1084,7 +1084,7 @@ end
 -- следующее подсвечивается, дальнее показывается заблокированным: игрок
 -- должен видеть, что его ждёт.
 --
--- Один строитель на три прилавка. UPGRADES слит из трёх бывших: рюкзак,
+-- Один строитель на пять прилавков. UPGRADES слит из трёх бывших: рюкзак,
 -- склад и места в саду. Порознь они занимали три постамента из шести под
 -- три одинаковые кнопки, а трейлам витрины не досталось вовсе.
 local BOARD_MIN = Vector2.new(560, 350)
@@ -1198,6 +1198,64 @@ local function boardSpec(id: string, snap)
 			title = "BIKE SHOP", glyph = "bike", accent = Theme.color.index,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
 				Seeds.count(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+			cards = cards,
+		}
+	end
+
+	-- Мастерская биты: пять уровней рядом, как трейлы. Главное число —
+	-- досягаемость и откидывание ЭТОГО уровня, а не «+2»: игрок сравнивает
+	-- то, что держит, с тем, что купит.
+	if id == "bat" then
+		local level = snap.batLevel or 0
+		local cards = {}
+		for l = 1, #ShopList.bat.costs do
+			local st = ShopList.batStats(l)
+			local cost = ShopList.bat.costs[l]
+			local state
+			if l <= level then state = "owned"
+			elseif l > level + 1 then state = "locked"
+			else state = cash >= cost and "buy" or "poor" end
+			table.insert(cards, {
+				what = "up", glyph = "bat", accent = Theme.color.storage,
+				name = ("BAT +%d"):format(l), gain = ("reach %d  ·  knock %d"):format(st.range, st.knock),
+				note = l == level + 1 and ("Now reach %d, knock %d"):format(ShopList.batStats(level).range, ShopList.batStats(level).knock)
+					or (l <= level and "Yours" or "Buy the one before it first"),
+				cost = cost, state = state,
+				blurb = l == 2 and "The barrel goes steel and the swing reaches past the gate posts."
+					or l == 3 and "Halfway: red barrel, neon ring. Everyone sees what you are swinging."
+					or l == 5 and "The last one glows. Nobody carrying your plant gets out of the garden."
+					or "Longer reach, harder shove. A hit knocks a stolen plant out of the thief's hands.",
+			})
+		end
+		local st = ShopList.batStats(level)
+		return {
+			title = "BAT WORKSHOP", glyph = "bat", accent = Theme.color.storage,
+			foot = ("Bat +%d: reach %d, knock %d  ·  you have $%s"):format(level, st.range, st.knock, money(cash)),
+			cards = cards,
+		}
+	end
+
+	-- Полка вещей: каждая покупается один раз, порядок — порядок цен.
+	if id == "gear" then
+		local owned = snap.gear or {}
+		local cards = {}
+		for _, g in ipairs(ShopList.gear) do
+			local state
+			if owned[g.id] then state = "owned"
+			else state = cash >= g.cost and "buy" or "poor" end
+			table.insert(cards, {
+				what = g.id, glyph = g.glyph, accent = g.color,
+				name = g.name:upper(), gain = g.gain,
+				note = g.charges and ("%d charges"):format(g.charges) or ("cooldown %d s"):format(g.cooldown),
+				cost = g.cost, state = state,
+				blurb = g.blurb,
+			})
+		end
+		local n = 0
+		for _ in pairs(owned) do n += 1 end
+		return {
+			title = "GEAR SHOP", glyph = "⚡", accent = Theme.color.danger,
+			foot = ("%d of %d owned  ·  you have $%s"):format(n, #ShopList.gear, money(cash)),
 			cards = cards,
 		}
 	end

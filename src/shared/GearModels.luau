@@ -1,0 +1,231 @@
+--!nonstrict
+-- Модели гира: то, что лежит в руке, и ловушка на земле. Собраны из деталей
+-- кодом, как велосипед и прилавки: один стиль на всю игру, ни одного
+-- чужого меша со скриптом-закладкой внутри.
+--
+-- РАМА В РУКЕ. Все ручные модели строятся в одной системе: начало —
+-- в ладони, МИНУС Z — вперёд по руке, +Y — вверх, +X — вправо от игрока.
+-- Это не совсем система хвата Roblox: у штатного RightGripAttachment
+-- в позе toolnone ручка смотрит вперёд-вниз на двадцать два градуса,
+-- а под хватом IK (пока он ставился и на гир) — вовсе влево-вниз.
+-- Замерено живьём и исправлено одним поворотом в Tool.Grip (GRIP): после
+-- него минус Z ручки совпадает с взглядом персонажа, а +Y — с вертикалью.
+-- Строители об этом не знают вовсе.
+--
+-- Handle — та деталь, которую движок приваривает к кисти; остальное
+-- прикручено к ней WeldConstraint-ами. Все детали Massless и без коллизий:
+-- они входят в физическую сборку персонажа, и дюжина — потолок на модель.
+
+local GearModels = {}
+
+-- Поворот хвата, снятый с живого персонажа в штатной позе toolnone
+-- (хват IK из Pose на гир не ставится): столбцы — оси ручки при единичном
+-- Grip, выраженные в осях корня персонажа. Без поправки ручка смотрит
+-- вперёд-вниз на 22 градуса.
+local GRIP = CFrame.fromMatrix(Vector3.zero,
+	Vector3.new(0.9993, 0.0356, -0.0110),
+	Vector3.new(-0.0371, 0.9222, -0.3847),
+	Vector3.new(-0.0035, 0.3849, 0.9229))
+
+local INK = Color3.fromRGB(24, 26, 34)
+local CHROME = Color3.fromRGB(196, 202, 214)
+local WOOD = Color3.fromRGB(158, 108, 62)
+
+-- Цилиндр лежит вдоль локальной X. Вдоль Z — поворот на 90 вокруг Y,
+-- стоймя — на 90 вокруг Z.
+local ALONG_Z = CFrame.Angles(0, math.rad(90), 0)
+local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
+
+local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Material = material or Enum.Material.SmoothPlastic
+	if shape then p.Shape = shape end
+	p.Massless = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- Ручка в ладони плюс сварка всего остального к ней. Ручка стоит в начале
+-- координат, детали кладутся относительно неё и привариваются: дальше
+-- движок таскает ручку, детали едут следом.
+local function handle(tool: Tool, size: Vector3, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	tool.Grip = GRIP
+	local h = part(tool, size, CFrame.new(), color, material, shape)
+	h.Name = "Handle"
+	return h
+end
+
+local function weld(h: Part, p: Part)
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1 = h, p
+	w.Parent = h
+end
+
+-- Деталь относительно ручки, сразу приваренная.
+local function add(tool: Tool, h: Part, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local p = part(tool, size, h.CFrame * cf, color, material, shape)
+	weld(h, p)
+	return p
+end
+
+----------------------------------------------------------------
+-- Бита. Цвет ствола растёт с уровнем: дерево → тёмное дерево → сталь →
+-- красная → золотая → неоновая. Уровень должен быть виден в чужих руках.
+----------------------------------------------------------------
+local BAT_COLORS = {
+	{ WOOD, Enum.Material.Wood },
+	{ Color3.fromRGB(110, 72, 40), Enum.Material.Wood },
+	{ CHROME, Enum.Material.Metal },
+	{ Color3.fromRGB(214, 58, 58), Enum.Material.SmoothPlastic },
+	{ Color3.fromRGB(240, 196, 60), Enum.Material.Metal },
+	{ Color3.fromRGB(186, 96, 255), Enum.Material.Neon },
+}
+
+function GearModels.bat(tool: Tool, level: number?)
+	local c = BAT_COLORS[math.clamp((level or 0) + 1, 1, #BAT_COLORS)]
+	local color, material = c[1], c[2]
+	-- Ручка — БЛОК, не цилиндр: движок ставит Handle по своим осям, и поворот,
+	-- заданный при постройке, не переживает экипировку. Цилиндр лёг бы
+	-- вдоль руки поперёк. Ладонь держит середину рукояти, набалдашник назад.
+	local h = handle(tool, Vector3.new(0.44, 0.44, 1.3), INK)
+	add(tool, h, Vector3.new(0.62, 0.62, 0.26), CFrame.new(0, 0, 0.78) * ALONG_Z, INK, nil, Enum.PartType.Cylinder)         -- набалдашник
+	add(tool, h, Vector3.new(0.5, 0.5, 0.4), CFrame.new(0, 0, -0.55) * ALONG_Z, Color3.fromRGB(230, 230, 236), nil, Enum.PartType.Cylinder) -- обмотка
+	add(tool, h, Vector3.new(0.66, 0.66, 1.1), CFrame.new(0, 0, -1.25) * ALONG_Z, color, material, Enum.PartType.Cylinder)  -- сужение
+	add(tool, h, Vector3.new(0.92, 0.92, 1.9), CFrame.new(0, 0, -2.7) * ALONG_Z, color, material, Enum.PartType.Cylinder)   -- ствол
+	add(tool, h, Vector3.new(0.92, 0.92, 0.92), CFrame.new(0, 0, -3.65), color, material, Enum.PartType.Ball)              -- торец
+	if (level or 0) >= 3 then
+		add(tool, h, Vector3.new(0.98, 0.98, 0.22), CFrame.new(0, 0, -2.0) * ALONG_Z, Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Cylinder)
+	end
+	return tool
+end
+
+----------------------------------------------------------------
+-- Луч замедления: коробчатый пистолет с неоновой катушкой
+----------------------------------------------------------------
+function GearModels.ray(tool: Tool)
+	local neon = Color3.fromRGB(86, 210, 250)
+	local h = handle(tool, Vector3.new(0.42, 0.9, 0.5), INK)
+	add(tool, h, Vector3.new(0.56, 0.52, 1.7), CFrame.new(0, 0.6, -0.45), Color3.fromRGB(230, 232, 240))       -- корпус
+	add(tool, h, Vector3.new(0.34, 0.34, 0.9), CFrame.new(0, 0.66, -1.7) * ALONG_Z, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder) -- ствол
+	add(tool, h, Vector3.new(0.78, 0.78, 0.26), CFrame.new(0, 0.66, -1.2) * ALONG_Z, neon, Enum.Material.Neon, Enum.PartType.Cylinder)   -- катушка
+	add(tool, h, Vector3.new(0.44, 0.44, 0.44), CFrame.new(0, 0.66, -2.2), neon, Enum.Material.Neon, Enum.PartType.Ball)                 -- дуло
+	add(tool, h, Vector3.new(0.3, 0.16, 0.5), CFrame.new(0, 0.95, 0.1), neon, Enum.Material.Neon)                                       -- индикатор
+	return tool
+end
+
+----------------------------------------------------------------
+-- Тазер: короткий, два штыря, искра между ними
+----------------------------------------------------------------
+function GearModels.taser(tool: Tool)
+	local neon = Color3.fromRGB(250, 220, 60)
+	local h = handle(tool, Vector3.new(0.4, 0.8, 0.46), INK)
+	add(tool, h, Vector3.new(0.5, 0.48, 1.2), CFrame.new(0, 0.5, -0.3), Color3.fromRGB(240, 196, 40))            -- корпус
+	for side = -1, 1, 2 do
+		add(tool, h, Vector3.new(0.12, 0.12, 0.5), CFrame.new(side * 0.15, 0.52, -1.1) * ALONG_Z, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
+	end
+	add(tool, h, Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, 0.52, -1.36), neon, Enum.Material.Neon, Enum.PartType.Ball) -- искра
+	return tool
+end
+
+----------------------------------------------------------------
+-- Ловушка в руке: сложенная — блин с зубцами, ладонь держит снизу
+----------------------------------------------------------------
+function GearModels.trap(tool: Tool)
+	local green = Color3.fromRGB(140, 230, 86)
+	local h = handle(tool, Vector3.new(0.5, 0.2, 0.5), INK)
+	add(tool, h, Vector3.new(0.16, 1.5, 1.5), CFrame.new(0, 0.2, -0.4) * UPRIGHT, green, Enum.Material.Neon, Enum.PartType.Cylinder)
+	add(tool, h, Vector3.new(0.18, 1.0, 1.0), CFrame.new(0, 0.24, -0.4) * UPRIGHT, green:Lerp(INK, 0.35), nil, Enum.PartType.Cylinder)
+	for k = 0, 3 do
+		local a = k * math.pi / 2
+		add(tool, h, Vector3.new(0.22, 0.4, 0.14),
+			CFrame.new(0, 0.3, -0.4) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.2, 0.62) * CFrame.Angles(math.rad(-30), 0, 0),
+			Color3.fromRGB(230, 232, 240), Enum.Material.Metal)
+	end
+	return tool
+end
+
+----------------------------------------------------------------
+-- Крюк: ствол, трёхпалый крюк, моток троса сбоку
+----------------------------------------------------------------
+function GearModels.grapple(tool: Tool)
+	local steel = Color3.fromRGB(150, 156, 168)
+	local h = handle(tool, Vector3.new(0.42, 0.9, 0.5), INK)
+	add(tool, h, Vector3.new(0.62, 0.6, 1.4), CFrame.new(0, 0.55, -0.4), Color3.fromRGB(210, 150, 80))           -- корпус
+	add(tool, h, Vector3.new(0.5, 0.5, 0.8), CFrame.new(0, 0.55, -1.4) * ALONG_Z, steel, Enum.Material.Metal, Enum.PartType.Cylinder) -- ствол
+	add(tool, h, Vector3.new(0.2, 0.2, 0.7), CFrame.new(0, 0.55, -2.0) * ALONG_Z, steel, Enum.Material.Metal, Enum.PartType.Cylinder)  -- стержень
+	for k = 0, 2 do
+		local a = k * 2 * math.pi / 3
+		add(tool, h, Vector3.new(0.14, 0.14, 0.6),
+			CFrame.new(0, 0.55, -2.3) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.22, 0) * CFrame.Angles(math.rad(-40), 0, 0),
+			steel, Enum.Material.Metal)                                                                              -- когти
+	end
+	add(tool, h, Vector3.new(0.3, 0.8, 0.8), CFrame.new(0.5, 0.45, -0.1), Color3.fromRGB(196, 176, 130), nil, Enum.PartType.Cylinder) -- моток
+	return tool
+end
+
+----------------------------------------------------------------
+-- Плащ: в руке — амулет: мутный шар с ядром и кольцом
+----------------------------------------------------------------
+function GearModels.cloak(tool: Tool)
+	local violet = Color3.fromRGB(180, 120, 250)
+	local h = handle(tool, Vector3.new(0.5, 0.2, 0.5), INK)
+	local orb = add(tool, h, Vector3.new(1.0, 1.0, 1.0), CFrame.new(0, 0.62, -0.35), violet, Enum.Material.Glass, Enum.PartType.Ball)
+	orb.Transparency = 0.45
+	add(tool, h, Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0.62, -0.35), Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Ball)
+	add(tool, h, Vector3.new(0.12, 1.3, 1.3), CFrame.new(0, 0.62, -0.35) * ALONG_Z, violet, Enum.Material.Neon, Enum.PartType.Cylinder)
+	return tool
+end
+
+----------------------------------------------------------------
+-- Громовой посох: длинный, кристалл с зигзагом на конце
+----------------------------------------------------------------
+function GearModels.thunder(tool: Tool)
+	local sky = Color3.fromRGB(120, 200, 255)
+	local h = handle(tool, Vector3.new(0.42, 0.42, 1.0), INK)
+	add(tool, h, Vector3.new(0.32, 0.32, 4.6), CFrame.new(0, 0, -0.9) * ALONG_Z, Color3.fromRGB(70, 60, 90), Enum.Material.Metal, Enum.PartType.Cylinder) -- древко
+	add(tool, h, Vector3.new(0.9, 0.9, 0.16), CFrame.new(0, 0, -3.05) * ALONG_Z, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)                    -- обод
+	add(tool, h, Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, 0, -3.4), sky, Enum.Material.Neon, Enum.PartType.Ball)                                        -- кристалл
+	add(tool, h, Vector3.new(0.18, 0.18, 0.9), CFrame.new(0, 0.2, -3.95) * CFrame.Angles(math.rad(35), 0, 0), Color3.new(1, 1, 1), Enum.Material.Neon)   -- зигзаг
+	add(tool, h, Vector3.new(0.18, 0.18, 0.9), CFrame.new(0, -0.2, -4.4) * CFrame.Angles(math.rad(-35), 0, 0), Color3.new(1, 1, 1), Enum.Material.Neon)
+	return tool
+end
+
+----------------------------------------------------------------
+-- Остановка времени: секундомер циферблатом вверх
+----------------------------------------------------------------
+function GearModels.timestop(tool: Tool)
+	local h = handle(tool, Vector3.new(0.5, 0.2, 0.5), INK)
+	add(tool, h, Vector3.new(0.14, 1.5, 1.5), CFrame.new(0, 0.18, -0.35) * UPRIGHT, Color3.fromRGB(60, 64, 80), Enum.Material.Metal, Enum.PartType.Cylinder) -- корпус
+	add(tool, h, Vector3.new(0.12, 1.3, 1.3), CFrame.new(0, 0.3, -0.35) * UPRIGHT, Color3.fromRGB(240, 240, 250), Enum.Material.Neon, Enum.PartType.Cylinder) -- циферблат
+	add(tool, h, Vector3.new(0.08, 0.05, 0.55), CFrame.new(0, 0.38, -0.55), INK)                                                          -- стрелка
+	add(tool, h, Vector3.new(0.16, 0.16, 0.16), CFrame.new(0, 0.38, -0.35), INK, nil, Enum.PartType.Ball)                                 -- ось
+	add(tool, h, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, 0.3, -1.15) * ALONG_Z, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)    -- головка
+	return tool
+end
+
+----------------------------------------------------------------
+-- Ловушка на земле: клеевая лужа с зубцами по кругу
+----------------------------------------------------------------
+function GearModels.trapWorld(color: Color3): Model
+	local m = Instance.new("Model")
+	m.Name = "Trap"
+	local root = part(m, Vector3.new(0.12, 7, 7), CFrame.new() * UPRIGHT, color, Enum.Material.Neon, Enum.PartType.Cylinder)
+	root.Transparency = 0.4
+	root.Anchored = true
+	local inner = part(m, Vector3.new(0.14, 4.6, 4.6), CFrame.new(0, 0.02, 0) * UPRIGHT, color:Lerp(INK, 0.35), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	inner.Anchored = true
+	for k = 0, 5 do
+		local a = k * math.pi / 3
+		local tooth = part(m, Vector3.new(0.5, 0.8, 0.3),
+			CFrame.Angles(0, a, 0) * CFrame.new(0, 0.4, 3.1) * CFrame.Angles(math.rad(-28), 0, 0),
+			Color3.fromRGB(230, 232, 240), Enum.Material.Metal)
+		tooth.Anchored = true
+	end
+	m.PrimaryPart = root
+	return m
+end
+
+return GearModels

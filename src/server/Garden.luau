@@ -411,7 +411,7 @@ function Garden.plant(player: Player, uid: number?): (boolean, string)
 	-- Оплетённый не сажает. Стоять у грядки он физически не может, но ремоут
 	-- зовёт клиент, а клиенту верить нельзя.
 	local char = player.Character
-	if char and char:GetAttribute("Rooted") then return false, "Rooted — you cannot plant" end
+	if Carry.incapacitated(char) then return false, "You cannot move a finger" end
 	local item = uid and Items.find(player, uid) or Items.equipped(player)
 	if not item then
 		return false, uid and "That item is gone" or "Hold a seed, or press PLANT in your backpack"
@@ -503,7 +503,7 @@ function Garden.steal(thief: Player, owner: Player, entryId: number): (boolean, 
 	-- Труп красть не может: он лежит пять секунд до респавна, и с него
 	-- можно было бы дёргать подсказку в цикле — грядка мигала бы у хозяина.
 	if not tchar or not thum or thum.Health <= 0 then return false, "" end
-	if tchar:GetAttribute("Rooted") then return false, "You cannot move a finger" end
+	if Carry.incapacitated(tchar) then return false, "You cannot move a finger" end
 	if Carry.holding(thief) then return false, "Your hands are full" end
 	-- Без своего огорода донести некуда: растение осталось бы в заложниках.
 	if not Plots.of(thief) then return false, "You need a garden of your own first" end
@@ -615,7 +615,7 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
 	local char = player.Character
-	if char and char:GetAttribute("Rooted") then return false, "You cannot move a finger" end
+	if Carry.incapacitated(char) then return false, "You cannot move a finger" end
 	for i, e in ipairs(data.garden) do
 		if e.id == entryId then
 			local info = Seeds.info(e.biome, e.slot, e.mutation)

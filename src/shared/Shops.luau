@@ -2,11 +2,13 @@
 -- Прайс-лист лавок на площади. Лежит в общих, потому что цены нужны и серверу,
 -- который списывает деньги, и интерфейсу, который их рисует.
 --
--- Четыре лавки:
+-- Шесть лавок:
 --   Market — продаёт всё со склада, единственный способ превратить урожай
 --            в деньги. Растения на грядке капают сами, но собранное лежит
 --            мёртвым грузом, пока его не донесёшь сюда.
---   Backpack — места под семечки.
+--   Upgrades — место в саду, склад, рюкзак.
+--   Bat — пять уровней биты, единственный гир, который растёт.
+--   Gear — семь вещей против других игроков, каждая один раз.
 --   Trails — след за спиной. Он не даёт скорости сам: он УМНОЖАЕТ то,
 --            что капает на велосипеде. Скорость за деньги напрямую больше
 --            не продаётся: её надо накрутить, а трейл решает, насколько
@@ -306,12 +308,82 @@ function Shops.storeCost(size: number): number
 end
 
 ----------------------------------------------------------------
+-- Гир: бита и всё, что против других игроков
+----------------------------------------------------------------
+-- БИТА — единственное, что прокачивается, и она у каждого с первой секунды.
+-- Пять уровней растят ДОСЯГАЕМОСТЬ и ОТКИДЫВАНИЕ, откат не трогают: удар
+-- должен оставаться ударом, а не пулемётом. Остальной гир покупается
+-- один раз и не растёт — так у игрока есть одна вещь «своя», которую
+-- он качает, и полка вещей, которые просто есть или нет.
+--
+-- Удар выбивает из рук ТОЛЬКО КРАДЕНОЕ растение — оно возвращается
+-- хозяину. Семечко из коридора выбить нельзя, и вообще ни один гир
+-- не действует на того, кто несёт семечко домой: иначе толпа с битами
+-- у входа в коридор превращала бы забег в лотерею, а главный риск игры —
+-- про время, а не про соседей. Симметрично: пока несёшь что угодно,
+-- достать из инвентаря нельзя ничего.
+Shops.bat = {
+	cooldown = 1.2,
+	-- индекс = уровень + 1: нулевой уровень бесплатный
+	range = { 9, 11, 13, 15, 17, 19 },
+	knock = { 25, 30, 35, 40, 45, 50 },
+	-- цена СЛЕДУЮЩЕГО уровня: около двадцати минут дохода той локации,
+	-- где игрок обычно к этому моменту
+	costs = { 50000, 600000, 7000000, 85000000, 1000000000 },
+	-- Обычный игрок закрывает таймер обороны и садится на велосипед
+	-- за минуту; удар должен стоить меньше секунды его времени.
+	stun = 0.4,
+}
+
+function Shops.batStats(level: number?)
+	local l = math.clamp((level or 0) + 1, 1, #Shops.bat.range)
+	return { range = Shops.bat.range[l], knock = Shops.bat.knock[l], level = l - 1 }
+end
+
+function Shops.batCost(level: number?): number?
+	return Shops.bat.costs[(level or 0) + 1]
+end
+
+-- Порядок = порядок цен и порядок на витрине. Каждая вещь — один ответ
+-- на одну ситуацию, и следующая дороже предыдущей в 2–7 раз, как всё
+-- остальное в игре.
+Shops.gear = {
+	{ id = "ray",      name = "Slow Ray",     cost =     250000, cooldown = 12, range = 40, cone = 40,
+	  slow = 0.30, seconds = 4, glyph = "🔫", color = Color3.fromRGB( 86, 210, 250),
+	  gain = "−30% speed for 4 s", blurb = "A beam that drags whoever it touches. Long reach, short effect: aim it at a thief on the run." },
+	{ id = "trap",     name = "Glue Trap",    cost =    1500000, cooldown = 4,  charges = 3, radius = 3.5,
+	  seconds = 3, glyph = "🕸", color = Color3.fromRGB(140, 230,  86),
+	  gain = "3 traps, stuck 3 s", blurb = "Lay it in your own garden. A stranger steps in, sticks for three seconds, and the trap hops back into your pocket." },
+	{ id = "taser",    name = "Taser",        cost =    3000000, cooldown = 20, range = 12, cone = 60,
+	  seconds = 1.5, glyph = "⚡", color = Color3.fromRGB(250, 220,  60),
+	  gain = "stun 1.5 s, close range", blurb = "Get close and zap. Nothing moves for a second and a half — enough to swing the bat twice." },
+	{ id = "grapple",  name = "Grapple",      cost =   12000000, cooldown = 25, range = 50, cone = 40,
+	  glyph = "🧲", color = Color3.fromRGB(210, 150,  80),
+	  gain = "pull from 50 studs", blurb = "Hook a runner and yank them back to you. The alley is not as long as it looks." },
+	{ id = "cloak",    name = "Invisibility Cloak", cost = 40000000, cooldown = 60, seconds = 6,
+	  glyph = "👻", color = Color3.fromRGB(180, 120, 250),
+	  gain = "invisible 6 s", blurb = "Six seconds nobody sees you. Walk in, grab, run — the STEALING tag hides with you." },
+	{ id = "thunder",  name = "Thunder Staff", cost = 150000000, cooldown = 30, range = 70, cone = 30,
+	  seconds = 2, knock = 30, glyph = "🌩", color = Color3.fromRGB(120, 200, 255),
+	  gain = "bolt from 70 studs", blurb = "Call a bolt down on anyone you can see. Two seconds of stun and a good shove." },
+	{ id = "timestop", name = "Time Stop",    cost = 1000000000, cooldown = 90, range = 45,
+	  seconds = 2.5, glyph = "⏱", color = Color3.fromRGB(240, 240, 250),
+	  gain = "freeze everyone 2.5 s", blurb = "Everything within 45 studs stops. Everything except you." },
+}
+
+function Shops.gearSpec(id: string?)
+	for _, g in ipairs(Shops.gear) do
+		if g.id == id then return g end
+	end
+	return nil
+end
+
+----------------------------------------------------------------
 -- Где стоят лавки
 ----------------------------------------------------------------
 -- Площадка размечена в самом месте: шесть готовых постаментов 34×26 на Z=424
 -- по X −180, −125, −70, 70, 125, 180, верх на Y=2.9. Лавки садятся ровно на
 -- них, а не на выдуманные координаты — иначе прилавок висит над плиткой.
--- Два постамента оставлены пустыми под то, что появится дальше.
 Shops.slotZ = 424
 Shops.slotY = 2.9
 
@@ -320,18 +392,21 @@ Shops.slotY = 2.9
 -- даёт очки в секунду, трейл их множит, и цена следующего трейла в меню
 -- считается от того велосипеда, который у тебя уже есть.
 --
--- Свободными оставлены два ТОРЦЕВЫХ постамента, −180 и 180: площадь
--- читается симметрично, а дыра на краю не бросается в глаза, в отличие
--- от дыры посередине, у самой аллеи.
+-- Торцевые постаменты, −180 и 180, достались гиру: слева мастерская биты
+-- (пять уровней, как трейлы), справа полка вещей против других игроков.
+-- Симметрия площади при этом читается так же: по краям «против людей»,
+-- в середине «деньги и скорость».
 --
 -- Три улучшения слиты в один прилавок UPGRADES. Порознь они занимали три
 -- постамента из шести под три кнопки «купить следующее», а трейлам
 -- не хватило витрины вовсе.
 Shops.stands = {
+	{ id = "bat",      title = "BAT WORKSHOP", sub = "Reach and power",   x = -180, accent = Color3.fromRGB(216, 164, 106), glyph = "bat" },
 	{ id = "market",   title = "MARKET",     sub = "Sell your harvest",   x = -125, accent = Color3.fromRGB( 96, 200,  44), glyph = "💰" },
 	{ id = "upgrades", title = "UPGRADES",   sub = "Room to grow",        x =  -70, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
 	{ id = "trails",   title = "TRAIL SHOP", sub = "Multiply training",   x =   70, accent = Color3.fromRGB(246, 176,  28), glyph = "✨" },
 	{ id = "bikes",    title = "BIKE SHOP",  sub = "Train while you sit", x =  125, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
+	{ id = "gear",     title = "GEAR SHOP",  sub = "Against the others",  x =  180, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
 }
 
 -- Где стоит прилавок по имени. Одно место на проект: координата рынка

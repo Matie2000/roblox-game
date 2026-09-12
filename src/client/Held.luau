@@ -30,6 +30,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Options = require(script.Parent.Options)
+local GearClient = require(script.Parent.Gear)
 
 local Held = {}
 
@@ -543,6 +544,9 @@ end
 local function drawSteal(character: Model)
 	local stealing = character:GetAttribute("CarryKind") == "plant"
 	local gui = thieves[character]
+	-- Невидимка прячет и метку: плащ куплен ради того, чтобы войти
+	-- и выйти незамеченным, а красная плашка над пустотой выдавала бы всё.
+	if gui then gui.Enabled = not GearClient.cloaked(character) end
 	if stealing and not gui then
 		gui = stealTag(character)
 		thieves[character] = gui
@@ -591,6 +595,17 @@ local function step()
 				or character:FindFirstChild("Torso")
 				or character:FindFirstChild("HumanoidRootPart")
 			if body then drawTrain(character, body :: BasePart) end
+			-- Ноша невидимки у остальных не рисуется: дерево, плывущее
+			-- по воздуху само по себе, выдаёт вора лучше любой плашки.
+			-- Своя ноша остаётся — её игрок и так видит сквозь себя.
+			if slot and slot.model then
+				local hide = player ~= me and GearClient.cloaked(character)
+				if hide and slot.model.Parent then
+					slot.model.Parent = nil
+				elseif not hide and not slot.model.Parent then
+					slot.model.Parent = bin
+				end
+			end
 			local torso = body
 			if slot and torso then
 				if slot.mode == "root" then

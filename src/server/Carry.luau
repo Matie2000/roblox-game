@@ -134,6 +134,11 @@ end
 
 function Carry.pickUp(player: Player, seed): (boolean, string)
 	if carried[player.UserId] then return false, "Your hands are full" end
+	-- Руки заняты с этой секунды: то, что было в руке — бита, семечко из
+	-- слотов, — снимается. Дальше за этим следит Gear по ChildAdded, но
+	-- уже надетое ChildAdded не дёрнет.
+	local hum = player.Character and player.Character:FindFirstChildWhichIsA("Humanoid")
+	if hum then hum:UnequipTools() end
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
 
@@ -417,21 +422,49 @@ function Carry.drag(size: number?): number
 	return math.min(0.35, (size or 1) * 0.05)
 end
 
+-- Оглушён ли персонаж чужим гиром прямо сейчас. Срок лежит атрибутом
+-- по серверным часам: его читает и скорость здесь, и клиент для картинки.
+function Carry.stunned(character: Model?): boolean
+	return character ~= nil and (character:GetAttribute("StunUntil") or 0) > workspace:GetServerTimeNow()
+end
+
+-- Не может ни шагнуть, ни нажать: оплетён ИЛИ оглушён. Одна проверка на
+-- копание, посадку, сбор, кражу и гир — иначе «ничего не двигается»
+-- запрещало бы только ходьбу, а тазер и ловушка не мешали бы дёргать
+-- подсказку кражи с четырнадцати студов.
+function Carry.incapacitated(character: Model?): boolean
+	return character ~= nil and (character:GetAttribute("Rooted") == true or Carry.stunned(character))
+end
+
 function Carry.speed(data, player: Player?): number
 	-- Кривая живёт в общем модуле: то же число рисует счётчик в углу экрана,
 	-- а два места, считающих одно, разъезжаются.
 	local own = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier))
 	local slot = player and carried[player.UserId]
-	if not slot then return own end
-	-- С КРАДЕНЫМ — почти на базе. Прокачка даёт вору пятнадцать процентов
-	-- своей надбавки, а размер растения отнимает по студу за ступень:
-	-- формула и причина в Shops.stealSpeed. Тормоз семечка сюда не входит —
-	-- вес добычи уже учтён, и складывать два тормоза значило бы наказывать
-	-- за одно дважды.
-	if slot.kind == "plant" then
-		return Shops.stealSpeed(own, slot.size)
+	local v = own
+	if slot then
+		-- С КРАДЕНЫМ — почти на базе. Прокачка даёт вору пятнадцать процентов
+		-- своей надбавки, а размер растения отнимает по студу за ступень:
+		-- формула и причина в Shops.stealSpeed. Тормоз семечка сюда не входит —
+		-- вес добычи уже учтён, и складывать два тормоза значило бы наказывать
+		-- за одно дважды.
+		if slot.kind == "plant" then
+			v = Shops.stealSpeed(own, slot.size)
+		else
+			v = own * (1 - Carry.drag(slot.size))
+		end
 	end
-	return own * (1 - Carry.drag(slot.size))
+	-- Чужой гир поверх всего: стан — ноль, луч — доля. Атрибуты ставит Gear,
+	-- а считается здесь, чтобы скорость по-прежнему выходила из ОДНОГО места.
+	local character = player and player.Character
+	if character then
+		local now = workspace:GetServerTimeNow()
+		if (character:GetAttribute("StunUntil") or 0) > now then return 0 end
+		if (character:GetAttribute("SlowUntil") or 0) > now then
+			v *= 1 - math.clamp(character:GetAttribute("SlowMult") or 0, 0, 0.9)
+		end
+	end
+	return v
 end
 
 function Carry.refresh(player: Player)
@@ -440,7 +473,11 @@ function Carry.refresh(player: Player)
 	if not data or not character then return end
 	if character:GetAttribute("Rooted") then return end
 	local hum = character:FindFirstChildWhichIsA("Humanoid")
-	if hum then hum.WalkSpeed = Carry.speed(data, player) end
+	if not hum then return end
+	hum.WalkSpeed = Carry.speed(data, player)
+	-- Оглушённый и не прыгает: иначе стан обходится прыжками на месте,
+	-- а прыжок с толчка уносит дальше, чем задумано.
+	hum.JumpPower = Carry.stunned(character) and 0 or 50
 end
 
 ----------------------------------------------------------------

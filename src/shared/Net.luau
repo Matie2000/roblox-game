@@ -14,6 +14,8 @@ local EVENTS = {
 	"DigProgress",      -- server -> client: 0..1 while digging
 	"Notify",           -- server -> client: one line of feedback
 	"Sound",            -- server -> client: имя плоского звука из Audio.ids
+	"Knock",            -- server -> client: толчок своему персонажу, Vector3 скорости
+	"Frozen",           -- server -> client: тебя заморозили на N секунд (для картинки)
 }
 
 local FUNCTIONS = {
@@ -29,6 +31,7 @@ local FUNCTIONS = {
 	"ClaimDaily",       -- client -> server: забрать ежедневную награду, без аргументов
 	"RedeemCode",       -- client -> server: строка кода, ответ (ok, причина)
 	"SetOption",        -- client -> server: одна настройка, имя из белого списка
+	"GearUse",          -- client -> server: применить вещь по имени; цель и место сервер берёт сам
 }
 
 local Net = {}
