@@ -16,7 +16,28 @@
 -- прикручено к ней WeldConstraint-ами. Все детали Massless и без коллизий:
 -- они входят в физическую сборку персонажа, и дюжина — потолок на модель.
 
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
 local GearModels = {}
+
+-- ВЫБРАННЫЕ МОДЕЛИ ЛЕЖАТ В МЕСТЕ: ServerStorage.GearMeshes.<ключ>. Это меши
+-- из Creator Store и генератора Roblox, отобранные владельцем на площадке
+-- Testbed.GEAR_STYLES, вычищенные от скриптов и приведённые к одной раме:
+-- начало — ладонь, минус Z — вперёд, +Y — вверх, размер уже под руку.
+-- Кодом их не описать (MeshId скриптом не ставится), поэтому они живут
+-- в месте, как карта, а строители ниже — запасной путь, если папки нет:
+-- сборка из файлов проекта (rojo build) без места должна подниматься.
+local TEMPLATES = {
+	bat = { "bat0", "bat1", "bat2", "bat3", "bat4", "bat4" },
+}
+
+local function template(key: string): Model?
+	if not RunService:IsServer() then return nil end
+	local store = ServerStorage:FindFirstChild("GearMeshes")
+	local m = store and store:FindFirstChild(key)
+	return m and m:IsA("Model") and m or nil
+end
 
 -- Поворот хвата, снятый с живого персонажа в штатной позе toolnone
 -- (хват IK из Pose на гир не ставится): столбцы — оси ручки при единичном
@@ -71,6 +92,25 @@ local function add(tool: Tool, h: Part, size: Vector3, cf: CFrame, color: Color3
 	return p
 end
 
+-- Вещь из шаблона в месте: невидимая ручка в ладони, детали шаблона
+-- ставятся относительно неё в той раме, в какой лежат, и привариваются.
+local function fromTemplate(tool: Tool, key: string): boolean
+	local tmpl = template(key)
+	if not tmpl then return false end
+	local h = handle(tool, Vector3.new(0.4, 0.4, 0.4), INK)
+	h.Transparency = 1
+	for _, d in ipairs(tmpl:GetChildren()) do
+		if d:IsA("BasePart") then
+			local c = d:Clone()
+			c.CFrame = h.CFrame * d.CFrame
+			c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.Massless, c.CastShadow = false, false, false, false, true, false
+			c.Parent = tool
+			weld(h, c)
+		end
+	end
+	return true
+end
+
 ----------------------------------------------------------------
 -- Бита. Цвет ствола растёт с уровнем: дерево → тёмное дерево → сталь →
 -- красная → золотая → неоновая. Уровень должен быть виден в чужих руках.
@@ -85,6 +125,17 @@ local BAT_COLORS = {
 }
 
 function GearModels.bat(tool: Tool, level: number?)
+	local lvl = math.clamp((level or 0) + 1, 1, #TEMPLATES.bat)
+	if fromTemplate(tool, TEMPLATES.bat[lvl]) then
+		-- Пятый уровень — та же золотая бита, но светится: последняя ступень
+		-- обязана читаться в чужих руках, а шестой модели у нас нет.
+		if lvl >= 6 then
+			local h = tool:FindFirstChild("Handle") :: Part
+			local glow = add(tool, h, Vector3.new(1.05, 1.05, 0.3), CFrame.new(0, 0, -2.2) * ALONG_Z, Color3.fromRGB(255, 236, 140), Enum.Material.Neon, Enum.PartType.Cylinder)
+			glow.Transparency = 0.25
+		end
+		return tool
+	end
 	local c = BAT_COLORS[math.clamp((level or 0) + 1, 1, #BAT_COLORS)]
 	local color, material = c[1], c[2]
 	-- Ручка — БЛОК, не цилиндр: движок ставит Handle по своим осям, и поворот,
@@ -106,6 +157,7 @@ end
 -- Луч замедления: коробчатый пистолет с неоновой катушкой
 ----------------------------------------------------------------
 function GearModels.ray(tool: Tool)
+	if fromTemplate(tool, "ray") then return tool end
 	local neon = Color3.fromRGB(86, 210, 250)
 	local h = handle(tool, Vector3.new(0.42, 0.9, 0.5), INK)
 	add(tool, h, Vector3.new(0.56, 0.52, 1.7), CFrame.new(0, 0.6, -0.45), Color3.fromRGB(230, 232, 240))       -- корпус
@@ -120,6 +172,7 @@ end
 -- Тазер: короткий, два штыря, искра между ними
 ----------------------------------------------------------------
 function GearModels.taser(tool: Tool)
+	if fromTemplate(tool, "taser") then return tool end
 	local neon = Color3.fromRGB(250, 220, 60)
 	local h = handle(tool, Vector3.new(0.4, 0.8, 0.46), INK)
 	add(tool, h, Vector3.new(0.5, 0.48, 1.2), CFrame.new(0, 0.5, -0.3), Color3.fromRGB(240, 196, 40))            -- корпус
@@ -134,6 +187,7 @@ end
 -- Ловушка в руке: сложенная — блин с зубцами, ладонь держит снизу
 ----------------------------------------------------------------
 function GearModels.trap(tool: Tool)
+	if fromTemplate(tool, "trap") then return tool end
 	local green = Color3.fromRGB(140, 230, 86)
 	local h = handle(tool, Vector3.new(0.5, 0.2, 0.5), INK)
 	add(tool, h, Vector3.new(0.16, 1.5, 1.5), CFrame.new(0, 0.2, -0.4) * UPRIGHT, green, Enum.Material.Neon, Enum.PartType.Cylinder)
@@ -151,6 +205,7 @@ end
 -- Крюк: ствол, трёхпалый крюк, моток троса сбоку
 ----------------------------------------------------------------
 function GearModels.grapple(tool: Tool)
+	if fromTemplate(tool, "grapple") then return tool end
 	local steel = Color3.fromRGB(150, 156, 168)
 	local h = handle(tool, Vector3.new(0.42, 0.9, 0.5), INK)
 	add(tool, h, Vector3.new(0.62, 0.6, 1.4), CFrame.new(0, 0.55, -0.4), Color3.fromRGB(210, 150, 80))           -- корпус
@@ -170,6 +225,7 @@ end
 -- Плащ: в руке — амулет: мутный шар с ядром и кольцом
 ----------------------------------------------------------------
 function GearModels.cloak(tool: Tool)
+	if fromTemplate(tool, "cloak") then return tool end
 	local violet = Color3.fromRGB(180, 120, 250)
 	local h = handle(tool, Vector3.new(0.5, 0.2, 0.5), INK)
 	local orb = add(tool, h, Vector3.new(1.0, 1.0, 1.0), CFrame.new(0, 0.62, -0.35), violet, Enum.Material.Glass, Enum.PartType.Ball)
@@ -183,6 +239,7 @@ end
 -- Громовой посох: длинный, кристалл с зигзагом на конце
 ----------------------------------------------------------------
 function GearModels.thunder(tool: Tool)
+	if fromTemplate(tool, "thunder") then return tool end
 	local sky = Color3.fromRGB(120, 200, 255)
 	local h = handle(tool, Vector3.new(0.42, 0.42, 1.0), INK)
 	add(tool, h, Vector3.new(0.32, 0.32, 4.6), CFrame.new(0, 0, -0.9) * ALONG_Z, Color3.fromRGB(70, 60, 90), Enum.Material.Metal, Enum.PartType.Cylinder) -- древко
@@ -197,6 +254,7 @@ end
 -- Остановка времени: секундомер циферблатом вверх
 ----------------------------------------------------------------
 function GearModels.timestop(tool: Tool)
+	if fromTemplate(tool, "timestop") then return tool end
 	local h = handle(tool, Vector3.new(0.5, 0.2, 0.5), INK)
 	add(tool, h, Vector3.new(0.14, 1.5, 1.5), CFrame.new(0, 0.18, -0.35) * UPRIGHT, Color3.fromRGB(60, 64, 80), Enum.Material.Metal, Enum.PartType.Cylinder) -- корпус
 	add(tool, h, Vector3.new(0.12, 1.3, 1.3), CFrame.new(0, 0.3, -0.35) * UPRIGHT, Color3.fromRGB(240, 240, 250), Enum.Material.Neon, Enum.PartType.Cylinder) -- циферблат
