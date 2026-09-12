@@ -15,10 +15,11 @@
 -- После 22 марта 2022 всё чужое аудио длиннее шести секунд ПРИВАТНО: чужой ID
 -- из интернета не заиграет и даже не выругается — просто тишина.
 --
--- Здесь пока стоят rbxasset-плейсхолдеры. Все двадцать проверены живьём
--- через ContentProvider:PreloadAsync в этом самом месте: IsLoaded = true,
--- длительности сняты. Меняются на Creator Store правкой поля `id` — ни один
--- вызов трогать не придётся.
+-- Здесь стоят настоящие звуки с Creator Store (партнёрские библиотеки —
+-- Pro Sound Effects, APM, официальный UI-пак Roblox). Все тридцать
+-- проверены живьём через ContentProvider:PreloadAsync в этом самом месте:
+-- IsLoaded = true, длительности сняты и записаны рядом с каждой строкой.
+-- Меняются правкой поля `id` — ни один вызов трогать не придётся.
 --
 -- РЕПЛИКАЦИЯ. Два способа и никаких других:
 --   * `Audio.play` — плоский звук, только своему клиенту. Уведомления,
@@ -72,8 +73,8 @@ end
 ----------------------------------------------------------------
 -- Таблица звуков
 ----------------------------------------------------------------
--- volume — на месте вызова его нет намеренно: плейсхолдер почти всегда громче
--- или тише настоящего звука, и если громкость размазать по коду, замена одной
+-- volume — на месте вызова его нет намеренно: библиотечные записи разной
+-- громкости, и если громкость размазать по коду, замена одной
 -- строки превратится в обход десяти файлов. Там, где звук обязан быть громче
 -- по обстоятельствам (колоссальная нора, редкая мутация), место вызова шлёт
 -- МНОЖИТЕЛЬ, а не абсолют: иначе такой вызов проходит мимо таблицы, и общая
@@ -82,60 +83,70 @@ end
 -- jitter — разброс PlaybackSpeed в долях. Обязателен всему, что звучит часто:
 -- щелчок кнопки, тик, монета. Одинаковый повтор через десять раз читается
 -- заеданием, а не звуком.
-local S = "rbxasset://sounds/"
+-- НАСТОЯЩИЕ ЗВУКИ С CREATOR STORE. Все — партнёрские библиотеки Roblox
+-- (Pro Sound Effects, APM Music, официальный UI-пак Roblox): публичные,
+-- бесплатные, разрешений не требуют. Подобраны по описаниям и длительности
+-- поиском по Store, проверены живьём: каждый IsLoaded = true, длительности
+-- сняты и записаны рядом. Прежние rbxasset-плейсхолдеры сняты целиком.
+--
+-- Правило то же: у каждой строки один хозяин, звук меняется правкой id.
+-- `loopRegion` — для петель, у которых запись не бесшовная: велосипедная
+-- цепь записана с остановкой в конце, поэтому крутятся первые три секунды.
+local R = "rbxassetid://"
 
 Audio.ids = {
 	-- интерфейс
-	ui_click  = { id = S .. "clickfast.wav",           volume = 0.14, pitch = 1.00, jitter = 0.05 },
-	ui_open   = { id = S .. "switch3.wav",             volume = 0.16, pitch = 1.10 },
-	ui_close  = { id = S .. "switch3.wav",             volume = 0.13, pitch = 0.82 },
+	ui_click  = { id = R .. "9119717523", volume = 0.16, pitch = 1.00, jitter = 0.05 },  -- Switch Click Toggle 2, 0.23 с
+	ui_open   = { id = R .. "9126047550", volume = 0.18, pitch = 1.00 },                -- Synth Air Whoosh 11, 0.33 с
+	ui_close  = { id = R .. "9126047581", volume = 0.15, pitch = 0.92 },                -- Synth Air Whoosh 13, 0.27 с
 
 	-- обратная связь: тон уведомления. Одна правка озвучивает половину игры.
-	good      = { id = S .. "electronicpingshort.wav", volume = 0.18, pitch = 1.15, jitter = 0.04 },
-	bad       = { id = S .. "hit.wav",                 volume = 0.16, pitch = 0.72 },
-	info      = { id = S .. "snap.wav",                volume = 0.12, pitch = 1.00, jitter = 0.05 },
+	good      = { id = R .. "9126071452", volume = 0.18, pitch = 1.05, jitter = 0.04 },  -- Sparkle Bell Tone Burst 4, 0.87 с
+	bad       = { id = R .. "9125933460", volume = 0.16, pitch = 0.85 },                -- Sharp Beeps Descending 8, 0.36 с
+	info      = { id = R .. "9119717529", volume = 0.12, pitch = 1.30, jitter = 0.05 },  -- Switch Click Toggle 1, 0.5 с
 
 	-- копание
-	dig_loop  = { id = S .. "collide.wav",             volume = 0.22, pitch = 1.35, looped = true, rolloff = 70 },
-	dig_pop   = { id = S .. "splat.wav",               volume = 0.32, pitch = 1.00, rolloff = 120 },
+	dig_loop  = { id = R .. "9114083394", volume = 0.26, pitch = 1.10, looped = true, rolloff = 70 },  -- Dirt Dig Shovel 2, 3.24 с
+	dig_pop   = { id = R .. "9117848029", volume = 0.34, pitch = 1.00, rolloff = 120 },                -- Pops Mouth Popping 4, 0.76 с
 
 	-- ноша в руках
-	carry_tick = { id = S .. "snap.wav",               volume = 0.11, pitch = 1.00, jitter = 0.03 },
-	deliver    = { id = S .. "victory.wav",            volume = 0.22, pitch = 1.00 },
-	deliver_big = { id = S .. "victory.wav",           volume = 0.30, pitch = 0.88 },
+	carry_tick = { id = R .. "15675032796", volume = 0.14, pitch = 1.00, jitter = 0.03 },  -- Roblox UI Small Click, 0.13 с
+	deliver    = { id = R .. "9045807588", volume = 0.22, pitch = 1.00 },                   -- APM «Some Happy for Ya» sting a, 2.0 с
+	deliver_big = { id = R .. "1842335078", volume = 0.28, pitch = 1.00 },                  -- APM «Cartoon Fanfare» c, 3.15 с
 
 	-- оплетение
-	root_grab = { id = S .. "unsheath.wav",            volume = 0.34, pitch = 0.55, rolloff = 90 },
-	root_hum  = { id = S .. "action_falling.ogg",      volume = 0.13, pitch = 0.50, looped = true },
+	root_grab = { id = R .. "9125407239", volume = 0.36, pitch = 0.85, rolloff = 90 },                 -- Wood Creaking Ripping 7, 1.12 с
+	root_hum  = { id = R .. "9125984762", volume = 0.14, pitch = 0.80, looped = true },                -- Sonar Tonal Throbs 31, 2.54 с
 
 	-- огород
-	plant     = { id = S .. "splat.wav",               volume = 0.18, pitch = 0.90, rolloff = 60 },
-	ripe      = { id = S .. "electronicpingshort.wav", volume = 0.16, pitch = 1.32, jitter = 0.03 },
-	harvest   = { id = S .. "snap.wav",                volume = 0.20, pitch = 1.10, rolloff = 70 },
+	plant     = { id = R .. "9118598469", volume = 0.22, pitch = 1.00, rolloff = 60 },   -- Rock Hit Dirt Impact 15, 0.43 с
+	ripe      = { id = R .. "9126076118", volume = 0.16, pitch = 1.10, jitter = 0.03 },  -- Sparkle Tone Ding 15, 0.74 с
+	harvest   = { id = R .. "9117014265", volume = 0.22, pitch = 1.00, rolloff = 70 },   -- Cheek Pluck 10, 0.42 с
 	-- Мутация НЕ подменяет звук сбора, а ложится поверх: иначе восемь
 	-- вариантов пришлось бы искать и менять по одному.
-	mutation  = { id = S .. "electronicpingshort.wav", volume = 0.28, pitch = 1.65, rolloff = 90 },
+	mutation  = { id = R .. "9116394545", volume = 0.30, pitch = 1.00, rolloff = 90 },   -- Magic Glows Chiming Hits 1, 1.43 с
 
 	-- лавки
-	buy       = { id = S .. "bass.wav",                volume = 0.18, pitch = 1.15 },
-	sell      = { id = S .. "clickfast.wav",           volume = 0.18, pitch = 1.45, jitter = 0.06 },
-	sell_big  = { id = S .. "victory.wav",             volume = 0.24, pitch = 1.10 },
+	buy       = { id = R .. "9113848780", volume = 0.22, pitch = 1.00 },                -- Coins Drop Wood Table 1, 0.89 с
+	sell      = { id = R .. "9116173869", volume = 0.20, pitch = 1.20, jitter = 0.06 },  -- Keys Grab Set Down 12, 0.46 с
+	sell_big  = { id = R .. "9113849651", volume = 0.26, pitch = 1.00 },                -- Coin Throws 3, 1.38 с
 
 	-- велосипед
-	pedal     = { id = S .. "action_footsteps_plastic.mp3", volume = 0.09, pitch = 1.40, looped = true, rolloff = 45 },
+	pedal     = { id = R .. "9113438285", volume = 0.10, pitch = 1.10, looped = true, rolloff = 45,
+	              loopRegion = NumberRange.new(0, 3.0) },                              -- Bike Chain 2, 5.25 с, в конце остановка
 
 	-- перераскладка зон
-	zone_warn = { id = S .. "electronicpingshort.wav", volume = 0.20, pitch = 0.92 },
-	zone_shut = { id = S .. "impact_explosion_03.mp3", volume = 0.22, pitch = 0.70 },
+	zone_warn = { id = R .. "9125948219", volume = 0.20, pitch = 1.00 },                -- Single Tone Raspy Blips 16, 0.45 с
+	zone_shut = { id = R .. "9125869797", volume = 0.24, pitch = 0.85 },                -- Rock Drops Smashes 7, 1.08 с
 
 	-- гир: всё трёхмерное, через Audio.world с сервера
-	gear_swing   = { id = S .. "unsheath.wav",            volume = 0.22, pitch = 1.35, rolloff = 60 },
-	gear_hit     = { id = S .. "hit.wav",                 volume = 0.34, pitch = 0.9,  rolloff = 90, jitter = 0.06 },
-	gear_zap     = { id = S .. "electronicpingshort.wav", volume = 0.30, pitch = 0.6,  rolloff = 90 },
-	gear_trap    = { id = S .. "snap.wav",                volume = 0.26, pitch = 0.7,  rolloff = 60 },
-	gear_cloak   = { id = S .. "switch3.wav",             volume = 0.22, pitch = 0.6,  rolloff = 60 },
-	gear_thunder = { id = S .. "impact_explosion_03.mp3", volume = 0.32, pitch = 1.1,  rolloff = 160 },
-	gear_stop    = { id = S .. "bass.wav",                volume = 0.30, pitch = 0.5,  rolloff = 140 },
+	gear_swing   = { id = R .. "9126283272", volume = 0.24, pitch = 1.10, rolloff = 60 },                 -- Wood Swish Ruler Whoosh 13, 0.58 с
+	gear_hit     = { id = R .. "9120888980", volume = 0.36, pitch = 0.95, rolloff = 90, jitter = 0.06 },  -- Wood Hits Board On Post 7, 0.5 с
+	gear_zap     = { id = R .. "9114246605", volume = 0.30, pitch = 1.00, rolloff = 90 },                 -- Electricity Static 7, 0.95 с
+	gear_trap    = { id = R .. "9114615986", volume = 0.28, pitch = 0.90, rolloff = 60 },                 -- Glass Splat 8, 0.39 с
+	gear_cloak   = { id = R .. "9125647872", volume = 0.22, pitch = 1.00, rolloff = 60 },                 -- Magic Zoom Up Whoosh 5, 0.96 с
+	gear_thunder = { id = R .. "9126069218", volume = 0.34, pitch = 1.00, rolloff = 160 },                -- Synth Lightning Crack Rolling Tail, 2.05 с
+	gear_stop    = { id = R .. "9126009582", volume = 0.32, pitch = 0.80, rolloff = 140 },                -- Subwoofer Impact Booming 3, 1.54 с
 }
 
 ----------------------------------------------------------------
@@ -165,6 +176,10 @@ local function shape(spec, opts)
 	end
 	sound.PlaybackSpeed = pitch
 	sound.Looped = spec.looped or false
+	if spec.loopRegion then
+		sound.PlaybackRegionsEnabled = true
+		sound.LoopRegion = spec.loopRegion
+	end
 	sound.SoundGroup = Audio.init()
 	if spec.rolloff then
 		sound.RollOffMaxDistance = (opts and opts.rolloff) or spec.rolloff
