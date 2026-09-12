@@ -106,7 +106,12 @@ end
 ----------------------------------------------------------------
 local function label(plot: Instance, text: string?)
 	local gate = plot:FindFirstChild("Gate")
-	local anchor = gate and gate:FindFirstChildWhichIsA("BasePart") or plot:FindFirstChildWhichIsA("BasePart")
+	-- Перекладина ищется ПО ИМЕНИ. Правило «первым ребёнком Gate — Header»
+	-- продержалось до первого сохранения места: порядок детей Roblox
+	-- не обещает, и после перезагрузки первым лежал прут — табличка владельца
+	-- уехала бы в угол проёма.
+	local anchor = gate and (gate:FindFirstChild("Header") or gate:FindFirstChildWhichIsA("BasePart"))
+		or plot:FindFirstChildWhichIsA("BasePart")
 	if not anchor then return end
 	local old = anchor:FindFirstChild("PlotTag")
 	if old then old:Destroy() end

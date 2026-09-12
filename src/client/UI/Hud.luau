@@ -112,6 +112,48 @@ local function makeTimer(parent: Instance): (TextLabel, Frame)
 	return value, bar
 end
 
+-- Таймер СВОЕЙ калитки, справа снизу. Та же плита, что у таймера
+-- перераскладки, и та же полупрозрачность: висит поверх мира и никуда
+-- не убирается. Показывает, сколько держатся лазеры дома; когда они
+-- погасли — красным зовёт закрыть; когда держатся ношей — янтарным.
+local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
+	local bar = Widgets.card({
+		Name = "Lock",
+		Size = UDim2.fromOffset(214, 52),
+		Position = UDim2.new(1, -12, 1, -12),
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundColor3 = Theme.color.panelDeep,
+		Visible = false,
+		Parent = parent,
+	}, {
+		Widgets.edge(2),
+		Widgets.bevel(6),
+	})
+	ghost(bar, TIMER_GHOST)
+	for _, d in ipairs(bar:GetChildren()) do ghost(d, TIMER_GHOST) end
+	local row = create("Frame", {
+		Name = "Row", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = bar,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 9),
+		}),
+	})
+	local well = Widgets.inset({
+		Name = "Icon", Glyph = "lock", MaxTextSize = 24, LayoutOrder = 1,
+		Size = UDim2.fromOffset(34, 34), Parent = row,
+	})
+	local value = Widgets.label({
+		Name = "Value", Text = "1:30", LayoutOrder = 2,
+		Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X,
+		TextSize = 26, Parent = row,
+	})
+	return value, bar, well
+end
+
 ----------------------------------------------------------------
 -- Sliding menu. side = -1 on the left, 1 on the right.
 -- The arrow always stays fully on screen; only the column slides away,
@@ -349,6 +391,7 @@ function Hud.start()
 	})
 
 	local timerValue, timerBar = makeTimer(gui)
+	local lockValue, lockBar, lockWell = makeLockBar(gui)
 
 	local host = create("Frame", {
 		Name = "Panels", Size = UDim2.fromScale(1, 1),
@@ -456,6 +499,7 @@ function Hud.start()
 
 	-- Each cluster scales around its own anchor so nothing drifts off screen
 	Responsive.attach(timerBar)
+	Responsive.attach(lockBar)
 	Responsive.attach(leftMenu)
 	Responsive.attach(rightMenu)
 	Responsive.attach(statsBox)
@@ -652,6 +696,36 @@ function Hud.start()
 			local left = RESET_PERIOD - (workspace:GetServerTimeNow() % RESET_PERIOD)
 			timerValue.Text = formatLeft(left)
 			timerValue.TextColor3 = (left <= 15) and Theme.color.danger or Theme.color.text
+
+			-- Своя калитка: три атрибута на папке огорода, которые ставит
+			-- Defense. Огород ищется по владельцу каждый такт — это шесть
+			-- папок, и так плашка переживает переезд в другой огород.
+			local mine
+			local plots = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Plots")
+			for _, p in ipairs(plots and plots:GetChildren() or {}) do
+				if p:GetAttribute("Owner") == player.UserId then mine = p break end
+			end
+			if mine then
+				lockBar.Visible = true
+				local on, held = mine:GetAttribute("LockOn"), mine:GetAttribute("LockHeld")
+				local glyph = lockWell:FindFirstChild("Glyph")
+				if on and held then
+					lockValue.Text = "HELD"
+					lockValue.TextColor3 = Color3.fromRGB(255, 176, 60)
+					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Color3.fromRGB(255, 176, 60) end
+				elseif on then
+					local rest = math.max(0, (mine:GetAttribute("LockUntil") or 0) - workspace:GetServerTimeNow())
+					lockValue.Text = ("%d:%02d"):format(math.ceil(rest) // 60, math.ceil(rest) % 60)
+					lockValue.TextColor3 = rest <= 10 and Theme.color.danger or Theme.color.text
+					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Theme.color.text end
+				else
+					lockValue.Text = "OPEN"
+					lockValue.TextColor3 = Theme.color.danger
+					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Theme.color.danger end
+				end
+			else
+				lockBar.Visible = false
+			end
 
 			local char = player.Character
 			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?

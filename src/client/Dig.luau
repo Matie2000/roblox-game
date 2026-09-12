@@ -14,6 +14,7 @@
 -- крутиться на детали, которой через полсекунды уже не будет.
 
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
@@ -42,6 +43,20 @@ function Dig.start()
 	end)
 	ProximityPromptService.PromptButtonHoldEnded:Connect(stop)
 	ProximityPromptService.PromptTriggered:Connect(stop)
+
+	-- Над ЧУЖОЙ грядкой подсказка сбора читается «Steal». Текст подсказки
+	-- реплицируется всем одинаковый, а правка свойства на клиенте остаётся
+	-- у клиента — ровно то, что нужно: хозяин видит Harvest, вор — Steal.
+	-- Своя ли грядка — по атрибуту Owner на папке огорода, в которой лежит
+	-- маркер растения.
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if prompt.Name ~= "Harvest" then return end
+		local plot = prompt:FindFirstAncestor("Plots") and prompt.Parent
+		while plot and plot.Parent and plot.Parent.Name ~= "Plots" do plot = plot.Parent end
+		local owner = plot and plot:GetAttribute("Owner")
+		local mine = owner == Players.LocalPlayer.UserId
+		prompt.ActionText = mine and "Harvest" or "Steal"
+	end)
 end
 
 return Dig

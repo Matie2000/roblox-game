@@ -148,6 +148,50 @@ function COMMANDS.bike(player, id)
 	return ("велосипед %d выдан"):format(data.bike)
 end
 
+-- Оборона. lock — закрыть (как кнопкой), open — открыть сразу,
+-- lockleft(сек) — подвинуть часы, disown(сек) — на N секунд перестать быть
+-- хозяином своего огорода: так проверяется, что поле лазеров убивает
+-- чужака. Второго игрока в Studio нет, а поле должно быть проверено.
+-- Краденое растение в руки, минуя чужую грядку: второго игрока в Studio
+-- нет, а дорога ноши до своего склада должна быть проверена.
+function COMMANDS.carryplant(player, biome, slot)
+	local Carry = require(script.Parent.Carry)
+	local ok, msg = Carry.pickUp(player, {
+		kind = "plant", biome = tonumber(biome) or 1, slot = tonumber(slot) or 1,
+		mutation = "none", size = 2, from = player.UserId,
+	})
+	return (ok and "в руках: " or "отказ: ") .. tostring(msg)
+end
+
+function COMMANDS.lock(player)
+	local Defense = require(script.Parent.Defense)
+	local ok, msg = Defense.lock(player)
+	return (ok and "закрыто: " or "отказ: ") .. tostring(msg)
+end
+
+function COMMANDS.lockleft(player, seconds)
+	local Plots = require(script.Parent.Plots)
+	local plot = Plots.of(player)
+	if not plot then return "нет огорода" end
+	local untilAt = workspace:GetServerTimeNow() + (tonumber(seconds) or 3)
+	-- Состояние живёт внутри Defense; двигаем через его же атрибут-часы
+	-- нельзя — он их только публикует. Поэтому маленький служебный вход.
+	require(script.Parent.Defense)._setUntil(plot, untilAt)
+	return ("часы калитки: %s с"):format(tostring(seconds or 3))
+end
+
+function COMMANDS.disown(player, seconds)
+	local Plots = require(script.Parent.Plots)
+	local plot = Plots.of(player)
+	if not plot then return "нет огорода" end
+	local me = player.UserId
+	plot:SetAttribute("Owner", -1)
+	task.delay(tonumber(seconds) or 12, function()
+		if plot:GetAttribute("Owner") == -1 then plot:SetAttribute("Owner", me) end
+	end)
+	return ("огород %s на %s с чужой: иди в лазеры"):format(plot.Name, tostring(seconds or 12))
+end
+
 -- Встать в середину открытого яруса: сажать можно только стоя в нём,
 -- а бегать туда мышкой при каждой проверке долго.
 function COMMANDS.home(player, tierNo)

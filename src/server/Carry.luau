@@ -27,6 +27,8 @@ local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Shops = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
 local Items = require(script.Parent.Items)
+local Plots = require(script.Parent.Plots)
+local Defense = require(script.Parent.Defense)
 
 local Carry = {}
 
@@ -95,6 +97,9 @@ local function mark(character: Model?, slot)
 	if not character then return end
 	character:SetAttribute("CarryBiome", slot and slot.biome or nil)
 	character:SetAttribute("CarrySlot", slot and slot.slot or nil)
+	-- «seed» из коридора или «plant», украденное с чужой грядки. Клиент
+	-- по этому рисует семечко или взрослое растение и решает, вить ли лозы.
+	character:SetAttribute("CarryKind", slot and slot.kind or nil)
 	character:SetAttribute("CarryMutation", slot and slot.mutation or nil)
 	character:SetAttribute("CarrySproutAt", slot and slot.sproutAt or nil)
 	character:SetAttribute("CarryLife", slot and slot.life or nil)
@@ -115,6 +120,26 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 	if carried[player.UserId] then return false, "Your hands are full" end
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
+
+	-- УКРАДЕННОЕ РАСТЕНИЕ — та же ноша, но без часов. Прорастать ему
+	-- некуда, оно уже выросло; тормозит по размеру так же, как семечко,
+	-- и порог у него другой — не вход в коридор, а СВОЙ огород. Место
+	-- меряется по складу: туда оно и ляжет.
+	if seed.kind == "plant" then
+		if not Items.room(player, "plant") then
+			return false, ("Storage full — %d/%d plants"):format(
+				Items.countKind(player, "plant"), Items.cap(data, "plant"))
+		end
+		local slot = {
+			kind = "plant", biome = seed.biome, slot = seed.slot, mutation = seed.mutation,
+			size = seed.size or 1, from = seed.from, entry = seed.entry,
+		}
+		carried[player.UserId] = slot
+		mark(player.Character, slot)
+		Carry.refresh(player)
+		return true, "Run it to your garden"
+	end
+
 	-- Место меряется по СЕМЕЧКАМ: собранные растения лежат на складе и не
 	-- должны мешать копать.
 	if not Items.room(player, "seed") then
@@ -124,7 +149,7 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 
 	local life = Carry.sproutSeconds(seed.biome, seed.size)
 	local slot = {
-		biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = seed.size,
+		kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = seed.size,
 		life = life, sproutAt = workspace:GetServerTimeNow() + life,
 	}
 	carried[player.UserId] = slot
@@ -161,17 +186,55 @@ function Carry.lose(player: Player, why: string)
 	notify(player, ("%s — %s"):format(name, why), "bad")
 end
 
--- Порог: коридор начинается на Config.threshold, всё что ближе — уже база.
-local function crossed(player: Player): boolean
+-- Порог. У семечка это вход в коридор: Config.threshold, всё что ближе —
+-- уже база. У краденого растения — собственный огород: донести надо
+-- не «домой вообще», а за свою калитку, и там оно ложится на склад.
+local function crossed(player: Player, slot): boolean
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	return hrp ~= nil and hrp.Position.Z < Config.threshold - 4
+	if not hrp then return false end
+	if slot and slot.kind == "plant" then
+		local mine = Plots.of(player)
+		return mine ~= nil and Defense.inside(mine, hrp.Position)
+	end
+	return hrp.Position.Z < Config.threshold - 4
+end
+
+-- Вернуть краденое хозяину, если вор не донёс. Ставит Garden при старте:
+-- прямой require замкнул бы круг, Garden сам зовёт Carry.
+Carry.returnPlant = nil :: ((fromUserId: number, entry: any) -> boolean)?
+
+local function giveBack(slot)
+	if slot.kind ~= "plant" or not slot.from or not slot.entry then return end
+	if Carry.returnPlant then
+		local ok, err = pcall(Carry.returnPlant, slot.from, slot.entry)
+		if not ok then warn("[Carry] возврат растения: " .. tostring(err)) end
+	end
 end
 
 local function stow(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
 	carried[player.UserId] = nil
 	mark(player.Character, nil)
+
+	-- Краденое: на склад, без очков скорости — за дорогу по базе не платят,
+	-- платят за коридор. Породу называем: это взрослое растение, а не семечко.
+	if slot.kind == "plant" then
+		local ok = Items.add(player, {
+			kind = "plant", biome = slot.biome, slot = slot.slot, mutation = slot.mutation,
+			size = slot.size, stored = true,
+		})
+		Carry.refresh(player)
+		if ok then
+			Net.event("Sound"):FireClient(player, "deliver", 0.9)
+			notify(player, ("%s is yours — it's in your storage"):format(info and info.label or "The plant"), "good")
+		else
+			giveBack(slot)
+			notify(player, "Storage full — the plant went back", "bad")
+		end
+		return
+	end
+
 	-- Ложится в панель BACKPACK, а не в нижние слоты: хотбар наполняется
 	-- только явным EQUIP. Текст уведомления это и так говорил.
 	-- Размер переживает дорогу домой: без него семечко из колоссальной норы
@@ -200,6 +263,8 @@ local function stow(player: Player, slot)
 			gain >= 5000 and 1.0 or 1.12)
 	end
 	Carry.refresh(player)
+	-- Доставил — калитка, которую держала ноша, отпускается сразу.
+	Defense.refresh(player)
 	notify(player, ok
 		and ("%s is safe — check your backpack"):format(callIt())
 		or "Backpack full — the seed was lost", ok and "good" or "bad")
@@ -365,9 +430,10 @@ local function tick()
 			if not character or not hum or hum.Health <= 0 then
 				carried[player.UserId] = nil
 				mark(character, nil)
-			elseif crossed(player) then
+				giveBack(slot)
+			elseif crossed(player, slot) then
 				stow(player, slot)
-			elseif workspace:GetServerTimeNow() >= slot.sproutAt then
+			elseif slot.kind ~= "plant" and workspace:GetServerTimeNow() >= slot.sproutAt then
 				sprouted(player, slot)
 			end
 		end
@@ -378,9 +444,12 @@ function Carry.start()
 	local function hook(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			-- Умер с семечком в руках — семечко потеряно. Это и есть цена риска.
-			local had = carried[player.UserId] ~= nil
+			-- Умер с краденым — оно возвращается хозяину: вор рисковал, хозяин нет.
+			local prev = carried[player.UserId]
+			local had = prev ~= nil
 			carried[player.UserId] = nil
 			mark(character, nil)
+			if prev then giveBack(prev) end
 			-- Скорость правим сразу, а не после паузы: иначе игрок успевает
 			-- сделать шаг на той, что пришла из настроек места.
 			Carry.refresh(player)
@@ -390,8 +459,10 @@ function Carry.start()
 			local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?
 			if hum then
 				hum.Died:Connect(function()
+					local prev = carried[player.UserId]
 					carried[player.UserId] = nil
 					mark(character, nil)
+					if prev then giveBack(prev) end
 				end)
 			end
 
@@ -401,15 +472,19 @@ function Carry.start()
 				rootedDeath[player.UserId] = nil
 				notify(player, "It rooted you where you stood. You woke up at your gate.", "bad")
 			elseif had then
-				notify(player, "You dropped the seed", "bad")
+				notify(player, prev and prev.kind == "plant"
+					and "You dropped the plant — it went back to its owner"
+					or "You dropped the seed", "bad")
 			end
 		end)
 	end
 	for _, player in ipairs(Players:GetPlayers()) do hook(player) end
 	Players.PlayerAdded:Connect(hook)
 	Players.PlayerRemoving:Connect(function(player)
+		local prev = carried[player.UserId]
 		carried[player.UserId] = nil
 		rootedDeath[player.UserId] = nil
+		if prev then giveBack(prev) end
 	end)
 
 	task.spawn(function()

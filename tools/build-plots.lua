@@ -17,10 +17,11 @@
 -- на месте — на них завязан сервер. У ярусов переписываются только границы посадки
 -- MinX/MaxX/MinZ/MaxZ, потому что грядка сменила размер.
 --
--- ПЕРВЫМ РЕБЁНКОМ Gate ОБЯЗАН БЫТЬ Header. Plots.label вешает табличку
--- владельца на `gate:FindFirstChildWhichIsA("BasePart")`, то есть на первую
--- попавшуюся деталь папки. Перекладина над проёмом — единственное место,
--- где табличка стоит по центру калитки и не тонет в кустах.
+-- ПЕРЕКЛАДИНА ЗОВЁТСЯ Header, И ЭТО ИМЯ ИЩЕТ Plots.label. Табличка
+-- владельца висит на ней — единственное место, где она стоит по центру
+-- калитки и не тонет в кустах. Раньше правило было «первым ребёнком Gate»,
+-- и оно не пережило первого сохранения места: порядок детей Roblox
+-- не обещает.
 local Plots = workspace.Map.Plots
 
 local C = {
@@ -194,6 +195,31 @@ local function rebuild(plot)
 	part(gate, "Mat", Vector3.new(8.5, 0.3, zspan - 3), at(gx, FLOOR_TOP + 0.16, c.Z), C.mat, NE,
 		{ Transparency = 0.12 })
 	part(gate, "Step", Vector3.new(6.5, 1.2, zspan - 12), at(gx + s * 5, 1.4, c.Z), C.wood, WP, { CanCollide = true })
+
+	-- ПОЛЕ ЛАЗЕРОВ — один невидимый триггер во весь проём, а не одиннадцать
+	-- прутьев с Touched на каждом. Прутья только рисуют; кого пускать, решает
+	-- сервер по одной детали. CanCollide выключен намеренно: физически проём
+	-- открыт всегда, а чужака, тронувшего включённое поле, убивает Defense.
+	part(gate, "Field", Vector3.new(1.2, 20, zspan - 1), at(gx, 13.5, c.Z), C.bar, SP,
+		{ Transparency = 1, CanTouch = true })
+
+	-- КНОПКА ОБОРОНЫ в глубине огорода, у задней стены, на дорожке. Тот же
+	-- язык, что у кругов перед лавками: тёмная лунка, три неоновых диска
+	-- стопкой — обод цвета огорода, белая кайма, заливка. Цвет заливки ставит
+	-- сервер: серая, пока лазеры держатся, красная, когда можно нажать.
+	local lock = Instance.new("Folder"); lock.Name = "Lock"; lock.Parent = plot
+	local bx = c.X - s * W / 2
+	local padAt = Vector3.new(bx + s * 5.2, FLOOR_TOP, c.Z)
+	local padCF = CFrame.new(padAt) * CFrame.Angles(0, 0, math.rad(90))
+	part(lock, "Well", Vector3.new(0.12, 9.6, 9.6), padCF * CFrame.new(0.06, 0, 0),
+		Color3.fromRGB(36, 40, 48), SP, { Shape = Enum.PartType.Cylinder })
+	part(lock, "Rim", Vector3.new(0.14, 7.8, 7.8), padCF * CFrame.new(0.14, 0, 0), A, NE,
+		{ Shape = Enum.PartType.Cylinder, Transparency = 0.3 })
+	part(lock, "Ring", Vector3.new(0.16, 6.4, 6.4), padCF * CFrame.new(0.22, 0, 0),
+		Color3.new(1, 1, 1), NE, { Shape = Enum.PartType.Cylinder, Transparency = 0.6 })
+	part(lock, "Pad", Vector3.new(0.2, 4.6, 4.6), padCF * CFrame.new(0.32, 0, 0),
+		Color3.fromRGB(120, 124, 132), NE, { Shape = Enum.PartType.Cylinder, Transparency = 0.15 })
+	lock:SetAttribute("Spot", padAt)
 
 	-- НЕВИДИМАЯ СТЕНА ОБЯЗАНА СОВПАДАТЬ С ПРОЁМОМ, И ЭТО НЕ МЕЛОЧЬ.
 	-- Щит калитки остался от прежней раскладки: открыт был на 20 студов

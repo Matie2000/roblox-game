@@ -25,6 +25,7 @@ local Profile = require(script.Parent.Profile)
 local Plots = require(script.Parent.Plots)
 local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
+local Defense = require(script.Parent.Defense)
 
 local Garden = {}
 
@@ -225,6 +226,9 @@ end
 local function harvestPrompt(player: Player, entry, anchor: BasePart, info)
 	if anchor:FindFirstChildWhichIsA("ProximityPrompt") then return end
 	local prompt = Instance.new("ProximityPrompt")
+	-- Имя нужно клиенту: над чужой грядкой он подменяет «Harvest» на «Steal»
+	-- у себя локально — текст подсказки общий и по игрокам не разводится.
+	prompt.Name = "Harvest"
 	prompt.ActionText = "Harvest"
 	prompt.ObjectText = ("%s  $%d"):format(info and info.label or "Plant", info and info.sell or 0)
 	prompt.HoldDuration = 0.5
@@ -232,8 +236,14 @@ local function harvestPrompt(player: Player, entry, anchor: BasePart, info)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = anchor
 	prompt.Triggered:Connect(function(who)
-		if who ~= player then return end
-		Garden.harvest(player, entry.id)
+		if who == player then
+			Garden.harvest(player, entry.id)
+			return
+		end
+		-- Чужой у грядки. Подсказка достаёт сквозь стекло на четырнадцать
+		-- студов, поэтому «внутри ли он» решает сервер, а не сама подсказка.
+		local ok, msg = Garden.steal(who, player, entry.id)
+		if not ok and msg ~= "" then notify(who, msg, "bad") end
 	end)
 end
 
@@ -474,6 +484,89 @@ function Garden.plant(player: Player, uid: number?): (boolean, string)
 end
 
 ----------------------------------------------------------------
+-- Кража
+----------------------------------------------------------------
+-- Украсть можно ТОЛЬКО ИЗНУТРИ и только при выключенных лазерах. Стоять
+-- за стеклом и жать E не выйдет: ProximityPrompt считает от камеры
+-- и достаёт сквозь стекло, но точку персонажа сверяет сервер по коробке
+-- огорода. Только созревшее — как и сбор: растущее семечко ничего
+-- не стоит и на складе выглядело бы обманом.
+--
+-- СНАЧАЛА РУКИ ВОРА, ПОТОМ ГРЯДКА. Если ноша не берётся (руки заняты,
+-- склад полон), грядка не тронута — иначе растение исчезло бы и у хозяина,
+-- и у вора. То же правило, по которому нора гасится до начисления семечка,
+-- только в обратную сторону.
+function Garden.steal(thief: Player, owner: Player, entryId: number): (boolean, string)
+	if thief == owner then return false, "" end
+	local tchar = thief.Character
+	if not tchar or tchar:GetAttribute("Rooted") then return false, "You cannot move a finger" end
+	if Carry.holding(thief) then return false, "Your hands are full" end
+	local plot = Plots.of(owner)
+	if not plot then return false, "" end
+	local hrp = tchar:FindFirstChild("HumanoidRootPart")
+	if not hrp or not Defense.inside(plot, hrp.Position) then
+		return false, "Get inside the garden first"
+	end
+	if Defense.locked(plot) then return false, "That garden is locked" end
+	local data = Profile.get(owner)
+	if not data then return false, "" end
+	for i, e in ipairs(data.garden) do
+		if e.id == entryId then
+			local info = Seeds.info(e.biome, e.slot, e.mutation)
+			if not info then return false, "Unknown plant" end
+			if os.time() - e.planted < info.grow then return false, "Not ready yet" end
+			local ok, msg = Carry.pickUp(thief, {
+				kind = "plant", biome = e.biome, slot = e.slot, mutation = e.mutation,
+				size = e.size or 1, from = owner.UserId, entry = table.clone(e),
+			})
+			if not ok then return false, msg end
+			table.remove(data.garden, i)
+			local key = slotKey(owner, entryId)
+			local slot = grown[key]
+			local at = slot and slot.anchor and slot.anchor.Position
+			if slot then
+				if slot.model then slot.model:Destroy() end
+				if slot.anchor then slot.anchor:Destroy() end
+			end
+			grown[key] = nil
+			Profile.push(owner)
+			if at then Audio.world("harvest", at) end
+			notify(owner, ("%s stole your %s!"):format(thief.Name, info.label), "bad")
+			notify(thief, ("Grabbed %s — run it to your garden"):format(info.label), "good")
+			return true, "Stolen"
+		end
+	end
+	return false, "That plant is gone"
+end
+
+-- Вор не донёс: умер, вышел, склад полон. Растение возвращается на СВОЮ
+-- грядку — на прежнее место, а если оно занято, на свободное по сетке.
+-- Хозяина нет на сервере — растение пропало: хранить чужое в памяти
+-- нечем, а класть в профиль офлайн-игрока значит писать в DataStore
+-- за него. Зовёт Carry через Carry.returnPlant.
+function Garden.returnStolen(fromUserId: number, entry): boolean
+	local owner = Players:GetPlayerByUserId(fromUserId)
+	if not owner then return false end
+	local data = Profile.get(owner)
+	local plot = Plots.of(owner)
+	if not data or not plot then return false end
+	if #data.garden >= data.slots then return false end
+	for _, e in ipairs(data.garden) do
+		if e.id == entry.id then return false end
+	end
+	if not localize(plot, data, entry) then return false end
+	table.insert(data.garden, entry)
+	if not place(owner, entry, 3) then
+		table.remove(data.garden, #data.garden)
+		return false
+	end
+	Profile.push(owner)
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+	notify(owner, ("Your %s came back"):format(info and info.label or "plant"), "good")
+	return true
+end
+
+----------------------------------------------------------------
 -- Сбор
 ----------------------------------------------------------------
 function Garden.harvest(player: Player, entryId: number): (boolean, string)
@@ -692,6 +785,9 @@ function Garden.clock(seconds: number): string
 end
 
 function Garden.start()
+	-- Обратный путь для краденого. Через поле, а не require: Carry не может
+	-- требовать Garden, Garden уже требует Carry.
+	Carry.returnPlant = Garden.returnStolen
 	-- Кулдаун на игрока: и клавиша, и кнопка на карточке зовут один ремоут,
 	-- а двойное нажатие в один кадр посадило бы два растения в одну точку.
 	local lastPlant: { [number]: number } = {}

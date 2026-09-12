@@ -231,9 +231,12 @@ local function wanted(character: Model)
 	end
 	if biome and slot then
 		local index = character:GetAttribute("CarrySize")
+		-- Краденое растение несут так же, но рисуется оно взрослым: размер
+		-- берёт та же подгонка по высоте, что и у растения в руках из склада.
+		local kind = character:GetAttribute("CarryKind") == "plant" and "plant" or "seed"
 		return {
-			mode = "carry", kind = "seed", biome = biome, slot = slot,
-			size = carrySize(index), index = index,
+			mode = "carry", kind = kind, biome = biome, slot = slot,
+			size = kind == "plant" and (ITEM_SIZE.plant or 3.0) or carrySize(index), index = index,
 		}
 	end
 	local tool = character:FindFirstChildOfClass("Tool")

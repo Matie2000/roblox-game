@@ -275,6 +275,9 @@ local function step()
 		local biome = character and character:GetAttribute("CarryBiome")
 		local torso = character and torsoOf(character)
 		if lean and player ~= me then biome = nil end
+		-- Краденое растение не прорастает — лоз на нём нет: часы у него
+		-- не идут, и кокон, растущий от несуществующего срока, врал бы.
+		if character and character:GetAttribute("CarryKind") == "plant" then biome = nil end
 
 		if character and biome and torso then
 			local key = ("%s:%s"):format(tostring(biome), tostring(character:GetAttribute("CarryMutation")))
