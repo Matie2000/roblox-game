@@ -263,7 +263,10 @@ local function keyOf(w): string
 	-- падает и из мелкой норы, и из средней. Без размера ключ у них один,
 	-- ensure выходит по совпадению, и второе семечко остаётся в масштабе
 	-- первого — молча, без единого предупреждения.
-	return ("%s:%s:%s:%s:%s"):format(w.mode, w.kind,
+	-- Всё через tostring: у режима root нет ни вида, ни биома, а format
+	-- с nil падает — и вместе с ним весь кадровый шаг Held у ВСЕХ персонажей,
+	-- пока кто-то стоит оплетённым.
+	return ("%s:%s:%s:%s:%s"):format(tostring(w.mode), tostring(w.kind),
 		tostring(w.biome), tostring(w.slot), tostring(w.index))
 end
 

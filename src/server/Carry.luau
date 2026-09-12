@@ -47,6 +47,13 @@ local WRECK_DETAIL = 0.4
 -- на самых крупных, как в руках: мелочь на дереве в пятнадцать студов
 -- всё равно не читается, а стоит по детали за штуку.
 local WRECK_MAX_PARTS = 150
+-- Семечко, выпавшее у проросшего. Лежит рядом с деревом, пока его кто-нибудь
+-- не поднимет или не пройдёт срок: забег продолжает ДРУГОЙ, а не сама
+-- добыча пропадает. Ноша подгоняется по высоте, как в руках (Config.spotSizes),
+-- деталей столько же, сколько у ноши в руке.
+local LOOSE_SECONDS = 120
+local LOOSE_MAX_PARTS = 14
+local LOOSE_LABEL = { "Tiny", "Small", "Medium", "Large", "Colossal" }
 
 -- userId -> { biome, slot, mutation, size, sproutAt, life }
 local carried: { [number]: any } = {}
@@ -363,6 +370,146 @@ local function wreck(slot, at: Vector3)
 	task.delay(WRECK_SECONDS, function() model:Destroy() end)
 end
 
+----------------------------------------------------------------
+-- Выпавшее семечко
+----------------------------------------------------------------
+local function looseRoot(): Folder?
+	local map = workspace:FindFirstChild("Map")
+	if not map then return nil end
+	local f = map:FindFirstChild("LooseSeeds")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "LooseSeeds"
+		f.Parent = map
+	end
+	return f
+end
+
+-- Все выпавшие семечки разом: зовёт перераскладка зон, коридор накрыт
+-- белым блоком и старое там гибнет вместе с норами.
+function Carry.clearLoose()
+	local f = looseRoot()
+	if f then f:ClearAllChildren() end
+end
+
+local function dropLoose(slot, near: Vector3)
+	local root = looseRoot()
+	local set = Plants.biomes[slot.biome]
+	local spec
+	for _, e in ipairs(set and set.order or {}) do
+		if e.slot == slot.slot then spec = e end
+	end
+	if not root or not spec then return end
+
+	local prev = Plants.Common.detail
+	Plants.Common.detail = 0.5
+	local ok, model = pcall(Plants.build, slot.biome, "seeds", spec.seed)
+	Plants.Common.detail = prev
+	if not ok or typeof(model) ~= "Instance" then return end
+	model.Name = "Loose"
+
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+			table.insert(parts, d)
+		end
+	end
+	table.sort(parts, function(a, b) return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z end)
+	for i = LOOSE_MAX_PARTS + 1, #parts do parts[i]:Destroy() end
+
+	-- По высоте, итерациями: ScaleTo считает от оригинала.
+	local target = (Config.spotSizes[math.clamp(slot.size or 1, 1, #Config.spotSizes)] or {}).carry or 2.4
+	for _ = 1, 4 do
+		local _, box = model:GetBoundingBox()
+		if box.Y < 0.01 then break end
+		local k = target / box.Y
+		if math.abs(k - 1) < 0.01 then break end
+		model:ScaleTo(model:GetScale() * k)
+	end
+
+	-- В стороне от дерева, на землю лучом: под самим стволом его не видно.
+	local a = math.random() * math.pi * 2
+	local side = Vector3.new(math.cos(a), 0, math.sin(a)) * 5
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = { model, root }
+	local sea = workspace.Map:FindFirstChild("Scenery") and workspace.Map.Scenery:FindFirstChild("Sea")
+	if sea then table.insert(ignore, sea) end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ignore, pl.Character) end
+	end
+	params.FilterDescendantsInstances = ignore
+	local from = near + side + Vector3.new(0, 6, 0)
+	local hit = workspace:Raycast(from, Vector3.new(0, -30, 0), params)
+	local at = hit and hit.Position or (near + side)
+
+	local pivot, box = model:GetBoundingBox()
+	model:PivotTo(model:GetPivot() + Vector3.new(at.X - pivot.Position.X, at.Y - (pivot.Position.Y - box.Y / 2), at.Z - pivot.Position.Z))
+	model:SetAttribute("Biome", slot.biome)
+	model:SetAttribute("Slot", slot.slot)
+	model:SetAttribute("Mutation", slot.mutation)
+	model:SetAttribute("Size", slot.size or 1)
+	model.Parent = root
+
+	-- Светящийся круг под ним: семечко в два студа на траве иначе не найти.
+	local ring = Instance.new("Part")
+	ring.Name = "Ring"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.14, target * 2.2, target * 2.2)
+	ring.CFrame = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Color = Color3.new(1, 1, 1)
+	ring.Material = Enum.Material.Neon
+	ring.Transparency = 0.55
+	ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch, ring.CastShadow = true, false, false, false, false
+	ring.Parent = model
+
+	local anchor = Instance.new("Part")
+	anchor.Name = "Prompt"
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+	anchor.Transparency = 1
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery = true, false, false
+	anchor.Parent = model
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PickUp"
+	prompt.ActionText = "Pick up"
+	prompt.ObjectText = (LOOSE_LABEL[slot.size or 1] or "Dropped") .. " Seed"
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	prompt.Triggered:Connect(function(player)
+		if not model.Parent then return end
+		if Carry.incapacitated(player.Character) then
+			notify(player, "You cannot move a finger", "bad")
+			return
+		end
+		if carried[player.UserId] then
+			notify(player, "Your hands are full — take that one home first", "bad")
+			return
+		end
+		if not Items.room(player, "seed") then
+			notify(player, "Backpack full — plant one or buy room at UPGRADES", "bad")
+			return
+		end
+		-- Гаснет до выдачи: двое дожимают одновременно, семечко одно.
+		prompt.Enabled = false
+		local ok, msg = Carry.pickUp(player, {
+			biome = slot.biome, slot = slot.slot, mutation = slot.mutation, size = slot.size or 1,
+		})
+		if ok then
+			Audio.world("dig_pop", at, { pitch = 1.2, volume = 0.8, rolloff = 60 })
+			model:Destroy()
+			notify(player, "Picked up a dropped seed — " .. msg, "good")
+		else
+			prompt.Enabled = true
+			notify(player, msg, "bad")
+		end
+	end)
+	task.delay(LOOSE_SECONDS, function() if model.Parent then model:Destroy() end end)
+end
+
 local function sprouted(player: Player, slot)
 	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
 	carried[player.UserId] = nil
@@ -395,11 +542,13 @@ local function sprouted(player: Player, slot)
 	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
 	if torso then Audio.world("root_grab", torso :: BasePart) end
 
-	-- Из-под ног лезет ровно то растение, чьё семечко нёс.
+	-- Из-под ног лезет ровно то растение, чьё семечко нёс, а само семечко
+	-- падает рядом: забег не пропал, его может продолжить любой другой.
 	local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if hrp then
 		local foot = hrp.Position - Vector3.new(0, (hum.HipHeight or 2) + hrp.Size.Y / 2, 0)
 		task.spawn(wreck, slot, foot)
+		task.spawn(dropLoose, slot, foot)
 	end
 
 	-- Rooted снимает смерть, а не этот таймер: между снятием атрибута и

@@ -220,6 +220,8 @@ local function refillAll()
 	for _, zone in ipairs(Config.zones) do
 		total += scatter(zone)
 	end
+	-- Выпавшие семечки гибнут вместе со старыми норами: коридор накрыт.
+	require(script.Parent.Carry).clearLoose()
 	task.wait(math.max(0, Config.zoneCloseSeconds - 0.35))
 	for _, f in ipairs(barriers) do
 		f:Destroy()

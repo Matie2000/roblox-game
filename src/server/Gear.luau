@@ -17,9 +17,9 @@
 -- Два правила, из-за которых гир не ломает основную игру:
 --   * пока несёшь ЧТО УГОДНО — семечко из коридора или краденое, — достать
 --     из инвентаря нельзя ничего: Tool, попавший в руки, тут же снимается;
---   * на того, кто несёт СЕМЕЧКО, не действует ничего. Иначе толпа с битами
---     у входа в коридор превращала бы забег в лотерею. Вор с краденым —
---     действует всё, это и есть смысл.
+--   * СЕМЕЧКО из рук не выпадает никогда. Несущего можно толкать, вязать
+--     и глушить — мешать донести, — но добыча остаётся у него. Выбивается
+--     только КРАДЕНОЕ, и только битой; остальной гир вора лишь тормозит.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -97,10 +97,10 @@ local function fortress(player: Player): Instance?
 	return nil
 end
 
--- Живой, не оплетённый, не на велосипеде и НЕ с семечком в руках.
--- Краденое растение в руках — наоборот, делает цель законной.
--- Сидящий неуязвим: бесплатная бита с откатом в секунду сбрасывала бы
--- спящих с тренажёров на аллее всю ночь напролёт.
+-- Живой, не оплетённый, не на велосипеде. Ноша в руках цели не мешает:
+-- несущего семечко толкают и глушат как всех, просто семечко из рук
+-- не выпадает. Сидящий неуязвим: бесплатная бита с откатом в секунду
+-- сбрасывала бы спящих с тренажёров на аллее всю ночь напролёт.
 local function vulnerable(victim: Player, attacker: Player?): boolean
 	if victim == attacker then return false end
 	local ch = victim.Character
@@ -108,8 +108,6 @@ local function vulnerable(victim: Player, attacker: Player?): boolean
 	if not ch or not hum or hum.Health <= 0 then return false end
 	if ch:GetAttribute("Rooted") then return false end
 	if hum.SeatPart ~= nil or hum.Sit then return false end
-	local slot = Carry.holding(victim)
-	if slot and slot.kind ~= "plant" then return false end
 	-- В своей крепости — неуязвим. Нападающий в СВОЕЙ крепости достаёт
 	-- только тех, кто внутри неё же (вор, вошедший до замка).
 	if fortress(victim) then return false end
@@ -204,8 +202,8 @@ local function pull(victim: Player, to: Vector3)
 	Gear.stun(victim, ShopList.bat.stun)
 end
 
--- Краденое выпадает из рук и уезжает хозяину. Семечко — никогда: на несущего
--- семечко гир не действует вовсе, сюда он не доходит.
+-- Краденое выпадает из рук и уезжает хозяину. Семечко — никогда: удар
+-- по несущему семечко только толкает.
 local function dropStolen(victim: Player, by: Player)
 	local slot = Carry.holding(victim)
 	if not slot or slot.kind ~= "plant" then return end
