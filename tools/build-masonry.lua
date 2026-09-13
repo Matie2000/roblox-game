@@ -1,7 +1,11 @@
 -- Кладка на стенах коридора: все восемь локаций одним приёмом.
--- Вставить в консоль Studio целиком (режим Edit). Сносит старую кладку
--- локации (любую модель в Scenery/<n>_<тема>, в которой есть тёмная
--- подложка 0.6×45) и кладёт новую.
+-- Копия лежит в src/shared/MasonryTool.luau (Rojo), из консоли Studio
+-- (режим Edit):
+--   local c = game.ReplicatedStorage.Shared.MasonryTool:Clone(); c.Parent = workspace
+--   require(c)(); c:Destroy()
+-- Сносит старую кладку локации (любую модель в Scenery/<n>_<тема>,
+-- в которой есть тёмная подложка 0.6×45) и кладёт новую. Запускать ПОСЛЕ
+-- любой правки самих стен: грань берётся с сегментов Map.Walls.
 --
 -- Приём снят с джунглей и сакуры, которые одобрил владелец: тонкая тёмная
 -- подложка по грани каждого сегмента стены, поверх неё шесть рядов длинных
@@ -164,12 +168,14 @@ local function build(zone)
 	return count
 end
 
-CHS:SetWaypoint("masonry before")
-local report = {}
-for _, zone in ipairs(ZONES) do
-	local ok, res = pcall(build, zone)
-	table.insert(report, ("%s: %s"):format(zone.theme, ok and tostring(res) or ("FAIL " .. tostring(res))))
+return function()
+	CHS:SetWaypoint("masonry before")
+	local report = {}
+	for _, zone in ipairs(ZONES) do
+		local ok, res = pcall(build, zone)
+		table.insert(report, ("%s: %s"):format(zone.theme, ok and tostring(res) or ("FAIL " .. tostring(res))))
+	end
+	CHS:SetWaypoint("masonry after")
+	print(table.concat(report, "  "))
+	return table.concat(report, "  ")
 end
-CHS:SetWaypoint("masonry after")
-print(table.concat(report, "  "))
-return table.concat(report, "  ")
