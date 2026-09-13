@@ -11,6 +11,7 @@
 --   local d = game.ServerStorage.Debug
 --   d:Invoke("money", 50000)          деньги первому игроку
 --   d:Invoke("seed", 8, 8, 5)         биом, слот, сколько штук в рюкзак
+--   d:Invoke("seed", 5, 8, 1, 5, "none")  … плюс размер норы 1..5 и мутация
 --   d:Invoke("speed", 12)             уровень скорости
 --   d:Invoke("bike", 3)               выдать велосипед
 --   d:Invoke("grow")                  досрочно дорастить всё посаженное
@@ -55,7 +56,9 @@ function COMMANDS.money(player, amount)
 	return ("деньги: %d"):format(data.money)
 end
 
-function COMMANDS.seed(player, biome, slot, count)
+-- Пятый аргумент — размер норы 1..5 (крошечная … колоссальная), шестой —
+-- мутация по id («golden», «shadow»…); без них размер 1 и мутация случайная.
+function COMMANDS.seed(player, biome, slot, count, size, mutation)
 	local data = Profile.get(player)
 	local rng = Random.new(os.clock() * 1e6)
 	for _ = 1, tonumber(count) or 1 do
@@ -63,15 +66,15 @@ function COMMANDS.seed(player, biome, slot, count)
 			kind = "seed",
 			biome = tonumber(biome) or 1,
 			slot = tonumber(slot) or 1,
-			mutation = Seeds.rollMutation(rng),
-			size = 1,
+			mutation = (type(mutation) == "string" and mutation) or Seeds.rollMutation(rng),
+			size = math.clamp(tonumber(size) or 1, 1, 5),
 		})
 	end
 	Carry.refresh(player)
 	return ("в инвентаре: %d/%d"):format(#data.items, data.bagSize)
 end
 
-function COMMANDS.plant(player, biome, slot, count)
+function COMMANDS.plant(player, biome, slot, count, size, mutation)
 	local data = Profile.get(player)
 	local rng = Random.new(os.clock() * 1e6)
 	for _ = 1, tonumber(count) or 1 do
@@ -79,7 +82,8 @@ function COMMANDS.plant(player, biome, slot, count)
 			kind = "plant",
 			biome = tonumber(biome) or 1,
 			slot = tonumber(slot) or 1,
-			mutation = Seeds.rollMutation(rng),
+			mutation = (type(mutation) == "string" and mutation) or Seeds.rollMutation(rng),
+			size = math.clamp(tonumber(size) or 1, 1, 5),
 		})
 	end
 	return ("в инвентаре: %d/%d"):format(#data.items, data.bagSize)
