@@ -994,8 +994,10 @@ function Crystal.plants.OpalLotus(m)
 	-- shed petals floating on the water, flat and barely proud of it
 	ring(m, Vector3.new(0, 7.6, 0), 10.5, 10, 3.0, { BODY, BODY_D, FIRE[3] }, 7660, GLASS, 0.2, 0.16)
 	speck(m, Vector3.new(0, 18, 0), 13, 10, 12, 1.1, { FIRE[1], FIRE[2], BODY }, 7670, GLASS)
-	-- a third larger all over, by the owner's eye, with nothing rearranged
-	m:ScaleTo(1.3)
+	-- a third larger all over, by the owner's eye, with nothing rearranged.
+	-- Parts, not ScaleTo: the garden's ScaleTo is absolute and would have
+	-- measured one size and scaled another.
+	Common.enlarge(m, 1.3)
 end
 
 function Crystal.plants.SkyshardTree(m)

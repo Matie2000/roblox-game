@@ -91,6 +91,16 @@ local function template(biome: number, slot: number, kind: string, cap: number?)
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
 			d.CastShadow = false
+			-- Во вьюпорте нет неба, и отражать нечему: высокая отражаемость
+			-- рисуется белой засветкой, а СТЕКЛО как материал вьюпорт рисует
+			-- молочно-белым — преломления у него там нет, остаётся белёсая
+			-- плёнка поверх цвета. Обсидиан, чёрное стекло, выходил в индексе
+			-- светло-серым столбом. В мире и то и другое остаётся, это только
+			-- копия для миниатюры: прозрачность своя, цвет свой.
+			d.Reflectance = math.min(d.Reflectance, 0.12)
+			if d.Material == Enum.Material.Glass then
+				d.Material = Enum.Material.SmoothPlastic
+			end
 		end
 	end
 	cache[key] = model
@@ -104,6 +114,37 @@ local function template(biome: number, slot: number, kind: string, cap: number?)
 		if dead then dead:Destroy() end
 	end
 	return model
+end
+
+-- Коробка для кадра: по ТЕЛУ модели, без мошкары. `GetBoundingBox`
+-- честно считает споры дождевика, улетевшие на шестьдесят студов вверх,
+-- и парящие осколки небесного древа — и сам дождевик выходил в гнезде
+-- горошиной под пустым столбом. Мелочь (до полутора студов) и почти
+-- прозрачное в кадр не берутся; считается по углам каждой детали,
+-- потому что лежащий наискось клинок в шестьдесят студов иначе раздул бы
+-- коробку сферой.
+local SPECK = 1.6
+local function frame(model: Model): (CFrame, Vector3)
+	local lo, hi
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local sz = d.Size
+			if math.max(sz.X, sz.Y, sz.Z) >= SPECK and d.Transparency < 0.6 then
+				local cf, h = d.CFrame, sz * 0.5
+				for sx = -1, 1, 2 do
+					for sy = -1, 1, 2 do
+						for sz2 = -1, 1, 2 do
+							local c = cf:PointToWorldSpace(Vector3.new(h.X * sx, h.Y * sy, h.Z * sz2))
+							lo = lo and Vector3.new(math.min(lo.X, c.X), math.min(lo.Y, c.Y), math.min(lo.Z, c.Z)) or c
+							hi = hi and Vector3.new(math.max(hi.X, c.X), math.max(hi.Y, c.Y), math.max(hi.Z, c.Z)) or c
+						end
+					end
+				end
+			end
+		end
+	end
+	if not lo then return model:GetBoundingBox() end
+	return CFrame.new((lo + hi) * 0.5), hi - lo
 end
 
 ----------------------------------------------------------------
@@ -156,7 +197,7 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	local model = base:Clone()
 	model.Parent = world
 
-	local cf, size = model:GetBoundingBox()
+	local cf, size = frame(model)
 	-- Кадрируем по САМОЙ ДЛИННОЙ стороне и через угол обзора, а не по
 	-- диагонали: у высокого дерева диагональ вдвое больше высоты, и модель
 	-- уезжает в точку посреди пустого гнезда.

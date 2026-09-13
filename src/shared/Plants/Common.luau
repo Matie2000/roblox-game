@@ -175,6 +175,24 @@ end
 
 -- Drops a model onto a pad by its bounding box. PivotTo would move the
 -- PrimaryPart instead of the centre and leave the model hanging in the air.
+-- Grow a finished model by k about the world origin WITHOUT touching its
+-- scale factor. `Model:ScaleTo` is absolute — it measures from the model as
+-- built — so a builder that calls it leaves GetScale() at 1.3, and every
+-- caller that later says ScaleTo(0.37) gets 0.37 of the ORIGINAL, not of
+-- what it just measured: the opal lotus floated two studs above the soil
+-- because of exactly this. Scaling the parts themselves keeps the model
+-- honest for the garden, the hands and the thumbnail alike.
+function Common.enlarge(m, k)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Size = d.Size * k
+			d.CFrame = CFrame.new(d.Position * k) * d.CFrame.Rotation
+		elseif d:IsA("PointLight") then
+			d.Range = d.Range * k
+		end
+	end
+end
+
 function Common.seat(model, pad)
 	local cf, size = model:GetBoundingBox()
 	local target = Vector3.new(pad.Position.X, pad.Position.Y + pad.Size.X / 2 + size.Y / 2, pad.Position.Z)

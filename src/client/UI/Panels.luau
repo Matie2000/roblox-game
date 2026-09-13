@@ -1019,9 +1019,11 @@ end
 function Panels.garden(): Frame
 	local root, body, header = shell("MY GARDEN", "plot", Theme.color.garden)
 
-	-- сколько мест занято и покупка ещё одного за Robux
-	Widgets.label({
-		Name = "Slots", Text = "11 / 15 ACTIVE", Size = UDim2.fromOffset(150, 28),
+	-- Сколько мест занято и покупка ещё одного за Robux. Товар за Robux
+	-- не заведён (Game Pass делает владелец в Creator Dashboard), кнопка —
+	-- витрина того, что будет; всё остальное в панели настоящее.
+	local slotsLabel = Widgets.label({
+		Name = "Slots", Text = "0 / 3 ACTIVE", Size = UDim2.fromOffset(150, 28),
 		Position = UDim2.new(1, -320, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		TextScaled = true, MaxTextSize = 19, Parent = header,
 	})
@@ -1034,43 +1036,121 @@ function Panels.garden(): Frame
 	local list = scroller(body, { Size = UDim2.new(1, 0, 1, -40) })
 	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
-	local planted = {
-		{ "🍎", "Apple Tree",  "Wet",    "$1.2K/s"  },
-		{ "🌻", "Sunflower",   "Golden", "$640/s"   },
-		{ "🍒", "Cherry",      "Normal", "$3.4K/s"  },
-		{ "🍍", "Pineapple",   "Frozen", "$8.1K/s"  },
-		{ "🌸", "Sakura",      "Normal", "$24.6K/s" },
-		{ "💎", "Diamond",     "Plasma", "$1.9M/s"  },
-	}
-	for i, p in ipairs(planted) do
-		local row = Widgets.card({
-			LayoutOrder = i, Size = UDim2.new(1, -10, 0, 54),
-			BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
-		}, { Widgets.sheen(0.3) })
-		local slot = Widgets.card({
-			Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(6, 6),
-			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = row,
-		})
-		Widgets.label({ Text = p[1], Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon,
-			TextScaled = true, MaxTextSize = 30, Shadow = false, Parent = slot })
-		Widgets.label({ Text = p[2], Size = UDim2.new(1, -230, 0, 20), Position = UDim2.fromOffset(55, 6),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18, Parent = row })
-		Widgets.label({ Text = ("%s   %s"):format(p[3], p[4]), Size = UDim2.new(1, -230, 0, 18),
-			Position = UDim2.fromOffset(55, 27), TextXAlignment = Enum.TextXAlignment.Left,
-			TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.money, Parent = row })
-		Widgets.button({ Text = "INFO", Size = UDim2.fromOffset(62, 32),
-			Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-			MaxTextSize = 16, Accent = Theme.color.index, Parent = row })
-		Widgets.button({ Text = "UNEQUIP", Size = UDim2.fromOffset(88, 32),
-			Position = UDim2.new(1, -94, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-			MaxTextSize = 15, Accent = Theme.color.danger, Parent = row })
+	local empty = Widgets.label({
+		Name = "Empty", Text = "Your plot is empty.\nOpen BACKPACK, press EQUIP, stand on your plot and press F.",
+		Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 20),
+		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
+	})
+
+	-- Итог внизу: сколько капает со всей грядки в секунду. Это и есть
+	-- главные деньги игры, и панель сада — то место, где они видны одним числом.
+	local total = Widgets.label({
+		Name = "Total", Text = "$0/s", Size = UDim2.new(0, 220, 0, 30),
+		Position = UDim2.new(0, 6, 1, -2), AnchorPoint = Vector2.new(0, 1),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
+		TextColor3 = Theme.color.money, Parent = body,
+	})
+
+	-- Сбор из панели зовёт тот же CollectPlant, что и подсказка над грядкой:
+	-- сервер сам решает, созрело ли и есть ли место на складе, и отвечает
+	-- слепком, который пересобирает список. Замок — в замыкании панели,
+	-- а не в строке: строка гибнет вместе с ответом.
+	local busy = false
+	local function collect(id: number)
+		if busy then return end
+		busy = true
+		task.spawn(function()
+			pcall(function() Net.fn("CollectPlant"):InvokeServer(id) end)
+			task.wait(0.2)
+			busy = false
+		end)
 	end
 
-	Widgets.button({
-		Name = "EquipBest", Text = "EQUIP BEST", Size = UDim2.new(0, 168, 0, 34),
-		Position = UDim2.new(1, -4, 1, -2), AnchorPoint = Vector2.new(1, 1),
-		MaxTextSize = 19, Accent = Theme.color.shop, Parent = body,
-	})
+	local rows: { any } = {}
+	local function rebuild()
+		for _, r in ipairs(rows) do r.row:Destroy() end
+		table.clear(rows)
+		local snap = State.get()
+		local garden = snap.garden or {}
+		slotsLabel.Text = ("%d / %d ACTIVE"):format(#garden, snap.slots or 0)
+		empty.Visible = #garden == 0
+		total.Text = ("$%s/s"):format(Seeds.rate(snap.income or 0))
+
+		-- Созревшее первым: за ним и открывают панель.
+		local sorted = table.clone(garden)
+		table.sort(sorted, function(a, b)
+			local ra, rb = State.age(a) >= (a.grow or 0), State.age(b) >= (b.grow or 0)
+			if ra ~= rb then return ra end
+			return (a.income or 0) > (b.income or 0)
+		end)
+
+		for i, g in ipairs(sorted) do
+			local ripe = State.age(g) >= (g.grow or 0)
+			local row = Widgets.card({
+				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 54),
+				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+			}, { Widgets.sheen(0.3) })
+			-- Та же модель, что стоит на грядке: пока растёт — семечко,
+			-- созрело — растение.
+			local well = Widgets.inset({
+				Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(6, 6), Parent = row,
+			})
+			if not Thumb.make(well, g.biome, g.slot, ripe and "plant" or "seed", { small = true }) then
+				Widgets.label({
+					Text = BIOME_GLYPH[g.biome] or "🌱", Size = UDim2.fromScale(1, 1),
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 30,
+					Shadow = false, Parent = well,
+				})
+			end
+			local open = isKnown(ripe and "plant" or "seed")
+			Widgets.label({ Text = open and g.label or "???", Size = UDim2.new(1, -230, 0, 20), Position = UDim2.fromOffset(55, 6),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18, Parent = row })
+			local mut = (g.mutation and g.mutation ~= "none") and (g.mutation .. "   ") or ""
+			local function subText(): string
+				if ripe then return ("%s$%s/s"):format(mut, Seeds.rate(g.income or 0)) end
+				local left = math.max(0, math.floor((g.grow or 0) - State.age(g)))
+				return left >= 60 and ("%sgrows in %dm %02ds"):format(mut, left // 60, left % 60)
+					or ("%sgrows in %ds"):format(mut, left)
+			end
+			local sub = Widgets.label({ Text = subText(), Size = UDim2.new(1, -230, 0, 18),
+				Position = UDim2.fromOffset(55, 27), TextXAlignment = Enum.TextXAlignment.Left,
+				TextScaled = true, MaxTextSize = 15,
+				TextColor3 = ripe and Theme.color.money or (RARITY_COLOR[g.rarity] or Theme.color.textDim), Parent = row })
+			local btn = Widgets.button({ Text = ripe and "COLLECT" or "GROWING", Size = UDim2.fromOffset(96, 32),
+				Position = UDim2.new(1, -102, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+				MaxTextSize = 15, Accent = Theme.color.growing, Enabled = ripe, Parent = row })
+			if ripe then
+				btn.Activated:Connect(function() collect(g.id) end)
+			end
+			table.insert(rows, { row = row, sub = sub, subText = subText, entry = g, ripe = ripe })
+		end
+	end
+
+	-- Секунды дотикивают в подписи, а не пересборкой: строка с миниатюрой —
+	-- это трёхмерная сцена, и пересобирать восемь таких раз в секунду
+	-- незачем. Пересборка — только когда что-то созрело: у строки меняются
+	-- и модель, и кнопка.
+	local function ticker()
+		for _, r in ipairs(rows) do
+			local ripe = State.age(r.entry) >= (r.entry.grow or 0)
+			if ripe ~= r.ripe then
+				rebuild()
+				return
+			end
+			if not ripe then r.sub.Text = r.subText() end
+		end
+	end
+
+	rebuild()
+	State.changed:Connect(rebuild)
+	task.spawn(function()
+		while not root.Parent do task.wait() end
+		while root.Parent do
+			-- Закрытую панель считать незачем.
+			if root.Visible then ticker() end
+			task.wait(1)
+		end
+	end)
 	return root
 end
 
