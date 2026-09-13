@@ -10,6 +10,12 @@
 -- Две плотности. Стенд строит полную, карта — облегчённую: тот же силуэт,
 -- примерно вдвое меньше деталей, потому что шесть десятков нор в полной
 -- детализации в бюджет не влезают.
+--
+-- Из чего собрана, снаружи внутрь: диск потревоженной почвы, уступ, рваный
+-- обод, ОТВАЛ (кольцо комьев с сухими макушками), вздыбленные плиты корки,
+-- крошка, трещины, галька; в жерле — корни со стенок, галька по кромке,
+-- венец биома, у средних и крупных белые нити света сквозь корку, искры
+-- над жерлом и само рваное свечение.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.BurrowKit)
@@ -53,18 +59,80 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 		local a = (k / NE) * math.pi * 2 + r:NextNumber(-0.08, 0.08)
 		local d = R * r:NextNumber(1.12, 1.34)
 		local sz = r:NextNumber(3.4, 6.4) * s
-		part(m, BLOCK, Vector3.new(sz, r:NextNumber(1.2, 2.2) * s, sz * r:NextNumber(0.7, 1.2)),
+		-- комья, не кубы: блочный обод читался пиксельной шахматкой
+		part(m, BALL, Vector3.new(sz, r:NextNumber(1.4, 2.4) * s, sz * r:NextNumber(0.7, 1.2)),
 			CFrame.new(math.cos(a) * d, 1.1 * s, math.sin(a) * d) * CFrame.Angles(0, -a + r:NextNumber(-0.5, 0.5), 0),
 			(k % 3 == 0) and SOIL_D or SOIL, GROUND)
 	end
 
-	-- выброшенная крошка: без неё края норы обрываются слишком чисто
-	local ND = lean and math.clamp(math.floor(R * 0.6) + 3, 4, 9) or 10
+	-- Отвал: кольцо комьев вынутой земли за ободом. Без него нора читалась
+	-- наклейкой на земле — рыхлый вал с сухими светлыми макушками даёт ей
+	-- объём и говорит, что здесь копали. Комья круглые, а не осколки: осколки
+	-- принадлежат венцу биома.
+	local DRY = SOIL:Lerp(C(255, 255, 255), 0.26)
+	local NB = math.clamp(math.floor(R * 1.3) + 7, lean and 9 or 12, lean and 18 or 26)
+	for k = 0, NB - 1 do
+		local a = (k / NB) * math.pi * 2 + r:NextNumber(-0.12, 0.12)
+		local d = R * r:NextNumber(1.22, 1.48)
+		local w = r:NextNumber(3.2, 6.2) * s
+		local h = r:NextNumber(1.8, 3.4) * s
+		part(m, BALL, Vector3.new(w, h, w * r:NextNumber(0.75, 1.05)),
+			CFrame.new(math.cos(a) * d, 0.9 * s + h * 0.35, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
+			(k % 3 == 0) and SOIL_D or SOIL, GROUND)
+		if k % 3 == 1 then
+			part(m, BALL, Vector3.new(w * 0.55, h * 0.4, w * 0.5),
+				CFrame.new(math.cos(a) * d, 0.9 * s + h * 0.72, math.sin(a) * d), DRY, GROUND)
+		end
+	end
+
+	-- Вздыбленная корка: плиты земли, отогнутые наружу, как будто её вскрыли
+	-- изнутри. С крошечной норы снимаются — на ней плиты шире неё самой.
+	if R >= 5 then
+		local NPL = math.clamp(math.floor(R * 0.4) + 3, 4, lean and 7 or 9)
+		for k = 0, NPL - 1 do
+			local a = (k / NPL) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
+			local d = R * r:NextNumber(1.12, 1.32)
+			local w = r:NextNumber(3.0, 5.6) * s
+			-- плита — сплюснутый эллипсоид, не блок: блок торчал углами
+			part(m, BALL, Vector3.new(w, 0.7 * s, w * r:NextNumber(0.6, 0.9)),
+				CFrame.new(math.cos(a) * d, 1.7 * s, math.sin(a) * d) * CFrame.Angles(0, -a, 0)
+					* CFrame.Angles(0, 0, math.rad(r:NextNumber(-34, -14))),
+				DRY, GROUND)
+		end
+	end
+
+	-- Корни, торчащие из стенки жерла внутрь: два звена от обода к центру
+	-- и вниз. На чёрном жерле они и делают его ямой, а не диском.
+	local ROOT, ROOT_D = C(150, 112, 70), C(116, 84, 52)
+	local NR = math.clamp(math.floor(R * 0.35) + 2, 3, lean and 5 or 7)
+	for k = 0, NR - 1 do
+		local a = (k / NR) * math.pi * 2 + r:NextNumber(-0.4, 0.4)
+		local from = Vector3.new(math.cos(a) * R * 0.98, 1.5 * s, math.sin(a) * R * 0.98)
+		local mid = Vector3.new(math.cos(a + 0.12) * R * 0.74, 1.15 * s, math.sin(a + 0.12) * R * 0.74)
+		local tip = Vector3.new(math.cos(a - 0.1) * R * 0.58, 0.7 * s, math.sin(a - 0.1) * R * 0.58)
+		local w = r:NextNumber(0.5, 0.9) * s
+		part(m, CYL, Vector3.new((mid - from).Magnitude + w, w, w), CFrame.lookAt(from:Lerp(mid, 0.5), mid) * CFrame.Angles(0, math.rad(90), 0), ROOT, Common.WOOD)
+		part(m, CYL, Vector3.new((tip - mid).Magnitude + w * 0.6, w * 0.6, w * 0.6), CFrame.lookAt(mid:Lerp(tip, 0.5), tip) * CFrame.Angles(0, math.rad(90), 0), ROOT_D, Common.WOOD)
+	end
+
+	-- Следы когтей: по три параллельные борозды, радиально, у обода.
+	local NCL = lean and 2 or 3
+	for k = 1, NCL do
+		local a = r:NextNumber(0, 6.3)
+		local d = R * r:NextNumber(1.05, 1.3)
+		local base = CFrame.new(math.cos(a) * d, 1.62 * s, math.sin(a) * d) * CFrame.Angles(0, -a, 0)
+		for j = -1, 1 do
+			part(m, BLOCK, Vector3.new(r:NextNumber(2.4, 4.0) * s, 0.25 * s, 0.32 * s), base * CFrame.new(0, 0, j * 0.7 * s), SOIL_D, GROUND)
+		end
+	end
+
+	-- выброшенная крошка дальше отвала: без неё край обрывается слишком чисто
+	local ND = lean and math.clamp(math.floor(R * 0.6) + 3, 4, 9) or 12
 	for _ = 1, ND do
-		local a, d = r:NextNumber(0, 6.3), r:NextNumber(R * 1.25, R * 1.7)
-		local sz = r:NextNumber(1.6, 3.4) * s
-		part(m, BLOCK, Vector3.new(sz, 1.0 * s, sz * 0.8),
-			CFrame.new(math.cos(a) * d, 0.9 * s, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0), SOIL_D, GROUND)
+		local a, d = r:NextNumber(0, 6.3), r:NextNumber(R * 1.5, R * 1.95)
+		local sz = r:NextNumber(1.4, 3.0) * s
+		part(m, BALL, Vector3.new(sz, 0.9 * s, sz * 0.8),
+			CFrame.new(math.cos(a) * d, 0.5 * s, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0), SOIL_D, GROUND)
 	end
 
 	-- трещины от обода наружу
@@ -88,9 +156,44 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	part(m, CYL, Vector3.new(2.2 * s, R * 1.12, R * 1.12),
 		CFrame.new(0, 1.0 * s, 0) * CFrame.Angles(0, 0, math.rad(90)), C(28, 20, 15), GROUND)
 
+	-- галька, вросшая в самый обод жерла
+	local NE2 = math.clamp(math.floor(R * 0.4) + 3, 4, lean and 7 or 10)
+	for k = 0, NE2 - 1 do
+		local a = (k / NE2) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
+		local sz = r:NextNumber(0.9, 1.7) * s
+		part(m, BALL, Vector3.new(sz, sz * 0.7, sz * 0.9),
+			CFrame.new(math.cos(a) * R * 1.0, 1.6 * s, math.sin(a) * R * 1.0) * CFrame.Angles(0, r:NextNumber(0, 3), 0),
+			PEBBLE_C, Common.SLATE)
+	end
+
 	-- венец биома
 	local st = Styles.by[style or "default"] or Styles.by.default
 	st.rim(m, { R = R, s = s, r = r, lean = lean, soil = SOIL, dark = SOIL_D, style = st.key })
+
+	-- У средней норы и крупнее свет сочится сквозь трещины в корке вокруг
+	-- жерла: белые нити от жерла к венцу. Белые — как и всё свечение норы,
+	-- цвет остаётся мутации.
+	if R >= 10 then
+		local NLK = math.clamp(math.floor(R * 0.3) + 3, 4, lean and 6 or 9)
+		for k = 0, NLK - 1 do
+			local a = (k / NLK) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
+			local d0, d1 = R * 0.58, R * r:NextNumber(0.8, 0.94)
+			local mid = (d0 + d1) / 2
+			local leak = part(m, BLOCK, Vector3.new(r:NextNumber(0.35, 0.6) * s, 0.3 * s, d1 - d0),
+				CFrame.lookAt(Vector3.new(math.cos(a) * mid, 1.66 * s, math.sin(a) * mid), Vector3.new(0, 1.66 * s, 0)), LIGHT, NEON)
+			leak.Transparency = 0.15
+		end
+	end
+
+	-- Искры над жерлом: мелкие белые точки в воздухе — «здесь что-то есть».
+	local NS = lean and math.clamp(math.floor(R * 0.3) + 2, 3, 5) or math.clamp(math.floor(R * 0.4) + 3, 4, 8)
+	for _ = 1, NS do
+		local a, d = r:NextNumber(0, 6.3), R * r:NextNumber(0.1, 0.5)
+		local sz = r:NextNumber(0.25, 0.5) * s
+		local sp = part(m, BALL, Vector3.new(sz, sz, sz),
+			CFrame.new(math.cos(a) * d, r:NextNumber(2.4, 6.0) * s, math.sin(a) * d), LIGHT, NEON)
+		sp.Transparency = 0.1
+	end
 
 	-- Свет рваным пятном, а не диском. Ровный круг читается лампой, вкрученной
 	-- в землю; пролом даёт неровный контур. Пятно собирается из перекрывающихся
