@@ -185,6 +185,67 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 		end
 	end
 
+	-- Маяк: столб белого света из жерла в небо, чтобы нору было видно
+	-- с другого конца локации. Beam, а не цилиндр: лента всегда повёрнута
+	-- к камере, у неё есть градиент прозрачности к вершине и на ней нет
+	-- швов. Высота и ширина растут с норой: колоссальная светит на семьдесят
+	-- студов, крошечная — на двадцать. Белый, как и всё свечение норы:
+	-- цвет остаётся мутации.
+	local H = math.clamp(R * 3.4 + 16, 20, 72)
+	local W = math.clamp(R * 0.45, 0.9, 6)
+	local mast = part(m, BLOCK, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, 1.2 * s, 0), LIGHT, NEON)
+	mast.Transparency = 1
+	local a0 = Instance.new("Attachment"); a0.Position = Vector3.new(0, 0, 0); a0.Parent = mast
+	local a1 = Instance.new("Attachment"); a1.Position = Vector3.new(0, H, 0); a1.Parent = mast
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Color = ColorSequence.new(LIGHT)
+	beam.Width0, beam.Width1 = W, W * 0.55
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0.35, 0.6),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam.Parent = mast
+	-- второй, узкий и ярче — сердцевина столба
+	local core = Instance.new("Beam")
+	core.Attachment0, core.Attachment1 = a0, a1
+	core.Color = ColorSequence.new(LIGHT)
+	core.Width0, core.Width1 = W * 0.35, W * 0.15
+	core.FaceCamera = true
+	core.LightEmission = 1
+	core.LightInfluence = 0
+	core.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.5, 0.5),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	core.Parent = mast
+
+	-- Искры, поднимающиеся из жерла: частицы, а не детали, — они летят
+	-- и гаснут сами, ничего не тикая на сервере.
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	pe.Color = ColorSequence.new(LIGHT)
+	pe.LightEmission = 1
+	pe.LightInfluence = 0
+	pe.Rate = math.clamp(math.floor(R * 0.8) + 3, 3, 14)
+	pe.Lifetime = NumberRange.new(1.4, 2.4)
+	pe.Speed = NumberRange.new(2 + R * 0.15, 4 + R * 0.25)
+	pe.SpreadAngle = Vector2.new(18, 18)
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.Acceleration = Vector3.new(0, 1.5, 0)
+	local ps = math.clamp(R * 0.14 + 0.5, 0.6, 2.4)
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, ps), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	pe.RotSpeed = NumberRange.new(-60, 60)
+	pe.Parent = mast
+	-- у источника частиц нужен объём, из которого они вылетают
+	mast.Size = Vector3.new(R * 0.9, 0.2, R * 0.9)
+
 	-- Искры над жерлом: мелкие белые точки в воздухе — «здесь что-то есть».
 	local NS = lean and math.clamp(math.floor(R * 0.3) + 2, 3, 5) or math.clamp(math.floor(R * 0.4) + 3, 4, 8)
 	for _ = 1, NS do
