@@ -44,6 +44,13 @@ function Plants.build(biome: number, kind: string, name: string)
 		model:Destroy()
 		return nil, err
 	end
+	-- Pin the pivot to world axes. A model with no PrimaryPart takes an
+	-- automatic pivot, and Roblox orients it however it likes — the heart
+	-- of fire came out with its pivot tilted to one of its orrery rings, and
+	-- GetBoundingBox, which follows the pivot's orientation, reported a box
+	-- twice the model's size. Everything that seats a plant (the testbed,
+	-- the garden, the thumbnail) reads that box, so it has to be axis-aligned.
+	model.WorldPivot = CFrame.new()
 	return model
 end
 

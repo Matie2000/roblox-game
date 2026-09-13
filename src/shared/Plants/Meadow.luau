@@ -588,9 +588,9 @@ function Meadow.plants.StrawberryBush(m)
 	local UNRIPE, UNRIPE_D, UNRIPE_L = C(228, 226, 178), C(160, 186, 100), C(242, 244, 208)
 	local SEEDC, PET, PET_D, CORE = C(248, 226, 150), C(250, 250, 246), C(228, 232, 236), C(248, 214, 96)
 	local RIB, MOSS, STONE = C(46, 96, 46), C(96, 158, 70), C(146, 144, 136)
-	mound(m, 9, C(96, 72, 54), C(78, 58, 44), GRASS)
-	ring(m, Vector3.new(0, domeY(9, 4.8) - 0.8, 0), 4.8, 10, 2.2, { MOSS, LEAF_D }, 1301, GRASS, 1.2, 0.6)
-	ring(m, Vector3.new(0, 1.0, 0), 10.2, 8, 2.0, { STONE, C(120, 118, 112), MOSS }, 1302, PEBBLE, 0.5, 0.7)
+	mound(m, 7.5, C(96, 72, 54), C(78, 58, 44), GRASS)
+	ring(m, Vector3.new(0, domeY(7.5, 4.2) - 0.8, 0), 4.2, 10, 2.2, { MOSS, LEAF_D }, 1301, GRASS, 1.2, 0.6)
+	ring(m, Vector3.new(0, 1.0, 0), 8.6, 8, 2.0, { STONE, C(120, 118, 112), MOSS }, 1302, PEBBLE, 0.5, 0.7)
 	speck(m, Vector3.new(0, 13, 0), 14, 6, 10, 0.7, { PET, CORE, LEAF_L }, 1303)
 
 	-- A low rosette of trifoliate leaves. Six hubs, not nine, and the three
@@ -632,8 +632,8 @@ function Meadow.plants.StrawberryBush(m)
 	local runs = many(4, 2)
 	for k = 0, runs - 1 do
 		local a = (k / runs) * math.pi * 2 + 0.8
-		local endAt = Vector3.new(math.cos(a) * 12.5, 1.6, math.sin(a) * 12.5)
-		tube(m, { Vector3.new(0, 3.4, 0), Vector3.new(math.cos(a) * 6, domeY(9, 6) + 0.8, math.sin(a) * 6), endAt },
+		local endAt = Vector3.new(math.cos(a) * 11, 1.6, math.sin(a) * 11)
+		tube(m, { Vector3.new(0, 3.4, 0), Vector3.new(math.cos(a) * 5.5, domeY(7.5, 5.5) + 0.8, math.sin(a) * 5.5), endAt },
 			1.3, 0.9, STEMC, LEAF_D, GRASS)
 		part(m, BALL, Vector3.new(2.6, 1.8, 2.6), CFrame.new(endAt), STEMC, GRASS)
 		for l = 1, many(3, 2) do
@@ -676,9 +676,9 @@ function Meadow.plants.LuckyClover(m)
 	local BAND, RIB = C(198, 240, 156), C(60, 122, 48)
 	local PET, PET_D, CORE = C(250, 250, 248), C(226, 232, 236), C(246, 216, 128)
 	local BROWN, MOSS, STONE = C(196, 172, 108), C(88, 152, 64), C(146, 144, 136)
-	mound(m, 8.5, C(92, 148, 66), C(74, 124, 56), GRASS)
-	ring(m, Vector3.new(0, domeY(8.5, 4.4) - 0.8, 0), 4.4, 12, 2.2, { MOSS, LEAF_D, LEAF }, 1401, GRASS, 1.4, 0.6)
-	ring(m, Vector3.new(0, 1.0, 0), 9.6, 9, 1.9, { STONE, MOSS }, 1402, PEBBLE, 0.5, 0.7)
+	mound(m, 7, C(92, 148, 66), C(74, 124, 56), GRASS)
+	ring(m, Vector3.new(0, domeY(7, 3.8) - 0.8, 0), 3.8, 12, 2.2, { MOSS, LEAF_D, LEAF }, 1401, GRASS, 1.4, 0.6)
+	ring(m, Vector3.new(0, 1.0, 0), 8.0, 9, 1.9, { STONE, MOSS }, 1402, PEBBLE, 0.5, 0.7)
 	speck(m, Vector3.new(0, 18, 0), 14, 8, 10, 0.7, { CORE, PET, LEAF_L }, 1403)
 
 	-- One leaflet. The lobes are splayed 31 degrees off the petiole axis: any
@@ -904,10 +904,14 @@ function Meadow.plants.DaisyCluster(m)
 		end
 	end
 
+	-- Heads spread over a wider ring than before: eight heads twenty studs
+	-- across inside a twelve-stud circle stacked three deep and the clump
+	-- read as one white lump. Reach 9-15 and staggered heights keep every
+	-- head its own flower.
 	local heads = {
-		{ 0.3, 6, 30, 1.15 }, { 1.5, 9, 24, 0.95 }, { 2.7, 5, 34, 1.05 },
-		{ 3.9, 10, 20, 0.85 }, { 5.1, 7, 27, 1.0 }, { 6.0, 12, 16, 0.75 },
-		{ 2.1, 12, 22, 0.9 }, { 4.6, 4, 31, 0.8 },
+		{ 0.3, 12, 30, 1.1 }, { 1.4, 14, 24, 0.95 }, { 2.5, 9, 34, 1.05 },
+		{ 3.6, 15, 21, 0.85 }, { 4.7, 12, 27, 1.0 }, { 5.6, 15, 17, 0.75 },
+		{ 1.95, 6, 22, 0.9 }, { 4.15, 5, 31, 0.8 },
 	}
 	for hi = 1, many(#heads, 4) do
 		local h = heads[hi]
@@ -921,35 +925,43 @@ function Meadow.plants.DaisyCluster(m)
 			part(m, BALL, Vector3.new(2.6, 0.9, 7.4),
 				CFrame.lookAt(at, at + Vector3.new(math.cos(yaw + l * 2.2) * 4, 1.4, math.sin(yaw + l * 2.2) * 4)), LEAF_D, GRASS)
 		end
-		-- the head tips toward the light, and the ray florets are spoon shaped.
-		-- Three ranks, not one: a single rank reads as a paper wheel
-		local face = CFrame.new(top) * CFrame.Angles(math.rad(-58), yaw, 0)
+		-- ONE frame for the whole head, normal on local +Y, tilted outward
+		-- along the stem's own direction and up toward the light. The old
+		-- head put the rays in local XZ and the disc florets in local XY —
+		-- two perpendicular planes — the same bug the sunflower once had:
+		-- the yellow centre stood edge-on to its own petals.
+		-- Yaw first, then pitch: with pitch inside the yaw the normal never
+		-- moves and every head faces the same way whatever its stem does.
+		local face = CFrame.new(top) * CFrame.Angles(0, math.pi / 2 - yaw, 0)
+			* CFrame.Angles(math.rad(34 + (hi % 3) * 8), 0, 0)
 		for rank = 0, 2 do
 			local n = many(13 - rank * 3, 6)
 			for k = 0, n - 1 do
 				local a = (k / n) * math.pi * 2 + rank * 0.24
 				local ln = (9.4 - rank * 2.2) * s
 				local turn = face * CFrame.Angles(0, -a, 0)
+				-- positive pitch lifts the tip (local -Z) toward the normal:
+				-- the inner ranks cup up, the outer rank lies nearly flat
 				part(m, BALL, Vector3.new(3.0 * s, 0.9, ln),
-					turn * CFrame.new(0, rank * 0.7, -ln * 0.62) * CFrame.Angles(math.rad(-10 - rank * 8), 0, 0),
+					turn * CFrame.new(0, rank * 0.7, -ln * 0.62) * CFrame.Angles(math.rad(4 + rank * 9), 0, 0),
 					((k + rank) % 3 == 0) and PET_W or PET, FABRIC)
 				if rank == 0 then
 					part(m, BALL, Vector3.new(2.2 * s, 0.6, ln * 0.8),
-						turn * CFrame.new(0, -0.6, -ln * 0.62) * CFrame.Angles(math.rad(-10), 0, 0), PET_D, FABRIC)
+						turn * CFrame.new(0, -0.6, -ln * 0.62) * CFrame.Angles(math.rad(4), 0, 0), PET_D, FABRIC)
 					-- the pink flush on the back of the outer rays, which is
 					-- the one thing that keeps a white flower from reading as paper
 					if k % 3 == 0 then
 						part(m, BALL, Vector3.new(1.6 * s, 0.7, ln * 0.46),
-							turn * CFrame.new(0, -0.9, -ln * 0.86) * CFrame.Angles(math.rad(-10), 0, 0), BLUSH, FABRIC)
+							turn * CFrame.new(0, -0.9, -ln * 0.86) * CFrame.Angles(math.rad(4), 0, 0), BLUSH, FABRIC)
 					end
 				end
 			end
 		end
-		part(m, BALL, Vector3.new(7.4 * s, 3.4 * s, 7.4 * s), face * CFrame.new(0, 0, 0.6), CORE, FABRIC)
+		part(m, BALL, Vector3.new(7.4 * s, 3.4 * s, 7.4 * s), face * CFrame.new(0, 0.6, 0), CORE, FABRIC)
 		local r = Random.new(1610 + hi)
 		for _ = 1, many(12, 5) do
 			local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 2.8 * s)
-			part(m, BALL, Vector3.new(1.6, 1.6, 1.6), face * CFrame.new(math.cos(a) * d, math.sin(a) * d, -0.9), CORE_D, FABRIC)
+			part(m, BALL, Vector3.new(1.6, 1.6, 1.6), face * CFrame.new(math.cos(a) * d, 1.9 * s, math.sin(a) * d), CORE_D, FABRIC)
 		end
 		-- the rim of disc florets that have actually opened: a daisy centre
 		-- opens from the outside in, and the ring of them is what shows it
@@ -957,11 +969,17 @@ function Meadow.plants.DaisyCluster(m)
 		for k = 1, nd do
 			local a = (k / nd) * math.pi * 2 + 0.3
 			part(m, BALL, Vector3.new(1.3 * s, 1.3 * s, 1.3 * s),
-				face * CFrame.new(math.cos(a) * 3.2 * s, math.sin(a) * 3.2 * s, -1.4), CORE_L, FABRIC)
+				face * CFrame.new(math.cos(a) * 3.2 * s, 1.5 * s, math.sin(a) * 3.2 * s), CORE_L, FABRIC)
 		end
-		-- the green cup under the head, and the bracts fanning off it
-		part(m, BALL, Vector3.new(6.4 * s, 2.6 * s, 6.4 * s), face * CFrame.new(0, 0, 2.2), LEAF_D, GRASS)
-		ring(m, (face * CFrame.new(0, 0, 2.6)).Position, 5.0 * s, 7, 2.2 * s, { LEAF_D, LEAF }, 1620 + hi, GRASS, 0.6, 0.6)
+		-- the green cup under the head, and the bracts fanning off it; both
+		-- sit BEHIND the disc, down the normal, not beside it
+		part(m, BALL, Vector3.new(6.4 * s, 2.6 * s, 6.4 * s), face * CFrame.new(0, -1.6, 0), LEAF_D, GRASS)
+		local nbr = many(7, 4)
+		for k = 0, nbr - 1 do
+			local a = (k / nbr) * math.pi * 2 + hi * 0.3
+			part(m, BALL, Vector3.new(2.0 * s, 0.8, 3.6 * s),
+				face * CFrame.Angles(0, -a, 0) * CFrame.new(0, -1.9, -3.4 * s) * CFrame.Angles(math.rad(-18), 0, 0), LEAF_D, GRASS)
+		end
 	end
 
 	-- buds at three ages: a clump of daisies never opens all at once

@@ -583,6 +583,44 @@ function Ocean.plants.BrainCoral(m)
 			end
 		end
 	end
+	-- The crown of the head: three extra meanders laid tight over the top,
+	-- where the long lines thin out, and polyp crowns open between them.
+	-- From the tag's height the top was a plain pink dome.
+	for line = 0, many(3, 2) - 1 do
+		local phase = r:NextNumber(0, math.pi * 2)
+		local pts = {}
+		for i = 0, 9 do
+			local t = i / 9
+			local a = phase + t * 4.2
+			local e = 1.05 + math.sin(t * 7 + phase) * 0.14 - line * 0.09
+			local ce = math.cos(e)
+			pts[i + 1] = Vector3.new(math.cos(a) * ce * 18.6, 16 + math.sin(e) * 15.2, math.sin(a) * ce * 17.6)
+		end
+		tube(m, pts, 3.4, 2.8, A, RIDGE_L, SLATE)
+		tube(m, pts, 1.5, 1.3, GROOVE, GROOVE, SLATE)
+		for p = 1, many(4, 2) do
+			local at = pts[1 + math.floor((p - 0.5) / 4 * 9)]
+			part(m, BALL, Vector3.new(1.4, 0.9, 1.4), CFrame.new(at + Vector3.new(0, 0.7, 0)), MOUTH, SLATE)
+			ringOf(m, at + Vector3.new(0, 1.3, 0), 0.9, 6, 0.55, { RIDGE_L, C(255, 224, 224) }, 4360 + line * 7 + p, FABRIC, 0.4, 0.8)
+		end
+	end
+	-- a Christmas-tree worm pair on the summit, and a blenny sunning beside them
+	for k = 1, many(2, 1) do
+		local at = Vector3.new(-3 + k * 4, 30.4, 2 - k * 3)
+		tube(m, { at + Vector3.new(0, -2, 0), at + Vector3.new(0, 1.6, 0) }, 1.2, 1.0, C(150, 122, 108), C(120, 96, 86), FABRIC)
+		for sp = 0, 2 do
+			local rr = 2.2 - sp * 0.6
+			ringOf(m, at + Vector3.new(0, 1.8 + sp * 1.2, 0), rr, 8, 0.6, { (k == 1) and C(250, 200, 80) or C(120, 160, 250), C(250, 240, 220) },
+				4370 + k * 5 + sp, FABRIC, 0.6, 1.4)
+		end
+	end
+	local fish = CFrame.new(5.4, 31.4, -3) * CFrame.Angles(0, math.rad(35), 0)
+	part(m, BALL, Vector3.new(6.4, 2.4, 2.2), fish, C(196, 150, 84), FABRIC)
+	part(m, BALL, Vector3.new(2.2, 2.0, 1.2), fish * CFrame.new(-3.6, 0.2, 0), C(170, 126, 66), FABRIC)
+	part(m, BALL, Vector3.new(3.0, 0.7, 1.8), fish * CFrame.new(0.6, 1.3, 0), C(226, 176, 96), FABRIC)
+	for sd = -1, 1, 2 do
+		part(m, BALL, Vector3.new(0.8, 0.8, 0.8), fish * CFrame.new(2.2, 0.6, sd * 0.9), C(30, 30, 34), FABRIC)
+	end
 	-- a younger lobe budding off the side: a brain coral grows by splitting
 	local bud = Vector3.new(16, 11, -10)
 	part(m, BALL, Vector3.new(17, 14, 16), CFrame.new(bud), B, SLATE)
@@ -1083,6 +1121,41 @@ function Ocean.plants.AbyssBloom(m)
 				6.8 + 12.4 * math.sqrt(math.max(0, 1 - (rr / 19) ^ 2)), math.sin(a) * rr)
 		end
 		tube(m, pts, 2.4, 1.4, BELL_D, BELL, FABRIC)
+	end
+	-- Photophores: rows of lit warts climbing the ribs of the bell, thicker
+	-- toward the apex, and a crown of them on top. The dome was a plain
+	-- blue helmet from above, and above is where the tag makes you look.
+	local pr = Random.new(4816)
+	for v = 1, ribs do
+		local a = (v / ribs) * math.pi * 2 + 0.16
+		for i = 1, many(4, 2) do
+			local rr = 2.4 + i * 3.6
+			local y = 6.8 + 12.4 * math.sqrt(math.max(0, 1 - (rr / 19) ^ 2))
+			local sz = 1.6 + pr:NextNumber(0, 0.9)
+			local dot = part(m, BALL, Vector3.new(sz, sz * 0.7, sz), CFrame.new(crown + Vector3.new(math.cos(a) * rr, y + 0.6, math.sin(a) * rr)),
+				(i % 2 == 0) and LIGHT or LIGHT_W, NEON)
+			dot.Transparency = 0.18
+		end
+	end
+	-- the apex: a lit knob ringed by stubby tentacles that stand up like a
+	-- crown, and warts of dark tissue in the hollows between the canals
+	local apex = crown + Vector3.new(0, 19.6, 0)
+	local knob = part(m, BALL, Vector3.new(5.4, 4.4, 5.4), CFrame.new(apex), LIGHT_W, NEON)
+	knob.Transparency = 0.2
+	part(m, BALL, Vector3.new(7.4, 3.0, 7.4), CFrame.new(apex + Vector3.new(0, -1.4, 0)), BELL_D, FABRIC)
+	for k = 1, many(8, 4) do
+		local a = (k / 8) * math.pi * 2
+		local from = apex + Vector3.new(math.cos(a) * 2.6, -0.4, math.sin(a) * 2.6)
+		local to = from + Vector3.new(math.cos(a) * 2.2, 4.4 + (k % 2) * 1.6, math.sin(a) * 2.2)
+		tube(m, { from, from:Lerp(to, 0.5) + Vector3.new(math.cos(a + 1.5) * 0.8, 0, math.sin(a + 1.5) * 0.8), to }, 1.3, 0.7, BELL, LIGHT, FABRIC)
+		part(m, BALL, Vector3.new(1.3, 1.3, 1.3), CFrame.new(to), LIGHT_W, NEON)
+	end
+	for _ = 1, many(14, 6) do
+		local a, rr = pr:NextNumber(0, math.pi * 2), pr:NextNumber(4, 16)
+		local y = 6.8 + 12.4 * math.sqrt(math.max(0, 1 - (rr / 19) ^ 2))
+		local sz = pr:NextNumber(2.0, 3.6)
+		part(m, BALL, Vector3.new(sz, sz * 0.5, sz), CFrame.new(crown + Vector3.new(math.cos(a) * rr, y + 0.3, math.sin(a) * rr)),
+			(pr:NextNumber() > 0.5) and BELL_D or C(44, 70, 112), FABRIC)
 	end
 	local spokes = many(20, 8)
 	for k = 0, spokes - 1 do

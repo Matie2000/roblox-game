@@ -32,6 +32,17 @@ local function rebuild(biome, folderName, names)
 	local f = tb[folderName]
 	local set = Plants.biomes[biome]
 	local out = {}
+	-- Полная пересборка ряда после перестановки слотов: снести всё сразу.
+	-- Иначе на постаменте, куда переехало другое растение, старый жилец
+	-- остаётся стоять под новым — снос по постаменту ловит только модель,
+	-- которая там стояла до перестановки, а не ту, что приехала.
+	if not names then
+		for _, ch in ipairs(f:GetChildren()) do
+			if ch:IsA("Model") and (ch.Name:sub(1, 5) == "Seed_" or ch.Name:sub(1, 6) == "Plant_") then
+				ch:Destroy()
+			end
+		end
+	end
 	for _, e in ipairs(set.order) do
 		for kind, name in pairs({ seeds = e.seed, plants = e.plant }) do
 			if not names or names[name] then
