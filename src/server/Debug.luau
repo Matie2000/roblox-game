@@ -251,14 +251,32 @@ end
 -- ровно как кнопка PLANT на карточке. Экипировать для этого больше не нужно.
 -- Посадить КОНКРЕТНУЮ породу: sow берёт первое семечко в куче, и проверить
 -- им открытие нового вида нельзя — почти всегда попадается уже открытый.
-function COMMANDS.sowone(player, biome, slot)
+-- Снять с грядки всё: дорастить и собрать на склад каждую запись.
+function COMMANDS.cleargarden(player)
 	local Garden = require(script.Parent.Garden)
 	local data = Profile.get(player)
 	if not data then return "нет профиля" end
-	local b, sl = tonumber(biome) or 1, tonumber(slot) or 1
+	COMMANDS.grow(player)
+	task.wait(0.3)
+	local ids = {}
+	for _, e in ipairs(data.garden) do table.insert(ids, e.id) end
+	local out = {}
+	for _, id in ipairs(ids) do
+		local ok, msg = Garden.harvest(player, id)
+		table.insert(out, (ok and "+" or "-") .. tostring(msg))
+	end
+	return ("снято %d: %s"):format(#ids, table.concat(out, " "))
+end
+
+-- Четвёртый аргумент — размер норы: сажается семечко именно этого размера.
+function COMMANDS.sowone(player, biome, slot, size)
+	local Garden = require(script.Parent.Garden)
+	local data = Profile.get(player)
+	if not data then return "нет профиля" end
+	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
 	local uid
 	for _, it in ipairs(data.items) do
-		if it.kind == "seed" and it.biome == b and it.slot == sl then uid = it.uid break end
+		if it.kind == "seed" and it.biome == b and it.slot == sl and (not sz or (it.size or 1) == sz) then uid = it.uid break end
 	end
 	if not uid then return ("семечка биом %d слот %d в рюкзаке нет"):format(b, sl) end
 	local ok, msg = Garden.plant(player, uid)
@@ -480,7 +498,11 @@ function Debug.start()
 	local fn = Instance.new("BindableFunction")
 	fn.Name = "Debug"
 	fn.Parent = ServerStorage
-	fn.OnInvoke = function(command, a, b, c)
+	-- Аргументы едут все, сколько дали: мост на три параметра молча
+	-- отбрасывал четвёртый и пятый, и `seed 5 8 1 5 "none"` клал семечко
+	-- размера 1 без единого предупреждения.
+	fn.OnInvoke = function(command, ...)
+		local a = ...
 		local player = who(typeof(a) == "string" and a or nil)
 		if not player then return "игрока нет" end
 		local handler = COMMANDS[command]
@@ -491,7 +513,7 @@ function Debug.start()
 			return "команды: " .. table.concat(names, ", ")
 		end
 		if not Profile.get(player) then return "профиль ещё грузится" end
-		local ok, res = pcall(handler, player, a, b, c)
+		local ok, res = pcall(handler, player, ...)
 		return ok and res or ("упало: " .. tostring(res))
 	end
 	print("[Debug] ServerStorage.Debug поднят")

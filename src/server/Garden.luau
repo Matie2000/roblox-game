@@ -36,6 +36,11 @@ local PLANT_SCALE = 0.44    -- взрослое растение: в полны�
 -- сердце огня 177, и на той же доле оно вымахивает выше стены коридора.
 -- Грядка не должна упираться в небо, поэтому крупные виды ужимаются сильнее.
 local PLANT_MAX_H = 24
+-- Размер норы виден и на грядке: крошечное семечко вырастает на две трети
+-- обычного потолка, колоссальное — в полтора раза выше него. Множитель
+-- идёт и на долю, и на потолок, иначе у высоких видов, упёртых в потолок,
+-- разницы не было бы вовсе. Индекс — размер норы 1..5.
+local SIZE_GROW = { 0.68, 0.84, 1.0, 1.2, 1.5 }
 local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
 local SEED_FROM = 0.35      -- с какой доли начинает подрастать семечко
 local RIPE_FROM = 0.30      -- с какой доли разворачивается пересаженное взрослое
@@ -309,9 +314,11 @@ local function place(player: Player, entry, stage: number): boolean
 	-- подрастает по ходу, только что созревшее растение выскакивает из земли
 	-- маленьким и разворачивается за несколько секунд.
 	local _, natural = model:GetBoundingBox()
-	-- Семечко упирается в высоту шва, растение — в потолок грядки.
-	local cap = (asPlant and PLANT_MAX_H or SPROUT_H) / math.max(1, natural.Y)
-	local base = math.min(asPlant and PLANT_SCALE or SEED_SCALE, cap)
+	-- Семечко упирается в высоту шва, растение — в потолок грядки,
+	-- помноженный на размер норы, из которой оно пришло.
+	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
+	local cap = (asPlant and PLANT_MAX_H * grow or SPROUT_H) / math.max(1, natural.Y)
+	local base = math.min(asPlant and PLANT_SCALE * grow or SEED_SCALE, cap)
 	-- Доля, на которой росток имеет ту же высоту, что и семечко в конце
 	-- первой половины. С неё он и начинает — тогда подмена не читается скачком.
 	local sproutFrom = math.clamp(SPROUT_H / math.max(1, base * natural.Y), 0.05, 0.9)
