@@ -327,7 +327,9 @@ end
 Shops.bat = {
 	cooldown = 1.2,
 	-- индекс = уровень + 1: нулевой уровень бесплатный
-	range = { 9, 11, 13, 15, 17, 19 },
+	-- в полтора раза дальше первой версии (9…19): владелец — «увеличить
+	-- хитбоксы для каждого оружия»
+	range = { 14, 17, 20, 23, 26, 29 },
 	knock = { 25, 30, 35, 40, 45, 50 },
 	-- цена СЛЕДУЮЩЕГО уровня: около двадцати минут дохода той локации,
 	-- где игрок обычно к этому моменту
@@ -350,27 +352,27 @@ end
 -- на одну ситуацию, и следующая дороже предыдущей в 2–7 раз, как всё
 -- остальное в игре.
 Shops.gear = {
-	{ id = "ray",      name = "Slow Ray",     cost =     250000, cooldown = 12, range = 40, cone = 40,
+	{ id = "ray",      name = "Slow Ray",     cost =     250000, cooldown = 12, range = 60, cone = 50,
 	  slow = 0.30, seconds = 4, glyph = "🔫", color = Color3.fromRGB( 86, 210, 250),
 	  gain = "−30% speed for 4 s", blurb = "A beam that drags whoever it touches. Long reach, short effect: aim it at a thief on the run." },
-	{ id = "trap",     name = "Glue Trap",    cost =    1500000, cooldown = 4,  charges = 3, radius = 3.5,
+	{ id = "trap",     name = "Glue Trap",    cost =    1500000, cooldown = 4,  charges = 3, radius = 5,
 	  seconds = 3, glyph = "🕸", color = Color3.fromRGB(140, 230,  86),
 	  gain = "3 traps, stuck 3 s", blurb = "Lay it in your own garden. A stranger steps in, sticks for three seconds, and the trap hops back into your pocket." },
-	{ id = "taser",    name = "Taser",        cost =    3000000, cooldown = 20, range = 12, cone = 60,
+	{ id = "taser",    name = "Taser",        cost =    3000000, cooldown = 20, range = 18, cone = 75,
 	  seconds = 1.5, glyph = "⚡", color = Color3.fromRGB(250, 220,  60),
 	  gain = "stun 1.5 s, close range", blurb = "Get close and zap. Nothing moves for a second and a half — enough to swing the bat twice." },
-	{ id = "grapple",  name = "Grapple",      cost =   12000000, cooldown = 25, range = 50, cone = 40,
+	{ id = "grapple",  name = "Grapple",      cost =   12000000, cooldown = 25, range = 75, cone = 50,
 	  glyph = "🧲", color = Color3.fromRGB(210, 150,  80),
-	  gain = "pull from 50 studs", blurb = "Hook a runner and yank them back to you. The alley is not as long as it looks." },
+	  gain = "pull from 75 studs", blurb = "Hook a runner and yank them back to you. The alley is not as long as it looks." },
 	{ id = "cloak",    name = "Invisibility Cloak", cost = 40000000, cooldown = 60, seconds = 6,
 	  glyph = "👻", color = Color3.fromRGB(180, 120, 250),
 	  gain = "invisible 6 s", blurb = "Six seconds nobody sees you. Walk in, grab, run — the STEALING tag hides with you." },
-	{ id = "thunder",  name = "Thunder Staff", cost = 150000000, cooldown = 30, range = 70, cone = 30,
+	{ id = "thunder",  name = "Thunder Staff", cost = 150000000, cooldown = 30, range = 100, cone = 40,
 	  seconds = 2, knock = 30, glyph = "🌩", color = Color3.fromRGB(120, 200, 255),
-	  gain = "bolt from 70 studs", blurb = "Call a bolt down on anyone you can see. Two seconds of stun and a good shove." },
-	{ id = "timestop", name = "Time Stop",    cost = 1000000000, cooldown = 90, range = 45,
+	  gain = "bolt from 100 studs", blurb = "Call a bolt down on anyone you can see. Two seconds of stun and a good shove." },
+	{ id = "timestop", name = "Time Stop",    cost = 1000000000, cooldown = 90, range = 65,
 	  seconds = 2.5, glyph = "⏱", color = Color3.fromRGB(240, 240, 250),
-	  gain = "freeze everyone 2.5 s", blurb = "Everything within 45 studs stops. Everything except you." },
+	  gain = "freeze everyone 2.5 s", blurb = "Everything within 65 studs stops. Everything except you." },
 }
 
 function Shops.gearSpec(id: string?)

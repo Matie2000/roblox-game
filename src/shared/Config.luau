@@ -116,14 +116,15 @@ Config.daily = {
 Config.zones = {
 	-- Лунок вдвое больше прежнего (было 5–7 и 8–10): владелец — «очень мало
 	-- сейчас спавнится». Всего около 125 на раскладку вместо 62.
-	{ id = 1, theme = "meadow",   z0 = 510,    z1 = 885,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  z0 = 885,    z1 = 1306.5, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   z0 = 1306.5, z1 = 1785,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    z0 = 1785,   z1 = 2329.5, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   z0 = 2329.5, z1 = 2938.5, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", z0 = 2938.5, z1 = 3631.5, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  z0 = 3631.5, z1 = 4419,   spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  z0 = 4419,   z1 = 5301,   spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
+	-- title — имя локации в объявлениях игрокам (интерфейс английский)
+	{ id = 1, theme = "meadow",   title = "Meadow",        z0 = 510,    z1 = 885,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  title = "Desert",        z0 = 885,    z1 = 1306.5, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   title = "Jungle",        z0 = 1306.5, z1 = 1785,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    title = "Ocean",         z0 = 1785,   z1 = 2329.5, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   title = "Sakura Garden", z0 = 2329.5, z1 = 2938.5, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", title = "Mushroom Grove",z0 = 2938.5, z1 = 3631.5, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  title = "Crystal Cave",  z0 = 3631.5, z1 = 4419,   spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  title = "Volcano",       z0 = 4419,   z1 = 5301,   spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
@@ -150,13 +151,24 @@ Config.spotSizes = {
 	-- малая 25 %, крошечная — остальное. Размер и есть редкость: полосы
 	-- в Seeds.bands больше не перекрываются, каждый размер отдаёт ровно
 	-- свою редкость, и обе таблицы — одна таблица.
-	{ d = 3.9,  r = 1.43,  carry = 2.4, weight = 62400, label = "tiny",     pct = "62.4%" },
+	{ d = 3.9,  r = 1.43,  carry = 2.4, weight = 62500, label = "tiny",     pct = "62.5%" },
 	{ d = 6.0,  r = 2.18,  carry = 3.2, weight = 25000, label = "small",    pct = "25%" },
 	{ d = 12.0, r = 4.35,  carry = 4.2, weight = 10000, label = "medium",   pct = "10%" },
 	{ d = 24.0, r = 8.70,  carry = 5.4, weight = 2500,  label = "large",    pct = "2.5%" },
-	{ d = 45.0, r = 16.35, carry = 7.0, weight = 100,   label = "colossal", pct = "0.1%" },
+	-- Колоссальная в обычный бросок не входит (вес 0): она — СОБЫТИЕ
+	-- раскладки, см. Config.legendary. Так у неё не бывает тихих
+	-- появлений без объявления, и «сорок процентов на раскладку»
+	-- владельца — ровно сорок.
+	{ d = 45.0, r = 16.35, carry = 7.0, weight = 0,     label = "colossal", pct = "event" },
 }
 Config.spotTotalWeight = 100000
+
+-- Легендарное семечко — событие раскладки: с шансом `chance` в ОДНОЙ
+-- случайной локации ложится колоссальная нора, и всем на сервере на
+-- `bannerSeconds` секунд показывается, в какой локации (в какой лунке —
+-- нет). Владелец: «40 процентов, что на какой-то локации спавнится
+-- легендарное семечко, и сообщение всем сверху на пять секунд».
+Config.legendary = { chance = 0.4, bannerSeconds = 5 }
 
 -- Scatter ---------------------------------------------------------------
 -- Gap is measured between the rims, so two big burrows still stand well

@@ -277,14 +277,14 @@ end
 -- Всплывающая строка обратной связи: выкопал, посадил, не влезло.
 -- Стопка под таймером, каждая гаснет сама.
 ----------------------------------------------------------------
-local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110) }
+local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110), legendary = Color3.fromRGB(255, 200, 70) }
 
 local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
 	-- Выше рамки панелей (ZIndex 5): иначе объяснение отказа уезжает ПОД
 	-- открытую панель, и кнопка PLANT на карточке отбивает молча.
 	local stack = create("Frame", {
 		Name = "Toasts", Size = UDim2.fromOffset(300, 160),
-		Position = UDim2.new(0.5, 0, 0, 76), AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 144), AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1, ZIndex = 20, Parent = parent,
 	}, {
 		create("UIListLayout", {
@@ -313,6 +313,46 @@ local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
 				if d:IsA("Frame") then TweenService:Create(d, fade, { BackgroundTransparency = 1 }):Play() end
 			end
 			task.wait(0.4)
+			card:Destroy()
+		end)
+	end
+end
+
+-- Объявление на весь сервер: широкая плита под таймером, держится
+-- N секунд и гаснет. Отдельно от тостов: тост — личная строка на две
+-- секунды, объявление — событие для всех, крупнее и дольше.
+local function makeBanner(parent: Instance): (text: string, seconds: number, tone: string?) -> ()
+	local slot = create("Frame", {
+		Name = "Banner", Size = UDim2.fromOffset(560, 64),
+		Position = UDim2.new(0.5, 0, 0, 72), AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1, ZIndex = 21, Parent = parent,
+	})
+	local current: Frame? = nil
+	return function(text: string, seconds: number, tone: string?)
+		if current then current:Destroy(); current = nil end
+		local accent = TONE[tone or ""] or Theme.color.text
+		local card = Widgets.card({
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.color.panelDeep, Outline = 4, Parent = slot,
+		}, { Widgets.edge(2), Widgets.bevel(6), Widgets.sheen(0.25) })
+		current = card
+		create("Frame", {
+			Name = "Stripe", Size = UDim2.new(0, 8, 1, 0), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = card,
+		})
+		Widgets.label({
+			Text = text, Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(16, 0),
+			TextScaled = true, MaxTextSize = 26, TextColor3 = accent, Parent = card,
+		})
+		task.delay(math.max(1, seconds or 5), function()
+			if card.Parent == nil or current ~= card then return end
+			local fade = TweenInfo.new(0.5, Enum.EasingStyle.Quad)
+			TweenService:Create(card, fade, { BackgroundTransparency = 1 }):Play()
+			for _, d in ipairs(card:GetDescendants()) do
+				if d:IsA("TextLabel") then TweenService:Create(d, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play() end
+				if d:IsA("UIStroke") then TweenService:Create(d, fade, { Transparency = 1 }):Play() end
+				if d:IsA("Frame") then TweenService:Create(d, fade, { BackgroundTransparency = 1 }):Play() end
+			end
+			task.wait(0.55)
+			if current == card then current = nil end
 			card:Destroy()
 		end)
 	end
@@ -441,6 +481,7 @@ function Hud.start()
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
 	local statsBox, speedValue, moneyValue, incomeValue, slowStrip = makeStats(gui, "0")
 	local toast = makeToasts(gui)
+	local banner = makeBanner(gui)
 
 	----------------------------------------------------------------
 	-- Меню прилавка
@@ -532,6 +573,12 @@ function Hud.start()
 		-- связь игры разом: отказы, покупки, доставку, потерю ноши.
 		Audio.play(tostring(tone or "info"))
 		toast(tostring(text), tone)
+	end)
+	-- Объявление на весь сервер: легендарная нора и где она.
+	Net.event("Banner").OnClientEvent:Connect(function(text, seconds, tone)
+		-- фанфара доставки: событие на весь сервер, а не личный «динь»
+		Audio.play("deliver_big")
+		banner(tostring(text), tonumber(seconds) or 5, tone)
 	end)
 	-- Личный звук без строки на экране: доставка, созревание, покупка.
 	-- Имя приходит с сервера, громкость и тон живут в Audio.ids — на месте

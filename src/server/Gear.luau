@@ -404,7 +404,7 @@ function USE.bat(player: Player, data)
 		Debris:AddItem(anim, 1)
 	end
 	Audio.world("gear_swing", me.Position)
-	local victim = target(player, stats.range, 75)
+	local victim = target(player, stats.range, 85)
 	if not victim then return true, "" end
 	local vh = hrpOf(victim)
 	Audio.world("gear_hit", vh and vh.Position or me.Position)

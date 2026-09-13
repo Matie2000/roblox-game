@@ -41,13 +41,13 @@ Seeds.rarity = {
 -- снята владельцем. Старые записи с «electrified» в профиле читаются
 -- как None: неизвестный id падает на none.
 Seeds.mutations = {
-	{ id = "none",        label = "None",        weight = 75000, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
+	{ id = "none",        label = "None",        weight = 74800, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
 	{ id = "golden",      label = "Golden",      weight = 13000, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
 	{ id = "diamond",     label = "Diamond",     weight =  6500, mult = 3,  color = Color3.fromRGB( 96, 210, 250) },
 	{ id = "plasma",      label = "Plasma",      weight =  3000, mult = 5,  color = Color3.fromRGB(226,  86, 226) },
 	{ id = "molten",      label = "Molten",      weight =  1500, mult = 8,  color = Color3.fromRGB(250, 104,  52) },
 	{ id = "radioactive", label = "Radioactive", weight =   700, mult = 20, color = Color3.fromRGB(186, 246,  74) },
-	{ id = "shadow",      label = "Shadow",      weight =   300, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
+	{ id = "shadow",      label = "Shadow",      weight =   500, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
 }
 Seeds.mutationTotal = 100000
 
@@ -293,10 +293,16 @@ function Seeds.sizeOdds(biome: number, slot: number): { { size: number, chance: 
 			end
 		end
 		if inside and pool > 0 then
-			table.insert(rows, {
-				size = i,
-				chance = (spec.weight / Config.spotTotalWeight) / pool,
-			})
+			-- Колоссальная — событие, а не бросок: её вес ноль, а шанс
+			-- на ОДНУ нору считается от шанса события, делённого на среднее
+			-- число нор раскладки — так карточка честно пишет «1 из N».
+			local per = spec.weight / Config.spotTotalWeight
+			if spec.weight == 0 and Config.legendary then
+				local avg = 0
+				for _, z in ipairs(Config.zones) do avg += (z.spots[1] + z.spots[2]) / 2 end
+				per = Config.legendary.chance / math.max(1, avg)
+			end
+			table.insert(rows, { size = i, chance = per / pool })
 		end
 	end
 	return rows

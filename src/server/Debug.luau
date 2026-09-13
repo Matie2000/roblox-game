@@ -251,6 +251,18 @@ end
 -- ровно как кнопка PLANT на карточке. Экипировать для этого больше не нужно.
 -- Посадить КОНКРЕТНУЮ породу: sow берёт первое семечко в куче, и проверить
 -- им открытие нового вида нельзя — почти всегда попадается уже открытый.
+-- Перераскладка зон прямо сейчас; `refill 1` — с гарантированной
+-- легендарной норой, чтобы посмотреть объявление.
+function COMMANDS.refill(player, force)
+	local Zones = require(script.Parent.Zones)
+	local Config = require(ReplicatedStorage.Shared.Config)
+	local was = Config.legendary and Config.legendary.chance
+	if force and Config.legendary then Config.legendary.chance = 1 end
+	local ok, n = pcall(Zones.refill)
+	if Config.legendary then Config.legendary.chance = was end
+	return ok and ("разложено нор: %d"):format(n) or ("упало: " .. tostring(n))
+end
+
 -- Снять с грядки всё: дорастить и собрать на склад каждую запись.
 function COMMANDS.cleargarden(player)
 	local Garden = require(script.Parent.Garden)

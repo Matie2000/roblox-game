@@ -16,6 +16,7 @@ local EVENTS = {
 	"Sound",            -- server -> client: имя плоского звука из Audio.ids
 	"Knock",            -- server -> client: толчок своему персонажу, Vector3 скорости
 	"Frozen",           -- server -> client: тебя заморозили на N секунд (для картинки)
+	"Banner",           -- server -> ALL clients: объявление сверху экрана (text, seconds, tone)
 }
 
 local FUNCTIONS = {

@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Burrow = require(ReplicatedStorage.Shared.Burrow)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 
@@ -95,7 +96,9 @@ end
 ----------------------------------------------------------------
 -- Scatter
 ----------------------------------------------------------------
-local function scatter(zone)
+-- legendary — положить первой нору колоссального размера: событие
+-- раскладки (Config.legendary), в обычный бросок она не входит.
+local function scatter(zone, legendary: boolean?)
 	local root = spotsRoot()
 	local old = root:FindFirstChild(zone.id .. "_" .. zone.theme)
 	if old then old:Destroy() end
@@ -112,6 +115,10 @@ local function scatter(zone)
 
 	for i = 1, want do
 		local pick, sizeIndex = Config.rollSpot(rng)
+		if legendary and i == 1 then
+			sizeIndex = #Config.spotSizes
+			pick = Config.spotSizes[sizeIndex]
+		end
 		local R = pick.r
 		local x, z
 		for _ = 1, sc.tries do
@@ -216,9 +223,23 @@ local function refillAll()
 		table.insert(barriers, closeZone(zone))
 	end
 	task.wait(0.35)
+	-- Легендарное семечко: с шансом Config.legendary.chance ОДНА случайная
+	-- локация получает колоссальную нору, и всем на сервере объявляется,
+	-- какая локация — но не какая лунка.
+	local lucky = nil
+	if Config.legendary and rng:NextNumber() < Config.legendary.chance then
+		lucky = rng:NextInteger(1, #Config.zones)
+	end
 	local total = 0
 	for _, zone in ipairs(Config.zones) do
-		total += scatter(zone)
+		total += scatter(zone, zone.id == lucky)
+	end
+	if lucky then
+		local zone = Config.zones[lucky]
+		Net.event("Banner"):FireAllClients(
+			("A LEGENDARY seed appeared in the %s!"):format(zone.title or zone.theme),
+			Config.legendary.bannerSeconds or 5, "legendary")
+		print(("[Zones] легендарная нора: %s"):format(zone.theme))
 	end
 	-- Выпавшие семечки гибнут вместе со старыми норами: коридор накрыт.
 	require(script.Parent.Carry).clearLoose()
