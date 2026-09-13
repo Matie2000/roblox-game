@@ -390,6 +390,18 @@ function Common.vein(m, from, to, wid, color, mat)
 		CFrame.lookAt(from + d * 0.5, to), color, mat or Common.GRASS)
 end
 
+-- Та же жилка, но круглая в сечении: гребень на плоде, ребро стручка,
+-- борозда на тыкве. `vein` — это блок, и на гладком плоде он читается
+-- кубиком, поставленным на кожуру; на листе, где он тонет в пластине,
+-- этого не видно, на ягоде видно сразу.
+function Common.rib(m, from, to, wid, color, mat)
+	local d = to - from
+	local len = d.Magnitude
+	if len < 0.02 then return nil end
+	return Common.part(m, Common.BALL, Vector3.new(wid, wid * 0.7, len + wid * 0.5),
+		CFrame.lookAt(from + d * 0.5, to), color, mat or Common.FABRIC)
+end
+
 -- Кольцо мелочи вокруг точки: воротник чашелистиков под цветком, мох
 -- у комля, галька по насыпи, пена по краю чаши.
 --

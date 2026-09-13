@@ -291,20 +291,31 @@ end
 -- A strawberry: a cone of ellipsoids with achenes pressed into the skin and a
 -- collar of sepals over the shoulder. Unripe berries reuse it with pale tones.
 local function berryCone(m, top, body, shade, sheen, seedCol, sepal, scale)
+	-- the cone: shoulder at depth 0, tip at depth 4.4·scale, radius falling
+	-- with depth. One function for both the body and the achenes, so the
+	-- seeds sit ON the skin: before, their rows were spaced by a number the
+	-- body did not know, and the lower rows floated under the berry
+	local function radAt(depth)
+		local t = math.clamp(depth / (4.4 * scale), 0, 1)
+		return 3.2 * scale * (1 - t * 0.78)
+	end
 	for i = 0, 4 do
-		local t = i / 4
-		local w = 6.4 * scale * (1 - t * 0.72)
+		local depth = 0.6 + i * 1.0 * scale
+		local w = radAt(depth) * 2
 		part(m, BALL, Vector3.new(w, 3.0 * scale, w),
-			CFrame.new(top + Vector3.new(0, -1.4 - t * 3.0 * scale, 0)),
+			CFrame.new(top + Vector3.new(0, -depth - 0.6, 0)),
 			(i % 2 == 0) and body or shade, FABRIC)
 	end
-	part(m, BALL, Vector3.new(4.4 * scale, 3.0 * scale, 4.4 * scale),
-		CFrame.new(top + Vector3.new(1.0, -2.2, 0.8)), sheen, FABRIC)
-	local n = many(14, 6)
+	part(m, BALL, Vector3.new(1.8 * scale, 2.4 * scale, 1.8 * scale), CFrame.new(top + Vector3.new(0, -5.6 * scale - 0.4, 0)), shade, FABRIC)
+	part(m, BALL, Vector3.new(3.6 * scale, 2.6 * scale, 3.6 * scale),
+		CFrame.new(top + Vector3.new(0.8, -2.0, 0.7)), sheen, FABRIC)
+	local n = many(16, 8)
 	for si = 0, n - 1 do
-		local sa, sy = si * 1.9, -1.6 - (si % 4) * 1.9 * scale
-		local sr = 3.0 * scale * (1 - (si % 4) * 0.17)
-		part(m, BALL, Vector3.new(0.9, 0.6, 0.9),
+		local depth = (0.8 + (si % 4) * 1.1) * scale
+		local sa = si * 1.9 + (si % 4) * 0.4
+		local sr = radAt(depth) * 0.96
+		local sy = -depth - 0.6
+		part(m, BALL, Vector3.new(0.8, 0.55, 0.8),
 			CFrame.new(top + Vector3.new(math.cos(sa) * sr, sy, math.sin(sa) * sr)), seedCol, FABRIC)
 	end
 	local ns = many(6, 4)
@@ -593,36 +604,38 @@ function Meadow.plants.StrawberryBush(m)
 	ring(m, Vector3.new(0, 1.0, 0), 8.6, 8, 2.0, { STONE, C(120, 118, 112), MOSS }, 1302, PEBBLE, 0.5, 0.7)
 	speck(m, Vector3.new(0, 13, 0), 14, 6, 10, 0.7, { PET, CORE, LEAF_L }, 1303)
 
-	-- A low rosette of trifoliate leaves. Six hubs, not nine, and the three
-	-- leaflets of each fan 40 degrees apart: with nine hubs and 24-degree
-	-- fans the blades stacked three deep and the bush read as a green
-	-- scramble in which no leaf could be told from the next. Each leaflet
-	-- is a blade, a pair of rounded teeth on the rim and a midrib.
+	-- A low rosette of trifoliate leaves: a petiole from the crown to a hub,
+	-- and three leaflets off the hub, each ONE oval lamina with a midrib,
+	-- side veins and a toothed rim. The channelled `blade` used before
+	-- split every leaflet into two rows of laminae, and eighteen of those
+	-- on one bush read as a heap of green pads.
 	local r = Random.new(1310)
-	local hubs = many(6, 4)
+	local hubs = many(7, 5)
 	for k = 0, hubs - 1 do
 		local yaw = (k / hubs) * math.pi * 2 + 0.2
 		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
-		local hub = dir * (6.0 + (k % 2) * 2.4) + Vector3.new(0, 8 + (k % 3) * 2.4, 0)
-		tube(m, { Vector3.new(0, 3, 0), hub * 0.6 + Vector3.new(0, 2, 0), hub }, 1.8, 1.2, STEMC, LEAF_D, GRASS)
-		part(m, BALL, Vector3.new(2.2, 1.6, 2.2), CFrame.new(hub), STEMC, GRASS)
+		local reach = 4.4 + (k % 2) * 1.8
+		local lift = 6.6 + (k % 3) * 1.8
+		local hub = dir * reach + Vector3.new(0, lift, 0)
+		tube(m, { Vector3.new(0, 3, 0), dir * (reach * 0.5) + Vector3.new(0, lift * 0.75, 0), hub }, 1.5, 1.0, STEMC, LEAF_D, GRASS)
+		part(m, BALL, Vector3.new(1.8, 1.4, 1.8), CFrame.new(hub), STEMC, GRASS)
 		for l = -1, 1 do
-			local ly = yaw + l * 0.70
-			local pts = arc(hub, ly, 7.6, 1.2, 2.6, 3, 0)
-			blade(m, pts, 6.2, 16, (k % 2 == 0) and LEAF or LEAF_L, LEAF_D, nil, GRASS)
-			for s = -1, 1, 2 do
-				for j = 1, many(2, 1) do
-					part(m, BALL, Vector3.new(2.6, 0.9, 2.6),
-						CFrame.new(pts[j + 1] + Vector3.new(-math.sin(ly) * s * 3.0, 0.3, math.cos(ly) * s * 3.0)),
-						LEAF_D, GRASS)
+			local ly = yaw + l * 0.78
+			local ldir = Vector3.new(math.cos(ly), 0, math.sin(ly))
+			local ll = 5.6 - math.abs(l) * 0.6
+			-- the leaflet lies out from the hub, tilted down at the tip a
+			-- little and cupped up at the sides
+			local at = hub + ldir * (ll * 0.5 + 0.6) + Vector3.new(0, -0.3, 0)
+			local face = CFrame.lookAt(at, at + ldir * 4 + Vector3.new(0, -0.9, 0))
+			leafy(m, face, ll, 4.4, (k % 2 == 0) and LEAF or LEAF_L, LEAF_D, RIB, 3)
+			-- the rounded teeth a strawberry leaflet is edged with
+			local nt = many(3, 2)
+			for j = 1, nt do
+				local tt = (j - 0.5) / nt
+				local w = 2.2 * math.sin(tt * math.pi) + 0.3
+				for sg = -1, 1, 2 do
+					part(m, BALL, Vector3.new(1.1, 0.7, 1.3), face * CFrame.new(sg * w, 0.1, ll * 0.5 - tt * ll), LEAF_D, GRASS)
 				end
-			end
-			vein(m, pts[1] + Vector3.new(0, 0.6, 0), pts[4] + Vector3.new(0, 0.6, 0), 0.9, RIB)
-			for j = 1, many(2, 1) do
-				local base = pts[j + 1]
-				local sg = (j % 2 == 0) and 1 or -1
-				vein(m, base + Vector3.new(0, 0.7, 0),
-					base + Vector3.new(-math.sin(ly) * sg * 2.8, 0.8, math.cos(ly) * sg * 2.8), 0.55, RIB)
 			end
 		end
 	end
@@ -644,16 +657,16 @@ function Meadow.plants.StrawberryBush(m)
 		end
 	end
 
-	-- the berries hang past the skirt of the leaves; inside the rosette they
-	-- disappear and the plant reads as a plain green cushion
-	local berries = many(10, 5)
+	-- the berries hang past the skirt of the leaves on their own stalks,
+	-- arching out of the crown and down, the fruit just clear of the soil
+	local berries = many(9, 5)
 	for k = 0, berries - 1 do
 		local a = (k / berries) * math.pi * 2 + 0.4
-		local d = r:NextNumber(13, 16)
-		local top = Vector3.new(math.cos(a) * d, r:NextNumber(6.5, 9.5), math.sin(a) * d)
-		tube(m, { Vector3.new(math.cos(a) * 2, 3.4, math.sin(a) * 2),
-			Vector3.new(math.cos(a) * d * 0.6, 11, math.sin(a) * d * 0.6), top + Vector3.new(0, 2.4, 0) },
-			1.5, 1.0, STEMC, LEAF_D, GRASS)
+		local d = r:NextNumber(9.5, 12)
+		local top = Vector3.new(math.cos(a) * d, r:NextNumber(5.4, 7.4), math.sin(a) * d)
+		tube(m, { Vector3.new(math.cos(a) * 1.6, 3.4, math.sin(a) * 1.6),
+			Vector3.new(math.cos(a) * d * 0.55, 8.6, math.sin(a) * d * 0.55), top + Vector3.new(0, 2.2, 0) },
+			1.3, 0.9, STEMC, LEAF_D, GRASS)
 		if k % 4 == 2 then
 			-- a flower where a berry has not set yet, and the bud behind it
 			blossom(m, top, a, 1.15, PET, PET_D, PET_D, CORE, top + Vector3.new(math.cos(a) * 3.0, 1.2, math.sin(a) * 3.0))
@@ -712,13 +725,16 @@ function Meadow.plants.LuckyClover(m)
 	-- halves of a lobe crossing each other: the head read as broken. The
 	-- tilt now stays under 24 degrees, the leaflets are shorter than the
 	-- petiole is tall, and each head faces its own way.
+	-- Leaf heads lower and wider than the flowers: the flower heads used to
+	-- sit inside the leaf dome at the same heights and came out with
+	-- leaflets through them. Leaves 9 to 17 up, flowers 22 and over.
 	local heads = {
-		{ yaw = 0.4, reach = 5.4, lift = 19, tilt = 18, s = 1.0 },
-		{ yaw = 1.5, reach = 7.0, lift = 14, tilt = 24, s = 0.86 },
-		{ yaw = 2.6, reach = 4.6, lift = 23, tilt = 14, s = 0.94 },
-		{ yaw = 3.7, reach = 7.4, lift = 11, tilt = 22, s = 0.80 },
-		{ yaw = 4.8, reach = 5.8, lift = 17, tilt = 20, s = 0.9 },
-		{ yaw = 5.8, reach = 6.6, lift = 13, tilt = 24, s = 0.78 },
+		{ yaw = 0.4, reach = 6.4, lift = 15, tilt = 18, s = 1.0 },
+		{ yaw = 1.5, reach = 8.0, lift = 11, tilt = 24, s = 0.86 },
+		{ yaw = 2.6, reach = 5.6, lift = 17, tilt = 14, s = 0.94 },
+		{ yaw = 3.7, reach = 8.2, lift = 9, tilt = 22, s = 0.80 },
+		{ yaw = 4.8, reach = 6.8, lift = 13, tilt = 20, s = 0.9 },
+		{ yaw = 5.8, reach = 7.6, lift = 10, tilt = 24, s = 0.78 },
 	}
 	for hi = 1, many(#heads, 4) do
 		local h = heads[hi]
@@ -744,8 +760,8 @@ function Meadow.plants.LuckyClover(m)
 	-- together and pointing up, which is what a clover shoot looks like
 	do
 		local dir = Vector3.new(math.cos(3.2), 0, math.sin(3.2))
-		local hub = dir * 3.2 + Vector3.new(0, 25, 0)
-		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.0 + Vector3.new(0, 16, 0), hub }, 1.8, 1.2, STEMC, STEM_D, GRASS)
+		local hub = dir * 3.2 + Vector3.new(0, 20, 0)
+		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.0 + Vector3.new(0, 13, 0), hub }, 1.8, 1.2, STEMC, STEM_D, GRASS)
 		local nl = many(4, 3)
 		for l = 1, nl do
 			local la = 2.6 + (l / nl) * math.pi * 2
@@ -758,29 +774,49 @@ function Meadow.plants.LuckyClover(m)
 
 	-- three flower heads: a ball of tiny florets, not a daisy. The lowest ring
 	-- of florets browns off and turns down first, and that is what dates a head
-	local yaws = { 1.1, 4.3, 2.9 }
-	for fi = 1, many(3, 2) do
+	-- four flower heads on the tallest stems, clear above the leaves: a ball
+	-- of tiny florets on a pink-tinged core, the lowest ring browned off
+	local yaws = { 1.1, 4.3, 2.9, 5.6 }
+	for fi = 1, many(4, 3) do
 		local fy = yaws[fi]
 		local dir = Vector3.new(math.cos(fy), 0, math.sin(fy))
-		local top = dir * 4.4 + Vector3.new(0, 27 - fi * 4, 0)
+		local top = dir * (5.0 + (fi % 2) * 2.0) + Vector3.new(0, 29 - fi * 2.2, 0)
 		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.2 + Vector3.new(0, top.Y * 0.6, 0), top }, 1.7, 1.2, STEMC, STEM_D, GRASS)
 		local r = Random.new(1410 + fi)
-		-- a head the size of a leaflet, not of the whole plant: at radius
-		-- four with florets two wide it read as three white puffballs
-		-- sitting on the clover instead of flowers in it
-		local florets = many(26, 10)
+		local florets = many(28, 10)
 		for _ = 1, florets do
-			local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.7, 1.1)
+			local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.6, 1.1)
 			local ce = math.cos(e)
-			local at = top + Vector3.new(math.cos(a) * ce * 2.8, math.sin(e) * 3.2, math.sin(a) * ce * 2.8)
-			part(m, BALL, Vector3.new(1.4, 2.6, 1.4), CFrame.lookAt(at, at + (at - top)),
-				(r:NextNumber() > 0.35) and PET or PET_D, FABRIC)
+			local at = top + Vector3.new(math.cos(a) * ce * 2.6, math.sin(e) * 3.0, math.sin(a) * ce * 2.6)
+			part(m, BALL, Vector3.new(1.3, 2.6, 1.3), CFrame.lookAt(at, at + (at - top)),
+				(r:NextNumber() > 0.35) and PET or ((r:NextNumber() > 0.5) and PET_D or C(240, 214, 226)), FABRIC)
 		end
 		part(m, BALL, Vector3.new(3.2, 3.0, 3.2), CFrame.new(top), CORE, FABRIC)
 		-- the spent ring hanging under the head, plus the green collar it sits in
 		ring(m, top - Vector3.new(0, 2.6, 0), 2.6, 8, 1.6, { BROWN, PET_D }, 1420 + fi, FABRIC, 0.6, 1.4)
 		ring(m, top - Vector3.new(0, 3.5, 0), 2.1, 7, 1.5, { LEAF_D, STEM_D }, 1430 + fi, GRASS, 0.5, 0.7)
+		-- a bee on the biggest head
+		if fi == 1 then
+			local bee = top + Vector3.new(2.0, 3.2, 1.4)
+			part(m, BALL, Vector3.new(1.4, 1.2, 2.0), CFrame.new(bee) * CFrame.Angles(0, 0.6, 0), C(240, 200, 70), FABRIC)
+			part(m, BALL, Vector3.new(1.5, 1.0, 0.5), CFrame.new(bee) * CFrame.Angles(0, 0.6, 0) * CFrame.new(0, 0.1, 0.1), C(40, 34, 30), FABRIC)
+			part(m, BALL, Vector3.new(1.0, 0.9, 1.0), CFrame.new(bee + Vector3.new(0.6, 0.2, 1.0)), C(40, 34, 30), FABRIC)
+			for sd = -1, 1, 2 do
+				local wing = part(m, BALL, Vector3.new(1.4, 0.15, 0.8), CFrame.new(bee + Vector3.new(sd * 0.9, 0.7, 0)) * CFrame.Angles(0, 0.6, sd * 0.3), C(226, 236, 248), GLASS)
+				wing.Transparency = 0.4
+			end
+		end
 	end
+	-- dew on two leaflets, and a snail come for the shade
+	for k = 1, many(4, 2) do
+		local h = heads[(k % #heads) + 1]
+		local at = Vector3.new(math.cos(h.yaw) * (h.reach + 3.0), h.lift + 0.9, math.sin(h.yaw) * (h.reach + 3.0))
+		local drop = part(m, BALL, Vector3.new(1.0, 0.8, 1.0), CFrame.new(at), C(214, 236, 240), GLASS)
+		drop.Transparency = 0.3
+	end
+	local sn = Vector3.new(4.6, domeY(7, 5.0) + 0.6, 4.4)
+	part(m, BALL, Vector3.new(2.4, 2.2, 2.0), CFrame.new(sn) * CFrame.Angles(0, 0.7, math.rad(18)), C(176, 136, 88), FABRIC)
+	part(m, BALL, Vector3.new(1.1, 0.7, 2.8), CFrame.new(sn + Vector3.new(0.6, -0.9, 1.1)) * CFrame.Angles(0, 0.5, 0), C(150, 150, 110), FABRIC)
 end
 
 function Meadow.plants.WheatStalk(m)
@@ -882,9 +918,9 @@ function Meadow.plants.DaisyCluster(m)
 	local BLUSH = C(244, 200, 210)
 	local CORE, CORE_D, CORE_L = C(248, 206, 76), C(214, 164, 44), C(252, 232, 132)
 	local RIB, MOSS, STONE = C(52, 112, 52), C(96, 158, 70), C(146, 144, 136)
-	mound(m, 9, C(96, 148, 68), C(78, 126, 58), GRASS)
-	ring(m, Vector3.new(0, domeY(9, 5.0) - 0.8, 0), 5.0, 12, 2.2, { MOSS, LEAF_D }, 1601, GRASS, 1.3, 0.6)
-	ring(m, Vector3.new(0, 1.0, 0), 10.2, 9, 2.0, { STONE, MOSS, PET_D }, 1602, PEBBLE, 0.5, 0.7)
+	mound(m, 7.5, C(96, 148, 68), C(78, 126, 58), GRASS)
+	ring(m, Vector3.new(0, domeY(7.5, 4.2) - 0.8, 0), 4.2, 12, 2.2, { MOSS, LEAF_D }, 1601, GRASS, 1.3, 0.6)
+	ring(m, Vector3.new(0, 1.0, 0), 8.6, 9, 2.0, { STONE, MOSS, PET_D }, 1602, PEBBLE, 0.5, 0.7)
 	speck(m, Vector3.new(0, 24, 0), 18, 10, 12, 0.7, { CORE_L, PET, LEAF_L }, 1603)
 
 	-- a basal rosette, so the stems rise out of leaves and not out of soil

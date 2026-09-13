@@ -473,8 +473,12 @@ function Ocean.plants.SeagrassBed(m)
 			-- a ribbon blade: wide, thin, no midrib
 			for i = 2, 5 do
 				local t = (i - 1) / 4
-				local at, ahead = pts[i], pts[math.min(i + 1, 5)]
-				local cf = (ahead - at).Magnitude > 0.01 and CFrame.lookAt(at, ahead) or CFrame.new(at)
+				-- the tip segment aims on along the blade: with nothing ahead
+				-- of it to look at, the old code left it unrotated, and every
+				-- blade ended in a piece lying sideways
+				local at = pts[i]
+				local dir = (i < 5) and (pts[i + 1] - at) or (at - pts[i - 1])
+				local cf = CFrame.lookAt(at, at + dir)
 				part(m, BALL, Vector3.new(2.6 * (1.1 - t * 0.5), 0.9, h / 3.4), cf,
 					({ A, B, L })[((i + cl) % 3) + 1], GRASS)
 			end
@@ -545,9 +549,10 @@ function Ocean.plants.BrainCoral(m)
 	local A, B, GROOVE = C(226, 146, 158), C(190, 104, 124), C(140, 62, 88)
 	local RIDGE_L, MOUTH = C(242, 184, 190), C(112, 44, 72)
 	local CRUST = C(150, 134, 132)
-	floor2(m, 10, ROCK, ROCK_D, 4310)
-	-- the dead crust the living head is growing on top of
-	part(m, BALL, Vector3.new(34, 10, 32), CFrame.new(0, 6.6, 0), CRUST, SLATE)
+	floor2(m, 6.5, ROCK, ROCK_D, 4310)
+	-- the dead crust the living head is growing on top of, and it IS the
+	-- footprint now: the head is the plant, the sand under it was a plinth
+	part(m, BALL, Vector3.new(30, 9, 28), CFrame.new(0, 5.8, 0), CRUST, SLATE)
 	part(m, BALL, Vector3.new(36, 30, 34), CFrame.new(0, 16, 0), B, SLATE)
 	part(m, BALL, Vector3.new(29, 22, 28), CFrame.new(0, 19.4, 0), A, SLATE)
 	local r = Random.new(4311)
@@ -651,7 +656,7 @@ function Ocean.plants.BrainCoral(m)
 		part(m, BALL, Vector3.new(1.2, 1.4, 1.2), CFrame.new(at + Vector3.new(0.6, 1.2, 0.4)), C(60, 40, 50), SLATE)
 	end
 	-- the encrusting skirt where the head has spread over the rock
-	ringOf(m, Vector3.new(0, 6.0, 0), 16, 15, 4.4, { B, CRUST, GROOVE }, 4313, SLATE, 0.9, 0.36)
+	ringOf(m, Vector3.new(0, 5.4, 0), 13.6, 15, 4.0, { B, CRUST, GROOVE }, 4313, SLATE, 0.9, 0.36)
 	motes(m, Vector3.new(0, 28, 0), 20, 14, 12, 1.0, { C(236, 196, 200), C(214, 176, 186) }, 4314, SLATE)
 	bubbles(m, 13, 32, 52, 6, 4312)
 end
@@ -1071,10 +1076,13 @@ function Ocean.plants.AbyssBloom(m)
 		ringOf(m, top + Vector3.new(0, 1.6, 0), 1.4, 7, 0.8, { C(232, 70, 70), C(190, 30, 40) }, 4820 + k, FABRIC, 1.2, 1.6)
 	end
 
+	-- the stalk stands on the middle of the mound and sways gently either
+	-- way: the old curve began four studs off centre and leaned six more,
+	-- so the bell hung to one side and the whole model sat off its pad
 	local spine = {}
 	for i = 0, 8 do
 		local t = i / 8
-		spine[i + 1] = Vector3.new(math.sin(t * 1.4) * 6, 4 + t * 44, math.cos(t * 1.1) * 4)
+		spine[i + 1] = Vector3.new(math.sin(t * 2.6) * 2.4, 4 + t * 44, (math.cos(t * 2.2) - 1) * 1.6)
 	end
 	tube(m, spine, 9.4, 5.4, STALKC, STALK_D, FABRIC)
 	-- light bleeding through the seams of the stalk

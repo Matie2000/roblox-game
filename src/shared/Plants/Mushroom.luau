@@ -493,7 +493,7 @@ function Mushroom.plants.ShelfFungus(m)
 	local A, B, EDGE = C(172, 130, 84), C(126, 90, 54), C(238, 226, 204)
 	local WOODC, WOODC_D = C(96, 78, 62), C(70, 56, 44)
 	local BAND, PORE = C(198, 160, 108), C(228, 214, 186)
-	floor3(m, 10, 6310, true)
+	floor3(m, 9, 6310, false)
 	-- a rotting stump, split and softened at the top
 	local pts = {}
 	for i = 0, 5 do
@@ -518,11 +518,13 @@ function Mushroom.plants.ShelfFungus(m)
 		vein(m, Vector3.new(math.cos(a) * 9.0, y0, math.sin(a) * 9.0),
 			Vector3.new(math.cos(a + 0.22) * 8.2, y1, math.sin(a + 0.22) * 8.2), 1.6, WOODC_D, WOOD)
 	end
-	ring(m, Vector3.new(0, 6.5, 0), 9.8, 13, 4.6, { MOSS, MOSS_D, WOODC_D }, 6312, GRASS, 3.4, 0.7)
+	-- bark flakes and punk wood round the foot instead of moss: the owner
+	-- wanted the green off this one, and a dead stump is brown anyway
+	ring(m, Vector3.new(0, 6.5, 0), 9.8, 13, 4.2, { WOODC_D, C(112, 90, 70), C(84, 66, 52) }, 6312, WOOD, 3.0, 0.6)
 	for _ = 1, many(10, 4) do
 		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, 7)
 		part(m, BALL, Vector3.new(r:NextNumber(5, 9), 2.6, r:NextNumber(5, 9)),
-			CFrame.new(math.cos(a) * d, 38.4, math.sin(a) * d), (r:NextNumber() > 0.5) and MOSS or MOSS_D, GRASS)
+			CFrame.new(math.cos(a) * d, 38.4, math.sin(a) * d), (r:NextNumber() > 0.5) and C(84, 66, 52) or C(66, 52, 40), WOOD)
 	end
 	-- brackets stepping up the trunk. The count is taken from the lever but the
 	-- spiral is rebuilt from a fraction, so a lighter build gets the same column
@@ -570,23 +572,23 @@ function Mushroom.plants.ShelfFungus(m)
 		local t = k / 7
 		part(m, BALL, Vector3.new(0.7, 0.6, 1.1), CFrame.new(math.sin(t * 2.4) * 3.0, 8 + t * 18, 9.2 + 0.4 * math.cos(t * 3)) * CFrame.Angles(0, 0, math.rad(60)), C(46, 36, 30), FABRIC)
 	end
-	for k = 1, many(5, 3) do
-		local fa = 2.2 + k * 0.35
-		local pts = arc(Vector3.new(math.cos(fa) * 9.4, 5.6, math.sin(fa) * 9.4), fa, 8 + (k % 2) * 2, 5.4, 4.0, 3, 0)
-		tube(m, pts, 1.0, 0.5, MOSS_D, MOSS, GRASS)
-		for i = 2, 4 do
-			for sd = -1, 1, 2 do
-				local sdv = Vector3.new(-math.sin(fa), 0, math.cos(fa)) * sd
-				part(m, BALL, Vector3.new(1.0, 0.5, 2.6), CFrame.lookAt(pts[i] + sdv * 1.4, pts[i] + sdv * 3), MOSS, GRASS)
-			end
-		end
+	-- a few baby brackets low on the stump, and one fallen shelf in the litter
+	for k = 1, many(4, 2) do
+		local fa = 2.2 + k * 0.7
+		local at = Vector3.new(math.cos(fa) * 9.2, 7 + k * 1.4, math.sin(fa) * 9.2)
+		local cf = CFrame.new(at) * CFrame.Angles(0, -fa, math.rad(-8))
+		part(m, BALL, Vector3.new(5.4, 1.6, 4.0), cf, (k % 2 == 0) and A or B, FABRIC)
+		part(m, BALL, Vector3.new(4.4, 0.8, 3.2), cf * CFrame.new(0, -1.0, 0), PORE, FABRIC)
 	end
+	local fs = CFrame.new(-8, 4.6, 8) * CFrame.Angles(0, 0.6, math.rad(160))
+	part(m, BALL, Vector3.new(9, 2.6, 6.4), fs, B, FABRIC)
+	part(m, BALL, Vector3.new(7.4, 1.2, 5.0), fs * CFrame.new(0, -1.4, 0), PORE, FABRIC)
 	speck(m, Vector3.new(0, 22, 0), 14, 14, 14, 0.7, { PORE, EDGE }, 6330, FABRIC)
 end
 
 function Mushroom.plants.Puffball(m)
 	local A, B, DUST = C(220, 212, 192), C(170, 162, 144), C(132, 122, 130)
-	floor3(m, 10, 6410, true)
+	floor3(m, 8, 6410, true)
 	-- the family drawn in tight round the big one: at fifteen studs out the
 	-- small ones stood on bare pad
 	local balls = { { 0, 0, 25, 1.0 }, { -11, 5, 15, 0.7 }, { 10, -8.5, 12, 0.58 }, { 5, 10.5, 10, 0.46 },
@@ -644,15 +646,6 @@ function Mushroom.plants.CoralFungus(m)
 	local A, B, TIP = C(238, 186, 132), C(196, 138, 84), C(252, 226, 190)
 	local BLOOM = C(255, 238, 208)
 	floor3(m, 10, 6510, true)
-	-- the length of rotting branch the antlers grow out of: a coral fungus
-	-- is a wood-rotter, and on bare loam it stood like a bouquet in a vase
-	local logp = { Vector3.new(-12, 4.4, 5), Vector3.new(-3, 5.0, 2), Vector3.new(7, 4.6, -1), Vector3.new(13, 4.0, -4) }
-	tube(m, logp, 6.4, 5.0, C(92, 74, 56), C(66, 52, 40), WOOD)
-	for k = 1, many(8, 3) do
-		local t = (k - 0.5) / 8
-		local at = logp[1]:Lerp(logp[4], t)
-		vein(m, at + Vector3.new(-1.6, 2.4, 1.2), at + Vector3.new(1.8, 2.2, -1.4), 0.8, C(58, 46, 36), WOOD)
-	end
 	local function fork(from, dir, len, dia, depth, seed)
 		if depth > 4 or len < 2.5 then return end
 		local to = from + dir * len
@@ -686,24 +679,19 @@ function Mushroom.plants.CoralFungus(m)
 	for k = 0, 4 do
 		local a = (k / 5) * math.pi * 2
 		local bx, bz = math.cos(a) * 5, math.sin(a) * 5
-		part(m, BALL, Vector3.new(9.4, 5.4, 9.4), CFrame.new(bx, 5.4, bz), B, FABRIC)
-		ring(m, Vector3.new(bx, 5.8, bz), 5.4, 8, 2.6, { B, MOSS_D, LOAM_D }, 6560 + k, FABRIC, 1.2, 0.7)
-		fork(Vector3.new(bx, 6.4, bz), Vector3.new(math.cos(a) * 0.24, 1, math.sin(a) * 0.24).Unit, 11, 3.4, 0, 6520 + k * 17)
+		part(m, BALL, Vector3.new(9.4, 5.4, 9.4), CFrame.new(bx, 4.4, bz), B, FABRIC)
+		ring(m, Vector3.new(bx, 4.8, bz), 5.4, 8, 2.6, { B, MOSS_D, LOAM_D }, 6560 + k, FABRIC, 1.2, 0.7)
+		fork(Vector3.new(bx, 5.4, bz), Vector3.new(math.cos(a) * 0.24, 1, math.sin(a) * 0.24).Unit, 11, 3.4, 0, 6520 + k * 17)
 	end
-	-- a second, paler colony at the end of the log, younger and shorter
+	-- a second, paler colony at the edge, younger and shorter
 	for k = 0, 1 do
-		local bx, bz = 11 + k * 2, -3 - k * 3
-		part(m, BALL, Vector3.new(5.4, 3.4, 5.4), CFrame.new(bx, 5.4, bz), C(226, 214, 196), FABRIC)
-		fork(Vector3.new(bx, 6.0, bz), Vector3.new(0.2 * k, 1, -0.2).Unit, 6, 2.2, 1, 6580 + k * 11)
+		local bx, bz = 7.4 + k * 1.6, -4 - k * 2.6
+		part(m, BALL, Vector3.new(5.4, 3.4, 5.4), CFrame.new(bx, 4.4, bz), C(226, 214, 196), FABRIC)
+		fork(Vector3.new(bx, 5.0, bz), Vector3.new(0.2 * k, 1, -0.2).Unit, 6, 2.2, 1, 6580 + k * 11)
 	end
-	-- a slug grazing the log, and moss on its shaded side
-	part(m, BALL, Vector3.new(1.8, 1.3, 4.6), CFrame.new(-7, 8.2, 4.4) * CFrame.Angles(0, 0.4, 0), C(112, 88, 60), FABRIC)
-	part(m, BALL, Vector3.new(1.3, 1.1, 1.5), CFrame.new(-6.4, 8.6, 6.2), C(130, 104, 72), FABRIC)
-	for k = 1, many(6, 3) do
-		local t = (k - 0.5) / 6
-		local at = logp[1]:Lerp(logp[4], t) + Vector3.new(0, 1.6, -3.0)
-		part(m, BALL, Vector3.new(3.4, 1.4, 2.6), CFrame.new(at), (k % 2 == 0) and MOSS or MOSS_D, GRASS)
-	end
+	-- a slug grazing the loam
+	part(m, BALL, Vector3.new(1.8, 1.3, 4.6), CFrame.new(-7, 5.4, 4.4) * CFrame.Angles(0, 0.4, 0), C(112, 88, 60), FABRIC)
+	part(m, BALL, Vector3.new(1.3, 1.1, 1.5), CFrame.new(-6.4, 5.8, 6.2), C(130, 104, 72), FABRIC)
 	speck(m, Vector3.new(0, 24, 0), 14, 13, 20, 0.9, { TIP, BLOOM }, 6570, FABRIC)
 end
 
@@ -989,6 +977,39 @@ function Mushroom.plants.LanternShroom(m)
 			ph.Transparency = 0.2
 		end
 	end
+	-- Windows: lit panels of thin flesh between the ridges, low on the
+	-- cap's flank, so the cap reads as a paper lantern with a candle in it
+	-- and not a dark helmet over a light
+	for k = 0, many(8, 4) - 1 do
+		local a = (k / 8) * math.pi * 2 + 0.2
+		local rr = 19.5
+		local yy = capY + 11 * math.sqrt(math.max(0, 1 - (rr / 23) ^ 2)) - 5.4
+		local win = part(m, BALL, Vector3.new(6.4, 7.4, 2.4), CFrame.new(math.cos(a) * rr, yy, math.sin(a) * rr) * CFrame.Angles(0, -a + math.pi / 2, math.rad(18)), LIGHT, NEON)
+		win.Transparency = 0.34
+	end
+	-- the rim of the cap picked out in light, and a veil skirt of glass
+	-- hanging under it
+	ring(m, Vector3.new(0, capY - 6.6, 0), 22.6, many(22, 10), 1.6, { LIGHT_W, LIGHT }, 6815, NEON, 0.3, 0.8)
+	local skirt = part(m, CYL, Vector3.new(4.4, 44, 44), CFrame.new(0, capY - 9.6, 0) * CFrame.Angles(0, 0, math.rad(90)), LIGHT, GLASS)
+	skirt.Transparency = 0.72
+	-- a spiral of small lanterns climbing the stalk, each a cap with a lit
+	-- underside, the way the big one's own spores took root on it
+	for k = 1, many(8, 4) do
+		local t = 0.12 + k * 0.1
+		local a = k * 1.35
+		local i = 1 + math.floor(t * 7)
+		local at = pts[i]:Lerp(pts[math.min(8, i + 1)], (t * 7) % 1)
+		local w = (13 + (8.4 - 13) * t) * 0.5
+		local base = at + Vector3.new(math.cos(a) * w, 0, math.sin(a) * w)
+		local tip = base + Vector3.new(math.cos(a) * 3.4, 1.6, math.sin(a) * 3.4)
+		tube(m, { base, tip }, 1.6, 1.2, STALKC, STALK_D, FABRIC)
+		part(m, BALL, Vector3.new(5.0, 2.4, 5.0), CFrame.new(tip + Vector3.new(0, 1.2, 0)), CAPC, FABRIC)
+		local u = part(m, BALL, Vector3.new(4.0, 1.0, 4.0), CFrame.new(tip + Vector3.new(0, 0.3, 0)), LIGHT_W, NEON)
+		u.Transparency = 0.25
+	end
+	-- the light pooling on the loam under the cap
+	local pool = part(m, CYL, Vector3.new(0.6, 28, 28), CFrame.new(0, 3.9, 0) * CFrame.Angles(0, 0, math.rad(90)), LIGHT, NEON)
+	pool.Transparency = 0.78
 	local sn = Vector3.new(11, capY + 8.6, -9)
 	part(m, BALL, Vector3.new(3.4, 3.0, 2.8), CFrame.new(sn) * CFrame.Angles(0, 0.8, math.rad(16)), STALK_D, FABRIC)
 	local shell = part(m, BALL, Vector3.new(2.2, 1.9, 1.8), CFrame.new(sn + Vector3.new(0.3, 0.5, 0.2)) * CFrame.Angles(0, 0.8, math.rad(16)), LIGHT, NEON)
@@ -1007,10 +1028,10 @@ function Mushroom.plants.LanternShroom(m)
 			CFrame.new(math.cos(a) * 17.4, capY - 8.0, math.sin(a) * 17.4) * CFrame.Angles(0, -a, 0), LIGHT_W, NEON)
 	end
 	-- strands of veil hanging off the rim, each one rooted in the lip above it
-	local strands = many(9, 3)
+	local strands = many(16, 6)
 	for k = 1, strands do
 		local a = (k / strands) * math.pi * 2 + 0.3
-		local hang = r:NextNumber(5, 11)
+		local hang = r:NextNumber(5, 13)
 		local at = Vector3.new(math.cos(a) * 21.5, capY - 7.6, math.sin(a) * 21.5)
 		vein(m, at, at + Vector3.new(math.cos(a) * 1.2, -hang, math.sin(a) * 1.2), 1.4, STALK_D, FABRIC)
 		local bead = part(m, BALL, Vector3.new(2.4, 2.8, 2.4), CFrame.new(at + Vector3.new(math.cos(a) * 1.3, -hang - 1.0, math.sin(a) * 1.3)), LIGHT, NEON)
@@ -1052,10 +1073,10 @@ function Mushroom.plants.LanternShroom(m)
 
 	-- spores that fell and are still alight where they landed
 	ring(m, Vector3.new(0, 6.0, 0), 13.6, 14, 1.8, { LIGHT, LIGHT_W }, 6830, NEON, 1.0, 0.7)
-	for _ = 1, many(26, 8) do
-		local d = r:NextNumber(1.4, 3.0)
+	for _ = 1, many(36, 10) do
+		local d = r:NextNumber(1.2, 2.8)
 		local p = part(m, BALL, Vector3.new(d, d, d),
-			CFrame.new(r:NextNumber(-20, 20), r:NextNumber(8, 72), r:NextNumber(-20, 20)), LIGHT_W, NEON)
+			CFrame.new(r:NextNumber(-22, 22), r:NextNumber(8, 74), r:NextNumber(-22, 22)), (r:NextNumber() > 0.6) and LIGHT or LIGHT_W, NEON)
 		p.Transparency = 0.42
 	end
 end

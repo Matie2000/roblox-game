@@ -11,7 +11,7 @@ local glow, petals, stem = Common.glow, Common.petals, Common.stem
 local C = Common.C
 local tube, arc, blade, leaflets, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.leaflets, Common.mound, Common.foliage
-local vein, ring, speck, many, wedge = Common.vein, Common.ring, Common.speck, Common.many, Common.wedge
+local vein, ring, speck, many, wedge, rib = Common.vein, Common.ring, Common.speck, Common.many, Common.wedge, Common.rib
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, GLASS, NEON, SLATE, METAL, PEBBLE = Common.GRASS, Common.WOOD, Common.GLASS, Common.NEON, Common.SLATE, Common.METAL, Common.PEBBLE
 
@@ -857,10 +857,11 @@ function Volcano.plants.CinderFlower(m)
 	local PET, PET_D, PET_L = C(102, 44, 44), C(64, 28, 32), C(146, 66, 54)
 	local STEMC, STEMC_D = C(58, 48, 46), C(42, 34, 34)
 	local LEAF, LEAF_D = C(56, 40, 36), C(38, 28, 26)
-	crustFloor(m, 10, 8410, 7)
+	crustFloor(m, 11.5, 8410, 7)
 	-- blooms of curled slag with a molten centre, four of them at four ages,
-	-- the small ones drawn in close round the big one
-	local blooms = { { 0, 0, 42, 1.0 }, { -9.5, 6, 29, 0.72 }, { 8.5, -7.5, 24, 0.6 }, { 3.5, 10, 18, 0.48 } }
+	-- the small ones drawn in onto the crust itself: at ten and eleven out
+	-- on a ten-stud floor they stood on the pad, not the rock
+	local blooms = { { 0, 0, 42, 1.0 }, { -7.4, 4.6, 29, 0.72 }, { 6.6, -5.8, 24, 0.6 }, { 2.6, 7.8, 18, 0.48 } }
 	for bi, b in ipairs(blooms) do
 		local x, z, h, s = b[1], b[2], b[3], b[4]
 		for seg = 0, 4 do
@@ -931,7 +932,7 @@ function Volcano.plants.CinderFlower(m)
 
 		-- a bud alongside, still shut
 		local ba = bi * 1.7
-		local bx, bz = x + math.cos(ba) * 5.4 * s, z + math.sin(ba) * 5.4 * s
+		local bx, bz = x + math.cos(ba) * 4.4 * s, z + math.sin(ba) * 4.4 * s
 		local btop = Vector3.new(bx + math.cos(ba) * 3, 3 + h * 0.62, bz + math.sin(ba) * 3)
 		stem(m, Vector3.new(bx, 3, bz), btop, 3.0 * s, STEMC, STEMC_D, SLATE, 3)
 		part(m, BALL, Vector3.new(7.4 * s, 10.4 * s, 7.4 * s), CFrame.new(btop + Vector3.new(0, 3.4 * s, 0)), PET_D, SLATE)
@@ -1097,84 +1098,106 @@ end
 function Volcano.plants.MagmaVine(m)
 	local BARK, BARK_D, BARK_L = C(46, 38, 40), C(28, 22, 24), C(72, 60, 58)
 	local LEAF, LEAF_D, LEAF_V = C(74, 40, 34), C(48, 26, 24), C(98, 56, 44)
-	crustFloor(m, 11, 8610, 9)
-	-- A vine of magma climbing a dead snag: the burnt stump of a tree with
-	-- two broken limbs, and the vine wound up it in two spirals, throwing
-	-- charred heart leaves and curling tendrils and hanging clusters of
-	-- lava fruit. Lava runs IN the vine, showing through splits in its
-	-- bark, and drips off the lowest fruit to the crust. The trellis of the
-	-- second pass was a scaffold of logs with balls hung on it.
-	local snag = { Vector3.new(0, 3, 0), Vector3.new(1.5, 12, -1), Vector3.new(3.5, 22, -2.5), Vector3.new(4.5, 32, -3), Vector3.new(5, 40, -2) }
-	tube(m, snag, 11, 6.4, BARK, BARK_D, WOOD)
-	local function snagAt(t)
-		local f = t * 4
-		local i = math.clamp(math.floor(f), 0, 3)
-		return snag[i + 1]:Lerp(snag[i + 2], f - i), (11 + (6.4 - 11) * t) * 0.5
+	local ROCK2, ROCK2_D, ROCK2_L = C(44, 40, 48), C(28, 24, 30), C(68, 62, 72)
+	crustFloor(m, 12, 8610, 9)
+	-- A crag of black rock with a vent near its top, lava pouring from the
+	-- vent down a channel on its face into a pool at its foot, and the vine
+	-- wound up the crag in three strands, drinking from the lava: heart
+	-- leaves with fire in their veins, tendrils, six clusters of lava fruit
+	-- hanging where the strands cross, drips off the lowest into the pool.
+	-- Slot six of the last biome, and it should look it.
+	local crag = { Vector3.new(0, 3, 0), Vector3.new(1.6, 12, -1), Vector3.new(3.6, 22, -2.6), Vector3.new(4.6, 33, -3), Vector3.new(5.2, 42, -2.2), Vector3.new(5.0, 49, -1.4) }
+	tube(m, crag, 15, 6.0, ROCK2, ROCK2_D, SLATE)
+	local function cragAt(t)
+		local f = t * 5
+		local i = math.clamp(math.floor(f), 0, 4)
+		return crag[i + 1]:Lerp(crag[i + 2], f - i), (15 + (6.0 - 15) * t) * 0.5
 	end
-	-- the broken top: jagged splinters standing round a hollow heart
+	-- the rock in lumps, so the spire is stone and not a pipe
+	local rg = Random.new(8613)
+	for i = 1, many(22, 9) do
+		local t = rg:NextNumber(0.02, 0.96)
+		local a = rg:NextNumber(0, math.pi * 2)
+		local c, w = cragAt(t)
+		local sz = rg:NextNumber(4.4, 7.4)
+		part(m, BALL, Vector3.new(sz, sz * rg:NextNumber(0.6, 0.9), sz * 0.8),
+			CFrame.new(c + Vector3.new(math.cos(a) * w * 0.9, 0, math.sin(a) * w * 0.9)) * CFrame.Angles(0, -a, rg:NextNumber(-0.3, 0.3)),
+			(i % 3 == 0) and ROCK2_L or ((i % 2 == 0) and ROCK2 or ROCK2_D), SLATE)
+	end
+	-- the crown: a jagged top with the vent glowing in it
+	local topC = crag[6]
 	for k = 0, many(6, 3) - 1 do
 		local a = (k / 6) * math.pi * 2
-		part(m, BALL, Vector3.new(2.4, 5 + (k % 3) * 2.2, 2.0),
-			CFrame.new(snag[5] + Vector3.new(math.cos(a) * 2.4, 2 + (k % 3), math.sin(a) * 2.4)) * CFrame.Angles(0, -a, math.rad((k % 2 == 0) and 10 or -10)),
-			BARK_D, WOOD)
+		part(m, BALL, Vector3.new(3.0, 5 + (k % 3) * 2, 2.6),
+			CFrame.new(topC + Vector3.new(math.cos(a) * 3.0, 2 + (k % 3), math.sin(a) * 3.0)) * CFrame.Angles(0, -a, math.rad((k % 2 == 0) and 12 or -12)), ROCK2_D, SLATE)
 	end
-	local hollow = part(m, BALL, Vector3.new(4.4, 2.0, 4.4), CFrame.new(snag[5] + Vector3.new(0, 1.2, 0)), LAVA, NEON)
-	hollow.Transparency = 0.2
-	-- two stub limbs, snapped short
-	local limbA = { snag[4], snag[4] + Vector3.new(-8, 4, 3), snag[4] + Vector3.new(-14, 6, 6) }
-	local limbB = { snag[3], snag[3] + Vector3.new(7, 3, 4), snag[3] + Vector3.new(12, 4, 7) }
-	tube(m, limbA, 4.4, 2.0, BARK, BARK_D, WOOD)
-	tube(m, limbB, 3.8, 1.8, BARK_D, BARK, WOOD)
-	-- char plates over the snag, and the splits between them still lit
-	local rg = Random.new(8613)
-	for i = 1, many(14, 6) do
-		local t = rg:NextNumber(0.05, 0.95)
-		local a = rg:NextNumber(0, math.pi * 2)
-		local c, w = snagAt(t)
-		part(m, BALL, Vector3.new(rg:NextNumber(3.0, 4.6), rg:NextNumber(2.2, 3.6), rg:NextNumber(3.0, 4.6)),
-			CFrame.new(c + Vector3.new(math.cos(a) * w * 0.94, 0, math.sin(a) * w * 0.94)) * CFrame.Angles(0, -a, rg:NextNumber(-0.2, 0.2)),
-			(i % 3 == 0) and BARK_L or BARK_D, SLATE)
+	local vent = part(m, BALL, Vector3.new(6.4, 4.4, 6.4), CFrame.new(topC + Vector3.new(0, 1.4, 0)), LAVA_H, NEON)
+	vent.Transparency = 0.1
+	-- THE LAVA FALL: out of the vent, over the lip, down the face that looks
+	-- at the viewer, widening into a pool at the foot
+	local fall = {}
+	for i = 0, 6 do
+		local t = i / 6
+		local c, w = cragAt(0.96 - t * 0.93)
+		fall[i + 1] = c + Vector3.new(0.6 + math.sin(t * 5) * 0.8, 0, w * 0.96 + 0.4)
 	end
-	for i = 1, many(8, 4) do
-		local t = rg:NextNumber(0.05, 0.85)
-		local a = rg:NextNumber(0, math.pi * 2)
-		local c0, w0 = snagAt(t)
-		local c1, w1 = snagAt(t + 0.1)
-		local v = vein(m, c0 + Vector3.new(math.cos(a) * w0, 0, math.sin(a) * w0), c1 + Vector3.new(math.cos(a + 0.5) * w1, 0, math.sin(a + 0.5) * w1), 1.2, LAVA_C, NEON)
-		if v then v.Transparency = 0.3 end
+	fall[1] = topC + Vector3.new(0.4, 2.4, 1.6)
+	tube(m, fall, 3.8, 2.6, LAVA, LAVA_C, NEON)
+	for i = 1, 6 do
+		local a, b = fall[i], fall[i + 1]
+		local seg = part(m, BALL, Vector3.new(1.6, 1.2, (b - a).Magnitude * 0.9), CFrame.lookAt(a:Lerp(b, 0.5), b) * CFrame.new(0, 0, 0) * CFrame.new(0, 0.9, 0), LAVA_H, NEON)
+		seg.Transparency = 0.06
 	end
-	-- the root flare gripping the crust
+	part(m, BALL, Vector3.new(6.4, 2.0, 5.0), CFrame.new(topC + Vector3.new(0.4, 2.6, 2.0)), ROCK2_D, SLATE)
+	local pool = part(m, BALL, Vector3.new(16, 1.6, 12), CFrame.new(3.6, 4.0, 10.4), LAVA_H, NEON)
+	pool.Transparency = 0.06
+	part(m, BALL, Vector3.new(19, 1.0, 14.4), CFrame.new(3.6, 3.4, 10.4), LAVA_C, NEON).Transparency = 0.2
+	for k = 1, many(5, 2) do
+		local a = k * 1.3
+		part(m, BALL, Vector3.new(3.4 + (k % 2), 1.0, 2.8), CFrame.new(3.6 + math.cos(a) * 5, 4.6, 10.4 + math.sin(a) * 3.4) * CFrame.Angles(0, a, 0), STONE_D, SLATE)
+		local bub = part(m, BALL, Vector3.new(1.8, 1.4, 1.8), CFrame.new(3.6 + math.cos(a + 0.9) * 3.4, 4.9, 10.4 + math.sin(a + 0.9) * 2.6), LAVA_H, NEON)
+		bub.Transparency = 0.1
+	end
+	-- seeps: three thin veins of lava out of cracks on the other faces
+	for k = 1, many(3, 2) do
+		local a = 2.4 + k * 1.3
+		local c0, w0 = cragAt(0.3 + k * 0.15)
+		local c1, w1 = cragAt(0.12 + k * 0.1)
+		local v = vein(m, c0 + Vector3.new(math.cos(a) * w0, 0, math.sin(a) * w0), c1 + Vector3.new(math.cos(a + 0.3) * w1, 0, math.sin(a + 0.3) * w1), 1.2, LAVA_C, NEON)
+		if v then v.Transparency = 0.24 end
+	end
+	-- the foot of the crag gripped by roots of the vine
 	for k = 0, many(6, 3) - 1 do
 		local a = (k / 6) * math.pi * 2 + 0.4
-		tube(m, { Vector3.new(0, 6, 0), Vector3.new(math.cos(a) * 6, 4.6, math.sin(a) * 6), Vector3.new(math.cos(a) * 9.4, 3.2, math.sin(a) * 9.4) },
-			4.6, 1.8, (k % 2 == 0) and BARK or BARK_D, BARK_D, WOOD)
+		tube(m, { Vector3.new(math.cos(a) * 5.4, 6.4, math.sin(a) * 5.4), Vector3.new(math.cos(a) * 8.4, 4.6, math.sin(a) * 8.4), Vector3.new(math.cos(a) * 11, 3.4, math.sin(a) * 11) },
+			2.6, 1.2, (k % 2 == 0) and BARK or BARK_D, BARK_D, WOOD)
 	end
 
-	-- THE VINE: two strands spiralling up the snag, lava in their splits
-	local leafSites = {}
-	for v = 0, 1 do
+	-- THE VINE: three strands spiralling up the crag, lava in their splits
+	local leafSites, crossings = {}, {}
+	for v = 0, 2 do
 		local pts = {}
-		for i = 0, 13 do
-			local t = i / 13
-			local c, w = snagAt(t * 0.96)
-			local a = t * 6.4 + v * math.pi + 0.3
-			pts[i + 1] = c + Vector3.new(math.cos(a) * (w + 1.5), 0, math.sin(a) * (w + 1.5))
+		for i = 0, 15 do
+			local t = i / 15
+			local c, w = cragAt(t * 0.94)
+			local a = t * 6.2 + v * (math.pi * 2 / 3) + 0.4
+			pts[i + 1] = c + Vector3.new(math.cos(a) * (w + 1.6), 0, math.sin(a) * (w + 1.6))
 		end
-		tube(m, pts, 3.6, 2.0, BARK_L, BARK, WOOD)
-		for i = 2, 12, 2 do
+		tube(m, pts, 3.4, 1.8, BARK_L, BARK, WOOD)
+		for i = 2, 14, 2 do
 			local a, b = pts[i], pts[i + 1]
-			local seg = part(m, BALL, Vector3.new(1.4, 1.2, (b - a).Magnitude * 0.7), CFrame.lookAt(a:Lerp(b, 0.5), b) * CFrame.new(0, 0.9, 0), LAVA, NEON)
+			local seg = part(m, BALL, Vector3.new(1.4, 1.1, (b - a).Magnitude * 0.7), CFrame.lookAt(a:Lerp(b, 0.5), b) * CFrame.new(0, 0.9, 0), LAVA, NEON)
 			seg.Transparency = 0.12
 		end
-		for i = 3, 13, 2 do
-			local c = snagAt((i - 1) / 13 * 0.96)
+		for i = 3, 15, 2 do
+			local c = cragAt((i - 1) / 15 * 0.94)
 			local out = Vector3.new(pts[i].X - c.X, 0, pts[i].Z - c.Z).Unit
 			leafSites[#leafSites + 1] = { pts[i], out, i + v * 7 }
 		end
-		-- tendrils curling off the vine with nothing to hold
-		for i = 4, 12, 4 do
-			local c = snagAt((i - 1) / 13 * 0.96)
+		for i = 5, 13, 4 do
+			local c = cragAt((i - 1) / 15 * 0.94)
 			local out = Vector3.new(pts[i].X - c.X, 0, pts[i].Z - c.Z).Unit
+			crossings[#crossings + 1] = pts[i] + out * 2.0
 			local side = Vector3.new(-out.Z, 0, out.X)
 			local tp = {}
 			for j = 0, 6 do
@@ -1184,33 +1207,36 @@ function Volcano.plants.MagmaVine(m)
 			tube(m, tp, 1.1, 0.4, BARK_L, BARK, WOOD)
 		end
 	end
-	-- heart leaves off the vine, charred, the midrib still lit
+	-- heart leaves off the vine, charred, the midrib and the veins still lit
 	for k, site in ipairs(leafSites) do
 		if k % 2 == 1 or many(2, 1) == 2 then
 			local at, out, seed = site[1], site[2], site[3]
 			local d = (out + Vector3.new(0, -0.35, 0)).Unit
-			local cf = CFrame.lookAt(at + d * 3.6, at + d * 8)
-			part(m, BALL, Vector3.new(5.0, 0.9, 6.0), cf, (seed % 2 == 0) and LEAF or LEAF_D, SLATE)
+			local cf = CFrame.lookAt(at + d * 3.8, at + d * 8)
+			part(m, BALL, Vector3.new(5.4, 0.9, 6.4), cf, (seed % 2 == 0) and LEAF or LEAF_D, SLATE)
 			for sd = -1, 1, 2 do
-				part(m, BALL, Vector3.new(3.0, 0.9, 3.2), cf * CFrame.new(sd * 1.6, 0.05, 2.0), (seed % 2 == 0) and LEAF or LEAF_D, SLATE)
+				part(m, BALL, Vector3.new(3.2, 0.9, 3.4), cf * CFrame.new(sd * 1.7, 0.05, 2.1), (seed % 2 == 0) and LEAF or LEAF_D, SLATE)
 			end
-			part(m, BALL, Vector3.new(1.2, 0.7, 2.4), cf * CFrame.new(0, 0, -3.6), LEAF_V, SLATE)
-			local lv = vein(m, (cf * CFrame.new(0, 0.5, 2.6)).Position, (cf * CFrame.new(0, 0.5, -2.8)).Position, 0.7, LAVA_C, NEON)
+			part(m, BALL, Vector3.new(1.2, 0.7, 2.6), cf * CFrame.new(0, 0, -3.8), LEAF_V, SLATE)
+			local lv = vein(m, (cf * CFrame.new(0, 0.5, 2.8)).Position, (cf * CFrame.new(0, 0.5, -3.0)).Position, 0.7, LAVA_C, NEON)
 			if lv then lv.Transparency = 0.3 end
-			tube(m, { at, at + d * 1.8 }, 1.0, 0.8, BARK_L, BARK, WOOD)
+			for sd = -1, 1, 2 do
+				local sv = vein(m, (cf * CFrame.new(0, 0.5, 0.6)).Position, (cf * CFrame.new(sd * 2.2, 0.5, -1.6)).Position, 0.45, LAVA_C, NEON)
+				if sv then sv.Transparency = 0.4 end
+			end
+			tube(m, { at, at + d * 1.9 }, 1.0, 0.8, BARK_L, BARK, WOOD)
 		end
 	end
 
-	-- lava fruit hanging in clusters off the limbs and the vine, each one
-	-- cracked with the seams lit, and one ovary in each cluster still cold
+	-- lava fruit hanging in clusters where the strands cross, each cracked
+	-- with the seams lit, one ovary in each cluster still cold
 	local function cluster(hang, n, seed)
-		local cr = Random.new(seed)
-		limb(m, hang + Vector3.new(0, 4, 0), hang, 1.4, BARK_D, WOOD)
+		limb(m, hang + Vector3.new(0, 3.4, 0), hang, 1.4, BARK_D, WOOD)
 		for f = 0, n - 1 do
 			local fp = hang + Vector3.new(math.cos(f * 2.1 + seed) * 3.0, -f * 3.4, math.sin(f * 2.1 + seed) * 3.0)
-			local fs = 6.4 - f * 0.7
+			local fs = 6.6 - f * 0.7
 			local fruit = part(m, BALL, Vector3.new(fs, fs * 1.12, fs), CFrame.new(fp), LAVA, NEON)
-			fruit.Transparency = 0.14
+			fruit.Transparency = 0.12
 			part(m, BALL, Vector3.new(fs * 0.6, fs * 0.46, fs * 0.6), CFrame.new(fp + Vector3.new(0, fs * 0.24, 0)), STONE, SLATE)
 			part(m, BALL, Vector3.new(fs * 0.46, fs * 0.38, fs * 0.46), CFrame.new(fp + Vector3.new(fs * 0.2, -fs * 0.2, fs * 0.14)), STONE_D, SLATE)
 			part(m, BALL, Vector3.new(fs * 0.4, fs * 0.34, fs * 0.42), CFrame.new(fp + Vector3.new(-fs * 0.22, 0, -fs * 0.12)), STONE, SLATE)
@@ -1222,16 +1248,18 @@ function Volcano.plants.MagmaVine(m)
 		part(m, BALL, Vector3.new(3.2, 3.8, 3.2), CFrame.new(ov), C(78, 40, 32), SLATE)
 		part(m, BALL, Vector3.new(2.0, 1.6, 2.0), CFrame.new(ov + Vector3.new(0, 1.8, 0)), STONE_D, SLATE)
 	end
-	cluster(limbA[3] + Vector3.new(0, -3, 0), 3, 8631)
-	cluster(limbB[3] + Vector3.new(0, -2.6, 0), 3, 8632)
-	cluster(Vector3.new(-7.4, 24, 5), 2, 8633)
-	cluster(Vector3.new(8.4, 16, -6), 2, 8634)
-	-- drips off the lowest fruit to the crust, and a pool it has made there
-	drip(m, limbA[3] + Vector3.new(0, -13, 0), Vector3.new(-13, 4.6, 6), 1.8, 8620)
-	drip(m, Vector3.new(8.4, 8.6, -6), Vector3.new(9.6, 4.4, -7), 1.6, 8621)
-	ring(m, Vector3.new(0, 4.6, 0), 9.4, many(11, 4), 2.6, { STONE_D, LAVA_C, BARK_D }, 8614, PEBBLE, 0.8, 0.55)
-	speck(m, Vector3.new(0, 30, 0), 14, 18, many(14, 5), 1.2, { LAVA_H, LAVA }, 8615, NEON)
-	embers(m, 14, 10, 54, 22, 8612)
+	for k, hang in ipairs(crossings) do
+		if k <= many(#crossings, 4) then
+			cluster(hang + Vector3.new(0, -2.0, 0), 2 + (k % 2), 8630 + k)
+		end
+	end
+	-- drips off the lowest fruit, and the glow the whole crag stands in
+	if crossings[1] then
+		drip(m, crossings[1] + Vector3.new(0, -12, 0), Vector3.new(crossings[1].X * 1.2, 4.6, crossings[1].Z * 1.2), 1.6, 8620)
+	end
+	ring(m, Vector3.new(0, 4.6, 0), 10.4, many(12, 5), 2.6, { STONE_D, LAVA_C, BARK_D }, 8614, PEBBLE, 0.8, 0.55)
+	speck(m, Vector3.new(0, 34, 0), 15, 20, many(16, 6), 1.2, { LAVA_H, LAVA }, 8615, NEON)
+	embers(m, 15, 10, 60, 26, 8612)
 end
 
 function Volcano.plants.PhoenixTree(m)
@@ -1239,41 +1267,60 @@ function Volcano.plants.PhoenixTree(m)
 	local GOLD, GOLD_D = C(240, 182, 78), C(178, 122, 42)
 	local FLAME, FLAME_H, FLAME_M = C(255, 150, 54), C(255, 232, 168), C(220, 100, 42)
 	crustFloor(m, 11, 8710, 7)
-	-- charred trunk with gold banding, foliage made of flame
-	trunk(m, 0, 0, 46, 9.4, 5.4, 0.14, BARK, BARK_D, WOOD)
-	-- root flare, tapered with tubes: a stack of shrinking blocks reads as stairs
-	for k = 1, many(6, 3) do
-		local a = (k / 6) * math.pi * 2 + 0.3
-		tube(m, { Vector3.new(math.cos(a) * 10.4, 3.6, math.sin(a) * 10.4),
-			Vector3.new(math.cos(a) * 7.4, 5.2, math.sin(a) * 7.4),
-			Vector3.new(math.cos(a) * 4.2, 10.4, math.sin(a) * 4.2) }, 2.6, 6.0, BARK_D, BARK_C, WOOD)
+	-- THE TRUNK: one curved, tapering tube — not the stack of drums the
+	-- `trunk` helper builds, which read as a pile of tyres with plates
+	-- between them — with charred bark plates over it, heat in the splits,
+	-- and gold bands that follow its taper as hoops, not discs.
+	local spine = {}
+	for i = 0, 6 do
+		local t = i / 6
+		spine[i + 1] = Vector3.new(math.sin(t * 1.4) * 5, 3 + t * 45, math.sin(t * 0.9) * 2)
+	end
+	tube(m, spine, 10.4, 5.4, BARK, BARK_D, WOOD)
+	local function trunkAt(t)
+		local f = t * 6
+		local i = math.clamp(math.floor(f), 0, 5)
+		return spine[i + 1]:Lerp(spine[i + 2], f - i), (10.4 + (5.4 - 10.4) * t) * 0.5
+	end
+	-- root flare, tapered with tubes
+	for k = 1, many(7, 4) do
+		local a = (k / 7) * math.pi * 2 + 0.3
+		tube(m, { Vector3.new(math.cos(a) * 10.4, 3.4, math.sin(a) * 10.4),
+			Vector3.new(math.cos(a) * 7.4, 4.6, math.sin(a) * 7.4),
+			Vector3.new(math.cos(a) * 4.0, 9.4, math.sin(a) * 4.0) }, 2.6, 5.6, BARK_D, BARK_C, WOOD)
 	end
 	-- charred plates over the trunk, with the heat still showing between them
 	local rb = Random.new(8713)
-	for i = 1, many(12, 5) do
+	for i = 1, many(16, 6) do
+		local t = rb:NextNumber(0.06, 0.94)
 		local a = rb:NextNumber(0, math.pi * 2)
-		local y = 6 + rb:NextNumber(0, 36)
-		local w = (9.4 + (5.4 - 9.4) * (y / 46)) * 0.92
-		part(m, BALL, Vector3.new(rb:NextNumber(3.4, 5.6), rb:NextNumber(2.4, 4.4), rb:NextNumber(3.0, 4.6)),
-			CFrame.new(math.cos(a) * w, y, math.sin(a) * w) * CFrame.Angles(0, -a, rb:NextNumber(-0.2, 0.2)),
+		local c, w = trunkAt(t)
+		part(m, BALL, Vector3.new(rb:NextNumber(3.4, 5.6), rb:NextNumber(2.4, 4.4), rb:NextNumber(2.4, 3.6)),
+			CFrame.new(c + Vector3.new(math.cos(a) * w * 0.94, 0, math.sin(a) * w * 0.94)) * CFrame.Angles(0, -a, rb:NextNumber(-0.2, 0.2)),
 			(i % 3 == 0) and BARK_C or BARK_D, WOOD)
 	end
-	for i = 1, many(6, 3) do
+	for i = 1, many(8, 4) do
+		local t = rb:NextNumber(0.08, 0.86)
 		local a = rb:NextNumber(0, math.pi * 2)
-		local y = 8 + rb:NextNumber(0, 30)
-		local w = (9.4 + (5.4 - 9.4) * (y / 46)) * 0.95
-		local v = vein(m, Vector3.new(math.cos(a) * w, y, math.sin(a) * w),
-			Vector3.new(math.cos(a + 0.7) * w, y + 5.4, math.sin(a + 0.7) * w), 1.3, LAVA, NEON)
+		local c0, w0 = trunkAt(t)
+		local c1, w1 = trunkAt(t + 0.1)
+		local v = vein(m, c0 + Vector3.new(math.cos(a) * w0, 0, math.sin(a) * w0),
+			c1 + Vector3.new(math.cos(a + 0.6) * w1, 0, math.sin(a + 0.6) * w1), 1.3, LAVA, NEON)
 		if v then v.Transparency = 0.24 end
 	end
 	for b = 0, 4 do
-		local dia = 18 - b * 2.0
-		part(m, CYL, Vector3.new(2.6, dia, dia),
-			CFrame.new(math.sin(b * 0.3) * 2, 8 + b * 9, 0) * CFrame.Angles(0, 0, math.rad(90)), (b % 2 == 0) and GOLD or GOLD_D, METAL)
-		ring(m, Vector3.new(math.sin(b * 0.3) * 2, 8 + b * 9, 0), dia * 0.48, many(7, 4), 1.9, { GOLD_D, GOLD }, 8714 + b, METAL, 0, 1)
+		local t = 0.14 + b * 0.18
+		local c, w = trunkAt(t)
+		local hoop = {}
+		for i = 0, 18 do
+			local a = (i / 18) * math.pi * 2
+			hoop[i + 1] = c + Vector3.new(math.cos(a) * (w + 0.9), 0, math.sin(a) * (w + 0.9))
+		end
+		tube(m, hoop, 2.0, 2.0, (b % 2 == 0) and GOLD or GOLD_D, GOLD_D, METAL)
+		ring(m, c + Vector3.new(0, 1.2, 0), w + 1.1, many(7, 4), 1.4, { GOLD_D, GOLD }, 8714 + b, METAL, 0, 1)
 	end
 
-	local crown = Vector3.new(math.sin(1.4) * 5, 48, 0)
+	local crown = spine[7]
 	local r = Random.new(8711)
 	local tips = {}
 	for b = 0, 7 do
@@ -1335,6 +1382,27 @@ function Volcano.plants.PhoenixTree(m)
 				at + Vector3.new(math.cos(a) * 2.4, -4.6, math.sin(a) * 2.4), 0.9, GOLD_D, METAL)
 		end
 		speck(m, tip + Vector3.new(0, 8, 0), 12, 9, many(5, 2), 1.4, { FLAME_H, GOLD }, 8720 + ti, NEON)
+	end
+	-- THE FRUIT: pears of gold with a flame for a stalk, hanging under the
+	-- crown on their own twigs, the ripe ones split to the white heat inside
+	local fr = Random.new(8716)
+	for k = 1, many(10, 5) do
+		local a = (k / 10) * math.pi * 2 + 0.2
+		local from = crown + Vector3.new(math.cos(a) * 12, fr:NextNumber(2, 7), math.sin(a) * 12)
+		local at = from + Vector3.new(math.cos(a) * 3.4, -7.4 - (k % 2) * 2.4, math.sin(a) * 3.4)
+		tube(m, { from, from:Lerp(at, 0.5) + Vector3.new(0, -0.6, 0), at + Vector3.new(0, 3.6, 0) }, 1.3, 0.9, BARK_D, BARK_C, WOOD)
+		part(m, BALL, Vector3.new(4.8, 6.0, 4.8), CFrame.new(at), GOLD, METAL)
+		part(m, BALL, Vector3.new(3.6, 3.8, 3.6), CFrame.new(at + Vector3.new(0, 2.6, 0)), GOLD_D, METAL)
+		part(m, BALL, Vector3.new(2.0, 1.6, 2.0), CFrame.new(at + Vector3.new(0.8, 1.4, 0.7)), C(252, 226, 150), METAL)
+		if k % 3 == 0 then
+			local heat = part(m, BALL, Vector3.new(2.2, 3.4, 1.2), CFrame.new(at + Vector3.new(0, -0.6, 2.2)) * CFrame.Angles(0, 0, 0.4), FLAME_H, NEON)
+			heat.Transparency = 0.1
+			rib(m, at + Vector3.new(-1.4, 1.6, 2.0), at + Vector3.new(1.4, -2.0, 1.8), 0.6, GOLD_D, METAL)
+		end
+		-- the flame it burns with at its foot, like a wick
+		local wick = part(m, BALL, Vector3.new(1.6, 3.0, 1.6), CFrame.new(at + Vector3.new(0, -3.8, 0)), FLAME, NEON)
+		wick.Transparency = 0.3
+		part(m, BALL, Vector3.new(0.9, 1.6, 0.9), CFrame.new(at + Vector3.new(0, -4.8, 0)), FLAME_H, NEON).Transparency = 0.2
 	end
 	local topMid = part(m, BALL, Vector3.new(24, 20, 24), CFrame.new(crown + Vector3.new(0, 11, 0)), FLAME_M, NEON)
 	topMid.Transparency = 0.66
@@ -1420,8 +1488,15 @@ function Volcano.plants.HeartOfFire(m)
 		if v then v.Transparency = 0.26 end
 		local v2 = vein(m, c0:Lerp(c1, 0.5) + side * 0.4, c1, 1.0, LAVA_H, NEON)
 		if v2 then v2.Transparency = 0.2 end
-		-- a shoulder lump and rubble at the foot
+		-- a shoulder lump and rubble at the foot, and two lit slits on the
+		-- outer face, windows onto the fire inside the stone
 		part(m, BALL, Vector3.new(4.4, 3.4, 4.0), CFrame.new(base:Lerp(top, 0.35) + Vector3.new(math.cos(a) * 3.0, 0, math.sin(a) * 3.0)), PLATE_L, SLATE)
+		for j = 1, 2 do
+			local sp = base:Lerp(top, 0.3 + j * 0.22)
+			local w = (7.4 - (k % 3) * 0.7) * 0.5 * (1 - (0.3 + j * 0.22) * 0.65)
+			local sl = part(m, BALL, Vector3.new(0.9, 2.8, 1.2), CFrame.new(sp + Vector3.new(math.cos(a) * w, 0, math.sin(a) * w)), LAVA_H, NEON)
+			sl.Transparency = 0.2
+		end
 		for j = 1, many(3, 2) do
 			local ra = a + sr:NextNumber(-0.5, 0.5)
 			local sz = sr:NextNumber(2.0, 4.0)
@@ -1497,21 +1572,43 @@ function Volcano.plants.HeartOfFire(m)
 	-- below, a white kernel inside, crust plates floating over it on lit
 	-- seams, and lava VESSELS wrapping it the way arteries wrap the real
 	-- thing. Flame licks up out of the cleft between the lobes.
-	local body = part(m, BALL, Vector3.new(24, 26, 21), CFrame.new(HC), LAVA, NEON)
+	-- The silhouette first, and it is a HEART: two full lobes standing up
+	-- over the body, the body drawing in to a point, the whole thing
+	-- turned a little toward the viewer. Then the crust over it in fewer,
+	-- bigger plates, kept off the front so the shape shows; the white
+	-- heat as cracks across the face; the vessels wrapping it.
+	local tilt = CFrame.new(HC) * CFrame.Angles(math.rad(12), 0, 0)
+	-- the body a step deeper than the lobes, so the heart shades from the
+	-- white point up through orange to the yellow lobes and reads as one
+	-- shape with light inside it, not one flat yellow blot
+	local body = part(m, BALL, Vector3.new(26, 24, 21), tilt, C(236, 96, 36), NEON)
 	body.Transparency = 0.12
 	for sd = -1, 1, 2 do
-		local lobe = part(m, BALL, Vector3.new(15, 15, 13.4), CFrame.new(HC + Vector3.new(sd * 7.2, 8.4, 0)), HOT, NEON)
-		lobe.Transparency = 0.12
+		local lobe = part(m, BALL, Vector3.new(17, 17, 15), tilt * CFrame.new(sd * 7.8, 9.4, 0), HOT, NEON)
+		lobe.Transparency = 0.1
+		local lobeHot = part(m, BALL, Vector3.new(9, 9, 8), tilt * CFrame.new(sd * 8.4, 11.0, 2.4), LAVA_H, NEON)
+		lobeHot.Transparency = 0.1
 	end
-	local pt1 = part(m, BALL, Vector3.new(14, 14, 12), CFrame.new(HC + Vector3.new(0, -9, 0)), LAVA, NEON)
+	local pt1 = part(m, BALL, Vector3.new(16, 15, 13), tilt * CFrame.new(0, -8, 0), C(226, 84, 32), NEON)
 	pt1.Transparency = 0.12
-	local pt2 = part(m, BALL, Vector3.new(8, 10, 7), CFrame.new(HC + Vector3.new(0, -16.4, 0)), LAVA_H, NEON)
+	local pt2 = part(m, BALL, Vector3.new(9, 11, 8), tilt * CFrame.new(0, -16.4, 0), LAVA_H, NEON)
 	pt2.Transparency = 0.1
-	local pt3 = part(m, BALL, Vector3.new(3.4, 5.4, 3.0), CFrame.new(HC + Vector3.new(0, -21.4, 0)), WHITE, NEON)
+	local pt3 = part(m, BALL, Vector3.new(3.8, 6.4, 3.4), tilt * CFrame.new(0, -22.0, 0), WHITE, NEON)
 	pt3.Transparency = 0.1
 	local kernel = part(m, BALL, Vector3.new(10, 12, 9), CFrame.new(HC), WHITE, NEON)
 	kernel.Transparency = 0.05
 	glow(kernel, HOT, 30, 1.3)
+	-- white-hot cracks across the face of the heart, where the crust has
+	-- come off: this is what makes it burn instead of glow
+	local cr = Random.new(8819)
+	for _ = 1, many(9, 4) do
+		local a = cr:NextNumber(-1.1, 1.1)
+		local e = cr:NextNumber(-0.4, 0.6)
+		local from = tilt * CFrame.new(math.sin(a) * 12.4, e * 11, math.cos(a) * 10.2 * math.cos(e) + 0.6)
+		local to = tilt * CFrame.new(math.sin(a + cr:NextNumber(-0.4, 0.4)) * 12.4, (e + cr:NextNumber(0.15, 0.35)) * 11, math.cos(a) * 10.2 * math.cos(e) + 0.6)
+		local v = vein(m, from.Position, to.Position, cr:NextNumber(1.0, 1.8), WHITE, NEON)
+		if v then v.Transparency = 0.06 end
+	end
 	-- plates: over the body, both lobes and the point, each laid on its
 	-- own ellipsoid so it sits on the skin
 	local pr = Random.new(8811)
@@ -1526,10 +1623,10 @@ function Volcano.plants.HeartOfFire(m)
 				(i % 4 == 0) and PLATE_L or ((i % 3 == 0) and PLATE_D or PLATE), SLATE)
 		end
 	end
-	plates(HC, 12.4, 13.4, 10.8, 30, { -0.6, 0.55 })
-	plates(HC + Vector3.new(7.2, 8.4, 0), 7.8, 7.8, 7.0, 12, { -0.2, 1 })
-	plates(HC + Vector3.new(-7.2, 8.4, 0), 7.8, 7.8, 7.0, 12, { -0.2, 1 })
-	plates(HC + Vector3.new(0, -9, 0), 7.2, 7.2, 6.2, 9, { -1, 0.3 })
+	plates(HC, 13.2, 12.2, 10.6, 18, { -0.5, 0.45 })
+	plates(HC + Vector3.new(7.8, 9.4, 0), 8.6, 8.6, 7.6, 9, { 0.1, 1 })
+	plates(HC + Vector3.new(-7.8, 9.4, 0), 8.6, 8.6, 7.6, 9, { 0.1, 1 })
+	plates(HC + Vector3.new(0, -8, 0), 8.0, 7.6, 6.6, 7, { -1, 0.2 })
 	-- the seams themselves, lit: without them the plates read as a pile of slate
 	for _ = 1, many(22, 8) do
 		local a, e = pr:NextNumber(0, math.pi * 2), pr:NextNumber(-0.7, 0.6)
@@ -1555,10 +1652,13 @@ function Volcano.plants.HeartOfFire(m)
 		-- a bead where the vessel goes under a plate
 		part(m, BALL, Vector3.new(3.4, 3.4, 3.4), CFrame.new(pts[4]), LAVA_H, NEON)
 	end
+	-- lava running off the point of the heart down into the lake, and the
+	-- splash where it lands
+	drip(m, HC + Vector3.new(0, -24.4, 4.6), Vector3.new(0.8, 6.0, 5.4), 2.4, 8830)
 	-- flames out of the cleft
 	for k = 0, many(7, 4) - 1 do
 		local a = (k / 7) * math.pi * 2
-		local base = HC + Vector3.new(math.cos(a) * 2.6, 13.4, math.sin(a) * 2.6)
+		local base = HC + Vector3.new(math.cos(a) * 2.6, 15.4, math.sin(a) * 2.6)
 		local d = Vector3.new(math.cos(a) * 0.3, 1, math.sin(a) * 0.3).Unit
 		local ln = 9 - (k % 3) * 2
 		local lick = part(m, BALL, Vector3.new(3.0, 3.0, ln), CFrame.lookAt(base + d * (ln * 0.5), base + d * ln), (k % 2 == 0) and HOT or LAVA_H, NEON)
@@ -1586,6 +1686,39 @@ function Volcano.plants.HeartOfFire(m)
 		end
 	end
 
+	-- obsidian shards floating between the hoops, each on a thread of heat,
+	-- and chains of gold beads hung from the hoops
+	local fs = Random.new(8821)
+	for k = 1, many(8, 4) do
+		local a = (k / 8) * math.pi * 2 + 0.3
+		local d = fs:NextNumber(19, 23)
+		local y = HC.Y + fs:NextNumber(-14, 16)
+		local at = Vector3.new(math.cos(a) * d, y, math.sin(a) * d)
+		local sh = part(m, BALL, Vector3.new(1.8, 4.4 + (k % 3), 1.4), CFrame.new(at) * CFrame.Angles(fs:NextNumber(-0.5, 0.5), a, fs:NextNumber(-0.4, 0.4)), C(24, 20, 28), GLASS)
+		sh.Reflectance = 0.3
+		local th = vein(m, at, at + Vector3.new(-math.cos(a) * 3.4, -1.0, -math.sin(a) * 3.4), 0.5, HOT, NEON)
+		if th then th.Transparency = 0.5 end
+	end
+	for k = 1, many(6, 3) do
+		local a = (k / 6) * math.pi * 2 + 0.15
+		local top = Vector3.new(math.cos(a) * 24, HC.Y - 4, math.sin(a) * 24)
+		for j = 1, many(5, 3) do
+			part(m, BALL, Vector3.new(1.3, 1.6, 1.3), CFrame.new(top + Vector3.new(math.cos(a) * j * 0.3, -j * 2.0, math.sin(a) * j * 0.3)), (j % 2 == 0) and GOLD or GOLD_L, METAL)
+		end
+	end
+	-- fire flowers on the crust round the lake: small blooms of slag with a
+	-- lit centre, the heart's own seedlings
+	for k = 1, many(6, 3) do
+		local a = (k / 6) * math.pi * 2 + 0.5
+		local at = Vector3.new(math.cos(a) * 21, 5.4, math.sin(a) * 21)
+		tube(m, { at, at + Vector3.new(0, 4.4, 0) }, 1.6, 1.0, PLATE, PLATE_D, SLATE)
+		for p = 0, many(6, 4) - 1 do
+			local pa = (p / 6) * math.pi * 2
+			part(m, BALL, Vector3.new(1.2, 4.0, 2.2), CFrame.new(at + Vector3.new(math.cos(pa) * 1.8, 5.4, math.sin(pa) * 1.8)) * CFrame.Angles(0, -pa, math.rad(-38)), (p % 2 == 0) and C(102, 44, 44) or C(64, 28, 32), SLATE)
+		end
+		local core = part(m, BALL, Vector3.new(2.4, 2.0, 2.4), CFrame.new(at + Vector3.new(0, 5.8, 0)), LAVA_H, NEON)
+		core.Transparency = 0.1
+	end
 	-- eruption plume above, shorter than before, cooling as it rises
 	for i = 1, many(9, 4) do
 		local t = i / 9

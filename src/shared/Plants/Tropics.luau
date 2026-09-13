@@ -8,7 +8,13 @@ local part, trunk, limb = Common.part, Common.trunk, Common.limb
 local frond, glow = Common.frond, Common.glow
 local tube, arc, blade, leaflets, fruit, mound =
 	Common.tube, Common.arc, Common.blade, Common.leaflets, Common.fruit, Common.mound
-local vein, ring, speck, many, foliage = Common.vein, Common.ring, Common.speck, Common.many, Common.foliage
+local vein, ring, speck, many, foliage, rib = Common.vein, Common.ring, Common.speck, Common.many, Common.foliage, Common.rib
+
+-- Height of Common.mound's dome at radius r, so litter lies ON the soil and
+-- not inside the lens (same as Jungle.soilTop and Ocean.soilTop).
+local function soilTop(rx: number, r: number): number
+	return rx * 0.22 + rx * 0.35 * math.sqrt(math.max(0, 1 - (math.min(r, rx) / rx) ^ 2))
+end
 local C = Common.C
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, FABRIC = Common.GRASS, Common.WOOD, Common.FABRIC
@@ -122,45 +128,44 @@ function Tropics.seeds.PineappleCrown(m)
 end
 
 function Tropics.seeds.BananaSeed(m)
-	local PEEL, PEEL_D, PEEL_L = C(238, 196, 54), C(196, 152, 30), C(252, 226, 128)
-	local INK, INK_L, TIP = C(36, 30, 28), C(74, 64, 60), C(92, 70, 40)
-	-- пальчик лежит брюшком вниз, кончиками вверх — как банан на столе;
-	-- аркой вверх он читался мостиком. Кожура на носу раскрыта, в ней
-	-- чёрное зерно
-	local pts = {}
-	for i = 0, 5 do
-		local t = i / 5
-		pts[i + 1] = Vector3.new(-5.6 + t * 11.2, 2.4 + (1 - math.sin(t * math.pi)) * 5.0, 0)
-	end
-	tube(m, pts, 4.2, 3.4, PEEL, PEEL_D, FABRIC)
-	-- светлое брюшко и тёмная спинка: иначе пальчик — жёлтая труба
-	for i = 1, 5 do
-		local a, b = pts[i] + Vector3.new(0, 1.6, 0.6), pts[i + 1] + Vector3.new(0, 1.6, 0.6)
-		part(m, BALL, Vector3.new(2.2, 1.2, (b - a).Magnitude + 0.6), CFrame.lookAt(a:Lerp(b, 0.5), b), PEEL_L, FABRIC)
-	end
-	-- рёбра кожуры: три шва по всей дуге
+	local PEEL, PEEL_D, PEEL_L = C(214, 196, 76), C(160, 146, 44), C(236, 226, 132)
+	local GREEN, GREEN_D = C(150, 176, 84), C(104, 130, 60)
+	local INK = C(52, 42, 34)
+	-- a baby hand: three small green-yellow fingers still joined at their
+	-- crown, curling up off the ground, the dried floret on every nose and
+	-- a scrap of the purple bract the hand grew under. The single lying
+	-- banana with a black seed in its nose read as a slug
+	local crown = Vector3.new(-4.4, 3.6, 0)
+	part(m, BALL, Vector3.new(4.4, 3.4, 4.0), CFrame.new(crown), GREEN_D, FABRIC)
+	tube(m, { crown + Vector3.new(-2.0, 0.4, 0), crown + Vector3.new(-5.0, 2.4, -0.8), crown + Vector3.new(-7.0, 5.4, -1.6) }, 2.4, 1.6, GREEN_D, GREEN, FABRIC)
 	for k = -1, 1 do
-		local q = {}
-		for i = 1, 6 do
-			q[i] = pts[i] + Vector3.new(0, k * 0.9, 1.6 - math.abs(k) * 0.3)
+		local d = Vector3.new(1, 0, k * 0.38).Unit
+		local side = Vector3.new(-d.Z, 0, d.X)
+		local root = crown + d * 1.6 + Vector3.new(0, k * 0.4, 0)
+		local pts = { root, root + d * 3.4 + Vector3.new(0, -0.4, 0), root + d * 6.8 + Vector3.new(0, 1.2, 0), root + d * 9.4 + Vector3.new(0, 4.0, 0) }
+		tube(m, pts, 3.4, 2.4, (k == 0) and PEEL or GREEN, (k == 0) and PEEL_D or GREEN_D, FABRIC)
+		for i = 1, 3 do
+			local pa, pb = pts[i], pts[i + 1]
+			local cf = CFrame.lookAt(pa:Lerp(pb, 0.5), pb)
+			part(m, BALL, Vector3.new(1.9 - i * 0.2, 1.2, (pb - pa).Magnitude + 0.8), cf * CFrame.new(0, 1.2 - i * 0.1, 0), (k == 0) and PEEL_L or C(178, 200, 110), FABRIC)
 		end
-		for i = 1, 5 do
-			vein(m, q[i], q[i + 1], 0.45, (k == 0) and PEEL_L or PEEL_D, FABRIC)
+		for e = -1, 1 do
+			local q = {}
+			for i = 1, 4 do
+				q[i] = pts[i] + side * (e * 1.0) + Vector3.new(0, -0.9 + math.abs(e) * 0.5, 0)
+			end
+			for i = 1, 3 do
+				rib(m, q[i], q[i + 1], 0.5, (e == 0) and ((k == 0) and PEEL_D or GREEN_D) or ((k == 0) and PEEL_L or C(178, 200, 110)), FABRIC)
+			end
 		end
+		part(m, BALL, Vector3.new(1.3, 1.6, 1.3), CFrame.new(pts[4] + d * 0.6 + Vector3.new(0, 0.5, 0)), INK, FABRIC)
 	end
-	part(m, BALL, Vector3.new(2.0, 1.8, 2.0), CFrame.new(pts[1] + Vector3.new(-0.6, -0.4, 0)), TIP, FABRIC)
-	-- нос раскрыт тремя лепестками кожуры
-	local nose = pts[6]
-	for k = 0, 2 do
-		local a = k * 2.1 + 0.7
-		local d = Vector3.new(0.5, 0.6 + math.cos(a) * 0.5, math.sin(a) * 0.9).Unit
-		part(m, BALL, Vector3.new(2.8, 0.9, 5.0), CFrame.lookAt(nose + d * 1.8, nose + d * 5.4), (k % 2 == 0) and PEEL or PEEL_L, FABRIC)
-	end
-	-- само зерно: чёрное, с бликом и рубчиком
-	local sb = CFrame.new(nose + Vector3.new(0.8, 1.6, 0)) * CFrame.Angles(0, 0, math.rad(-30))
-	kernel(m, sb, 2.4, 2.9, 2.2, INK, C(20, 18, 18), INK_L, FABRIC)
-	part(m, BALL, Vector3.new(1.1, 0.8, 0.9), sb * CFrame.new(0, -2.5, 0.6), C(150, 130, 96), FABRIC)
-	freckle(m, sb, 2.4, 2.9, 2.2, 4, 0.5, { INK_L }, 2201, FABRIC)
+	-- the bract, purple outside and cream inside, lying open behind the hand
+	local br = CFrame.new(-7.4, 1.4, 3.0) * CFrame.Angles(math.rad(-30), 2.6, math.rad(10))
+	part(m, BALL, Vector3.new(5.4, 1.0, 8.4), br, C(112, 46, 82), FABRIC)
+	part(m, BALL, Vector3.new(4.0, 0.8, 6.6), br * CFrame.new(0, 0.5, 0), C(150, 70, 110), FABRIC)
+	-- ants on the sweet skin
+	speck(m, Vector3.new(2, 4.4, 0), 4.0, 1.6, 5, 0.45, { C(40, 34, 30) }, 2201, FABRIC)
 end
 
 function Tropics.seeds.PapayaSeed(m)
@@ -539,24 +544,32 @@ function Tropics.plants.BananaTree(m)
 		local n = many(5, 3)
 		for k = 0, n - 1 do
 			local a = (k / n) * math.pi * 2 + tier * 0.4
-			local root = Vector3.new(hang.X + math.cos(a) * 3.4, y, hang.Z + math.sin(a) * 3.4)
-			for b = 0, 3 do
-				local bt = b / 3
-				part(m, BALL, Vector3.new(3.0 - bt * 0.9, 3.4 - bt * 1.0, 3.0 - bt * 0.9),
-					CFrame.new(root + Vector3.new(math.cos(a) * (2.2 + bt * 4.4), -bt * 3.0 - bt * bt * 1.6, math.sin(a) * (2.2 + bt * 4.4))),
-					(b == 0) and FRUIT_D or FRUIT, FABRIC)
+			local d = Vector3.new(math.cos(a), 0, math.sin(a))
+			local root = Vector3.new(hang.X, y, hang.Z) + d * 2.8
+			-- Each finger is ONE curved tube: out from the stalk, then up, the
+			-- way a hanging bunch curls toward the light. A chain of shrinking
+			-- balls read as beads on a string.
+			local pts = { root, root + d * 3.0 + Vector3.new(0, -0.8, 0), root + d * 6.0 + Vector3.new(0, 0.2, 0), root + d * 8.2 + Vector3.new(0, 2.4, 0) }
+			tube(m, pts, 3.2, 2.2, FRUIT, FRUIT_D, FABRIC)
+			-- the lit belly along the outer curve and the ridges down the back
+			for i = 1, 3 do
+				local pa, pb = pts[i], pts[i + 1]
+				local cf = CFrame.lookAt(pa:Lerp(pb, 0.5), pb)
+				part(m, BALL, Vector3.new(1.8 - i * 0.2, 1.2, (pb - pa).Magnitude + 0.8), cf * CFrame.new(0, 1.1 - i * 0.1, 0), FRUIT_L, FABRIC)
 			end
-			part(m, BALL, Vector3.new(2.2, 2.6, 2.2), CFrame.new(root + Vector3.new(math.cos(a) * 3.4, 0.8, math.sin(a) * 3.4)), FRUIT_L, FABRIC)
+			for e = -1, 1 do
+				local q = {}
+				for i = 1, 4 do
+					local side = Vector3.new(-d.Z, 0, d.X)
+					q[i] = pts[i] + side * (e * 0.9) + Vector3.new(0, -0.9 + math.abs(e) * 0.4, 0)
+				end
+				for i = 1, 3 do
+					rib(m, q[i], q[i + 1], 0.5, (e == 0) and FRUIT_D or FRUIT_L, FABRIC)
+				end
+			end
 			-- the dried black floret still stuck on the nose of every finger
-			local nose = root + Vector3.new(math.cos(a) * 8.0, -5.2, math.sin(a) * 8.0)
-			part(m, BALL, Vector3.new(1.4, 1.8, 1.4), CFrame.new(nose), C(64, 52, 34), FABRIC)
-			-- and the ridges down its back
-			local edges = many(3, 2)
-			for e = 1, edges do
-				local ea = a + (e - 2) * 0.5
-				vein(m, root + Vector3.new(math.cos(ea) * 3.0, 0.2, math.sin(ea) * 3.0),
-					nose + Vector3.new(math.cos(ea) * 0.4, 0.6, math.sin(ea) * 0.4), 0.9, FRUIT_L, FABRIC)
-			end
+			part(m, BALL, Vector3.new(1.4, 1.8, 1.4), CFrame.new(pts[4] + d * 0.6 + Vector3.new(0, 0.6, 0)), C(64, 52, 34), FABRIC)
+			part(m, BALL, Vector3.new(2.2, 2.4, 2.2), CFrame.new(root - d * 0.4), FRUIT_D, FABRIC)
 		end
 	end
 	local bell = hang + Vector3.new(0, -22, 0)
@@ -640,17 +653,21 @@ function Tropics.plants.Pineapple(m)
 			local at = dir * (r * 0.92) + UP * (Y0 + t * 30)
 			part(m, BALL, Vector3.new(6.4, 5.4, 6.4), CFrame.new(at),
 				((i + k) % 3 == 0) and SKIN_L or SKIN, FABRIC)
-			-- a rhombic plate over every eye. The diamond net is the one thing
-			-- that reads "pineapple" at a glance and the rounded bosses alone
-			-- do not carry it — but seams laid ACROSS the bosses do not carry
-			-- it either: a raised bar on a round body reads as a bracket
-			-- screwed onto the fruit, whichever colour it is. The scale itself
-			-- is genuinely angular, the way a crystal facet is, so it gets the
-			-- one square in this biome that is allowed to stay square.
-			local face = at + dir * 2.6
-			part(m, BLOCK, Vector3.new(4.2, 4.2, 1.0),
-				CFrame.lookAt(face, face + dir) * CFrame.Angles(0, 0, math.rad(45)),
-				((i + k) % 3 == 0) and SKIN_L or SEAM, FABRIC)
+			-- The eye itself: a darker dimple set into the boss, and the diamond
+			-- net drawn as ROUND ribs running up-left and up-right to the next
+			-- row of eyes. The square plates of the second pass were the one
+			-- cube left in the biome and the owner read them as unnatural;
+			-- the net of ribs carries the same read on a smooth skin.
+			local face = at + dir * 2.7
+			part(m, BALL, Vector3.new(2.6, 2.2, 1.6), CFrame.lookAt(face, face + dir), ((i + k) % 3 == 0) and SKIN or SKIN_D, FABRIC)
+			if i < 6 then
+				for sg = -1, 1, 2 do
+					local na = a + sg * 0.36
+					local nr = 13 * math.sin(((t + 1 / 6) * 0.86 + 0.14) * math.pi) ^ 0.42
+					local nxt = Vector3.new(math.cos(na), 0, math.sin(na)) * (nr * 0.98) + UP * (Y0 + (t + 1 / 6) * 30)
+					rib(m, at + dir * 2.4, nxt, 0.9, (sg > 0) and SEAM or SKIN_D, FABRIC)
+				end
+			end
 			-- the dry bract spine every eye carries
 			part(m, BALL, Vector3.new(1.4, 1.1, 2.8),
 				CFrame.lookAt(face + UP * 0.4, face + dir * 4 + UP * 2.4),
@@ -676,13 +693,18 @@ function Tropics.plants.Pineapple(m)
 		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
 		local side = Vector3.new(-dir.Z, 0, dir.X)
 		local pts = arc(base, yaw, ln, rise, droop, 4, bend)
-		tube(m, pts, 2.0, 0.6, LEAF_D, colA, GRASS)
-		blade(m, pts, wid, 30, colA, colB, nil, GRASS)
-		local ribs = many(3, 2)
-		for i = 1, ribs do
-			local a = pts[1 + math.floor((i - 1) / ribs * (#pts - 1))]
-			local bb = pts[1 + math.floor(i / ribs * (#pts - 1))]
-			vein(m, a + Vector3.new(0, 0.6, 0), bb + Vector3.new(0, 0.6, 0), 0.9, LEAF_L, GRASS)
+		tube(m, pts, 1.6, 0.5, LEAF_D, colA, GRASS)
+		-- one lamina per segment, widest at a third of the length, folded
+		-- up a little at the sides: the channelled `blade` split every leaf
+		-- into two rows and the rosette read as a pile of ridged strips
+		for i = 1, #pts - 1 do
+			local t = (i - 0.5) / (#pts - 1)
+			local w = wid * math.sin(t * math.pi * 0.9 + 0.2)
+			local a, bb = pts[i], pts[i + 1]
+			local cf = CFrame.lookAt(a:Lerp(bb, 0.5), bb)
+			part(m, BALL, Vector3.new(w, 0.9, (bb - a).Magnitude * 1.5), cf, (i % 2 == 0) and colA or colB, GRASS)
+			part(m, BALL, Vector3.new(w * 0.6, 0.6, (bb - a).Magnitude * 1.2), cf * CFrame.new(0, -0.5, 0), LEAF_D, GRASS)
+			vein(m, (cf * CFrame.new(0, 0.5, (bb - a).Magnitude * 0.7)).Position, (cf * CFrame.new(0, 0.5, -(bb - a).Magnitude * 0.7)).Position, 0.7, LEAF_L, GRASS)
 		end
 		-- the teeth down both edges: a pineapple leaf saws the hand. They
 		-- sit ON the edge of the blade, not inside it, or they read as
@@ -721,18 +743,21 @@ function Tropics.plants.Pineapple(m)
 	-- the basal rosette the fruit grows out of: long sword leaves, alternating
 	-- lengths, arching out and down over the mound. The plant is mostly leaf,
 	-- and five stubby blades were not a plant, they were packaging
-	local skirt = many(14, 7)
+	-- long sword leaves rising steeply out of the crown and arching over
+	-- around the fruit, the way a pineapple plant actually stands; the
+	-- stubby skirt of the second pass hugged the ground and read as packaging
+	local skirt = many(11, 6)
 	for k = 1, skirt do
 		local yaw = (k / skirt) * math.pi * 2 + 0.3
-		local ln = 19 + (k % 2) * 5
-		sword(Vector3.new(0, 4.6, 0), yaw, ln, ln * 0.42, ln * 0.40, 4.6, (k % 2 == 0) and 0.25 or -0.25,
+		local ln = 24 + (k % 2) * 5
+		sword(Vector3.new(0, 4.6, 0), yaw, ln, ln * 0.66, ln * 0.36, 5.6, (k % 2 == 0) and 0.2 or -0.2,
 			(k % 3 == 0) and LEAF_D or LEAF, LEAF_D, 2340 + k)
 	end
 	-- an inner ring, shorter and steeper, so the rosette has depth
-	local inner = many(7, 4)
+	local inner = many(6, 4)
 	for k = 1, inner do
 		local yaw = (k / inner) * math.pi * 2 + 0.8
-		sword(Vector3.new(0, 5.2, 0), yaw, 12, 9.0, 3.0, 3.6, 0, LEAF, LEAF_D, 2360 + k)
+		sword(Vector3.new(0, 5.2, 0), yaw, 16, 13.0, 3.0, 4.4, 0, LEAF, LEAF_D, 2360 + k)
 	end
 	-- a slip at the foot: a pineapple throws pups, and one always sits beside
 	-- the mother plant
@@ -858,19 +883,21 @@ function Tropics.plants.MangoTree(m)
 
 	for k = 0, 5 do
 		local a = (k / 6) * math.pi * 2 + 0.5
+		-- four fifths of the old fruit on half the old stalk: at twelve studs
+		-- on seventeen-stud strings the mangoes hung like lanterns
 		local hangFrom = Vector3.new(math.cos(a) * 20, 46, math.sin(a) * 20)
-		local at = hangFrom + Vector3.new(0, -13 - (k % 2) * 4, 0)
-		tube(m, { hangFrom, at + Vector3.new(0, 5, 0) }, 1.4, 1.1, CAN_D, CAN_D, GRASS)
+		local at = hangFrom + Vector3.new(0, -7.4 - (k % 2) * 2.4, 0)
+		tube(m, { hangFrom, at + Vector3.new(0, 4, 0) }, 1.3, 1.0, CAN_D, CAN_D, GRASS)
 		local fc = CFrame.new(at) * CFrame.Angles(0, -a, math.rad(14))
-		part(m, BALL, Vector3.new(9.4, 12, 8.0), fc, MANGO, FABRIC)
-		part(m, BALL, Vector3.new(7.4, 9.4, 6.4), CFrame.new(at + Vector3.new(0, -1.4, 0)) * CFrame.Angles(0, -a, math.rad(14)), MANGO_D, FABRIC)
-		part(m, BALL, Vector3.new(6.0, 7.4, 5.0), CFrame.new(at + Vector3.new(math.cos(a) * 1.6, 2.2, math.sin(a) * 1.6)) * CFrame.Angles(0, -a, math.rad(14)), BLUSH, FABRIC)
+		part(m, BALL, Vector3.new(7.4, 9.6, 6.4), fc, MANGO, FABRIC)
+		part(m, BALL, Vector3.new(5.8, 7.4, 5.0), CFrame.new(at + Vector3.new(0, -1.1, 0)) * CFrame.Angles(0, -a, math.rad(14)), MANGO_D, FABRIC)
+		part(m, BALL, Vector3.new(4.8, 5.8, 4.0), CFrame.new(at + Vector3.new(math.cos(a) * 1.3, 1.8, math.sin(a) * 1.3)) * CFrame.Angles(0, -a, math.rad(14)), BLUSH, FABRIC)
 		-- the pale lenticels speckling a ripe mango's cheek
 		local dots = many(5, 2)
 		for i = 1, dots do
 			local da = i * 1.9 + k
-			part(m, BALL, Vector3.new(1.0, 1.0, 1.0),
-				fc * CFrame.new(math.cos(da) * 3.6, math.sin(da) * 3.4, -3.4), C(244, 222, 150), FABRIC)
+			part(m, BALL, Vector3.new(0.9, 0.9, 0.9),
+				fc * CFrame.new(math.cos(da) * 2.8, math.sin(da) * 2.7, -2.7), C(244, 222, 150), FABRIC)
 		end
 	end
 	-- and the green ones still swelling on the same boughs
@@ -878,14 +905,14 @@ function Tropics.plants.MangoTree(m)
 	for k = 1, unripe do
 		local a = k * 1.28 + 1.4
 		local hangFrom = Vector3.new(math.cos(a) * 17, 44, math.sin(a) * 17)
-		local at = hangFrom + Vector3.new(0, -8, 0)
-		tube(m, { hangFrom, at + Vector3.new(0, 3, 0) }, 1.2, 1.0, CAN_D, CAN_D, GRASS)
-		part(m, BALL, Vector3.new(5.4, 7.0, 4.6), CFrame.new(at) * CFrame.Angles(0, -a, math.rad(10)), GREEN, FABRIC)
-		part(m, BALL, Vector3.new(4.0, 5.0, 3.4), CFrame.new(at + Vector3.new(0, -1.0, 0)) * CFrame.Angles(0, -a, math.rad(10)), GREEN_D, FABRIC)
+		local at = hangFrom + Vector3.new(0, -5.4, 0)
+		tube(m, { hangFrom, at + Vector3.new(0, 2.4, 0) }, 1.1, 0.9, CAN_D, CAN_D, GRASS)
+		part(m, BALL, Vector3.new(4.4, 5.8, 3.8), CFrame.new(at) * CFrame.Angles(0, -a, math.rad(10)), GREEN, FABRIC)
+		part(m, BALL, Vector3.new(3.4, 4.2, 2.8), CFrame.new(at + Vector3.new(0, -0.8, 0)) * CFrame.Angles(0, -a, math.rad(10)), GREEN_D, FABRIC)
 	end
 	-- windfall under the tree
-	fruit(m, Vector3.new(8.4, 5.0, -5.0), 4.4, 5.4, 4.0, MANGO_D, C(150, 100, 34), BLUSH, nil, nil, FABRIC)
-	fruit(m, Vector3.new(-9.4, 5.0, -11), 3.8, 4.6, 3.4, GREEN_D, C(74, 96, 44), GREEN, nil, nil, FABRIC)
+	fruit(m, Vector3.new(7.4, 4.6, -4.4), 3.4, 4.2, 3.0, MANGO_D, C(150, 100, 34), BLUSH, nil, nil, FABRIC)
+	fruit(m, Vector3.new(-7.4, 4.4, -6.4), 3.0, 3.6, 2.6, GREEN_D, C(74, 96, 44), GREEN, nil, nil, FABRIC)
 	speck(m, Vector3.new(0, 46, 0), 26, 16, 16, 0.9,
 		{ C(246, 236, 176), C(226, 208, 140) }, 2414, FABRIC)
 end
@@ -911,7 +938,7 @@ function Tropics.plants.PapayaTree(m)
 	-- dropped petioles and a dry leaf: a papaya sheds its lower leaves as it grows
 	for k = 1, many(4, 2) do
 		local a = k * 1.6 + 0.9
-		local at = Vector3.new(math.cos(a) * 7.6, 3.2, math.sin(a) * 7.6)
+		local at = Vector3.new(math.cos(a) * 7.6, soilTop(10, 7.6) + 0.5, math.sin(a) * 7.6)
 		local cf = CFrame.new(at) * CFrame.Angles(0, -a + 0.5, 0)
 		part(m, CYL, Vector3.new(8.4, 1.3, 1.3), cf * CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(90), 0), DRY_D, WOOD)
 		if k % 2 == 0 then
@@ -921,8 +948,8 @@ function Tropics.plants.PapayaTree(m)
 		end
 	end
 	-- a fallen papaya going soft in the grass, and the ants that found it
-	fruit(m, Vector3.new(-6.8, 4.6, 6.4), 3.0, 4.2, 3.0, PAP_L, PAP_D, C(246, 222, 130), nil, nil, FABRIC)
-	speck(m, Vector3.new(-6.8, 6.4, 6.4), 3.0, 1.2, 5, 0.5, { C(52, 40, 34) }, 2513, FABRIC)
+	fruit(m, Vector3.new(-6.0, soilTop(10, 8.0) + 3.4, 5.4), 3.0, 4.2, 3.0, PAP_L, PAP_D, C(246, 222, 130), nil, nil, FABRIC)
+	speck(m, Vector3.new(-6.0, soilTop(10, 8.0) + 5.4, 5.4), 3.0, 1.2, 5, 0.5, { C(52, 40, 34) }, 2513, FABRIC)
 
 	-- a papaya trunk never branches; the leaf scars ring it all the way up
 	local spine = {}
@@ -1039,12 +1066,14 @@ function Tropics.plants.PapayaTree(m)
 			part(m, BALL, Vector3.new(5.8, 7.0, 5.8), CFrame.new(at + Vector3.new(0, -1.2, 0)), PAP_D, FABRIC)
 			tube(m, { at + Vector3.new(0, 5, 0), crown + Vector3.new(math.cos(a) * 3, -5 - tier * 8, math.sin(a) * 3) }, 1.4, 1.2, STALKC, STALKC, GRASS)
 			-- the shallow ribs down a papaya, and the star scar on its nose
+			-- the ribs are ROUND: a block vein on a smooth fruit reads as a
+			-- bar screwed to the skin
 			local ribs = many(5, 3)
 			for i = 1, ribs do
 				local ra = a + (i / ribs) * math.pi * 2
-				vein(m, at + Vector3.new(math.cos(ra) * 3.4, 4.0, math.sin(ra) * 3.4),
-					at + Vector3.new(math.cos(ra + 0.24) * 3.6, -4.0, math.sin(ra + 0.24) * 3.6),
-					1.2, (tier == 0) and PAP or PAP_D, FABRIC)
+				rib(m, at + Vector3.new(math.cos(ra) * 3.4, 3.6, math.sin(ra) * 3.4),
+					at + Vector3.new(math.cos(ra + 0.2) * 3.5, -3.6, math.sin(ra + 0.2) * 3.5),
+					1.3, (tier == 0) and PAP or PAP_D, FABRIC)
 			end
 			part(m, BALL, Vector3.new(2.2, 1.2, 2.2), CFrame.new(at + Vector3.new(0, -4.6, 0)), C(206, 180, 96), FABRIC)
 		end
@@ -1190,8 +1219,8 @@ function Tropics.plants.CocoaTree(m)
 	mound(m, 10, C(78, 64, 48), C(60, 50, 38), WOOD)
 	-- deep shade litter: cocoa grows under other trees, and the floor beneath
 	-- it is leaves, husks and moss
-	ring(m, Vector3.new(0, 2.4, 0), 8.4, 13, 3.6, { LEAF_D, C(118, 92, 58), MOSS }, 2711, GRASS, 0.9, 0.36)
-	ring(m, Vector3.new(0, 2.8, 0), 5.4, 9, 2.8, { MOSS, MOSS_L }, 2712, GRASS, 2.0, 1.2)
+	ring(m, Vector3.new(0, soilTop(10, 8.4) - 0.6, 0), 8.4, 13, 3.6, { LEAF_D, C(118, 92, 58), MOSS }, 2711, GRASS, 0.9, 0.36)
+	ring(m, Vector3.new(0, soilTop(10, 5.4) - 0.6, 0), 5.4, 9, 2.8, { MOSS, MOSS_L }, 2712, GRASS, 2.0, 1.2)
 	-- the root flare: a trunk that meets the ground as a pipe stands ON the
 	-- soil; one that spreads into it grows OUT of it
 	for k = 0, many(6, 4) - 1 do
@@ -1206,7 +1235,7 @@ function Tropics.plants.CocoaTree(m)
 	for k = 1, many(7, 3) do
 		local a = k * 1.75 + 0.2
 		local dd = 5.4 + (k % 3) * 1.6
-		local at = Vector3.new(math.cos(a) * dd, 3.2, math.sin(a) * dd)
+		local at = Vector3.new(math.cos(a) * dd, soilTop(10, dd) + 0.4, math.sin(a) * dd)
 		local cf = CFrame.new(at) * CFrame.Angles(0, -a + (k % 2) * 0.7, math.rad((k % 3) * 9 - 6))
 		part(m, BALL, Vector3.new(3.4, 0.8, 8.4), cf, (k % 2 == 0) and C(132, 96, 58) or C(110, 78, 48), FABRIC)
 		vein(m, (cf * CFrame.new(0, 0.5, 3.6)).Position, (cf * CFrame.new(0, 0.5, -3.6)).Position, 0.5, C(96, 66, 40), FABRIC)
@@ -1215,7 +1244,7 @@ function Tropics.plants.CocoaTree(m)
 	-- germinate where they land
 	for k = 1, many(2, 1) do
 		local a = k * 2.6 + 1.1
-		local at = Vector3.new(math.cos(a) * 7.8, 3.0, math.sin(a) * 7.8)
+		local at = Vector3.new(math.cos(a) * 7.8, soilTop(10, 7.8) - 0.2, math.sin(a) * 7.8)
 		tube(m, { at, at + Vector3.new(0.4, 4.0, 0.2) }, 1.0, 0.7, LEAF_N, LEAF_D, GRASS)
 		for sd = -1, 1, 2 do
 			local ld = Vector3.new(math.cos(a + sd * 1.4), 0.3, math.sin(a + sd * 1.4)).Unit
@@ -1325,8 +1354,8 @@ function Tropics.plants.CocoaTree(m)
 		local furrow = many(6, 3)
 		for k = 1, furrow do
 			local ra = (k / furrow) * math.pi * 2 + 0.52
-			vein(m, (face * CFrame.new(math.cos(ra) * 2.0, math.sin(ra) * 1.9, -4.4)).Position,
-				(face * CFrame.new(math.cos(ra) * 2.2, math.sin(ra) * 2.0, 4.4)).Position, 1.0, POD_D, FABRIC)
+			rib(m, (face * CFrame.new(math.cos(ra) * 2.1, math.sin(ra) * 2.0, -4.0)).Position,
+				(face * CFrame.new(math.cos(ra) * 2.2, math.sin(ra) * 2.1, 4.0)).Position, 1.0, POD_D, FABRIC)
 		end
 		-- and the warts. A cocoa pod is never a smooth melon
 		local warts = many(4, 2)
@@ -1420,9 +1449,13 @@ function Tropics.plants.DragonfruitCactus(m)
 		end
 	end
 
-	-- three stems spiralling up it, each a smooth three-ridged rope
+	-- three stems spiralling up it, each a smooth three-ridged rope. The
+	-- arms are kept so the bloom, the bud and the spent flower can sit ON
+	-- them: placed by their own numbers they hung a stem's width off in the air
+	local droops, phases = {}, {}
 	for s = 0, 2 do
 		local phase = (s / 3) * math.pi * 2
+		phases[s + 1] = phase
 		local pts = {}
 		for i = 0, 12 do
 			local t = i / 12
@@ -1476,6 +1509,7 @@ function Tropics.plants.DragonfruitCactus(m)
 			top + Vector3.new(math.cos(phase) * 13, -3, math.sin(phase) * 13),
 			top + Vector3.new(math.cos(phase) * 16, -13, math.sin(phase) * 16) }
 		tube(m, droop, 5.4, 3.4, STEM, STEM_D, GRASS)
+		droops[s + 1] = droop
 		for k = 0, 2 do
 			local ridge = {}
 			for i = 1, 4 do
@@ -1542,9 +1576,13 @@ function Tropics.plants.DragonfruitCactus(m)
 		end
 	end
 
-	-- the night bloom, the largest flower in the biome
-	local bat = Vector3.new(math.cos(1.7) * 14, 45, math.sin(1.7) * 14)
-	local face = CFrame.new(bat) * CFrame.Angles(0, -1.7, 0) * CFrame.Angles(math.rad(48), 0, 0)
+	-- the night bloom, the largest flower in the biome, growing off the side
+	-- of the second arm where it droops past the crossbar
+	local armPt = droops[2][3]:Lerp(droops[2][4], 0.3)
+	local armDir = Vector3.new(math.cos(phases[2]), 0, math.sin(phases[2]))
+	local bat = armPt + armDir * 2.4 + Vector3.new(0, 1.6, 0)
+	local face = CFrame.new(bat) * CFrame.Angles(0, math.pi / 2 - phases[2], 0) * CFrame.Angles(math.rad(44), 0, 0)
+	tube(m, { armPt, bat }, 2.4, 2.0, STEM_D, STEM, GRASS)
 	for tier = 0, 1 do
 		local n, ln, wd = 8 - tier * 2, 12 - tier * 3, 4.2 - tier * 1.0
 		for k = 0, n - 1 do
@@ -1582,8 +1620,9 @@ function Tropics.plants.DragonfruitCactus(m)
 
 	-- a fat bud not open yet, and last night's flower already collapsing:
 	-- this cactus blooms one night at a time, and never all at once
-	local bud = Vector3.new(math.cos(3.6) * 13, 36, math.sin(3.6) * 13)
-	local bdir = Vector3.new(math.cos(3.6), 0.42, math.sin(3.6)).Unit
+	local budArm = droops[3][3]:Lerp(droops[3][4], 0.5)
+	local bdir = Vector3.new(math.cos(phases[3]), 0.42, math.sin(phases[3])).Unit
+	local bud = budArm + bdir * 6.4
 	tube(m, { bud - bdir * 4, bud + bdir * 5 }, 3.6, 2.4, STRAP, STRAP_D, FABRIC)
 	local bscales = many(7, 4)
 	for k = 1, bscales do
@@ -1595,7 +1634,7 @@ function Tropics.plants.DragonfruitCactus(m)
 	end
 	part(m, BALL, Vector3.new(3.0, 3.0, 3.4), CFrame.new(bud + bdir * 5.4), C(228, 226, 180), FABRIC)
 
-	local spent = Vector3.new(math.cos(0.3) * 13, 30, math.sin(0.3) * 13)
+	local spent = droops[1][4] + Vector3.new(math.cos(phases[1]) * 2.8, 1.0, math.sin(phases[1]) * 2.8)
 	tube(m, { spent + Vector3.new(0, 2.4, 0), spent, spent + Vector3.new(1.4, -6.4, 0.8) },
 		2.6, 1.4, C(176, 168, 120), C(146, 138, 96), FABRIC)
 	local rags = many(5, 3)

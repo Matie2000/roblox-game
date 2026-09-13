@@ -856,9 +856,24 @@ function Crystal.plants.ObsidianShard(m)
 		shard(m, CFrame.new(math.cos(a) * d, 5.2, math.sin(a) * d)
 			* CFrame.Angles(math.rad(82), a, fl:NextNumber(-0.3, 0.3)), fl:NextNumber(9, 16), 1.8, A, B, 0.05, 0.55)
 	end
+	-- a little more and no more: this is slot three, and it must stay
+	-- plainer than the sky tree beside it. Flakes struck off the big blade
+	-- lying where they fell, a thread of the lit edge along two more blades,
+	-- and a haze of dust
+	for k = 1, many(6, 3) do
+		local a = k * 1.1 + 0.4
+		local fl = part(m, BLOCK, Vector3.new(1.6 + (k % 2), 0.5, 2.6), CFrame.new(math.cos(a) * (4 + k * 0.8), 4.7, math.sin(a) * (4 + k * 0.8)) * CFrame.Angles(0, k, 0), A, GLASS)
+		fl.Transparency, fl.Reflectance = 0.06, 0.4
+	end
+	for i = 4, 5 do
+		local b = blades[i]
+		local base = CFrame.new(b[1], 4, b[2]) * CFrame.Angles(b[5], i * 0.9, b[5] * 0.6)
+		local e = part(m, BLOCK, Vector3.new(0.6, b[3] * 0.5, b[4] * 0.4), base * CFrame.new(-b[4] * 0.86, b[3] * 0.4, b[4] * 0.3), EDGE, NEON)
+		e.Transparency = 0.5
+	end
 	ring(m, Vector3.new(0, 4.8, 0), 7, 14, 2.6, { A, B, C(74, 66, 96) }, 7590, GLASS, 0.5, 0.3)
 	ring(m, Vector3.new(-2, 4.6, 1.4), 9.6, 10, 2.0, { A, ROCK_D, B }, 7591, GLASS, 0.4, 0.28)
-	speck(m, Vector3.new(0, 22, 0), 13, 16, 12, 1.2, { C(88, 78, 112), EDGE }, 7595, GLASS)
+	speck(m, Vector3.new(0, 22, 0), 13, 16, 14, 1.2, { C(88, 78, 112), EDGE }, 7595, GLASS)
 end
 
 function Crystal.plants.OpalLotus(m)
@@ -979,11 +994,15 @@ function Crystal.plants.OpalLotus(m)
 	-- shed petals floating on the water, flat and barely proud of it
 	ring(m, Vector3.new(0, 7.6, 0), 10.5, 10, 3.0, { BODY, BODY_D, FIRE[3] }, 7660, GLASS, 0.2, 0.16)
 	speck(m, Vector3.new(0, 18, 0), 13, 10, 12, 1.1, { FIRE[1], FIRE[2], BODY }, 7670, GLASS)
+	-- a third larger all over, by the owner's eye, with nothing rearranged
+	m:ScaleTo(1.3)
 end
 
 function Crystal.plants.SkyshardTree(m)
 	local A, B, LIGHT = C(156, 212, 250), C(98, 160, 224), C(200, 238, 255)
-	bedrock(m, 11, 7710, C(120, 190, 244))
+	-- a foot of rock no wider than the trunk's own flare: the tree is the
+	-- thing, and a lens of stone under it read as a plinth
+	bedrock(m, 6, 7710, C(120, 190, 244))
 	-- a crystal trunk in stacked hexagons, splinters orbiting it on beams
 	local segs = { { 4, 9.0 }, { 16, 8.0 }, { 28, 6.8 }, { 40, 5.6 }, { 50, 4.4 } }
 	local tr = Random.new(7714)
@@ -1045,8 +1064,8 @@ function Crystal.plants.SkyshardTree(m)
 	-- frost at the foot of the trunk, where the cold of the crystal meets the rock
 	for k = 1, many(8, 4) do
 		local a = k * 0.8 + 0.3
-		local d = 6 + (k % 3) * 1.6
-		local fr = part(m, BALL, Vector3.new(3.4, 0.8, 2.8), CFrame.new(math.cos(a) * d, 5.0, math.sin(a) * d) * CFrame.Angles(0, -a, 0), C(226, 240, 252), GLASS)
+		local d = 3.4 + (k % 3) * 1.2
+		local fr = part(m, BALL, Vector3.new(3.0, 0.8, 2.4), CFrame.new(math.cos(a) * d, 3.2, math.sin(a) * d) * CFrame.Angles(0, -a, 0), C(226, 240, 252), GLASS)
 		fr.Transparency, fr.Reflectance = 0.3, 0.4
 	end
 
@@ -1092,7 +1111,7 @@ function Crystal.plants.SkyshardTree(m)
 		end
 	end
 	-- shards that came down and never lifted again
-	ring(m, Vector3.new(0, 5.0, 0), 8.8, 13, 2.6, { A, B, LIGHT }, 7780, GLASS, 0.6, 0.34)
+	ring(m, Vector3.new(0, 3.6, 0), 6.4, 13, 2.4, { A, B, LIGHT }, 7780, GLASS, 0.6, 0.34)
 	speck(m, Vector3.new(0, 34, 0), 18, 26, 16, 1.3, { LIGHT, A }, 7785, GLASS)
 end
 
@@ -1102,10 +1121,56 @@ function Crystal.plants.DiamondHeart(m)
 	-- to one flat blot and the cut was gone
 	local A, B = C(214, 232, 250), C(172, 204, 240)
 	local LIGHT, LIGHT_W = C(170, 236, 255), C(214, 240, 255)
-	local GOLD, GOLD_D = C(226, 186, 108), C(168, 130, 66)
+	local GOLD, GOLD_D, GOLD_L = C(226, 186, 108), C(168, 130, 66), C(246, 220, 156)
 	local FIRE = { C(250, 120, 120), C(250, 202, 122), C(180, 250, 160), C(140, 200, 250), C(200, 150, 250) }
+	-- THE PEDESTAL: not rock. A cushion of white crystal, druzy all over its
+	-- dome, a gold hoop set with coloured stones round its foot, four gold
+	-- scrolls climbing from the hoop to the setting, and the light the
+	-- stone throws lying on the crystal in rays. The grey mound of the
+	-- earlier passes was a plinth under a jewel; this is the jewel's own.
 	local RX = 13
-	bedrock(m, RX, 7810, LIGHT)
+	part(m, BALL, Vector3.new(26, 6.4, 24), CFrame.new(0, 2.6, 0), A, GLASS).Transparency = 0.2
+	part(m, BALL, Vector3.new(20, 5.0, 18), CFrame.new(0, 4.4, 0), B, GLASS).Transparency = 0.24
+	druzy(m, Vector3.new(0, 2.0, 0), 12.4, 4.6, 46, A, LIGHT_W, 7808)
+	local rb = Random.new(7809)
+	for _ = 1, many(10, 5) do
+		local a, d = rb:NextNumber(0, math.pi * 2), rb:NextNumber(3, 10)
+		facetShard(m, CFrame.new(math.cos(a) * d, 4.6, math.sin(a) * d) * CFrame.Angles(rb:NextNumber(-0.4, 0.4), rb:NextNumber(0, 3), rb:NextNumber(-0.4, 0.4)),
+			rb:NextNumber(4, 8), rb:NextNumber(1.0, 1.8), A, B, 0.24, 0.46, 7900 + math.floor(a * 10))
+	end
+	-- the hoop, its beads, and the coloured stones set round it
+	local hoopPts = {}
+	for i = 0, 28 do
+		local a = (i / 28) * math.pi * 2
+		hoopPts[i + 1] = Vector3.new(math.cos(a) * 13.2, 2.2, math.sin(a) * 13.2)
+	end
+	tube(m, hoopPts, 2.2, 2.2, GOLD, GOLD_D, METAL)
+	ring(m, Vector3.new(0, 3.4, 0), 13.2, 20, 1.3, { GOLD_L, GOLD }, 7810, METAL, 0, 1.0)
+	for k = 1, many(10, 5) do
+		local a = (k / 10) * math.pi * 2 + 0.15
+		spike(m, CFrame.new(math.cos(a) * 13.4, 3.4, math.sin(a) * 13.4) * CFrame.Angles(math.cos(a) * 0.5, -a, math.sin(a) * -0.5),
+			2.8, 1.1, FIRE[k % 5 + 1], A, 0.2, 0.5)
+	end
+	-- four scrolls of gold climbing from the hoop to the band of the setting
+	for k = 0, 3 do
+		local a = (k / 4) * math.pi * 2 + 0.4
+		local ca, sa = math.cos(a), math.sin(a)
+		tube(m, { Vector3.new(ca * 13, 2.6, sa * 13), Vector3.new(ca * 14.6, 8, sa * 14.6), Vector3.new(ca * 13.4, 12.4, sa * 13.4), Vector3.new(ca * 12.6, 15.4, sa * 12.6) },
+			2.2, 1.4, GOLD, GOLD_D, METAL)
+		-- the curl at the top of the scroll
+		for j = 0, 3 do
+			local t = j / 3
+			local cr = 1.6
+			part(m, BALL, Vector3.new(1.4, 1.4, 1.4), CFrame.new(ca * (12.6 - math.sin(t * 3.1) * cr) - sa * 0, 15.4 + (1 - math.cos(t * 3.1)) * cr, sa * (12.6 - math.sin(t * 3.1) * cr)), GOLD_L, METAL)
+		end
+		part(m, BALL, Vector3.new(2.2, 2.2, 2.2), CFrame.new(ca * 14.6, 8, sa * 14.6), GOLD_L, METAL)
+	end
+	-- the light the stone throws down, in rays across the cushion
+	for k = 0, many(8, 4) - 1 do
+		local a = (k / 8) * math.pi * 2 + 0.2
+		local ray = part(m, BALL, Vector3.new(2.6 - (k % 2) * 0.8, 0.4, 10 + (k % 3) * 2), CFrame.new(math.cos(a) * 7.4, 5.7, math.sin(a) * 7.4) * CFrame.Angles(0, -a + math.pi / 2, 0), (k % 2 == 0) and LIGHT_W or FIRE[k % 5 + 1], NEON)
+		ray.Transparency = 0.62
+	end
 
 	-- a gold setting the way a ring holds a stone
 	local np = many(8, 7)
@@ -1120,7 +1185,7 @@ function Crystal.plants.DiamondHeart(m)
 			GOLD, METAL)
 	end
 	part(m, CYL, Vector3.new(3.4, 28, 28), CFrame.new(0, 16, 0) * CFrame.Angles(0, 0, math.rad(90)), GOLD, METAL)
-	part(m, CYL, Vector3.new(2.6, 24, 24), CFrame.new(0, 4.4, 0) * CFrame.Angles(0, 0, math.rad(90)), GOLD_D, METAL)
+	part(m, CYL, Vector3.new(2.6, 24, 24), CFrame.new(0, 6.0, 0) * CFrame.Angles(0, 0, math.rad(90)), GOLD_D, METAL)
 	-- the gallery under the band: gold arches between the prongs, so the
 	-- setting is a piece of goldsmithing and not a ring of posts
 	for k = 0, np - 1 do
@@ -1238,23 +1303,19 @@ function Crystal.plants.DiamondHeart(m)
 			* CFrame.Angles(r:NextNumber(0, 3), r:NextNumber(0, 3), r:NextNumber(0, 3)), LIGHT_W, NEON)
 		p.Transparency = 0.4
 	end
-	-- Small brilliants out of the same seam. The heart standing alone on bare
-	-- rock reads as a trophy on a plinth rather than as something that grew.
+	-- Brilliants standing in the cushion round the setting, out of the same
+	-- seam as the big one: the heart alone on its pedestal reads as a trophy
 	local br = Random.new(7870)
 	local nbr = many(9, 5)
 	for i = 1, nbr do
 		local a = (i / nbr) * math.pi * 2 + math.pi / 8
-		local d = br:NextNumber(9.6, 11.8)
-		-- seated on the actual slope of the mound: a fixed height buries the
-		-- inner ones and leaves the outer ones standing on air
-		local y = RX * 0.22 + RX * 0.35 * math.sqrt(math.max(0, 1 - (d / RX) ^ 2)) - 2.2
-		facetShard(m, CFrame.new(math.cos(a) * d, y, math.sin(a) * d)
+		local d = br:NextNumber(9.0, 11.4)
+		facetShard(m, CFrame.new(math.cos(a) * d, 4.8, math.sin(a) * d)
 			* CFrame.Angles(br:NextNumber(-0.14, 0.14), a, br:NextNumber(-0.14, 0.14)),
-			br:NextNumber(9, 17), br:NextNumber(1.9, 3.0), A, B, 0.24, 0.46, 7880 + i)
+			br:NextNumber(8, 15), br:NextNumber(1.8, 2.8), A, B, 0.24, 0.46, 7880 + i)
 	end
-	ring(m, Vector3.new(0, 5.4, 0), 9.4, 15, 2.4, { A, B, LIGHT_W }, 7890, GLASS, 0.5, 0.34)
-	-- chips of the stone in the rock, and a second sprinkle out past the band
-	ring(m, Vector3.new(1, 5.0, -1), 12.4, 12, 1.6, { A, LIGHT_W, ROCK_L }, 7891, GLASS, 0.3, 0.5)
+	-- loose stones spilled round the foot of the hoop
+	ring(m, Vector3.new(0, 1.0, 0), 15.4, 14, 2.0, { A, LIGHT_W, FIRE[2] }, 7890, GLASS, 0.3, 0.6)
 	speck(m, Vector3.new(0, 30, 0), 20, 24, 22, 1.2, { LIGHT_W, FIRE[2], FIRE[4] }, 7895, GLASS)
 end
 
