@@ -1,6 +1,5 @@
 --!strict
--- Persistent HUD: respawn timer, two sliding menus, speed and money.
--- Placeholder data for now — this is the layout and the look.
+-- Persistent HUD: respawn timer, two books (MENU and GARDEN), speed and money.
 
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
@@ -22,12 +21,6 @@ local create = Widgets.create
 local Hud = {}
 
 local RESET_PERIOD = 300          -- five minutes between seed respawns
-local BTN_W, BTN_H = 178, 56
-local COL_W = BTN_W + 14      -- плита выступает из-под кнопок рамкой
-local ARROW_W = 46
-local GAP = 8
-
-local SLIDE = TweenInfo.new(0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
 local function formatLeft(seconds: number): string
 	local s = math.max(0, math.floor(seconds))
@@ -158,119 +151,198 @@ local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
 end
 
 ----------------------------------------------------------------
--- Sliding menu. side = -1 on the left, 1 on the right.
--- The arrow always stays fully on screen; only the column slides away,
--- otherwise the tap target sits half outside the viewport and gets lost.
+-- Две книги: MENU слева и GARDEN справа.
 ----------------------------------------------------------------
-type Entry = { glyph: string, label: string, sub: string?, accent: Color3, panel: () -> Frame }
+-- Прежде было две выдвижные колонки по семь кнопок разных цветов, и каждая
+-- панель — своё окно со своей шапкой. Владелец: «много кнопок, все в разном
+-- стиле, выглядит плохо; сделаем две книги — слева MENU, справа GARDEN,
+-- формат панелей тот же, дизайн выразительнее и в одном стиле».
+--
+-- Книга — это обложка ОДНОГО цвета (синий у MENU, зелёный у GARDEN)
+-- с закладками сверху одной формы, различаются они иконкой, а не цветом.
+-- Панели остались теми же (`Panels.*`): книга берёт готовую панель,
+-- кладёт её на разворот и только перекрашивает её шапку в цвет книги
+-- и прячет крестик — крестик у книги один, на обложке. Так все кнопки,
+-- счётчики и покупки за Robux в шапках панелей остались на месте.
+--
+-- В закрытом состоянии от книги на экране только корешок у края —
+-- вертикальная плашка с иконкой и словом; он и открывает книгу.
+-- Открыта всегда одна: открытие второй закрывает первую.
+type Tab = { glyph: string, label: string, sub: string?, panel: () -> Frame }
+type Book = { title: string, glyph: string, accent: Color3, side: number, tabs: { Tab } }
 
-local function makeMenu(parent: Instance, side: number, entries: { Entry }, host: Frame): (Frame, { TextButton }, { Frame })
-	local left = side < 0
-	local width = COL_W + GAP + ARROW_W
-	local height = #entries * (BTN_H + GAP) + 14
+local TAB_H = 46
 
-	local container = create("Frame", {
-		Name = left and "LeftMenu" or "RightMenu",
-		Size = UDim2.fromOffset(width, height),
+local books: { any } = {}
+
+local function closeBooks()
+	for _, b in ipairs(books) do b.close() end
+end
+
+local function makeBook(parent: Instance, book: Book)
+	local left = book.side < 0
+	local accent = book.accent
+
+	-- корешок у края экрана
+	local spine = create("TextButton", {
+		Name = book.title .. "Spine", Size = UDim2.fromOffset(56, 150),
 		Position = left and UDim2.new(0, 10, 0.5, 0) or UDim2.new(1, -10, 0.5, 0),
 		AnchorPoint = Vector2.new(left and 0 or 1, 0.5),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = accent, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
 		Parent = parent,
+	}, { Widgets.edge(2), Widgets.sheen(), Widgets.bevel(6), Widgets.outline(4) })
+	Widgets.inset({
+		Name = "Well", Glyph = book.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = spine,
+	})
+	local letters = {}
+	for ch in book.title:gmatch(".") do table.insert(letters, ch) end
+	Widgets.label({
+		Text = table.concat(letters, "\n"), Size = UDim2.new(1, 0, 1, -56), Position = UDim2.fromOffset(0, 52),
+		TextScaled = true, MaxTextSize = 17, Parent = spine,
 	})
 
-	local edge = left and 0 or 1
-	local function at(offset: number): UDim2
-		return UDim2.new(edge, left and offset or -offset, 0.5, 0)
-	end
-
-	local COLUMN_OPEN, COLUMN_SHUT = at(0), at(-(COL_W + 20))
-	local ARROW_OPEN, ARROW_SHUT = at(COL_W + GAP), at(0)
-
-	-- Кнопки лежат на студовой плите, а не висят в воздухе: в зазорах между
-	-- ними видны швы, и колонка читается кладкой, а не списком строк.
-	local column = create("Frame", {
-		Name = "Column", Size = UDim2.fromOffset(COL_W, height),
-		Position = COLUMN_SHUT, AnchorPoint = Vector2.new(edge, 0.5),
-		BackgroundTransparency = 1, Parent = container,
+	-- книга: обложка по центру, закладки над ней
+	local root = create("Frame", {
+		Name = book.title .. "Book", Size = UDim2.fromScale(0.86, 0.76),
+		-- сдвинута вниз на сорок: над ней закладки, а над ними таймер
+		Position = UDim2.new(0.5, 0, 0.5, 40), AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1, Visible = false, ZIndex = 6, Parent = parent,
+	}, {
+		-- потолок ширины — прежний потолок широкой панели (880) плюс поля:
+		-- панели свёрстаны под него, на 1180 карточки рюкзака расползались
+		-- в полтора раза
+		create("UISizeConstraint", { MinSize = Vector2.new(640, 400), MaxSize = Vector2.new(940, 580) }),
 	})
-	local plate = Widgets.studs({ Name = "Plate", Size = UDim2.fromScale(1, 1), Parent = column })
-	Widgets.outline(4).Parent = plate
-	Widgets.edge(2).Parent = plate
-	Widgets.bevel(6).Parent = plate
-
-	local list = create("Frame", {
-		Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = column,
+	local cover = Widgets.card({
+		Name = "Cover", Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, Outline = 4, ZIndex = 6, Parent = root,
+	}, { Widgets.edge(2), Widgets.bevel(8) })
+	Widgets.label({
+		Name = "Title", Text = book.title, Size = UDim2.fromOffset(200, 30), Position = UDim2.new(1, -66, 0, 8),
+		AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right,
+		TextScaled = true, MaxTextSize = 24, ZIndex = 7, Parent = cover,
+	})
+	local close = Widgets.button({
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32), Position = UDim2.new(1, -10, 0, 8),
+		AnchorPoint = Vector2.new(1, 0), MaxTextSize = 22, Accent = Theme.color.danger, ZIndex = 7, Parent = cover,
+	})
+	local pages = create("Frame", {
+		Name = "Pages", Size = UDim2.new(1, -24, 1, -58), Position = UDim2.fromOffset(12, 46),
+		BackgroundTransparency = 1, ZIndex = 7, Parent = cover,
+	})
+	-- закладки: одна форма, активная — цвет книги и чуть выше
+	local tabs = create("Frame", {
+		Name = "Tabs", Size = UDim2.new(1, -30, 0, TAB_H + 12), Position = UDim2.new(0, 14, 0, -(TAB_H + 4)),
+		BackgroundTransparency = 1, ZIndex = 5, Parent = root,
 	}, {
 		create("UIListLayout", {
-			Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
+			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+			HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 
 	local buttons: { TextButton } = {}
 	local panels: { Frame } = {}
-	for i, entry in ipairs(entries) do
-		local panel = entry.panel()
-		panel.Parent = host
-		panels[i] = panel
-		local btn = Widgets.menuButton({
-			Name = "Btn" .. i, LayoutOrder = i, Size = UDim2.fromOffset(BTN_W, BTN_H),
-			Glyph = entry.glyph, Label = entry.label, Sub = entry.sub,
-			Accent = entry.accent, Parent = list,
-		})
-		-- Activated covers mouse, touch and gamepad in one event
-		buttons[i] = btn
-		btn.Activated:Connect(function()
-			local wasVisible = panel.Visible
-			for _, other in ipairs(host:GetChildren()) do
-				if other:IsA("Frame") then other.Visible = false end
-			end
-			panel.Visible = not wasVisible
-		end)
-	end
+	local active = 0
 
-	local arrow = Widgets.card({
-		Name = "Arrow", Size = UDim2.fromOffset(ARROW_W, 92),
-		Position = ARROW_SHUT, AnchorPoint = Vector2.new(edge, 0.5),
-		BackgroundColor3 = Theme.color.panel, Outline = 4, Parent = container,
-	}, {
-		Widgets.edge(2),
-		Widgets.bevel(6),
-		create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }),
-	})
-	-- насечка на язычке: три точки, за которые «берёшься», чтобы выдвинуть
-	for i = -1, 1 do
-		create("Frame", {
-			Name = "Grip", Size = UDim2.fromOffset(5, 5),
-			Position = UDim2.new(0.5, -2.5, 0.5, i * 9 + 20), BackgroundColor3 = Theme.color.ink,
-			BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = arrow,
-		})
-	end
-	local glyph = Widgets.label({
-		Name = "Glyph", Text = left and ">" or "<",
-		Size = UDim2.new(1, 0, 0.62, 0), Position = UDim2.fromOffset(0, 4),
-		TextScaled = true, MaxTextSize = 34, Parent = arrow,
-	})
-	local hit = create("TextButton", {
-		Name = "Hit", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
-		AutoButtonColor = false, Parent = arrow,
-	})
-
-	local open = false
-	hit.Activated:Connect(function()
-		open = not open
-		TweenService:Create(column, SLIDE, { Position = open and COLUMN_OPEN or COLUMN_SHUT }):Play()
-		TweenService:Create(arrow, SLIDE, { Position = open and ARROW_OPEN or ARROW_SHUT }):Play()
-		glyph.Text = left == open and "<" or ">"
-		if not open then
-			for _, other in ipairs(host:GetChildren()) do
-				if other:IsA("Frame") then other.Visible = false end
-			end
+	local function pick(i: number)
+		active = i
+		for k, panel in ipairs(panels) do panel.Visible = (k == i) end
+		for k, btn in ipairs(buttons) do
+			local on = k == i
+			btn.BackgroundColor3 = on and accent or Theme.color.panelDeep
+			btn.Size = UDim2.new(0.19, -8, 0, on and TAB_H + 10 or TAB_H)
+			btn.ZIndex = on and 7 or 5
+			local lbl = btn:FindFirstChild("Label") :: TextLabel?
+			if lbl then lbl.TextColor3 = on and Theme.color.text or Theme.color.textDim end
 		end
+	end
+
+	local function open(i: number)
+		closeBooks()
+		root.Visible = true
+		spine.Visible = false
+		pick(i)
+	end
+	local function closeBook()
+		if not root.Visible then return end
+		root.Visible = false
+		spine.Visible = true
+		for _, panel in ipairs(panels) do panel.Visible = false end
+	end
+
+	for i, tab in ipairs(book.tabs) do
+		local panel = tab.panel()
+		-- Панель на разворот: во всю страницу, без своих ограничителей;
+		-- шапка в цвет книги, крестик спрятан — он есть на обложке.
+		panel.Size = UDim2.fromScale(1, 1)
+		panel.Position = UDim2.new()
+		panel.AnchorPoint = Vector2.new(0, 0)
+		panel.ZIndex = 7
+		local limit = panel:FindFirstChildOfClass("UISizeConstraint")
+		if limit then limit:Destroy() end
+		local header = panel:FindFirstChild("Header")
+		if header and header:IsA("Frame") then
+			header.BackgroundColor3 = accent
+			local x = header:FindFirstChild("Close")
+			if x and x:IsA("GuiObject") then x.Visible = false end
+		end
+		panel.Visible = false
+		panel.Parent = pages
+		panels[i] = panel
+
+		local btn = create("TextButton", {
+			Name = "Tab" .. i, LayoutOrder = i, Size = UDim2.new(0.19, -8, 0, TAB_H),
+			BackgroundColor3 = Theme.color.panelDeep, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
+			ZIndex = 5, Parent = tabs,
+		}, { Widgets.edge(2), Widgets.sheen(0.3), Widgets.bevel(5), Widgets.outline(4),
+			create("UISizeConstraint", { MinSize = Vector2.new(96, 44) }) })
+		Widgets.inset({
+			Name = "Well", Glyph = tab.glyph, MaxTextSize = 22, Size = UDim2.fromOffset(30, 30),
+			Position = UDim2.new(0, 8, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = btn,
+		})
+		Widgets.label({
+			Name = "Label", Text = tab.label, Size = UDim2.new(1, -50, 0, tab.sub and 20 or 30),
+			Position = UDim2.new(0, 44, 0.5, tab.sub and -12 or 0), AnchorPoint = Vector2.new(0, 0.5),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 16,
+			TextColor3 = Theme.color.textDim, Parent = btn,
+		})
+		if tab.sub then
+			Widgets.label({
+				Name = "Sub", Text = tab.sub, Size = UDim2.new(1, -50, 0, 14),
+				Position = UDim2.new(0, 44, 0.5, 8), AnchorPoint = Vector2.new(0, 0.5),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 12,
+				TextColor3 = Theme.color.textDim, Parent = btn,
+			})
+		end
+		btn.Activated:Connect(function()
+			Audio.play("ui_click")
+			pick(i)
+		end)
+		buttons[i] = btn
+	end
+	-- закладка по умолчанию — первая, но страницы до открытия спрятаны:
+	-- панель с хуком на Visible (индекс) не должна строиться вхолостую
+	pick(1)
+	for _, panel in ipairs(panels) do panel.Visible = false end
+
+	spine.Activated:Connect(function()
+		Audio.play("ui_open")
+		open(math.max(active, 1))
+	end)
+	close.Activated:Connect(function()
+		Audio.play("ui_close")
+		closeBook()
 	end)
 
-	return container, buttons, panels
+	local handle = {
+		spine = spine, root = root, buttons = buttons, panels = panels,
+		open = open, close = closeBook, isOpen = function() return root.Visible end,
+		activeTab = function() return active end,
+	}
+	table.insert(books, handle)
+	return handle
 end
 
 ----------------------------------------------------------------
@@ -461,22 +533,37 @@ function Hud.start()
 	local ownedTier = 0
 	local nextTier = Theme.speedTiers[ownedTier + 1]
 
-	local leftMenu, leftButtons = makeMenu(gui, -1, {
-		{ glyph = "shop", label = "Shop",     accent = Theme.color.shop,     panel = Panels.shop },
-		{ glyph = "index", label = "Index",    accent = Theme.color.index,    panel = Panels.index },
-		{ glyph = "speedup", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
-		  sub = nextTier and string.format("R$ %d", nextTier.robux) or nil,
-		  accent = Theme.color.speed,    panel = Panels.speed },
-		{ glyph = "daily", label = "Daily", accent = Theme.color.growing, panel = Panels.daily },
-		{ glyph = "settings", label = "Settings", accent = Theme.color.settings, panel = Panels.settings },
-	}, host)
-
-	local rightMenu, rightButtons, rightPanels = makeMenu(gui, 1, {
-		{ glyph = "seed", label = "Growing",  sub = "0 / 3", accent = Theme.color.growing, panel = Panels.growing },
-		{ glyph = "bag", label = "Backpack", sub = "0 / 5", accent = Theme.color.storage, panel = Panels.backpack },
-		{ glyph = "store", label = "Storage",  sub = "$ 0",   accent = Theme.color.money,   panel = Panels.storage },
-		{ glyph = "plot", label = "Garden",   accent = Theme.color.garden,  panel = Panels.garden },
-	}, host)
+	local menuBook = makeBook(gui, {
+		title = "MENU", glyph = "index", accent = Theme.color.index, side = -1, tabs = {
+			{ glyph = "shop", label = "Shop", panel = Panels.shop },
+			{ glyph = "index", label = "Index", panel = Panels.index },
+			{ glyph = "speedup", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
+			  sub = nextTier and string.format("R$ %d", nextTier.robux) or nil, panel = Panels.speed },
+			{ glyph = "daily", label = "Daily", sub = "", panel = Panels.daily },
+			{ glyph = "settings", label = "Settings", panel = Panels.settings },
+		},
+	})
+	local gardenBook = makeBook(gui, {
+		title = "GARDEN", glyph = "plot", accent = Theme.color.growing, side = 1, tabs = {
+			{ glyph = "seed", label = "Growing", sub = "0 / 3", panel = Panels.growing },
+			{ glyph = "bag", label = "Backpack", sub = "0 / 5", panel = Panels.backpack },
+			{ glyph = "store", label = "Storage", sub = "$ 0", panel = Panels.storage },
+			{ glyph = "plot", label = "Garden", panel = Panels.garden },
+		},
+	})
+	local leftMenu, leftButtons = menuBook.spine, menuBook.buttons
+	local rightMenu, rightButtons = gardenBook.spine, gardenBook.buttons
+	-- Отладочная дверь: из консоли Studio ни клика, ни клавиши не сделать,
+	-- а книги живут в замыканиях. `gui.OpenBook:Invoke("GARDEN", 2)`
+	-- открывает книгу на закладке, без номера — закрывает.
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "OpenBook"
+	hook.Parent = gui
+	hook.OnInvoke = function(title, tab)
+		local b = title == "GARDEN" and gardenBook or menuBook
+		if tab then b.open(tab) else b.close() end
+		return b.isOpen()
+	end
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
 	local statsBox, speedValue, moneyValue, incomeValue, slowStrip = makeStats(gui, "0")
@@ -709,16 +796,14 @@ function Hud.start()
 	-- а наш рюкзак — это отдельная панель, и добраться до неё можно было
 	-- только мышкой по стрелке справа. На телефоне стрелка остаётся,
 	-- на клавиатуре теперь есть привычная буква.
-	local BAG_PANEL = 2   -- порядок в правой колонке: Growing, Backpack, Storage, Garden
+	local BAG_TAB = 2   -- закладки книги GARDEN: Growing, Backpack, Storage, Garden
 	ContextActionService:BindAction("OpenBackpack", function(_, inputState)
 		if inputState ~= Enum.UserInputState.Begin then return end
-		local panel = rightPanels[BAG_PANEL]
-		if not panel then return end
-		local wasVisible = panel.Visible
-		for _, other in ipairs(host:GetChildren()) do
-			if other:IsA("Frame") then other.Visible = false end
+		if gardenBook.isOpen() and gardenBook.activeTab() == BAG_TAB then
+			gardenBook.close()
+		else
+			gardenBook.open(BAG_TAB)
 		end
-		panel.Visible = not wasVisible
 	end, false, Enum.KeyCode.B)
 
 	local stowing = false
