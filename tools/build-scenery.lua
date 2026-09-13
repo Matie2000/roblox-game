@@ -201,7 +201,7 @@ local function torch(decor, rng, side, z, y)
 end
 
 -- ломаная светящаяся трещина на стене
-local function crack(decor, rng, side, z, y, len, tone, wid)
+local function crack(decor, rng, side, z, y, len, tone, wid, mat)
 	local zc, yc = z, y
 	local a = rng:NextNumber(-0.6, 0.6)
 	for s = 1, rng:NextInteger(3, 6) do
@@ -212,8 +212,8 @@ local function crack(decor, rng, side, z, y, len, tone, wid)
 		local p0, p1 = wallCF(side, zc, yc, 0.15).Position, wallCF(side, nz, ny, 0.15).Position
 		local d = p1 - p0
 		if d.Magnitude > 0.3 then
-			local c = part(decor, BLOCK, Vector3.new(wid or 0.5, wid or 0.5, d.Magnitude + 0.3), CFrame.lookAt(p0 + d * 0.5, p1), tone, NEON)
-			c.Transparency = 0.1
+			local c = part(decor, BLOCK, Vector3.new(wid or 0.5, wid or 0.5, d.Magnitude + 0.3), CFrame.lookAt(p0 + d * 0.5, p1), tone, mat or NEON)
+			if not mat then c.Transparency = 0.1 end
 		end
 		zc, yc = nz, ny
 	end
@@ -339,7 +339,11 @@ local function meadow()
 end
 
 ----------------------------------------------------------------
--- ТРОПИКИ (Z 885..1306.5): факелы, листья через карниз, гибискус, маски
+-- ТРОПИКИ = ПУСТЫНЯ (Z 885..1306.5): владелец видит здесь пустыню, и стена
+-- одета под неё — солнца и полосы иероглифов в камне, осыпавшаяся
+-- штукатурка, ящерицы; у подножия наносы песка, кактусы, амфоры, черепа,
+-- перекати-поле, указатели. Пальмовые листья через карниз остались редко —
+-- оазис.
 ----------------------------------------------------------------
 local function tropics()
 	local folder = Scenery["2_tropics"]
@@ -347,46 +351,152 @@ local function tropics()
 	local decor = Instance.new("Model"); decor.Name = "tropics_decor"
 	local rng = Random.new(2001)
 	local Z0, Z1 = 885, 1306.5
-	local greens = { C(70,160,80), C(96,190,90), C(50,130,70) }
+	local SAND, SAND_D, STONE_D, STONE_L = C(232,208,160), C(206,178,132), C(190,160,112), C(240,222,184)
+	local CACTUS = { C(84,146,76), C(70,128,66), C(98,160,84) }
+	local CLAY, CLAY_D = C(190,110,70), C(150,84,54)
 	along(rng, Z0, Z1, 4.5, 8, function(side, z)
 		local r = rng:NextNumber()
-		if r < 0.22 then
-			torch(decor, rng, side, z, rng:NextNumber(8, 30))
-		elseif r < 0.5 then
-			-- пальмовые листья, свесившиеся через карниз
-			for k = 1, rng:NextInteger(2, 4) do
-				local cf = wallCF(side, z + rng:NextNumber(-5, 5), TOP + 0.8, 0)
-				local len = rng:NextNumber(12, 20)
-				part(decor, BALL, Vector3.new(3.6, 1.2, len), cf * CFrame.new(0, -len * 0.25, len * 0.3) * CFrame.Angles(math.rad(rng:NextNumber(35, 60)), 0, math.rad(rng:NextNumber(-15, 15))), greens[rng:NextInteger(1, 3)], GRASS)
-			end
-		elseif r < 0.72 then
-			vine(decor, rng, side, z, rng:NextNumber(1, 16), rng:NextNumber(20, 42), C(60,110,50), greens, C(255,80,110))
-		elseif r < 0.86 then
-			-- тики-маска: щит, глаза, рот
+		if r < 0.16 then
+			-- солнце в камне: диск и лучи-клинья
 			local y = rng:NextNumber(10, 36)
 			local cf = wallCF(side, z, y, 0)
-			local h = rng:NextNumber(8, 13)
-			part(decor, BALL, Vector3.new(h * 0.7, h, 2.2), cf * CFrame.new(0, 0, 0.8), C(120,84,50), WOOD)
-			for s = -1, 1, 2 do
-				part(decor, BALL, Vector3.new(h * 0.18, h * 0.14, 0.6), cf * CFrame.new(s * h * 0.18, h * 0.18, 1.4), C(255,210,90), NEON)
+			local rr = rng:NextNumber(3, 5)
+			part(decor, CYL, Vector3.new(0.7, rr * 2, rr * 2), cf * CFrame.new(0, 0, 0.35) * CFrame.Angles(0, math.pi / 2, 0), STONE_D, Enum.Material.Sandstone)
+			part(decor, CYL, Vector3.new(0.7, rr * 1.3, rr * 1.3), cf * CFrame.new(0, 0, 0.7) * CFrame.Angles(0, math.pi / 2, 0), STONE_L, Enum.Material.Sandstone)
+			for k = 0, 7 do
+				local a = k / 8 * math.pi * 2
+				part(decor, WEDGE, Vector3.new(0.6, rr * 0.9, rr * 0.7), cf * CFrame.Angles(0, 0, a) * CFrame.new(0, rr * 1.45, 0.3) * CFrame.Angles(math.rad(-90), 0, 0), STONE_D, Enum.Material.Sandstone)
 			end
-			part(decor, BLOCK, Vector3.new(h * 0.36, h * 0.1, 0.5), cf * CFrame.new(0, -h * 0.22, 1.4), C(40,28,24), WOOD)
-			part(decor, BLOCK, Vector3.new(h * 0.5, h * 0.12, 0.5), cf * CFrame.new(0, h * 0.42, 1.2), C(220,60,60), WOOD)
-		else
-			-- гирлянда ракушек: нитка и бусины
+		elseif r < 0.36 then
+			-- полоса иероглифов: ряд мелких знаков в углублённой ленте
 			local y = rng:NextNumber(6, 38)
-			for k = 0, 8 do
-				local cf = wallCF(side, z - 10 + k * 2.5, y - math.sin(k / 8 * math.pi) * 3.2, 0.5)
-				part(decor, BALL, Vector3.new(1.7, 1.4, 1.1), cf, (k % 2 == 0) and C(250,232,210) or C(255,180,150), PLASTIC)
+			local len = rng:NextNumber(10, 22)
+			local cf = wallCF(side, z, y, 0)
+			part(decor, BLOCK, Vector3.new(len, 4.2, 0.5), cf * CFrame.new(0, 0, 0.2), STONE_D, Enum.Material.Sandstone)
+			local x = -len / 2 + 1.6
+			while x < len / 2 - 1.2 do
+				local kind = rng:NextInteger(1, 4)
+				local g = cf * CFrame.new(x, rng:NextNumber(-0.6, 0.6), 0.7)
+				if kind == 1 then
+					part(decor, BLOCK, Vector3.new(1.0, 2.4, 0.5), g, STONE_L, Enum.Material.Sandstone)
+				elseif kind == 2 then
+					part(decor, CYL, Vector3.new(0.5, 1.8, 1.8), g * CFrame.Angles(0, math.pi / 2, 0), STONE_L, Enum.Material.Sandstone)
+				elseif kind == 3 then
+					part(decor, WEDGE, Vector3.new(0.5, 2.0, 1.8), g * CFrame.Angles(math.rad(-90), 0, 0), STONE_L, Enum.Material.Sandstone)
+				else
+					part(decor, BLOCK, Vector3.new(2.0, 0.6, 0.5), g * CFrame.new(0, 0.8, 0), STONE_L, Enum.Material.Sandstone)
+					part(decor, BLOCK, Vector3.new(2.0, 0.6, 0.5), g * CFrame.new(0, -0.8, 0), STONE_L, Enum.Material.Sandstone)
+				end
+				x += rng:NextNumber(2.4, 3.4)
 			end
+		elseif r < 0.56 then
+			-- осыпавшаяся штукатурка: светлые пятна и тёмные трещины
+			local y = rng:NextNumber(4, 38)
+			for k = 1, rng:NextInteger(2, 4) do
+				part(decor, BALL, Vector3.new(rng:NextNumber(4, 10), rng:NextNumber(3, 6), 0.5), wallCF(side, z + rng:NextNumber(-5, 5), y + rng:NextNumber(-3, 3), 0.1), STONE_L, Enum.Material.Sandstone)
+			end
+			for k = 1, rng:NextInteger(1, 3) do
+				crack(decor, rng, side, z + rng:NextNumber(-4, 4), y + rng:NextNumber(-4, 4), rng:NextNumber(5, 10), C(120,96,66), 0.3, Enum.Material.Sandstone)
+			end
+		elseif r < 0.68 then
+			-- ящерица на стене: тело, голова, хвост, лапки
+			local y = rng:NextNumber(4, 36)
+			local cf = wallCF(side, z, y, 0.4) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
+			local tone = ({ C(230,150,80), C(200,170,90), C(120,170,90) })[rng:NextInteger(1, 3)]
+			part(decor, BALL, Vector3.new(1.6, 4.2, 1.0), cf, tone, PLASTIC)
+			part(decor, BALL, Vector3.new(1.3, 1.6, 0.9), cf * CFrame.new(0, 2.8, 0), tone, PLASTIC)
+			part(decor, BALL, Vector3.new(0.6, 4.0, 0.5), cf * CFrame.new(0.4, -3.8, 0) * CFrame.Angles(0, 0, 0.3), tone, PLASTIC)
+			for sx = -1, 1, 2 do
+				for sy = -1, 1, 2 do
+					part(decor, BALL, Vector3.new(1.8, 0.5, 0.5), cf * CFrame.new(sx * 1.2, sy * 1.3, 0) * CFrame.Angles(0, 0, sx * sy * 0.5), tone, PLASTIC)
+				end
+			end
+		elseif r < 0.8 then
+			-- пальмовые листья через карниз: оазис, редко
+			for k = 1, rng:NextInteger(2, 3) do
+				local cf = wallCF(side, z + rng:NextNumber(-5, 5), TOP + 0.8, 0)
+				local len = rng:NextNumber(12, 20)
+				part(decor, BALL, Vector3.new(3.6, 1.2, len), cf * CFrame.new(0, -len * 0.25, len * 0.3) * CFrame.Angles(math.rad(rng:NextNumber(35, 60)), 0, math.rad(rng:NextNumber(-15, 15))), CACTUS[rng:NextInteger(1, 3)], GRASS)
+			end
+		else
+			-- нанос песка у подножия
+			local w = rng:NextNumber(8, 18)
+			local face = faceAt(side, z)
+			part(decor, BALL, Vector3.new(w * 0.6, rng:NextNumber(2, 4), w), CFrame.new(face - side * w * 0.2, 0.2, z) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0), SAND, Enum.Material.Sand)
 		end
 	end)
-	along(rng, Z0, Z1, 26, 44, function(side, z)
+	-- пол у стены: кактусы, амфоры, черепа, перекати-поле, указатели, сухая трава
+	along(rng, Z0, Z1, 10, 18, function(side, z)
 		local face = faceAt(side, z)
-		local x = side * (math.abs(face) - rng:NextNumber(3, 8))
-		if rng:NextNumber() < 0.5 then rock(decor, rng, x, z, rng:NextNumber(3, 5), C(190,170,130), Enum.Material.Sandstone) else tuft(decor, rng, x, z, rng:NextNumber(2, 4), greens[2]) end
+		local x = side * (math.abs(face) - rng:NextNumber(4, 12))
+		local r = rng:NextNumber()
+		if r < 0.3 then
+			-- сагуаро: ствол и рука-другая
+			local h = rng:NextNumber(7, 14)
+			local d = rng:NextNumber(2.2, 3.2)
+			local tone = CACTUS[rng:NextInteger(1, 3)]
+			part(decor, CYL, Vector3.new(h, d, d), CFrame.new(x, h / 2, z) * CFrame.Angles(0, 0, math.rad(90)), tone, GRASS)
+			part(decor, BALL, Vector3.new(d, d, d), CFrame.new(x, h, z), tone, GRASS)
+			for k = 1, rng:NextInteger(1, 2) do
+				local sx = (k == 1) and 1 or -1
+				local ay = h * rng:NextNumber(0.4, 0.65)
+				local reach = d * 1.6
+				part(decor, CYL, Vector3.new(reach, d * 0.7, d * 0.7), CFrame.new(x + sx * reach / 2, ay, z), tone, GRASS)
+				local up = rng:NextNumber(3, 6)
+				part(decor, CYL, Vector3.new(up, d * 0.7, d * 0.7), CFrame.new(x + sx * reach, ay + up / 2, z) * CFrame.Angles(0, 0, math.rad(90)), tone, GRASS)
+				part(decor, BALL, Vector3.new(d * 0.7, d * 0.7, d * 0.7), CFrame.new(x + sx * reach, ay + up, z), tone, GRASS)
+			end
+			if rng:NextNumber() < 0.4 then part(decor, BALL, Vector3.new(1.6, 1.2, 1.6), CFrame.new(x, h + d * 0.4, z), C(255,120,140), PLASTIC) end
+		elseif r < 0.45 then
+			-- бочковидный кактус с цветком
+			local d = rng:NextNumber(3, 5)
+			part(decor, BALL, Vector3.new(d, d * 0.85, d), CFrame.new(x, d * 0.4, z), CACTUS[2], GRASS)
+			for k = 0, 7 do
+				local a = k / 8 * math.pi * 2
+				part(decor, BALL, Vector3.new(0.4, d * 0.8, 0.5), CFrame.new(x + math.cos(a) * d * 0.5, d * 0.42, z + math.sin(a) * d * 0.5) * CFrame.Angles(0, -a, 0), C(60,110,58), GRASS)
+			end
+			part(decor, BALL, Vector3.new(1.8, 1.0, 1.8), CFrame.new(x, d * 0.85, z), C(255,200,70), PLASTIC)
+		elseif r < 0.6 then
+			-- амфоры
+			for k = 1, rng:NextInteger(1, 3) do
+				local h = rng:NextNumber(3, 5.5)
+				local px, pz = x + rng:NextNumber(-3, 3), z + rng:NextNumber(-3, 3)
+				local tone = (k % 2 == 0) and CLAY or CLAY_D
+				part(decor, BALL, Vector3.new(h * 0.7, h * 0.8, h * 0.7), CFrame.new(px, h * 0.42, pz), tone, PLASTIC)
+				part(decor, CYL, Vector3.new(h * 0.35, h * 0.32, h * 0.32), CFrame.new(px, h * 0.85, pz) * CFrame.Angles(0, 0, math.rad(90)), tone, PLASTIC)
+				part(decor, CYL, Vector3.new(0.4, h * 0.42, h * 0.42), CFrame.new(px, h * 1.02, pz) * CFrame.Angles(0, 0, math.rad(90)), CLAY_D, PLASTIC)
+			end
+		elseif r < 0.7 then
+			-- череп с рогами
+			local cf = CFrame.new(x, 1.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+			part(decor, BALL, Vector3.new(3.2, 2.4, 3.6), cf, C(240,232,214), PLASTIC)
+			part(decor, BALL, Vector3.new(2.0, 1.4, 2.0), cf * CFrame.new(0, -0.5, 2.0), C(240,232,214), PLASTIC)
+			for sx = -1, 1, 2 do
+				part(decor, BALL, Vector3.new(0.8, 0.7, 0.5), cf * CFrame.new(sx * 0.8, 0.3, 1.6), C(60,50,40), PLASTIC)
+				part(decor, CYL, Vector3.new(3.0, 0.7, 0.7), cf * CFrame.new(sx * 2.8, 0.6, -0.4) * CFrame.Angles(0, 0, sx * math.rad(20)), C(210,196,170), PLASTIC)
+			end
+		elseif r < 0.8 then
+			-- перекати-поле: клубок веток
+			local d = rng:NextNumber(3, 5)
+			local cf = CFrame.new(x, d / 2, z)
+			for k = 1, 8 do
+				part(decor, CYL, Vector3.new(d, 0.3, 0.3), cf * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), rng:NextNumber(0, 3)), C(150,120,70), WOOD)
+			end
+		elseif r < 0.9 then
+			-- указатель: столб и две стрелки
+			local h = rng:NextNumber(6, 9)
+			part(decor, CYL, Vector3.new(h, 0.8, 0.8), CFrame.new(x, h / 2, z) * CFrame.Angles(0, 0, math.rad(90)), C(120,90,56), WOOD)
+			for k = 0, 1 do
+				local yaw = rng:NextNumber(0, 6.28)
+				part(decor, BLOCK, Vector3.new(5, 1.2, 0.5), CFrame.new(x, h - 1 - k * 1.8, z) * CFrame.Angles(0, yaw, 0) * CFrame.new(2, 0, 0), C(160,124,80), WOOD)
+				part(decor, WEDGE, Vector3.new(0.5, 1.2, 1.0), CFrame.new(x, h - 1 - k * 1.8, z) * CFrame.Angles(0, yaw, 0) * CFrame.new(5.0, 0, 0) * CFrame.Angles(0, math.rad(90), 0), C(160,124,80), WOOD)
+			end
+		else
+			tuft(decor, rng, x, z, rng:NextNumber(2, 4), C(200,180,100))
+			rock(decor, rng, x + 3, z + 2, rng:NextNumber(2.5, 5), C(190,170,130), Enum.Material.Sandstone)
+		end
 	end)
-	specks(decor, rng, Z0, Z1, 24, C(255,240,180), 3, 14, 24)
+	specks(decor, rng, Z0, Z1, 20, C(255,240,180), 3, 14, 20)
 	decor.Parent = folder
 	return count(decor)
 end
@@ -615,18 +725,18 @@ local function mushroom()
 	local fillers = { "mushroom_red", "mushroom_trio", "mushroom_blue", "mushroom_brown" }
 	along(rng, Z0, Z1, 4.5, 8, function(side, z)
 		local r = rng:NextNumber()
-		if r < 0.34 then
-			-- ярусы полок
-			local y = rng:NextNumber(4, 30)
-			local w = rng:NextNumber(8, 16)
-			local lean = rng:NextNumber(-1.2, 1.2)
-			for t = 1, rng:NextInteger(2, 4) do
+		if r < 0.16 then
+			-- ярусы полок: крупные и редкие, по просьбе владельца
+			local y = rng:NextNumber(4, 26)
+			local w = rng:NextNumber(16, 28)
+			local lean = rng:NextNumber(-1.6, 1.6)
+			for t = 1, rng:NextInteger(2, 3) do
 				local lit = rng:NextNumber() < 0.3
-				local thick = shelf(decor, rng, side, z + lean * t, y, w * rng:NextNumber(0.7, 1.15), shelfTones[rng:NextInteger(1, #shelfTones)], lit and glow or C(240,226,190), lit and NEON or nil)
-				y += thick * 0.6 + rng:NextNumber(3, 6)
-				if y > TOP - 3 then break end
+				local thick = shelf(decor, rng, side, z + lean * t, y, w * rng:NextNumber(0.7, 1.1), shelfTones[rng:NextInteger(1, #shelfTones)], lit and glow or C(240,226,190), lit and NEON or nil)
+				y += thick * 0.6 + rng:NextNumber(4, 8)
+				if y > TOP - 4 then break end
 			end
-		elseif r < 0.52 then
+		elseif r < 0.4 then
 			-- мицелий: светящиеся нити ползут по кладке
 			local y = rng:NextNumber(2, 36)
 			for k = 1, rng:NextInteger(2, 4) do
@@ -646,10 +756,75 @@ local function mushroom()
 			end
 		end
 	end)
-	-- пол: грибочки у подножия, редко и мелко
-	along(rng, Z0, Z1, 16, 30, function(side, z)
+	-- пол у стены: грибные домики, пни с грибами, брёвна, улитки, фонарные
+	-- столбы, светящиеся лужи — крупное и не из набора игры
+	local capTones = { C(214,120,70), C(120,88,150), C(96,150,170), C(220,180,90), C(180,80,100) }
+	along(rng, Z0, Z1, 12, 22, function(side, z)
 		local face = faceAt(side, z)
-		mesh(decor, fillers[rng:NextInteger(1, #fillers)], side * (math.abs(face) - rng:NextNumber(3, 9)), z, rng:NextNumber(0, 6.28), rng:NextNumber(2.5, 6))
+		local x = side * (math.abs(face) - rng:NextNumber(5, 14))
+		local r = rng:NextNumber()
+		if r < 0.22 then
+			-- грибной домик: ножка-дом с дверью и окном, шляпка-крыша
+			local h = rng:NextNumber(9, 14)
+			local cap = capTones[rng:NextInteger(1, #capTones)]
+			-- дверь и окно смотрят в коридор: та же рама, что у wallCF
+			local yaw = (side > 0) and -math.pi / 2 or math.pi / 2
+			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, yaw, 0)
+			part(decor, CYL, Vector3.new(h * 0.62, h * 0.55, h * 0.55), cf * CFrame.new(0, h * 0.31, 0) * CFrame.Angles(0, 0, math.rad(90)), C(240,226,196), PLASTIC)
+			part(decor, BALL, Vector3.new(h * 1.1, h * 0.55, h * 1.1), cf * CFrame.new(0, h * 0.72, 0), cap, PLASTIC)
+			for k = 1, rng:NextInteger(3, 5) do
+				local a = rng:NextNumber(0, 6.28)
+				local d = rng:NextNumber(0.2, 0.45) * h
+				part(decor, BALL, Vector3.new(1.6, 0.8, 1.6), cf * CFrame.new(math.cos(a) * d, h * 0.72 + h * 0.25 * (1 - (d / (h * 0.55)) ^ 2), math.sin(a) * d), C(250,246,236), PLASTIC)
+			end
+			part(decor, BLOCK, Vector3.new(2.2, 3.4, 0.5), cf * CFrame.new(0, 1.7, h * 0.27), C(120,80,50), WOOD)
+			part(decor, BALL, Vector3.new(2.2, 2.2, 0.5), cf * CFrame.new(0, 3.4, h * 0.27), C(120,80,50), WOOD)
+			local win = part(decor, CYL, Vector3.new(0.5, 1.8, 1.8), cf * CFrame.new(h * 0.18, h * 0.42, h * 0.24) * CFrame.Angles(0, math.pi / 2, 0), C(255,236,160), NEON)
+			win.Transparency = 0.2
+		elseif r < 0.4 then
+			-- пень с грибами и мхом
+			local d = rng:NextNumber(5, 8)
+			part(decor, CYL, Vector3.new(3.2, d, d), CFrame.new(x, 1.6, z) * CFrame.Angles(0, 0, math.rad(90)), C(96,70,50), WOOD)
+			part(decor, CYL, Vector3.new(0.4, d * 0.8, d * 0.8), CFrame.new(x, 3.35, z) * CFrame.Angles(0, 0, math.rad(90)), C(150,116,80), WOOD)
+			part(decor, BALL, Vector3.new(d * 0.7, 1.4, d * 0.5), CFrame.new(x + d * 0.3, 3.4, z), mossTones[2], GRASS)
+			for k = 1, rng:NextInteger(2, 4) do
+				mesh(decor, fillers[rng:NextInteger(1, #fillers)], x + rng:NextNumber(-d * 0.3, d * 0.3), z + rng:NextNumber(-d * 0.3, d * 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(2, 4), nil, 3.3)
+			end
+		elseif r < 0.56 then
+			-- бревно с грибами
+			local len = rng:NextNumber(12, 20)
+			local cf = CFrame.new(x, 2.2, z) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+			part(decor, CYL, Vector3.new(len, 4.4, 4.4), cf, C(78,56,44), WOOD)
+			part(decor, CYL, Vector3.new(len * 0.3, 4.5, 4.5), cf * CFrame.new(len * 0.2, 0, 0), C(62,44,34), WOOD)
+			for k = 1, rng:NextInteger(3, 5) do
+				local at = cf * CFrame.new(rng:NextNumber(-len * 0.4, len * 0.4), 2.2, rng:NextNumber(-0.8, 0.8))
+				mesh(decor, fillers[rng:NextInteger(1, #fillers)], at.X, at.Z, rng:NextNumber(0, 6.28), rng:NextNumber(2, 4), nil, at.Y)
+			end
+		elseif r < 0.7 then
+			-- улитка с раковиной
+			local d = rng:NextNumber(4, 7)
+			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+			part(decor, BALL, Vector3.new(d * 1.4, d * 0.5, d * 0.6), cf * CFrame.new(0, d * 0.25, 0), C(200,180,120), PLASTIC)
+			part(decor, BALL, Vector3.new(d, d, d * 0.7), cf * CFrame.new(-d * 0.2, d * 0.6, 0), capTones[rng:NextInteger(1, #capTones)], PLASTIC)
+			part(decor, BALL, Vector3.new(d * 0.5, d * 0.5, d * 0.35), cf * CFrame.new(-d * 0.2, d * 0.6, d * 0.3), C(250,240,220), PLASTIC)
+			for sx = -1, 1, 2 do
+				part(decor, CYL, Vector3.new(d * 0.5, 0.35, 0.35), cf * CFrame.new(d * 0.65, d * 0.55, sx * 0.4) * CFrame.Angles(0, 0, math.rad(60)), C(200,180,120), PLASTIC)
+				part(decor, BALL, Vector3.new(0.7, 0.7, 0.7), cf * CFrame.new(d * 0.78, d * 0.78, sx * 0.4), C(40,30,30), PLASTIC)
+			end
+		elseif r < 0.84 then
+			-- фонарный столб со светящейся шляпкой
+			local h = rng:NextNumber(8, 12)
+			part(decor, CYL, Vector3.new(h, 0.9, 0.9), CFrame.new(x, h / 2, z) * CFrame.Angles(0, 0, math.rad(90)), C(90,66,48), WOOD)
+			local lamp = part(decor, BALL, Vector3.new(4.2, 2.4, 4.2), CFrame.new(x, h + 0.8, z), glow, NEON)
+			lamp.Transparency = 0.15
+			part(decor, BALL, Vector3.new(4.6, 1.2, 4.6), CFrame.new(x, h + 1.6, z), capTones[2], PLASTIC)
+		else
+			-- светящаяся лужа и мох
+			local w = rng:NextNumber(6, 11)
+			local pool = part(decor, CYL, Vector3.new(0.3, w, w * 0.8), CFrame.new(x, 0.18, z) * CFrame.Angles(0, rng:NextNumber(0, 3), math.rad(90)), C(140,230,210), NEON)
+			pool.Transparency = 0.5
+			part(decor, BALL, Vector3.new(w * 0.8, 1.2, w * 0.6), CFrame.new(x + w * 0.5, 0.1, z + 2), mossTones[1], GRASS)
+		end
 	end)
 	specks(decor, rng, Z0, Z1, 90, C(190,255,230), 3, 26, 24)
 	decor.Parent = folder
@@ -724,13 +899,83 @@ local function crystal()
 			end
 		end
 	end)
-	-- пол: друзы у подножия
-	along(rng, Z0, Z1, 20, 36, function(side, z)
+	-- пол у стены: рудник — крепи, вагонетка на рельсах, кирки, большие друзы,
+	-- сталагмиты, жеоды-валуны, фонари на столбах
+	local rockTones = { C(126,134,168), C(108,116,152), C(140,148,184) }
+	local WOODT, WOODD = C(120,90,58), C(90,66,42)
+	along(rng, Z0, Z1, 12, 22, function(side, z)
 		local face = faceAt(side, z)
-		local cx = side * (math.abs(face) - rng:NextNumber(3, 9))
-		local col = tint()
-		for k = 1, rng:NextInteger(2, 3) do
-			shard(CFrame.new(cx + rng:NextNumber(-3, 3), 0, z + rng:NextNumber(-3, 3)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0) * CFrame.Angles(math.rad(rng:NextNumber(-20, 20)), 0, math.rad(rng:NextNumber(-20, 20))), rng:NextNumber(3, 7), col, k == 1)
+		local x = side * (math.abs(face) - rng:NextNumber(4, 14))
+		local r = rng:NextNumber()
+		if r < 0.18 then
+			-- крепь: два столба и перекладина у стены
+			local h = rng:NextNumber(12, 20)
+			local px = side * (math.abs(face) - 3.2)
+			for k = -1, 1, 2 do
+				part(decor, BLOCK, Vector3.new(1.6, h, 1.6), CFrame.new(px, h / 2, z + k * 5), WOODT, WOOD)
+			end
+			part(decor, BLOCK, Vector3.new(2.0, 1.6, 13), CFrame.new(px, h + 0.6, z), WOODD, WOOD)
+			part(decor, BLOCK, Vector3.new(1.2, 1.2, 7), CFrame.new(px, h * 0.55, z) * CFrame.Angles(math.rad(35), 0, 0), WOODD, WOOD)
+		elseif r < 0.34 then
+			-- вагонетка на рельсах с самоцветами
+			local yaw = (side > 0) and 0 or math.pi
+			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, yaw + rng:NextNumber(-0.15, 0.15), 0)
+			for k = -1, 1, 2 do
+				part(decor, BLOCK, Vector3.new(0.5, 0.5, 22), cf * CFrame.new(k * 2.2, 0.35, 0), C(90,90,100), Enum.Material.Metal)
+			end
+			for k = -4, 4 do
+				part(decor, BLOCK, Vector3.new(6, 0.4, 1.0), cf * CFrame.new(0, 0.15, k * 2.4), WOODD, WOOD)
+			end
+			part(decor, BLOCK, Vector3.new(4.6, 3.2, 6.4), cf * CFrame.new(0, 2.8, 0), C(70,60,66), Enum.Material.Metal)
+			part(decor, BLOCK, Vector3.new(5.0, 0.4, 6.8), cf * CFrame.new(0, 4.4, 0), C(90,80,86), Enum.Material.Metal)
+			for k = -1, 1, 2 do
+				for j = -1, 1, 2 do
+					part(decor, CYL, Vector3.new(0.6, 1.6, 1.6), cf * CFrame.new(k * 2.5, 0.9, j * 2.2), C(50,46,50), Enum.Material.Metal)
+				end
+			end
+			local col = tint()
+			for k = 1, 5 do
+				shard(cf * CFrame.new(rng:NextNumber(-1.4, 1.4), 4.4, rng:NextNumber(-2.2, 2.2)) * CFrame.Angles(math.rad(rng:NextNumber(-25, 25)), rng:NextNumber(0, 6.28), math.rad(rng:NextNumber(-25, 25))), rng:NextNumber(1.6, 3.2), col, k == 1)
+			end
+		elseif r < 0.5 then
+			-- большая друза
+			local col = tint()
+			for k = 1, rng:NextInteger(3, 5) do
+				shard(CFrame.new(x + rng:NextNumber(-4, 4), 0, z + rng:NextNumber(-4, 4)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0) * CFrame.Angles(math.rad(rng:NextNumber(-25, 25)), 0, math.rad(rng:NextNumber(-25, 25))), rng:NextNumber(6, 16), col, k == 1)
+			end
+		elseif r < 0.64 then
+			-- сталагмиты
+			for k = 1, rng:NextInteger(2, 4) do
+				local h = rng:NextNumber(6, 16)
+				local w = h * rng:NextNumber(0.35, 0.5)
+				local px, pz = x + rng:NextNumber(-4, 4), z + rng:NextNumber(-4, 4)
+				local tone = rockTones[rng:NextInteger(1, 3)]
+				part(decor, BALL, Vector3.new(w, h * 0.7, w), CFrame.new(px, h * 0.28, pz), tone, SLATE)
+				part(decor, BALL, Vector3.new(w * 0.55, h, w * 0.55), CFrame.new(px, h * 0.5, pz), tone, SLATE)
+			end
+		elseif r < 0.78 then
+			-- жеода-валун: тёмный камень, сверху друза
+			local d = rng:NextNumber(5, 9)
+			part(decor, BALL, Vector3.new(d, d * 0.8, d * 0.9), CFrame.new(x, d * 0.35, z) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), C(70,74,96), SLATE)
+			local col = tint()
+			for k = 1, rng:NextInteger(3, 5) do
+				shard(CFrame.new(x + rng:NextNumber(-d * 0.3, d * 0.3), d * 0.7, z + rng:NextNumber(-d * 0.3, d * 0.3)) * CFrame.Angles(math.rad(rng:NextNumber(-30, 30)), rng:NextNumber(0, 6.28), math.rad(rng:NextNumber(-30, 30))), rng:NextNumber(2, 4.5), col, k == 1)
+			end
+		elseif r < 0.9 then
+			-- фонарь на столбе: кристалл в клетке
+			local h = rng:NextNumber(8, 12)
+			part(decor, CYL, Vector3.new(h, 0.9, 0.9), CFrame.new(x, h / 2, z) * CFrame.Angles(0, 0, math.rad(90)), WOODD, WOOD)
+			part(decor, BLOCK, Vector3.new(2.6, 0.5, 2.6), CFrame.new(x, h + 0.2, z), C(70,66,70), Enum.Material.Metal)
+			shard(CFrame.new(x, h + 0.5, z), 3.2, tint(), true)
+			part(decor, BLOCK, Vector3.new(2.6, 0.5, 2.6), CFrame.new(x, h + 3.9, z), C(70,66,70), Enum.Material.Metal)
+		else
+			-- кирка у стены и куча породы
+			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+			part(decor, CYL, Vector3.new(6, 0.6, 0.6), cf * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, math.rad(70)), WOODT, WOOD)
+			part(decor, BLOCK, Vector3.new(4.2, 0.8, 0.8), cf * CFrame.new(1.0, 5.8, 0), C(90,90,100), Enum.Material.Metal)
+			for k = 1, rng:NextInteger(3, 6) do
+				rock(decor, rng, x + rng:NextNumber(-3, 3), z + rng:NextNumber(-3, 3), rng:NextNumber(1.5, 3), C(70,74,96), SLATE)
+			end
 		end
 	end)
 	specks(decor, rng, Z0, Z1, 70, C(200,240,255), 3, 30, 24)
@@ -842,22 +1087,142 @@ local function volcano()
 			zz += rng:NextNumber(230, 300)
 		end
 	end
-	-- пол: угли у подножия, редко
-	along(rng, Z0, Z1, 22, 40, function(side, z)
+	-- пол у стены: столбы базальта, обгорелые деревья, обсидиановые монолиты,
+	-- жерла с дымом и серной коркой, озёра, крупные угли
+	local function column(x, z, w, h, yaw)
+		for k = 0, 2 do
+			part(decor, BLOCK, Vector3.new(w, h, w * 0.577), CFrame.new(x, h / 2, z) * CFrame.Angles(0, yaw + k * math.pi / 3, 0), (k == 1) and C(58,48,48) or C(66,54,54), Enum.Material.Basalt)
+		end
+		if rng:NextNumber() < 0.3 then
+			local cap = part(decor, CYL, Vector3.new(0.3, w * 0.9, w * 0.9), CFrame.new(x, h + 0.1, z) * CFrame.Angles(0, 0, math.rad(90)), LAVA, NEON)
+			cap.Transparency = 0.2
+		end
+	end
+	along(rng, Z0, Z1, 12, 22, function(side, z)
 		local face = faceAt(side, z)
-		local x = side * (math.abs(face) - rng:NextNumber(3, 8))
-		local w = rng:NextNumber(2.5, 5)
-		local cf = CFrame.new(x, w * 0.3, z) * CFrame.Angles(0, rng:NextNumber(0, 3), 0)
-		part(decor, BALL, Vector3.new(w, w * 0.7, w * 0.85), cf, CRUST, Enum.Material.Basalt)
-		local cr = part(decor, BALL, Vector3.new(w * 0.7, 0.3, 0.45), cf * CFrame.new(0, w * 0.12, 0) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), LAVA_H, NEON)
-		cr.Transparency = 0.1
+		local x = side * (math.abs(face) - rng:NextNumber(4, 14))
+		local r = rng:NextNumber()
+		if r < 0.2 then
+			local n = rng:NextInteger(4, 8)
+			for k = 1, n do
+				local a = k / n * math.pi * 2
+				local d = rng:NextNumber(0, 6)
+				column(x + math.cos(a) * d, z + math.sin(a) * d, rng:NextNumber(3, 4.6), rng:NextNumber(4, 16), rng:NextNumber(0, 1))
+			end
+		elseif r < 0.36 then
+			-- обгорелое дерево: чёрный ствол, три голые ветки
+			local h = rng:NextNumber(10, 18)
+			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+			part(decor, CYL, Vector3.new(h, 2.4, 2.4), cf * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), C(30,24,24), WOOD)
+			for k = 1, 3 do
+				local a = k * 2.1
+				local len = rng:NextNumber(5, 9)
+				local by = h * rng:NextNumber(0.55, 0.9)
+				part(decor, CYL, Vector3.new(len, 1.2, 1.2), cf * CFrame.new(0, by, 0) * CFrame.Angles(0, a, math.rad(rng:NextNumber(30, 55))) * CFrame.new(len / 2, 0, 0), C(36,28,28), WOOD)
+			end
+			local ember = part(decor, BALL, Vector3.new(1.2, 1.2, 1.2), cf * CFrame.new(0.6, h * 0.5, 1.0), LAVA, NEON)
+			ember.Transparency = 0.2
+		elseif r < 0.5 then
+			-- обсидиановый монолит
+			local h = rng:NextNumber(8, 16)
+			part(decor, WEDGE, Vector3.new(h * 0.45, h, h * 0.35), CFrame.new(x, h / 2, z) * CFrame.Angles(math.rad(rng:NextNumber(-10, 10)), rng:NextNumber(0, 6.28), math.rad(rng:NextNumber(-10, 10))), C(22,18,24), PLASTIC)
+			part(decor, WEDGE, Vector3.new(h * 0.3, h * 0.6, h * 0.25), CFrame.new(x + 2, h * 0.3, z + 1.5) * CFrame.Angles(0, rng:NextNumber(0, 6.28), math.rad(12)), C(28,22,30), PLASTIC)
+		elseif r < 0.66 then
+			-- жерло с дымом и серной коркой
+			local h = rng:NextNumber(5, 9)
+			part(decor, BALL, Vector3.new(h * 1.6, h * 1.3, h * 1.5), CFrame.new(x, h * 0.2, z), CRUST, Enum.Material.Basalt)
+			local mouth = part(decor, CYL, Vector3.new(0.6, h * 0.55, h * 0.5), CFrame.new(x, h * 0.86, z) * CFrame.Angles(0, 0, math.rad(90)), LAVA_H, NEON)
+			mouth.Transparency = 0.1
+			for k = 1, rng:NextInteger(3, 5) do
+				local a = rng:NextNumber(0, 6.28)
+				part(decor, BALL, Vector3.new(rng:NextNumber(3, 6), 0.5, rng:NextNumber(2, 4)), CFrame.new(x + math.cos(a) * h * 0.9, 0.15, z + math.sin(a) * h * 0.9) * CFrame.Angles(0, a, 0), C(220,200,80), Enum.Material.Sand)
+			end
+			smoke(x, z, h * 0.9, 22)
+		elseif r < 0.82 then
+			pool(x, z, rng:NextNumber(6, 11), false)
+		else
+			local w = rng:NextNumber(4, 8)
+			local cf = CFrame.new(x, w * 0.3, z) * CFrame.Angles(0, rng:NextNumber(0, 3), 0)
+			part(decor, BALL, Vector3.new(w, w * 0.7, w * 0.85), cf, CRUST, Enum.Material.Basalt)
+			for c = 1, 2 do
+				local cr = part(decor, BALL, Vector3.new(w * 0.7, 0.3, 0.45), cf * CFrame.new(0, w * 0.12, 0) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), (c == 1) and LAVA_H or LAVA, NEON)
+				cr.Transparency = 0.1
+			end
+		end
 	end)
 	specks(decor, rng, Z0, Z1, 70, LAVA, 2, 30, 24)
 	decor.Parent = folder
 	return count(decor)
 end
 
-local ZONE_FN = { meadow = meadow, tropics = tropics, jungle = jungle, ocean = ocean, sakura = sakura, mushroom = mushroom, crystal = crystal, volcano = volcano }
+----------------------------------------------------------------
+-- ДОРОЖКА: своя на каждой локации. Камни в Map.Path перекрашиваются
+-- по Z и получают по одной мелочи в тон: не подробно и не крупно.
+-- В океане мост, камни под водой не трогаем; база (Z < 510) и луг —
+-- кремовый камень как был.
+----------------------------------------------------------------
+local function paths()
+	local Path = workspace.Map.Path
+	local old = Path:FindFirstChild("path_decor"); if old then old:Destroy() end
+	local decor = Instance.new("Model"); decor.Name = "path_decor"
+	local rng = Random.new(9001)
+	local n = 0
+	local function zoneOf(z)
+		if z < 885 then return "meadow" elseif z < 1306.5 then return "tropics" elseif z < 1785 then return "jungle"
+		elseif z < 2329.5 then return "ocean" elseif z < 2938.5 then return "sakura" elseif z < 3631.5 then return "mushroom"
+		elseif z < 4419 then return "crystal" else return "volcano" end
+	end
+	for _, p in ipairs(Path:GetChildren()) do
+		if p:IsA("BasePart") and p.Position.Z >= 510 then
+			local zone = zoneOf(p.Position.Z)
+			local cf, size = p.CFrame, p.Size
+			n += 1
+			if zone == "meadow" then
+				p.Shape, p.Material, p.Color = BLOCK, Enum.Material.Sandstone, C(236,226,206)
+			elseif zone == "tropics" then
+				p.Shape, p.Material = BLOCK, Enum.Material.Sandstone
+				p.Color = (n % 3 == 0) and C(200,150,104) or C(222,190,140)
+			elseif zone == "jungle" then
+				p.Shape, p.Material, p.Color = BLOCK, SLATE, C(118,126,108)
+				if rng:NextNumber() < 0.45 then
+					part(decor, BALL, Vector3.new(size.X * rng:NextNumber(0.4, 0.7), 0.5, size.Z * rng:NextNumber(0.4, 0.7)), cf * CFrame.new(rng:NextNumber(-1, 1), size.Y / 2 + 0.1, rng:NextNumber(-1, 1)), C(80,150,70), GRASS)
+				end
+			elseif zone == "ocean" then
+				-- под водой: мокрый песчаный камень
+				p.Shape, p.Material, p.Color = BLOCK, Enum.Material.Sand, C(196,184,150)
+			elseif zone == "sakura" then
+				-- круглые шаговые камни на подсыпке светлого гравия
+				local d = math.max(size.X, size.Z) * 1.05
+				p.Shape, p.Material, p.Color = CYL, SLATE, C(96,96,104)
+				p.Size = Vector3.new(size.Y + 0.2, d, d)
+				p.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, 0, math.rad(90))
+				part(decor, CYL, Vector3.new(0.25, d * 1.5, d * 1.5), CFrame.new(cf.Position.X, cf.Position.Y - size.Y / 2 + 0.05, cf.Position.Z) * CFrame.Angles(0, 0, math.rad(90)), C(230,228,220), Enum.Material.Sand)
+			elseif zone == "mushroom" then
+				p.Shape, p.Material, p.Color = BLOCK, SLATE, C(120,96,132)
+				for k = 1, rng:NextInteger(1, 3) do
+					local sp = part(decor, BALL, Vector3.new(0.5, 0.25, 0.5), cf * CFrame.new(rng:NextNumber(-size.X * 0.4, size.X * 0.4), size.Y / 2 + 0.05, rng:NextNumber(-size.Z * 0.4, size.Z * 0.4)), C(150,255,230), NEON)
+					sp.Transparency = 0.1
+				end
+			elseif zone == "crystal" then
+				p.Shape, p.Material, p.Color = BLOCK, SLATE, C(140,150,186)
+				if rng:NextNumber() < 0.5 then
+					local ch = part(decor, BLOCK, Vector3.new(0.6, 0.25, rng:NextNumber(1.5, 3)), cf * CFrame.new(rng:NextNumber(-1, 1), size.Y / 2 + 0.05, 0) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), C(160,230,255), NEON)
+					ch.Transparency = 0.1
+				end
+			elseif zone == "volcano" then
+				p.Shape, p.Material, p.Color = BLOCK, Enum.Material.Basalt, C(36,30,32)
+				if rng:NextNumber() < 0.5 then
+					local ch = part(decor, BLOCK, Vector3.new(0.4, 0.25, rng:NextNumber(2, size.Z)), cf * CFrame.new(rng:NextNumber(-1, 1), size.Y / 2 + 0.05, 0) * CFrame.Angles(0, rng:NextNumber(-0.5, 0.5), 0), C(255,130,40), NEON)
+					ch.Transparency = 0.1
+				end
+			end
+		end
+	end
+	decor.Parent = Path
+	return n
+end
+
+local ZONE_FN = { paths = paths, meadow = meadow, tropics = tropics, jungle = jungle, ocean = ocean, sakura = sakura, mushroom = mushroom, crystal = crystal, volcano = volcano }
 
 -- which: список тем, например { "mushroom", "crystal", "volcano" }
 return function(which)
