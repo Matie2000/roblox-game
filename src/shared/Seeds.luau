@@ -16,14 +16,18 @@ local Seeds = {}
 ----------------------------------------------------------------
 -- Что выпадает из норы какого размера
 ----------------------------------------------------------------
--- Размер норы говорит о редкости: мелкая отдаёт обычное, колоссальная —
--- вершину биома. Полосы перекрываются, чтобы мелкая нора изредка радовала.
+-- Размер норы и есть редкость: крошечная — Common (слоты 1–2), малая —
+-- Uncommon (3–4), средняя — Rare (5–6), крупная — Epic (7), колоссальная —
+-- Legendary (8). Полосы НЕ перекрываются: владелец задал одну лестницу
+-- на редкость и на размер (62.4 / 25 / 10 / 2.5 / 0.1 %), и при
+-- перекрытии она не сходилась бы. Прежние полосы 1–3 / 2–5 / 4–6 / 6–7
+-- давали «мелкая нора изредка радует» — снято.
 Seeds.bands = {
-	[1] = { 1, 3 },   -- tiny
-	[2] = { 2, 5 },   -- small
-	[3] = { 4, 6 },   -- medium
-	[4] = { 6, 7 },   -- large
-	[5] = { 8, 8 },   -- colossal
+	[1] = { 1, 2 },   -- tiny     -> Common
+	[2] = { 3, 4 },   -- small    -> Uncommon
+	[3] = { 5, 6 },   -- medium   -> Rare
+	[4] = { 7, 7 },   -- large    -> Epic
+	[5] = { 8, 8 },   -- colossal -> Legendary
 }
 
 Seeds.rarity = {
@@ -33,15 +37,17 @@ Seeds.rarity = {
 
 -- Мутация решается в момент выкапывания и больше не меняется. Множитель
 -- идёт на доход и на цену продажи.
+-- Шесть мутаций, Shadow — самая редкая и самая дорогая (×35); Electrified
+-- снята владельцем. Старые записи с «electrified» в профиле читаются
+-- как None: неизвестный id падает на none.
 Seeds.mutations = {
-	{ id = "none",        label = "None",        weight = 78000, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
-	{ id = "golden",      label = "Golden",      weight = 12000, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
-	{ id = "diamond",     label = "Diamond",     weight =  6000, mult = 3,  color = Color3.fromRGB( 96, 210, 250) },
-	{ id = "plasma",      label = "Plasma",      weight =  2400, mult = 5,  color = Color3.fromRGB(226,  86, 226) },
-	{ id = "molten",      label = "Molten",      weight =  1000, mult = 8,  color = Color3.fromRGB(250, 104,  52) },
-	{ id = "radioactive", label = "Radioactive", weight =   500, mult = 12, color = Color3.fromRGB(186, 246,  74) },
-	{ id = "shadow",      label = "Shadow",      weight =    90, mult = 25, color = Color3.fromRGB( 92,  84, 132) },
-	{ id = "electrified", label = "Electrified", weight =    10, mult = 50, color = Color3.fromRGB( 96, 226, 250) },
+	{ id = "none",        label = "None",        weight = 75000, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
+	{ id = "golden",      label = "Golden",      weight = 13000, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
+	{ id = "diamond",     label = "Diamond",     weight =  6500, mult = 3,  color = Color3.fromRGB( 96, 210, 250) },
+	{ id = "plasma",      label = "Plasma",      weight =  3000, mult = 5,  color = Color3.fromRGB(226,  86, 226) },
+	{ id = "molten",      label = "Molten",      weight =  1500, mult = 8,  color = Color3.fromRGB(250, 104,  52) },
+	{ id = "radioactive", label = "Radioactive", weight =   700, mult = 20, color = Color3.fromRGB(186, 246,  74) },
+	{ id = "shadow",      label = "Shadow",      weight =   300, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
 }
 Seeds.mutationTotal = 100000
 

@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
+local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 local Plots = require(script.Parent.Plots)
@@ -302,6 +303,9 @@ local function place(player: Player, entry, stage: number): boolean
 			:format(asPlant and "растение" or "семечко", entry.biome, entry.slot, tostring(model)))
 		return false
 	end
+	-- Мутация видна на самом дереве: тон, неон в листве, частицы над
+	-- кроной, у редких — лампа. Семечко в земле только красится.
+	Mutate.apply(model, entry.mutation, { lights = asPlant, particles = asPlant })
 
 	local key = slotKey(player, entry.id)
 	local old = grown[key]

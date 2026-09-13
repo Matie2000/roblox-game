@@ -28,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
+local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Options = require(script.Parent.Options)
 local GearClient = require(script.Parent.Gear)
@@ -154,7 +155,7 @@ local function trim(model: Model, maxParts: number)
 	for i = maxParts + 1, #parts do parts[i]:Destroy() end
 end
 
-local function build(kind: string, biome: number, slot: number, size: number): Model?
+local function build(kind: string, biome: number, slot: number, size: number, mutation: string?): Model?
 	local spec = speciesEntry(biome, slot)
 	if not spec then return nil end
 	local prev = Plants.Common.detail
@@ -165,6 +166,9 @@ local function build(kind: string, biome: number, slot: number, size: number): M
 	Plants.Common.detail = prev
 	if not ok or not model then return nil end
 	trim(model, kind == "plant" and MAX_PARTS_PLANT or MAX_PARTS)
+	-- Мутация на ноше: тон и неон, без частиц и без лампы — это картинка
+	-- у руки, а не растение на грядке.
+	Mutate.apply(model, mutation, { lights = false, particles = false })
 
 	-- Подгонка по ВЫСОТЕ, а не по широчайшей оси. Раньше делили на
 	-- max(X, Y, Z): у яблони самая широкая сторона — крона, поэтому дерево
@@ -238,6 +242,7 @@ local function wanted(character: Model)
 		return {
 			mode = "carry", kind = kind, biome = biome, slot = slot,
 			size = kind == "plant" and (ITEM_SIZE.plant or 3.0) or carrySize(index), index = index,
+			mutation = character:GetAttribute("CarryMutation"),
 		}
 	end
 	local tool = character:FindFirstChildOfClass("Tool")
@@ -252,6 +257,7 @@ local function wanted(character: Model)
 			mode = "item", kind = k,
 			biome = tool:GetAttribute("Biome"), slot = tool:GetAttribute("Slot"),
 			size = size, index = index,
+			mutation = tool:GetAttribute("Mutation"),
 		}
 	end
 	return nil
@@ -266,8 +272,9 @@ local function keyOf(w): string
 	-- Всё через tostring: у режима root нет ни вида, ни биома, а format
 	-- с nil падает — и вместе с ним весь кадровый шаг Held у ВСЕХ персонажей,
 	-- пока кто-то стоит оплетённым.
-	return ("%s:%s:%s:%s:%s"):format(tostring(w.mode), tostring(w.kind),
-		tostring(w.biome), tostring(w.slot), tostring(w.index))
+	-- И мутация в ключе: та же порода с другой мутацией — другая картинка.
+	return ("%s:%s:%s:%s:%s:%s"):format(tostring(w.mode), tostring(w.kind),
+		tostring(w.biome), tostring(w.slot), tostring(w.index), tostring(w.mutation))
 end
 
 local function ensure(character: Model)
@@ -278,7 +285,7 @@ local function ensure(character: Model)
 	clear(character)
 	if not w then return end
 
-	local model = w.kind and build(w.kind, w.biome, w.slot, w.size) or nil
+	local model = w.kind and build(w.kind, w.biome, w.slot, w.size, w.mutation) or nil
 	-- Запоминаем ключ даже при неудаче. Иначе вид, которого нет в реестре,
 	-- заставлял бы строить модель каждый кадр — гарантированный фриз.
 	if not model and w.mode ~= "root" then

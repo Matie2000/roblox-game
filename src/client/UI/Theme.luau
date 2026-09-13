@@ -41,7 +41,6 @@ Theme.mutation = {
 	{ id = "molten",      label = "Molten",      color = Color3.fromRGB(250, 104,  52) },
 	{ id = "radioactive", label = "Radioactive", color = Color3.fromRGB(186, 246,  74) },
 	{ id = "shadow",      label = "Shadow",      color = Color3.fromRGB( 44,  48,  60) },
-	{ id = "electrified", label = "Electrified", color = Color3.fromRGB( 96, 226, 250) },
 }
 
 -- Square corners everywhere. The reference HUD has no radius at all, and a
