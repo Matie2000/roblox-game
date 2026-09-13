@@ -43,9 +43,9 @@ Seeds.rarity = {
 Seeds.mutations = {
 	{ id = "none",        label = "None",        weight = 74800, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
 	{ id = "golden",      label = "Golden",      weight = 13000, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
-	{ id = "diamond",     label = "Diamond",     weight =  6500, mult = 3,  color = Color3.fromRGB( 96, 210, 250) },
-	{ id = "plasma",      label = "Plasma",      weight =  3000, mult = 5,  color = Color3.fromRGB(226,  86, 226) },
-	{ id = "molten",      label = "Molten",      weight =  1500, mult = 8,  color = Color3.fromRGB(250, 104,  52) },
+	{ id = "diamond",     label = "Diamond",     weight =  6500, mult = 4,  color = Color3.fromRGB( 96, 210, 250) },
+	{ id = "plasma",      label = "Plasma",      weight =  3000, mult = 6,  color = Color3.fromRGB(226,  86, 226) },
+	{ id = "molten",      label = "Molten",      weight =  1500, mult = 10, color = Color3.fromRGB(250, 104,  52) },
 	{ id = "radioactive", label = "Radioactive", weight =   700, mult = 20, color = Color3.fromRGB(186, 246,  74) },
 	{ id = "shadow",      label = "Shadow",      weight =   500, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
 }
