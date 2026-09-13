@@ -117,8 +117,12 @@ Shops.deliverSize = { 1, 1.4, 2.2, 3.5, 6 }
 function Shops.deliverPoints(biome: number, size: number?): number
 	local mult = Shops.deliverSize[math.clamp(size or 1, 1, #Shops.deliverSize)] or 1
 	-- 180 000, а не 250 000: база 22 пробегает коридор в 1.375 раза быстрее,
-	-- и без этой поправки прогон давал вулкан на сутки раньше.
-	return math.floor(180000 * (biome ^ 2.75) * mult)
+	-- и без этой поправки прогон давал вулкан на сутки раньше. Потом
+	-- 240 000: владелец попросил «скорость чуть быстрее, а донести чуть
+	-- сложнее» — плюс треть очков за доставку при срезанном запасе времени
+	-- (Config.carrySlack). Прогон: вулкан у обычного игрока на 3.4 сутки
+	-- вместо 4.0, без велосипеда — 8 вместо 11.
+	return math.floor(240000 * (biome ^ 2.75) * mult)
 end
 
 ----------------------------------------------------------------
@@ -166,12 +170,16 @@ end
 -- из генератора Roblox. Модели лежат в месте, `ServerStorage.BikeMeshes.bike<id>`;
 -- цвет здесь — акцент карточки в лавке, а не окраска модели.
 Shops.bikes = {
+	-- Цены ×1.5 (сентябрь 2026): мутации у пятой части семечек с множителями
+	-- до ×35 и крупные норы вдвое чаще подняли деньги примерно вдвое, а цены
+	-- стояли. Велосипеды и трейлы дорожают мягче мест в саду (×2.5): они
+	-- дают скорость, а её владелец просил давать чуть щедрее.
 	{ id = 0, name = "Gym Trainer",    cost =          0, rate =   1000, color = Color3.fromRGB(150, 154, 162) },
-	{ id = 1, name = "Samurai Bike",   cost =       9000, rate =   2000, color = Color3.fromRGB(222,  52,  44) },
-	{ id = 2, name = "Jellyfish Bike", cost =     500000, rate =   6000, color = Color3.fromRGB(110, 200, 232) },
-	{ id = 3, name = "Scorpion Bike",  cost =    8500000, rate =  20000, color = Color3.fromRGB( 70,  58,  76) },
-	{ id = 4, name = "Valkyrie Bike",  cost =  145000000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
-	{ id = 5, name = "Octopus Bike",   cost = 2500000000, rate = 180000, color = Color3.fromRGB(140,  84, 200) },
+	{ id = 1, name = "Samurai Bike",   cost =      13500, rate =   2000, color = Color3.fromRGB(222,  52,  44) },
+	{ id = 2, name = "Jellyfish Bike", cost =     750000, rate =   6000, color = Color3.fromRGB(110, 200, 232) },
+	{ id = 3, name = "Scorpion Bike",  cost =   12750000, rate =  20000, color = Color3.fromRGB( 70,  58,  76) },
+	{ id = 4, name = "Valkyrie Bike",  cost =  217500000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
+	{ id = 5, name = "Octopus Bike",   cost = 3750000000, rate = 180000, color = Color3.fromRGB(140,  84, 200) },
 }
 
 function Shops.bike(id: number?)
@@ -207,11 +215,11 @@ end
 -- у бегуна в вулкане на нынешнем коридоре (см. выше: правило уже
 -- на грани, любой икс выше уводит его дальше в минус).
 Shops.trails = {
-	{ id = 1, name = "Dust Trail",   cost =      60000, mult = 1.20, color = Color3.fromRGB(214, 200, 168) },
-	{ id = 2, name = "Spark Trail",  cost =     750000, mult = 1.45, color = Color3.fromRGB(250, 196,  72) },
-	{ id = 3, name = "Frost Trail",  cost =    9500000, mult = 1.75, color = Color3.fromRGB(126, 216, 250) },
-	{ id = 4, name = "Ember Trail",  cost =  120000000, mult = 2.15, color = Color3.fromRGB(248, 108,  52) },
-	{ id = 5, name = "Void Trail",   cost = 1500000000, mult = 2.60, color = Color3.fromRGB(178, 110, 250) },
+	{ id = 1, name = "Dust Trail",   cost =      90000, mult = 1.20, color = Color3.fromRGB(214, 200, 168) },
+	{ id = 2, name = "Spark Trail",  cost =    1125000, mult = 1.45, color = Color3.fromRGB(250, 196,  72) },
+	{ id = 3, name = "Frost Trail",  cost =   14250000, mult = 1.75, color = Color3.fromRGB(126, 216, 250) },
+	{ id = 4, name = "Ember Trail",  cost =  180000000, mult = 2.15, color = Color3.fromRGB(248, 108,  52) },
+	{ id = 5, name = "Void Trail",   cost = 2250000000, mult = 2.60, color = Color3.fromRGB(178, 110, 250) },
 }
 
 function Shops.trail(id: number?)
@@ -254,9 +262,12 @@ end
 -- около четырёхсот деталей, восемь мест на шестерых игроков это девятнадцать
 -- тысяч, и это уже вдвое выше записанного бюджета. Поднимать дальше можно
 -- только вместе с облегчёнными сборками растений.
+-- База 625 000, а не 250 000 (сентябрь 2026): деньги подорожали вдвое
+-- с мутациями и крупными норами, и сад — главный сток — дорожает
+-- сильнее всех, ×2.5. Ступени: 625k / 7.5M / 90M / 1.08B / 12.96B.
 Shops.slotStart = 3
 Shops.slotMax = 8
-Shops.slotBase = 250000
+Shops.slotBase = 625000
 Shops.slotGrowth = 12
 
 function Shops.slotCost(slots: number): number
@@ -280,7 +291,7 @@ end
 Shops.bagStart = 50
 Shops.bagStep = 10
 Shops.bagMax = 250
-Shops.bagBase = 17500
+Shops.bagBase = 44000      -- ×2.5 с 17 500, см. места в саду
 Shops.bagGrowth = 1.92
 
 function Shops.bagCost(size: number): number
@@ -303,7 +314,7 @@ end
 Shops.storeStart = 50
 Shops.storeStep = 10
 Shops.storeMax = 250
-Shops.storeBase = 17500
+Shops.storeBase = 44000    -- ×2.5, как рюкзак
 Shops.storeGrowth = 1.92
 
 function Shops.storeCost(size: number): number
@@ -333,7 +344,8 @@ Shops.bat = {
 	knock = { 25, 30, 35, 40, 45, 50 },
 	-- цена СЛЕДУЮЩЕГО уровня: около двадцати минут дохода той локации,
 	-- где игрок обычно к этому моменту
-	costs = { 50000, 600000, 7000000, 85000000, 1000000000 },
+	-- ×2 (сентябрь 2026) вместе со всей полкой гира: деньги подорожали вдвое
+	costs = { 100000, 1200000, 14000000, 170000000, 2000000000 },
 	-- Обычный игрок закрывает таймер обороны и садится на велосипед
 	-- за минуту; удар должен стоить меньше секунды его времени.
 	stun = 0.4,
@@ -352,25 +364,25 @@ end
 -- на одну ситуацию, и следующая дороже предыдущей в 2–7 раз, как всё
 -- остальное в игре.
 Shops.gear = {
-	{ id = "ray",      name = "Slow Ray",     cost =     250000, cooldown = 12, range = 60, cone = 50,
+	{ id = "ray",      name = "Slow Ray",     cost =     500000, cooldown = 12, range = 60, cone = 50,
 	  slow = 0.30, seconds = 4, glyph = "🔫", color = Color3.fromRGB( 86, 210, 250),
 	  gain = "−30% speed for 4 s", blurb = "A beam that drags whoever it touches. Long reach, short effect: aim it at a thief on the run." },
-	{ id = "trap",     name = "Glue Trap",    cost =    1500000, cooldown = 4,  charges = 3, radius = 5,
+	{ id = "trap",     name = "Glue Trap",    cost =    3000000, cooldown = 4,  charges = 3, radius = 5,
 	  seconds = 3, glyph = "🕸", color = Color3.fromRGB(140, 230,  86),
 	  gain = "3 traps, stuck 3 s", blurb = "Lay it in your own garden. A stranger steps in, sticks for three seconds, and the trap hops back into your pocket." },
-	{ id = "taser",    name = "Taser",        cost =    3000000, cooldown = 20, range = 18, cone = 75,
+	{ id = "taser",    name = "Taser",        cost =    6000000, cooldown = 20, range = 18, cone = 75,
 	  seconds = 1.5, glyph = "⚡", color = Color3.fromRGB(250, 220,  60),
 	  gain = "stun 1.5 s, close range", blurb = "Get close and zap. Nothing moves for a second and a half — enough to swing the bat twice." },
-	{ id = "grapple",  name = "Grapple",      cost =   12000000, cooldown = 25, range = 75, cone = 50,
+	{ id = "grapple",  name = "Grapple",      cost =   24000000, cooldown = 25, range = 75, cone = 50,
 	  glyph = "🧲", color = Color3.fromRGB(210, 150,  80),
 	  gain = "pull from 75 studs", blurb = "Hook a runner and yank them back to you. The alley is not as long as it looks." },
-	{ id = "cloak",    name = "Invisibility Cloak", cost = 40000000, cooldown = 60, seconds = 6,
+	{ id = "cloak",    name = "Invisibility Cloak", cost = 80000000, cooldown = 60, seconds = 6,
 	  glyph = "👻", color = Color3.fromRGB(180, 120, 250),
 	  gain = "invisible 6 s", blurb = "Six seconds nobody sees you. Walk in, grab, run — the STEALING tag hides with you." },
-	{ id = "thunder",  name = "Thunder Staff", cost = 150000000, cooldown = 30, range = 100, cone = 40,
+	{ id = "thunder",  name = "Thunder Staff", cost = 300000000, cooldown = 30, range = 100, cone = 40,
 	  seconds = 2, knock = 30, glyph = "🌩", color = Color3.fromRGB(120, 200, 255),
 	  gain = "bolt from 100 studs", blurb = "Call a bolt down on anyone you can see. Two seconds of stun and a good shove." },
-	{ id = "timestop", name = "Time Stop",    cost = 1000000000, cooldown = 90, range = 65,
+	{ id = "timestop", name = "Time Stop",    cost = 2000000000, cooldown = 90, range = 65,
 	  seconds = 2.5, glyph = "⏱", color = Color3.fromRGB(240, 240, 250),
 	  gain = "freeze everyone 2.5 s", blurb = "Everything within 65 studs stops. Everything except you." },
 }

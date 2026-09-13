@@ -26,6 +26,30 @@ local CHROME = Color3.fromRGB(196, 202, 214)
 
 local seats: { [number]: Seat } = {}
 
+-- Насколько шаблон растянут вдоль носа: «чуть длиннее, но не больше».
+local STRETCH = 1.18
+
+-- Педали для позы седока: два аттачмента на оси каретки, которую крутит
+-- клиент (`Pedals.luau`), поэтому у каждого клиента стопы едут по кругу
+-- сами, без единой посылки. Левая нога седока — +X велосипеда: он сидит
+-- лицом по +Z, и его правая рука смотрит в −X.
+local function pedals(axle: BasePart, r: number)
+	local l = Instance.new("Attachment"); l.Name = "PedalL"; l.Position = Vector3.new(0.6, r, 0); l.Parent = axle
+	local rt = Instance.new("Attachment"); rt.Name = "PedalR"; rt.Position = Vector3.new(-0.6, -r, 0); rt.Parent = axle
+end
+
+-- Руль: две точки на седле (оно повёрнуто на 180, поэтому левая рука
+-- седока — минус X седла). `at` — точка руля в осях велосипеда.
+local function grips(seat: BasePart, base: CFrame, at: Vector3)
+	for _, side in ipairs({ { "GripL", 1 }, { "GripR", -1 } }) do
+		local a = Instance.new("Attachment"); a.Name = side[1]
+		-- в осях седла, не WorldPosition: у аттачмента без родителя
+		-- WorldPosition — это просто Position, и руль уезжал к нулю мира
+		a.Position = seat.CFrame:PointToObjectSpace((base * CFrame.new(at.X + side[2] * 0.7, at.Y, at.Z)).Position)
+		a.Parent = seat
+	end
+end
+
 local function part(parent, size, cf, color, material, shape)
 	local p = Instance.new("Part")
 	p.Size, p.CFrame, p.Color = size, cf, color
@@ -126,12 +150,26 @@ local function fromTemplate(spec, base: CFrame): Model?
 	local m = tpl:Clone()
 	m.Name = "Bike"
 	m:PivotTo(base)
+	-- ЧУТЬ ДЛИННЕЕ, НО НЕ БОЛЬШЕ (владелец): растягивается только длина,
+	-- вдоль носа велосипеда, высота и ширина те же. У детали, чьи оси
+	-- совпадают с осями велосипеда, тянется размер по этой оси (MeshPart
+	-- при неравном Size честно вытягивается), повёрнутые детали — хвост
+	-- скорпиона, кисти на рогах — только переезжают, чтобы не кривить.
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+			local rel = base:ToObjectSpace(d.CFrame)
+			local zl = rel.Rotation:VectorToObjectSpace(Vector3.zAxis)
+			local size = d.Size
+			if math.abs(zl.X) > 0.95 then size = Vector3.new(size.X * STRETCH, size.Y, size.Z)
+			elseif math.abs(zl.Y) > 0.95 then size = Vector3.new(size.X, size.Y * STRETCH, size.Z)
+			elseif math.abs(zl.Z) > 0.95 then size = Vector3.new(size.X, size.Y, size.Z * STRETCH) end
+			d.Size = size
+			d.CFrame = base * CFrame.new(rel.X, rel.Y, rel.Z * STRETCH) * rel.Rotation
 		end
 	end
 	local off = tpl:GetAttribute("SeatOffset") or Vector3.new(0, 5, -1)
+	off = Vector3.new(off.X, off.Y, off.Z * STRETCH)
 	local seat = Instance.new("Seat")
 	seat.Name = "Saddle"
 	seat.Size = Vector3.new(1.8, 0.5, 2.2)
@@ -144,11 +182,31 @@ local function fromTemplate(spec, base: CFrame): Model?
 	m.PrimaryPart = seat
 	local drive = Instance.new("Model")
 	drive.Name = "Drive"
-	local axle = part(drive, Vector3.new(0.4, 0.4, 0.4), base * CFrame.new(off + Vector3.new(0, -2.6, 0.8)), INK)
+	-- Каретка ближе к седлу, чем у настоящего велосипеда (−2.0, не −2.6),
+	-- и круг педали 0.6: нога R15 от бедра до стопы около 2.6, и нижняя
+	-- точка круга должна оставаться в её досягаемости, иначе IK тянет ногу
+	-- струной (замер: при −2.3 и 0.7 стопа не доставала на 0.9).
+	local axle = part(drive, Vector3.new(0.4, 0.4, 0.4), base * CFrame.new(off + Vector3.new(0, -2.0, 0.8)), INK)
 	axle.Name = "Axle"
 	axle.Transparency = 1
 	drive.PrimaryPart = axle
 	drive.Parent = m
+	-- Педали и руль для позы седока: педали на оси, которую крутит клиент,
+	-- руль — там, где у шаблона верх в двух студах перед седлом (луч
+	-- вниз по самой модели; нет попадания — на полстуда выше седла).
+	pedals(axle, 0.6)
+	-- Руль в досягаемости руки: от центра плеча до кисти около 2.4, плечо
+	-- сидящего на 2.65 выше седла. Точка на 1.3 вперёд и 1.0 вверх от седла
+	-- лежит в 2.1 — рука согнута, как на настоящем руле; на 1.9 вперёд
+	-- и 0.6 вверх было 2.66, и кисть не доставала на студ.
+	local by = off.Y + 1.0
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { m }
+	local from = base * CFrame.new(0, off.Y + 3.2, off.Z + 1.3)
+	local hit = workspace:Raycast(from.Position, Vector3.new(0, -4.5, 0), params)
+	if hit then by = math.clamp(hit.Position.Y - base.Position.Y, off.Y + 0.4, off.Y + 1.4) end
+	grips(seat, base, Vector3.new(0, by, off.Z + 1.3))
 	label(seat, spec)
 	return m
 end
@@ -239,6 +297,14 @@ local function build(spec, base: CFrame): Model
 		part(drive, Vector3.new(1.5, 0.12, 0.34), pedal * CFrame.new(side * 0.55, 0.2, 0), Color3.fromRGB(190, 60, 60))
 	end
 	drive.Parent = m
+	-- Педали седока — на самих шатунах: левая нога седока — это +X
+	-- велосипеда (седок смотрит по +Z, его правая рука — −X)
+	do
+		local l = Instance.new("Attachment"); l.Name = "PedalL"
+		l.Position = CFrame.Angles(math.rad(62), 0, 0):PointToWorldSpace(Vector3.new(0.55, 1.7, 0)); l.Parent = axle
+		local r = Instance.new("Attachment"); r.Name = "PedalR"
+		r.Position = CFrame.Angles(math.rad(242), 0, 0):PointToWorldSpace(Vector3.new(-0.55, 1.7, 0)); r.Parent = axle
+	end
 
 	----------------------------------------------------------------
 	-- Мелочь, по которой велосипед читается обжитым
@@ -269,6 +335,7 @@ local function build(spec, base: CFrame): Model
 	seat.Parent = m
 	m.PrimaryPart = seat
 	part(m, Vector3.new(1.3, 0.3, 1.2), base * CFrame.new(0, 5.28, -0.6), INK)  -- нос седла
+	grips(seat, base, Vector3.new(0, 6.3, 0.2))   -- в досягаемости руки, см. fromTemplate
 	label(seat, spec)
 
 	return m
@@ -330,6 +397,61 @@ local function mine(player: Player): Model?
 	return nil
 end
 
+----------------------------------------------------------------
+-- Поза седока
+----------------------------------------------------------------
+-- Единственная анимация езды, которая не стоит загрузки: четыре IKControl
+-- на гуманоиде — стопы к педалям, кисти к рулю. Педали едут по кругу
+-- у каждого клиента сами (`Pedals.luau` крутит ось), IK у каждого клиента
+-- решается сам, поэтому все видят одно и то же, а сервер только ставит
+-- инстансы по событию «сел» и снимает по «слез». Строит СЕРВЕР: IKControl,
+-- созданный на клиенте, до соседей не доехал бы (то же, что `Pose.luau`).
+-- Штатная поза «сидя» остаётся снизу: IK правит только концы цепей.
+local RIDE = {
+	{ "RideLegL", "LeftUpperLeg", "LeftFoot", "PedalL" },
+	{ "RideLegR", "RightUpperLeg", "RightFoot", "PedalR" },
+	{ "RideArmL", "LeftUpperArm", "LeftHand", "GripL" },
+	{ "RideArmR", "RightUpperArm", "RightHand", "GripR" },
+}
+local ridden: { [Model]: Humanoid } = {}
+
+local function unride(bike: Model)
+	local hum = ridden[bike]
+	ridden[bike] = nil
+	if not hum then return end
+	for _, spec in ipairs(RIDE) do
+		local ik = hum:FindFirstChild(spec[1])
+		if ik then ik:Destroy() end
+	end
+end
+
+local function ride(bike: Model, hum: Humanoid)
+	unride(bike)
+	local char = hum.Parent
+	if not char or not hum:FindFirstChildWhichIsA("Animator") then return end
+	local seat = bike.PrimaryPart
+	local drive = bike:FindFirstChild("Drive")
+	local axle = drive and drive.PrimaryPart
+	if not seat or not axle then return end
+	for _, spec in ipairs(RIDE) do
+		local root, eff = char:FindFirstChild(spec[2]), char:FindFirstChild(spec[3])
+		local holder = spec[4]:sub(1, 5) == "Pedal" and axle or seat
+		local target = holder:FindFirstChild(spec[4])
+		if root and eff and target then
+			local ik = Instance.new("IKControl")
+			ik.Name = spec[1]
+			ik.Type = Enum.IKControlType.Position
+			ik.ChainRoot = root
+			ik.EndEffector = eff
+			ik.Target = target
+			ik.SmoothTime = 0.06
+			ik.Weight = 1
+			ik.Parent = hum
+		end
+	end
+	ridden[bike] = hum
+end
+
 function Bikes.give(player: Player)
 	local data = Profile.get(player)
 	local plot = Plots.of(player)
@@ -355,6 +477,10 @@ function Bikes.give(player: Player)
 			hum.Sit = false
 			hum.Jump = true
 			Net.event("Notify"):FireClient(rider, ("That's %s's bike"):format(player.DisplayName), "bad")
+		elseif hum and rider == player then
+			ride(m, hum)
+		elseif not hum then
+			unride(m)
 		end
 	end)
 end
@@ -362,7 +488,7 @@ end
 function Bikes.clear(player: Player)
 	seats[player.UserId] = nil
 	local old = mine(player)
-	if old then old:Destroy() end
+	if old then unride(old); old:Destroy() end
 	-- Заодно подбираем старую раскладку: до этой версии велосипед лежал
 	-- внутри огорода и назывался просто Bike.
 	local plot = Plots.of(player)
