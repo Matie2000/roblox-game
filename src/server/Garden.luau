@@ -304,12 +304,13 @@ local function place(player: Player, entry, stage: number): boolean
 		return false
 	end
 	-- Мутация видна вокруг дерева, а не на нём: искры, туман и лужа света
-	-- в цвет мутации, у редких — лампа; раскрас растения не трогается.
-	-- Семечку в земле — то же, только без лампы и реже: оно в пять студов.
+	-- в цвет мутации, у редких — контур, лампа и столб; раскрас растения
+	-- не трогается. Семечку в земле — всё то же (владелец: «на семечках
+	-- точно так же, как на деревьях»), только реже: оно в пять студов.
 	-- Частота идёт с размером норы: колоссальное дерево втрое выше,
 	-- и той же горстке искр в нём было бы пусто.
 	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
-	Mutate.apply(model, entry.mutation, { lights = asPlant, rate = asPlant and grow or 0.4 })
+	Mutate.apply(model, entry.mutation, { lights = true, rate = asPlant and grow or 0.5 })
 
 	local key = slotKey(player, entry.id)
 	local old = grown[key]

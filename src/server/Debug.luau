@@ -281,18 +281,42 @@ function COMMANDS.cleargarden(player)
 end
 
 -- Четвёртый аргумент — размер норы: сажается семечко именно этого размера.
-function COMMANDS.sowone(player, biome, slot, size)
+-- Пятый — вид записи: "seed" (по умолчанию) или "plant" — пересадить
+-- растение со склада взрослым.
+function COMMANDS.sowone(player, biome, slot, size, kind)
 	local Garden = require(script.Parent.Garden)
 	local data = Profile.get(player)
 	if not data then return "нет профиля" end
 	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
+	local want = kind == "plant" and "plant" or "seed"
 	local uid
 	for _, it in ipairs(data.items) do
-		if it.kind == "seed" and it.biome == b and it.slot == sl and (not sz or (it.size or 1) == sz) then uid = it.uid break end
+		if it.kind == want and it.biome == b and it.slot == sl and (not sz or (it.size or 1) == sz) then uid = it.uid break end
 	end
-	if not uid then return ("семечка биом %d слот %d в рюкзаке нет"):format(b, sl) end
+	if not uid then return ("%s биом %d слот %d в куче нет"):format(want == "plant" and "растения" or "семечка", b, sl) end
 	local ok, msg = Garden.plant(player, uid)
 	return ("%s %s"):format(ok and "+" or "-", tostring(msg))
+end
+
+-- Сменить мутацию у первой записи кучи, подходящей по виду, биому, слоту
+-- и размеру: `setmut <имя игрока> plant 5 8 5 shadow`. Только запись
+-- в куче — грядку не трогает; посадить после `sowone`. Первым строковым
+-- аргументом мост берёт имя игрока, поэтому оно здесь обязательно —
+-- иначе «plant» ищется как игрок.
+function COMMANDS.setmut(player, _, kind, biome, slot, size, mutation)
+	local data = Profile.get(player)
+	if not data then return "нет профиля" end
+	local want = kind == "plant" and "plant" or "seed"
+	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
+	for _, it in ipairs(data.items) do
+		if it.kind == want and it.biome == b and it.slot == sl and (not sz or (it.size or 1) == sz) then
+			local was = it.mutation
+			it.mutation = type(mutation) == "string" and mutation or "none"
+			Profile.push(player)
+			return ("%s %d/%d размер %s: %s → %s"):format(want, b, sl, tostring(it.size or 1), tostring(was), it.mutation)
+		end
+	end
+	return "такой записи в куче нет"
 end
 
 function COMMANDS.known(player)

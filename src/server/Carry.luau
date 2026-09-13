@@ -23,6 +23,7 @@ local Audio = require(ReplicatedStorage.Shared.Audio)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
+local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Shops = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
@@ -326,6 +327,10 @@ local function wreck(slot, at: Vector3)
 	if not ok or typeof(model) ~= "Instance" then return end
 
 	model.Name = "Wreck"
+	-- Мутация видна и на дереве гибели: оно того же вида и той же мутации,
+	-- что несли, — иначе все вокруг видели бы обычную яблоню там, где
+	-- пропала тень.
+	Mutate.apply(model, slot.mutation, { lights = true, rate = 0.7 })
 
 	local parts = {}
 	for _, d in ipairs(model:GetDescendants()) do
@@ -407,6 +412,9 @@ local function dropLoose(slot, near: Vector3)
 	Plants.Common.detail = prev
 	if not ok or typeof(model) ~= "Instance" then return end
 	model.Name = "Loose"
+	-- Мутация видна и на упавшем семечке — как в руках и на грядке:
+	-- тот, кто подбирает, видит, за чем бежит. У тени над ним столб.
+	Mutate.apply(model, slot.mutation, { lights = true, rate = 0.6 })
 
 	local parts = {}
 	for _, d in ipairs(model:GetDescendants()) do

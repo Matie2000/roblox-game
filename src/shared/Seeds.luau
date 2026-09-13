@@ -35,19 +35,26 @@ Seeds.rarity = {
 	[5] = "Rare", [6] = "Rare", [7] = "Epic", [8] = "Legendary",
 }
 
--- Мутация решается в момент выкапывания и больше не меняется. Множитель
+-- Мутация решается при раскладке норы и больше не меняется. Множитель
 -- идёт на доход и на цену продажи.
 -- Шесть мутаций, Shadow — самая редкая и самая дорогая (×35); Electrified
 -- снята владельцем. Старые записи с «electrified» в профиле читаются
 -- как None: неизвестный id падает на none.
+--
+-- Бросок двухступенчатый по слову владельца: «с шансом двадцать процентов
+-- семечко мутировавшее, а дальше уже шансами — какая мутация». Веса
+-- записаны одной таблицей, но читаются так: none = 80 %, остальные
+-- двадцать делятся в прежних пропорциях (золото 51.5 % мутаций, алмаз
+-- 25.8, плазма 11.9, расплав 6.0, радиация 2.8, тень 2.0). Прежде
+-- мутировавших было 25.2 %.
 Seeds.mutations = {
-	{ id = "none",        label = "None",        weight = 74800, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
-	{ id = "golden",      label = "Golden",      weight = 13000, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
-	{ id = "diamond",     label = "Diamond",     weight =  6500, mult = 4,  color = Color3.fromRGB( 96, 210, 250) },
-	{ id = "plasma",      label = "Plasma",      weight =  3000, mult = 6,  color = Color3.fromRGB(226,  86, 226) },
-	{ id = "molten",      label = "Molten",      weight =  1500, mult = 10, color = Color3.fromRGB(250, 104,  52) },
-	{ id = "radioactive", label = "Radioactive", weight =   700, mult = 20, color = Color3.fromRGB(186, 246,  74) },
-	{ id = "shadow",      label = "Shadow",      weight =   500, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
+	{ id = "none",        label = "None",        weight = 80000, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
+	{ id = "golden",      label = "Golden",      weight = 10300, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
+	{ id = "diamond",     label = "Diamond",     weight =  5160, mult = 4,  color = Color3.fromRGB( 96, 210, 250) },
+	{ id = "plasma",      label = "Plasma",      weight =  2380, mult = 6,  color = Color3.fromRGB(226,  86, 226) },
+	{ id = "molten",      label = "Molten",      weight =  1190, mult = 10, color = Color3.fromRGB(250, 104,  52) },
+	{ id = "radioactive", label = "Radioactive", weight =   560, mult = 20, color = Color3.fromRGB(186, 246,  74) },
+	{ id = "shadow",      label = "Shadow",      weight =   410, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
 }
 Seeds.mutationTotal = 100000
 
