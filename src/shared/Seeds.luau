@@ -322,6 +322,21 @@ function Seeds.odds(biome: number, slot: number, mutation: string?): number
 	return total
 end
 
+-- Шанс РОВНО ТАКОГО экземпляра: вид, размер норы и мутация вместе. Для
+-- карточки на складе (владелец: «чтобы процент рассчитывался вместе
+-- с мутацией и с размером»). Размер, который этот слот не даёт (старые
+-- записи), считается по всем размерам.
+function Seeds.oddsExact(biome: number, slot: number, mutation: string?, size: number?): number
+	local total, exact = 0, nil
+	for _, row in ipairs(Seeds.sizeOdds(biome, slot)) do
+		total += row.chance
+		if row.size == size then exact = row.chance end
+	end
+	local chance = exact or total
+	local m = Seeds.mutation(mutation)
+	return chance * ((m and m.weight or 0) / Seeds.mutationTotal)
+end
+
 -- «1 из 4 200» читается человеком, «0.000238» — нет.
 function Seeds.oddsText(chance: number): string
 	if chance <= 0 then return "never" end

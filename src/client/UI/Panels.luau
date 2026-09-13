@@ -902,31 +902,37 @@ local function itemPanel(cfg: { [string]: any }): Frame
 				Size = UDim2.new(1, -6, 0, 22), Position = UDim2.fromOffset(3, 64),
 				TextScaled = true, MaxTextSize = 17,
 				TextColor3 = slotted and Theme.color.textDim or Theme.color.text, Parent = cell })
+			-- Мутация — СВОИМ цветом, редкость — своим (владелец: «мутации
+			-- отображаются жёлтым, а я хочу, чтобы каждая своим цветом»).
+			-- Две краски в одной строке — RichText.
 			local sub
+			local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
+			local function tint(text, color)
+				return ('<font color="#%s">%s</font>'):format(color:ToHex(), text)
+			end
 			if slotted then
 				sub = "IN YOUR SLOTS"
 			elseif not open then
 				-- Мутация не скрывается: она видна на самом семечке цветом,
 				-- прятать её значило бы врать глазам.
-				sub = (s.mutation and s.mutation ~= "none") and ("Unknown · " .. s.mutation)
-					or "Unknown seed"
+				sub = mut and ("Unknown · " .. tint(mut.label, mut.color)) or "Unknown seed"
 			else
-				sub = (s.mutation and s.mutation ~= "none") and (s.rarity .. " · " .. s.mutation) or s.rarity
+				local rare = tint(s.rarity, RARITY_COLOR[s.rarity] or Theme.color.textDim)
+				sub = mut and (rare .. " · " .. tint(mut.label, mut.color)) or rare
 			end
-			Widgets.label({ Text = sub, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 87),
+			Widgets.label({ Text = sub, RichText = true, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 87),
 				TextScaled = true, MaxTextSize = 13,
-				TextColor3 = slotted and Theme.color.locked
-					or (open and (RARITY_COLOR[s.rarity] or Theme.color.textDim) or Theme.color.textDim),
+				TextColor3 = slotted and Theme.color.locked or Theme.color.textDim,
 				Parent = cell })
 			if open then
 				Widgets.label({ Text = "$ " .. money(s.sell), Size = UDim2.new(1, -16, 0, 18),
 					Position = UDim2.fromOffset(8, 103), TextScaled = true, MaxTextSize = 16,
 					TextColor3 = Theme.color.money, Parent = cell })
-				-- Шанс выпадения: сумма по всем размерам норы, которые дают
-				-- этот слот, помноженная на вес мутации. Полосы размеров
-				-- перекрываются, поэтому одним множителем это не считается.
+				-- Шанс РОВНО такого экземпляра: размер норы, из которой он
+				-- пришёл, и его мутация (владелец: «чтобы процент считался
+				-- вместе с мутацией и с размером»).
 				Widgets.label({
-					Text = Seeds.oddsText(Seeds.odds(s.biome, s.slot, s.mutation)),
+					Text = Seeds.oddsText(Seeds.oddsExact(s.biome, s.slot, s.mutation, s.size)),
 					-- Строка шанса упиралась в кнопки: цена кончалась на 124,
 					-- шанс начинался на 122, а кнопки стоят на 136.
 					Size = UDim2.new(1, -16, 0, 14), Position = UDim2.fromOffset(8, 120),

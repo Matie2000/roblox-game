@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
@@ -39,14 +40,14 @@ local SEED_SCALE = 0.42     -- насколько ужимается семеч�
 -- деревьев, проследить». Теперь у каждого вида высота одна и та же, а
 -- характер вида живёт в пропорциях: клубника — широкий куст в 24 студа,
 -- подсолнух — тонкий стебель в те же 24.
-local PLANT_H = 24
+local PLANT_H = Config.plantHeight
 -- Размер норы виден и на грядке: индекс — размер норы 1..5, множитель
 -- на PLANT_H. Лестница по просьбе владельца: крошечное — базовые 24 (первая
 -- версия давала 16, «слишком маленькое»), дальше в полтора и в два раза
 -- круче: 24 / 30 / 36 / 58 / 72 студа у любого вида. Колоссальное дерево
 -- накрывает кроной полгрядки, и это задумано: «самое большое, чтобы прям
--- было большое».
-local SIZE_GROW = { 1.02, 1.26, 1.5, 2.4, 3.0 }
+-- было большое». Лестница лежит в Config: ноша в руках берёт ту же.
+local SIZE_GROW = Config.plantGrow
 local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
 local SEED_FROM = 0.35      -- с какой доли начинает подрастать семечко
 local RIPE_FROM = 0.30      -- с какой доли разворачивается пересаженное взрослое

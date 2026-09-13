@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local ShopStand = require(ReplicatedStorage.Shared.ShopStand)
 local Profile = require(script.Parent.Profile)
 local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
@@ -65,75 +66,22 @@ end
 ----------------------------------------------------------------
 -- Прилавок
 ----------------------------------------------------------------
-local function sign(board: BasePart, title: string, sub: string, accent: Color3)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 26
-	gui.Parent = board
-
-	local t = Instance.new("TextLabel")
-	t.Size, t.Position = UDim2.fromScale(1, 0.56), UDim2.fromScale(0, 0.06)
-	t.BackgroundTransparency, t.TextScaled = 1, true
-	t.Font, t.TextColor3, t.Text = Enum.Font.FredokaOne, Color3.new(1, 1, 1), title
-	t.Parent = gui
-	local st = Instance.new("UIStroke"); st.Thickness = 4; st.Color = INK; st.Parent = t
-
-	local s = Instance.new("TextLabel")
-	s.Size, s.Position = UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.62)
-	s.BackgroundTransparency, s.TextScaled = 1, true
-	s.Font, s.TextColor3, s.Text = Enum.Font.FredokaOne, accent, sub
-	s.Parent = gui
-	local st2 = Instance.new("UIStroke"); st2.Thickness = 3; st2.Color = INK; st2.Parent = s
-	return s
-end
-
--- Прилавок стоит спиной к коридору и лицом к огородам: игрок выходит из своей
--- калитки и видит вывески, а не их изнанку.
--- Продавец за прилавком. Блочный человечек без Humanoid: он не должен ни
--- ходить, ни падать, ни попадать под урон — это часть декорации, которая
--- показывает, что лавка живая.
-local function keeper(parent: Model, base: CFrame, accent: Color3)
-	local SKIN = Color3.fromRGB(238, 200, 158)
-	local CLOTH = Color3.fromRGB(58, 62, 78)
-	local function bit(size, cf, color, mat)
-		local p = part(parent, size, cf, color, mat)
-		p.CanCollide = false
-		return p
-	end
-	bit(Vector3.new(2.6, 3.0, 1.6), base * CFrame.new(0, 1.5, 0), CLOTH, Enum.Material.Fabric)
-	bit(Vector3.new(2.8, 0.9, 1.8), base * CFrame.new(0, 3.2, 0), accent)
-	bit(Vector3.new(1.9, 1.9, 1.9), base * CFrame.new(0, 4.6, 0), SKIN)
-	bit(Vector3.new(2.1, 0.7, 2.1), base * CFrame.new(0, 5.6, 0), accent)          -- кепка
-	bit(Vector3.new(2.1, 0.28, 1.0), base * CFrame.new(0, 5.3, -1.1), accent)      -- козырёк
-	for side = -1, 1, 2 do
-		bit(Vector3.new(0.42, 0.42, 0.42), base * CFrame.new(side * 0.45, 4.75, -0.98), Color3.fromRGB(24, 26, 34))
-		bit(Vector3.new(0.8, 2.4, 0.8), base * CFrame.new(side * 1.75, 1.9, -0.2)
-			* CFrame.Angles(math.rad(-24), 0, 0), SKIN)
-	end
-end
-
+-- Геометрия киоска живёт в `ReplicatedStorage.Shared.ShopStand`: тот же
+-- строитель ставит ряд на стенд, и на площади стоит ровно то, что
+-- смотрели. Здесь остаётся только то, что нужно игре: якорь подсказки
+-- и круг подхода с атрибутами.
+--
+-- Рама киоска: +Z — к покупателю, то есть к кругу (он лежит на z + 13,
+-- со стороны входа в коридор). Постаментов в месте больше нет — киоск
+-- стоит на плитке площади, высота берётся лучом.
 local function buildStand(parent: Folder, spec)
-	local y = ShopList.slotY
 	local model = Instance.new("Model")
 	model.Name = spec.id
 	model.Parent = parent
 
-	local face = CFrame.new(spec.x, y, spec.z) * CFrame.Angles(0, math.pi, 0)
-
-	part(model, Vector3.new(26, 1.6, 10), face * CFrame.new(0, 5.0, 0), WOOD, Enum.Material.Wood)          -- столешница
-	part(model, Vector3.new(24, 4.4, 8), face * CFrame.new(0, 2.2, 0), WOOD_D, Enum.Material.WoodPlanks)   -- тумба
-	part(model, Vector3.new(26, 1.2, 9), face * CFrame.new(0, 5.9, 0), spec.accent)                        -- цветная кромка
-	for side = -1, 1, 2 do
-		part(model, Vector3.new(1.4, 12, 1.4), face * CFrame.new(side * 11.6, 6, -3.6), WOOD_D, Enum.Material.Wood)
-	end
-	part(model, Vector3.new(28, 1.4, 11), face * CFrame.new(0, 12.4, -1.6), spec.accent)                   -- козырёк
-	part(model, Vector3.new(28, 0.6, 11), face * CFrame.new(0, 11.6, -1.6), INK)                           -- тень под козырьком
-	local board = part(model, Vector3.new(24, 7.4, 0.8), face * CFrame.new(0, 16.6, -1.2), INK)
-	part(model, Vector3.new(26, 9, 0.4), face * CFrame.new(0, 16.6, -1.7), spec.accent)                    -- рамка вывески
-
-	local subLabel = sign(board, spec.title, spec.sub, spec.accent)
-	keeper(model, face * CFrame.new(0, 0, -3.2), spec.accent)
+	local y = groundY(spec.x, spec.z)
+	local face = CFrame.new(spec.x, y, spec.z)
+	local subLabel = ShopStand.build(model, spec, face)
 
 	local anchor = Instance.new("Part")
 	anchor.Name = "Prompt"

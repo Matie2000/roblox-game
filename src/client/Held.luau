@@ -52,10 +52,12 @@ local ITEM_SIZE = { seed = 2.8, plant = 6.5 }
 -- не центрируют перед грудью: она ставится ПОВЕРХ рук и выносится вперёд
 -- ровно на свою полуширину, см. carryFrame ниже. Дерево вырастает над
 -- игроком, а не насаживается на него.
-local GARDEN_SCALE, GARDEN_MAX = 0.44, 24
-
-local function plantHeight(naturalY: number): number
-	return math.min(GARDEN_SCALE * naturalY, GARDEN_MAX)
+-- Та же лестница, что у сада: 24 / 30 / 36 / 58 / 72 по размеру норы.
+-- Прежняя формула `min(0.44 × natural, 24)` была садовой ДО лестницы
+-- размеров и молча отстала: колоссальная сакура на грядке 72, а в руках 24.
+local function plantHeight(index: number?): number
+	local grow = Config.plantGrow[math.clamp(tonumber(index) or 1, 1, #Config.plantGrow)] or 1
+	return Config.plantHeight * grow
 end
 -- Собранное растение размера не наследует: оно уже выросло, и его величина
 -- решается видом, а не тем, из какой ямы вынули семечко.
@@ -155,7 +157,7 @@ local function trim(model: Model, maxParts: number)
 	for i = maxParts + 1, #parts do parts[i]:Destroy() end
 end
 
-local function build(kind: string, biome: number, slot: number, size: number, mutation: string?): Model?
+local function build(kind: string, biome: number, slot: number, size: number, mutation: string?, index: number?): Model?
 	local spec = speciesEntry(biome, slot)
 	if not spec then return nil end
 	local prev = Plants.Common.detail
@@ -186,10 +188,7 @@ local function build(kind: string, biome: number, slot: number, size: number, mu
 	-- ОТ ОРИГИНАЛА, а не от нынешнего состояния, и строители растений
 	-- кое-где уже применили его сами.
 	local target = size
-	if kind == "plant" then
-		local _, box0 = model:GetBoundingBox()
-		target = plantHeight(box0.Y / math.max(0.001, model:GetScale()))
-	end
+	if kind == "plant" then target = plantHeight(index) end
 	for _ = 1, 4 do
 		local _, box = model:GetBoundingBox()
 		if box.Y < 0.01 then break end
@@ -290,7 +289,7 @@ local function ensure(character: Model)
 	clear(character)
 	if not w then return end
 
-	local model = w.kind and build(w.kind, w.biome, w.slot, w.size, w.mutation) or nil
+	local model = w.kind and build(w.kind, w.biome, w.slot, w.size, w.mutation, w.index) or nil
 	-- Запоминаем ключ даже при неудаче. Иначе вид, которого нет в реестре,
 	-- заставлял бы строить модель каждый кадр — гарантированный фриз.
 	if not model and w.mode ~= "root" then
