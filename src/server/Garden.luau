@@ -303,9 +303,13 @@ local function place(player: Player, entry, stage: number): boolean
 			:format(asPlant and "растение" or "семечко", entry.biome, entry.slot, tostring(model)))
 		return false
 	end
-	-- Мутация видна на самом дереве: тон, неон в листве, частицы над
-	-- кроной, у редких — лампа. Семечко в земле только красится.
-	Mutate.apply(model, entry.mutation, { lights = asPlant, particles = asPlant })
+	-- Мутация видна вокруг дерева, а не на нём: искры, туман и лужа света
+	-- в цвет мутации, у редких — лампа; раскрас растения не трогается.
+	-- Семечку в земле — то же, только без лампы и реже: оно в пять студов.
+	-- Частота идёт с размером норы: колоссальное дерево втрое выше,
+	-- и той же горстке искр в нём было бы пусто.
+	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
+	Mutate.apply(model, entry.mutation, { lights = asPlant, rate = asPlant and grow or 0.4 })
 
 	local key = slotKey(player, entry.id)
 	local old = grown[key]
@@ -325,7 +329,6 @@ local function place(player: Player, entry, stage: number): boolean
 	local _, natural = model:GetBoundingBox()
 	-- Семечко упирается в высоту шва долей, растение — ровно в высоту
 	-- лестницы по размеру норы, из которой оно пришло.
-	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
 	local base
 	if asPlant then
 		base = PLANT_H * grow / math.max(1, natural.Y)

@@ -1,7 +1,9 @@
 -- Площадка мутаций: Testbed.MUTATIONS, два ряда (золотая сакура и яблоня)
 -- по семь колонок — без мутации и шесть мутаций из Seeds.mutations, каждая
--- с подписью «вид · мутация · ×множитель · шанс». Модели в масштабе ×2,
--- как весь стенд. Вставить в консоль Studio целиком (режим Edit);
+-- с подписью «вид · мутация · ×множитель · шанс». Модели НЕ в масштабе
+-- стенда (×2), а в высоту средней грядки, 36 студов: эффекты мутации
+-- меряются от коробки модели, и судить о них надо в том размере, в каком
+-- их увидит игрок. Вставить в консоль Studio целиком (режим Edit);
 -- перестраивать после любой правки Plants/Mutate.luau.
 local RS = game:GetService("ReplicatedStorage")
 local pc = RS.Shared.Plants:Clone(); pc.Name = "PlantsMutClone"; pc.Parent = workspace
@@ -29,8 +31,9 @@ for r, sp in ipairs(species) do
 		stand.Color = Color3.fromRGB(84, 90, 108); stand.Material = Enum.Material.Concrete; stand.Parent = root
 		local m = Plants.build(sp[1], "plants", sp[2])
 		if m then
-			Mutate.apply(m, mut, { lights = true, particles = true })
-			m:ScaleTo(2)
+			Mutate.apply(m, mut, { lights = true, rate = 1.5 })
+			local _, natural = m:GetBoundingBox()
+			m:ScaleTo(36 / natural.Y)
 			local cf, size = m:GetBoundingBox()
 			m:PivotTo(m:GetPivot() + Vector3.new(x - cf.X, 4.6 - (cf.Y - size.Y / 2), z - cf.Z))
 			for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true; d.CanCollide = false end end

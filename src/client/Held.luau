@@ -166,9 +166,11 @@ local function build(kind: string, biome: number, slot: number, size: number, mu
 	Plants.Common.detail = prev
 	if not ok or not model then return nil end
 	trim(model, kind == "plant" and MAX_PARTS_PLANT or MAX_PARTS)
-	-- Мутация на ноше: тон и неон, без частиц и без лампы — это картинка
-	-- у руки, а не растение на грядке.
-	Mutate.apply(model, mutation, { lights = false, particles = false })
+	-- Мутация на ноше: те же искры и туман, что на грядке, только реже,
+	-- без лампы и без лужи у подножия — это картинка у руки, а не растение
+	-- на грядке. Частицы прибиты к модели (`locked`): ноша едет над головой
+	-- каждый кадр, и мировые частицы тянулись бы за бегуном хвостом.
+	Mutate.apply(model, mutation, { lights = false, rate = 0.6, locked = true, pool = false })
 
 	-- Подгонка по ВЫСОТЕ, а не по широчайшей оси. Раньше делили на
 	-- max(X, Y, Z): у яблони самая широкая сторона — крона, поэтому дерево
