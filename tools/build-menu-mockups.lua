@@ -1,7 +1,11 @@
 --!nonstrict
--- Щиты с макетами меню: Testbed.MENU_STYLES (Z −6500), три варианта
--- на выбор владельца, у каждого два состояния — открыт INDEX и открыт
--- BACKPACK. Щит 96×54 студа с SurfaceGui на холсте 1920×1080 — ровно экран;
+-- Щиты с макетами меню: Testbed.MENU_STYLES (Z −6500). Сначала здесь
+-- стояли три варианта (ярусная витрина, боковой док, книга-планшет —
+-- в git до 615522b); владелец выбрал книгу и попросил ДВЕ: слева MENU,
+-- справа GARDEN, «дизайн выразительнее и понятнее, кнопки в одном
+-- стиле». Три щита: закрытое состояние (корешки по краям), MENU
+-- на индексе, GARDEN на рюкзаке. Щит 96×54 студа с SurfaceGui на холсте
+-- 1920×1080 — ровно экран;
 -- макет собран из тех же кирпичиков, что живой HUD (Widgets/Theme/Thumb),
 -- и на том же масштабе, что игра даёт на 1080p (UIScale 1.35 от базы
 -- 1422×800). Кликать по щитам нельзя, это только посмотреть.
@@ -17,8 +21,7 @@
 --   local c = game.ReplicatedStorage.Shared.MenuMockTool:Clone(); c.Parent = workspace; require(c)(); c:Destroy()
 -- после — файл удалить (файл, не папку).
 --
--- Ряды сверху вниз: 1 ярусная витрина, 2 боковой док, 3 книга-планшет.
--- Колонки: слева INDEX, справа BACKPACK. Смотреть со стороны большего Z.
+-- Смотреть со стороны большего Z.
 return function()
 	local RS = game:GetService("ReplicatedStorage")
 	local UI = game:GetService("StarterPlayer").StarterPlayerScripts.Client.UI
@@ -333,333 +336,253 @@ return function()
 	end
 
 	----------------------------------------------------------------
-	-- ВАРИАНТ 1: ярусная витрина
+	-- ДВЕ КНИГИ: MENU слева, GARDEN справа. Один стиль на всё:
+	-- вкладка, кнопка, плашка — один и тот же кирпич с огранкой, иконка
+	-- всегда в тёмном гнезде; у книги ОДИН цвет (синий у MENU, зелёный
+	-- у GARDEN), вкладки различаются иконкой, а не цветом; кнопки трёх
+	-- родов — главная (цвет книги), вторая (тёмная), опасная (красная:
+	-- закрыть, убрать, очистить) — и никаких других.
 	----------------------------------------------------------------
-	local function showcase(root, state)
-		-- верх: статы в строку слева, таймер по центру, замок справа
-		statsStrip(root, UDim2.fromOffset(12, 10), Vector2.new(0, 0))
-		timerBrick(root, UDim2.new(0.5, 0, 0, 10))
-		lockBrick(root, UDim2.new(1, -12, 0, 14), Vector2.new(1, 0))
+	local BOOKS = {
+		menu = { title = "MENU", accent = C.index, glyph = "index", side = -1, tabs = {
+			{ glyph = "shop", label = "Shop" }, { glyph = "index", label = "Index" },
+			{ glyph = "speedup", label = "Speed" }, { glyph = "daily", label = "Daily" }, { glyph = "settings", label = "Settings" },
+		} },
+		garden = { title = "GARDEN", accent = C.growing, glyph = "plot", side = 1, tabs = {
+			{ glyph = "seed", label = "Growing" }, { glyph = "bag", label = "Backpack" },
+			{ glyph = "store", label = "Storage" }, { glyph = "plot", label = "Garden" },
+		} },
+	}
 
-		-- полка снизу: студовая плита во всю ширину, на ней девять полок-вкладок
-		local shelfH = 100
-		local shelf = plate({ Name = "Shelf", Size = UDim2.new(1, 0, 0, shelfH), Position = UDim2.new(0, 0, 1, 0), AnchorPoint = Vector2.new(0, 1), Parent = root })
-		local row = create("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = shelf })
-		hlist(row, 10)
-		local activeIdx = state == "index" and 2 or 7
-		for i, m in ipairs(MENU) do
-			local active = i == activeIdx
-			local tab = brick({ LayoutOrder = i, Size = UDim2.fromOffset(104, active and 88 or 72),
-				BackgroundColor3 = m.accent, Outline = active and 5 or 4, Parent = row })
-			if active then
-				local st = tab:FindFirstChildOfClass("UIStroke"); if st then st.Color = Color3.fromRGB(255, 244, 200) end
-			end
-			Widgets.inset({ Glyph = m.glyph, MaxTextSize = 30, Size = UDim2.fromOffset(active and 46 or 38, active and 46 or 38),
-				Position = UDim2.new(0.5, 0, 0, 7), AnchorPoint = Vector2.new(0.5, 0), Parent = tab })
-			label({ Text = m.label, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.new(0, 4, 1, -22), TextScaled = true, MaxTextSize = 14, Parent = tab })
-		end
-		-- активная полка поднята: список выравнивает по центру, поэтому
-		-- у неё просто больше высоты — верх выступает над соседями
-
-		-- сцена над полкой
-		local stageW, stageH = 1180, 552
-		local stage = Widgets.card({ Name = "Stage", Size = UDim2.fromOffset(stageW, stageH), Position = UDim2.new(0.5, 0, 1, -(shelfH + 12)),
-			AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = C.panelDeep, Outline = 4, Parent = root })
-		local m = MENU[activeIdx]
-		header(stage, state == "index" and "INDEX" or "BACKPACK", m.glyph, m.accent, 52, state == "bag" and "10 / 50" or nil)
-		local body = plate({ Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = stage })
-		body:FindFirstChildOfClass("UIStroke").Thickness = 3
-		local inner = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body }, { Widgets.padding(10) })
-
-		if state == "index" then
-			-- ряд вкладок биомов сверху, крупный
-			local chips = create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = inner })
-			hlist(chips, 6, Enum.HorizontalAlignment.Left)
-			for i = 1, 8 do fixChip(biomeChip(chips, i, 138, 40, i == 1), i == 1) end
-			-- сетка 4×2 крупных карточек, рамка по редкости
-			local grid = create("Frame", { Size = UDim2.new(1, 0, 1, -50), Position = UDim2.fromOffset(0, 50), BackgroundTransparency = 1, Parent = inner })
-			create("UIGridLayout", { CellSize = UDim2.fromOffset(276, 200), CellPadding = UDim2.fromOffset(12, 12),
-				SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = grid })
-			for slot = 1, 8 do indexCell(grid, 1, slot, 276, 200, true) end
-		else
-			local grid = create("Frame", { Size = UDim2.new(1, 0, 1, -44), BackgroundTransparency = 1, Parent = inner })
-			create("UIGridLayout", { CellSize = UDim2.fromOffset(218, 176), CellPadding = UDim2.fromOffset(12, 12),
-				SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = grid })
-			for i, item in ipairs(BAG) do bagCard(grid, item, 218, 176, "one", i) end
-			hotbarStrip(inner)
-		end
+	-- кнопка одного стиля: kind = "main" (цвет книги), "second" (тёмная), "danger"
+	local function ubutton(parent, text, w, h, kind, accent, extra)
+		local props = { Text = text, Size = UDim2.fromOffset(w, h), MaxTextSize = extra and extra.max or 17, Parent = parent,
+			Accent = kind == "main" and accent or (kind == "danger" and C.danger or C.panel) }
+		for k, v in pairs(extra or {}) do if k ~= "max" then props[k] = v end end
+		local b = Widgets.button(props)
+		if kind == "second" then b.TextColor3 = C.text end
+		return b
 	end
 
-	----------------------------------------------------------------
-	-- ВАРИАНТ 2: боковой док
-	----------------------------------------------------------------
-	local function dock(root, state)
-		-- верхняя полоса: деньги, доход, скорость слева; таймер по центру; замок справа
-		local bar = plate({ Name = "TopBar", Size = UDim2.new(1, 0, 0, 62), Parent = root })
-		local left = create("Frame", { Size = UDim2.fromOffset(640, 62), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Parent = bar })
-		hlist(left, 6, Enum.HorizontalAlignment.Left)
-		for i, s in ipairs(STATS) do statRow(left, i, 204, 44, s[1], s[2], s[3], s[4]) end
-		timerBrick(bar, UDim2.new(0.5, 40, 0.5, 0), Vector2.new(0.5, 0.5))
-		lockBrick(bar, UDim2.new(1, -12, 0.5, 0), Vector2.new(1, 0.5))
-
-		-- док: плита слева, девять квадратных кнопок с иконкой и подписью
-		local dockW, btn = 92, 68
-		local dockH = #MENU * (btn + 6) + 10
-		local dk = plate({ Name = "Dock", Size = UDim2.fromOffset(dockW, dockH), Position = UDim2.new(0, 12, 0, 62 + (H - 62 - dockH) / 2), Parent = root })
-		local list = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = dk })
-		vlist(list, 6, Enum.VerticalAlignment.Center)
-		local activeIdx = state == "index" and 2 or 7
-		local activeY
-		for i, m in ipairs(MENU) do
-			local active = i == activeIdx
-			local b = brick({ LayoutOrder = i, Size = UDim2.fromOffset(btn + 8, btn), BackgroundColor3 = active and m.accent or C.panelDeep,
-				Outline = active and 5 or 3, Parent = list })
-			if active then
-				local st = b:FindFirstChildOfClass("UIStroke"); if st then st.Color = Color3.fromRGB(255, 244, 200) end
-			end
-			Widgets.inset({ Glyph = m.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(38, 38), Position = UDim2.new(0.5, 0, 0, 5), AnchorPoint = Vector2.new(0.5, 0), Parent = b })
-			label({ Text = m.label, Size = UDim2.new(1, -4, 0, 16), Position = UDim2.new(0, 2, 1, -19), TextScaled = true, MaxTextSize = 11,
-				TextColor3 = active and C.text or C.textDim, Parent = b })
-			if active then activeY = 62 + (H - 62 - dockH) / 2 + 8 + (i - 1) * (btn + 6) end
-		end
-
-		-- панель прижата к доку, центр экрана свободен
-		local px, py = 12 + dockW + 10, 74
-		local pw, ph = 620, H - py - 12
-		local m = MENU[activeIdx]
-		-- язычок от активной кнопки к панели
-		create("Frame", { Size = UDim2.fromOffset(16, 40), Position = UDim2.fromOffset(px - 12, activeY + btn / 2 - 20),
-			BackgroundColor3 = m.accent, BorderSizePixel = 0, Parent = root }, { Widgets.outline(3) })
-		local panel = Widgets.card({ Name = "Panel", Size = UDim2.fromOffset(pw, ph), Position = UDim2.fromOffset(px, py),
-			BackgroundColor3 = C.panelDeep, Outline = 4, Parent = root })
-		header(panel, state == "index" and "INDEX" or "BACKPACK", m.glyph, m.accent, 52, state == "bag" and "10 / 50" or nil)
-		local body = plate({ Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = panel })
-		body:FindFirstChildOfClass("UIStroke").Thickness = 3
-		local inner = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body }, { Widgets.padding(10) })
-
-		if state == "index" then
-			local chips = create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = inner })
-			hlist(chips, 5, Enum.HorizontalAlignment.Left)
-			for i = 1, 8 do fixChip(biomeChip(chips, i, 68, 40, i == 1, true), i == 1) end
-			label({ Text = "Meadow", Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 46), TextScaled = true, MaxTextSize = 18,
-				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.index, Parent = inner })
-			local grid = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -74), Position = UDim2.fromOffset(0, 74), BackgroundTransparency = 1,
-				BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = C.textDim, CanvasSize = UDim2.fromOffset(0, 620), Parent = inner })
-			create("UIGridLayout", { CellSize = UDim2.fromOffset(186, 196), CellPadding = UDim2.fromOffset(10, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left, Parent = grid })
-			for slot = 1, 8 do indexCell(grid, 1, slot, 186, 196, false) end
-		else
-			local grid = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -44), BackgroundTransparency = 1,
-				BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = C.textDim, CanvasSize = UDim2.fromOffset(0, 820), Parent = inner })
-			create("UIGridLayout", { CellSize = UDim2.fromOffset(186, 196), CellPadding = UDim2.fromOffset(10, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Left, Parent = grid })
-			for i, item in ipairs(BAG) do bagCard(grid, item, 186, 196, "two", i) end
-			hotbarStrip(inner)
-		end
+	-- корешки на краях экрана в закрытом состоянии: одна вертикальная
+	-- плашка на сторону, иконка в гнезде и слово буквами вниз
+	local function spine(root, book)
+		local left = book.side < 0
+		local b = brick({ Name = book.title, Size = UDim2.fromOffset(62, 176), Position = UDim2.new(left and 0 or 1, left and 8 or -8, 0.5, 0),
+			AnchorPoint = Vector2.new(left and 0 or 1, 0.5), BackgroundColor3 = book.accent, Outline = 4, Parent = root })
+		Widgets.inset({ Glyph = book.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0.5, 0, 0, 9), AnchorPoint = Vector2.new(0.5, 0), Parent = b })
+		local letters = {}
+		for ch in book.title:gmatch(".") do table.insert(letters, ch) end
+		label({ Text = table.concat(letters, "\n"), Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 58), TextScaled = true, MaxTextSize = 17, Parent = b })
+		return b
 	end
 
-	----------------------------------------------------------------
-	-- ВАРИАНТ 3: книга-планшет
-	----------------------------------------------------------------
-	local function book(root, state)
-		-- HUD как сейчас: таймер сверху, статы слева снизу, замок справа снизу
-		timerBrick(root, UDim2.new(0.5, 0, 0, 12))
-		statsBox(root, UDim2.new(0, 12, 1, -12), Vector2.new(0, 1))
-		lockBrick(root, UDim2.new(1, -12, 1, -12))
-		-- одна кнопка вместо двух колонок: корешок книги у левого края
-		local open = brick({ Name = "Open", Size = UDim2.fromOffset(56, 150), Position = UDim2.new(0, 10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = C.index, Outline = 4, Parent = root })
-		Widgets.inset({ Glyph = "index", MaxTextSize = 26, Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = open })
-		label({ Text = "M\nE\nN\nU", Size = UDim2.new(1, 0, 1, -56), Position = UDim2.fromOffset(0, 52), TextScaled = true, MaxTextSize = 18, Parent = open })
-
-		-- книга по центру
-		-- книга не ниже 620: снизу слева стоит стопка статов, как в игре
-		local bw, bh = 1150, 520
-		local bx, by = (W - bw) / 2, 96
-		-- закладки сверху: девять, активная выше и сшита со страницей
-		local activeIdx = state == "index" and 2 or 7
-		local tabW, tabH, tabGap = 118, 44, 6
-		local tx = bx + (bw - (#MENU * tabW + (#MENU - 1) * tabGap)) / 2
-		for i, m in ipairs(MENU) do
-			local active = i == activeIdx
-			local tab = brick({ LayoutOrder = i, Size = UDim2.fromOffset(tabW, active and tabH + 14 or tabH),
-				Position = UDim2.fromOffset(tx + (i - 1) * (tabW + tabGap), by - (active and tabH + 10 or tabH - 4)),
-				BackgroundColor3 = active and m.accent or C.panel, Outline = active and 4 or 3, ZIndex = active and 3 or 1, Parent = root })
-			Widgets.inset({ Glyph = m.glyph, MaxTextSize = 20, Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 6), Parent = tab })
-			label({ Text = m.label, Size = UDim2.new(1, -46, 0, tabH - 12), Position = UDim2.fromOffset(40, 6), TextScaled = true, MaxTextSize = 14,
+	-- сама книга: обложка в цвет, закладки сверху одной формы, разворот
+	local function openBook(root, book, activeTab)
+		local bw, bh = 1150, 500
+		local bx, by = (W - bw) / 2, 120
+		local tabW, tabH, tabGap = 150, 46, 8
+		local n = #book.tabs
+		local tx = bx + 14
+		for i, t in ipairs(book.tabs) do
+			local active = i == activeTab
+			local tab = brick({ Size = UDim2.fromOffset(tabW, active and tabH + 12 or tabH),
+				Position = UDim2.fromOffset(tx + (i - 1) * (tabW + tabGap), by - (active and tabH + 8 or tabH - 4)),
+				BackgroundColor3 = active and book.accent or C.panelDeep, Outline = 4, ZIndex = active and 3 or 1, Parent = root })
+			Widgets.inset({ Glyph = t.glyph, MaxTextSize = 22, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(9, 7), Parent = tab })
+			label({ Text = t.label, Size = UDim2.new(1, -52, 0, tabH - 12), Position = UDim2.fromOffset(46, 6), TextScaled = true, MaxTextSize = 17,
 				TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = active and C.text or C.textDim, Parent = tab })
 		end
-		local m = MENU[activeIdx]
-		local bookF = Widgets.card({ Name = "Book", Size = UDim2.fromOffset(bw, bh), Position = UDim2.fromOffset(bx, by),
-			BackgroundColor3 = m.accent, Outline = 4, ZIndex = 2, Parent = root }, { Widgets.edge(2), Widgets.bevel(8) })
-		-- закрыть — в правом верхнем углу обложки
-		Widgets.button({ Text = "X", Size = UDim2.fromOffset(40, 32), Position = UDim2.new(1, -10, 0, 8), AnchorPoint = Vector2.new(1, 0),
-			MaxTextSize = 22, Accent = C.danger, ZIndex = 3, Parent = bookF })
-		label({ Text = state == "index" and "INDEX" or "BACKPACK  ·  10 / 50", Size = UDim2.new(0.5, 0, 0, 30), Position = UDim2.fromOffset(18, 8),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 22, ZIndex = 3, Parent = bookF })
-		-- разворот: две страницы на плитах, корешок между
+		local cover = Widgets.card({ Name = "Book", Size = UDim2.fromOffset(bw, bh), Position = UDim2.fromOffset(bx, by),
+			BackgroundColor3 = book.accent, Outline = 4, ZIndex = 2, Parent = root }, { Widgets.edge(2), Widgets.bevel(8) })
+		-- заголовок книги справа сверху, рядом крестик: закладки заняли левый край
+		label({ Text = book.title, Size = UDim2.fromOffset(200, 30), Position = UDim2.new(1, -66, 0, 8), AnchorPoint = Vector2.new(1, 0),
+			TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 24, ZIndex = 3, Parent = cover })
+		ubutton(cover, "X", 40, 32, "danger", book.accent, { Position = UDim2.new(1, -10, 0, 8), AnchorPoint = Vector2.new(1, 0), ZIndex = 3, max = 22 })
 		local pageY, pageH = 46, bh - 58
 		local pageW = (bw - 24 - 28 - 24) / 2
-		local leftP = plate({ Name = "Left", Size = UDim2.fromOffset(pageW, pageH), Position = UDim2.fromOffset(12, pageY), ZIndex = 2, Parent = bookF })
-		local rightP = plate({ Name = "Right", Size = UDim2.fromOffset(pageW, pageH), Position = UDim2.fromOffset(12 + pageW + 28, pageY), ZIndex = 2, Parent = bookF })
-		local spine = create("Frame", { Size = UDim2.fromOffset(16, pageH - 20), Position = UDim2.fromOffset(12 + pageW + 6, pageY + 10),
-			BackgroundColor3 = C.ink, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 2, Parent = bookF })
+		local leftP = plate({ Name = "Left", Size = UDim2.fromOffset(pageW, pageH), Position = UDim2.fromOffset(12, pageY), ZIndex = 2, Parent = cover })
+		local rightP = plate({ Name = "Right", Size = UDim2.fromOffset(pageW, pageH), Position = UDim2.fromOffset(12 + pageW + 28, pageY), ZIndex = 2, Parent = cover })
+		local sp = create("Frame", { Size = UDim2.fromOffset(16, pageH - 20), Position = UDim2.fromOffset(12 + pageW + 6, pageY + 10),
+			BackgroundColor3 = C.ink, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 2, Parent = cover })
 		for k = 0, 3 do
 			create("Frame", { Size = UDim2.fromOffset(22, 10), Position = UDim2.fromOffset(-3, 40 + k * ((pageH - 100) / 3)),
-				BackgroundColor3 = Color3.fromRGB(190, 196, 210), BorderSizePixel = 0, ZIndex = 3, Parent = spine }, { Widgets.outline(2) })
+				BackgroundColor3 = Color3.fromRGB(190, 196, 210), BorderSizePixel = 0, ZIndex = 3, Parent = sp }, { Widgets.outline(2) })
 		end
 		local L = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = leftP }, { Widgets.padding(10) })
 		local R = create("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Parent = rightP }, { Widgets.padding(12) })
+		return L, R, pageW - 20, pageH - 20
+	end
 
-		-- строка списка: гнездо, имя, подпись, число справа
-		local function rowItem(parent, order, h, selected, accent, fill)
-			local r = Widgets.card({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = selected and accent or C.panel,
-				Outline = selected and 4 or 2, ZIndex = 3, Parent = parent }, { Widgets.edge(2), Widgets.sheen(selected and 0.45 or 0.3) })
-			local well = Widgets.inset({ Size = UDim2.fromOffset(h - 10, h - 10), Position = UDim2.fromOffset(5, 5), ZIndex = 3, Parent = r })
-			fill(r, well)
-			return r
+	-- строка списка одного стиля: гнездо, имя, подпись, число справа
+	local function rowItem(parent, order, h, selected, accent, fill)
+		local r = Widgets.card({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = selected and accent or C.panel,
+			Outline = selected and 4 or 2, ZIndex = 3, Parent = parent }, { Widgets.edge(2), Widgets.sheen(selected and 0.45 or 0.3) })
+		local well = Widgets.inset({ Size = UDim2.fromOffset(h - 10, h - 10), Position = UDim2.fromOffset(5, 5), ZIndex = 3, Parent = r })
+		fill(r, well)
+		return r
+	end
+	-- строка цифр на правой странице
+	local function statLine(parent, i, name, value, color)
+		local rr = Widgets.card({ Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, i), BackgroundColor3 = C.well, Outline = 2, ZIndex = 3, Parent = parent })
+		label({ Text = name, Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 15, TextColor3 = C.textDim, ZIndex = 3, Parent = rr })
+		label({ Text = value, Size = UDim2.new(0.5, -8, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 15, TextColor3 = color, ZIndex = 3, Parent = rr })
+	end
+	-- чип (биом, мутация): тот же кирпич-кнопка, активный — цвет книги
+	local function chip(parent, i, text, w, h, active, accent, textColor)
+		local b = ubutton(parent, text, w, h, active and "main" or "second", accent, { LayoutOrder = i, ZIndex = 3, max = 14 })
+		if not active and textColor then b.TextColor3 = textColor end
+		return b
+	end
+
+	-- HUD, общий для всех трёх щитов: таймер сверху, статы слева снизу,
+	-- замок справа снизу, корешки книг по краям
+	local function hud(root, open)
+		timerBrick(root, UDim2.new(0.5, 0, 0, 12))
+		statsBox(root, UDim2.new(0, 12, 1, -12), Vector2.new(0, 1))
+		lockBrick(root, UDim2.new(1, -12, 1, -12))
+		if open ~= "menu" then spine(root, BOOKS.menu) end
+		if open ~= "garden" then spine(root, BOOKS.garden) end
+	end
+
+	local function closedState(root)
+		hud(root, nil)
+	end
+
+	local function menuIndex(root)
+		hud(root, "menu")
+		local book = BOOKS.menu
+		local L, R, pw, ph = openBook(root, book, 2)
+		local col = create("Frame", { Size = UDim2.new(0, 132, 1, 0), BackgroundTransparency = 1, ZIndex = 3, Parent = L })
+		vlist(col, 5)
+		for i = 1, 8 do
+			local name = Plants.biomes[i] and Plants.biomes[i].name or ("Zone " .. i)
+			chip(col, i, ("%s %s"):format(BIOME_GLYPH[i], name), 132, 40, i == 1, book.accent)
 		end
-
-		if state == "index" then
-			-- слева: столбец биомов и список пород луга
-			local col = create("Frame", { Size = UDim2.new(0, 130, 1, 0), BackgroundTransparency = 1, ZIndex = 3, Parent = L })
-			vlist(col, 5)
-			for i = 1, 8 do fixChip(biomeChip(col, i, 130, 40, i == 1), i == 1) end
-			local lst = create("Frame", { Size = UDim2.new(1, -140, 1, 0), Position = UDim2.fromOffset(140, 0), BackgroundTransparency = 1, ZIndex = 3, Parent = L })
-			vlist(lst, 6)
-			for slot = 1, 8 do
-				local info = Seeds.info(1, slot)
-				if info then
-					local have = KNOWN[slot] == true
-					rowItem(lst, slot, 48, slot == 1, C.index, function(r, well)
-						if have then thumbOr(well, 1, slot, "plant", { small = true }) else question(well, 30) end
-						label({ Text = have and info.label or "???", Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(58, 6),
-							TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 17, TextColor3 = have and C.text or C.textDim, ZIndex = 3, Parent = r })
-						label({ Text = info.rarity, Size = UDim2.new(1, -150, 0, 16), Position = UDim2.fromOffset(58, 30),
-							TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 12, TextColor3 = RARITY[info.rarity] or C.textDim, ZIndex = 3, Parent = r })
-						label({ Text = ("$%s/s"):format(Seeds.rate(info.income)), Size = UDim2.fromOffset(90, 22), Position = UDim2.new(1, -96, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-							TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 15, TextColor3 = C.money, ZIndex = 3, Parent = r })
-					end)
-				end
-			end
-			-- справа: крупная модель выбранного, имя, цифры, фильтр мутаций
-			local info = Seeds.info(1, 1)
-			local big = Widgets.inset({ Size = UDim2.new(1, 0, 0, 210), ZIndex = 3, Parent = R })
-			thumbOr(big, 1, 1, "plant", { spin = true })
-			label({ Text = info.label, Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 216), TextScaled = true, MaxTextSize = 28, ZIndex = 3, Parent = R })
-			label({ Text = ("%s  ·  Meadow  ·  slot 1"):format(info.rarity), Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 250),
-				TextScaled = true, MaxTextSize = 14, TextColor3 = RARITY[info.rarity], ZIndex = 3, Parent = R })
-			local stats = {
-				{ "Income", ("$%s /s"):format(Seeds.rate(info.income)), C.money },
-				{ "Sells for", "$ " .. Seeds.cash(info.sell), C.money },
-				{ "Grows in", ("%d s"):format(info.grow), C.text },
-				{ "Chance", Seeds.oddsText(Seeds.odds(1, 1)), C.textDim },
-			}
-			for i, s in ipairs(stats) do
-				local rr = Widgets.card({ Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 276 + (i - 1) * 36), BackgroundColor3 = C.well, Outline = 2, ZIndex = 3, Parent = R })
-				label({ Text = s[1], Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 15, TextColor3 = C.textDim, ZIndex = 3, Parent = rr })
-				label({ Text = s[2], Size = UDim2.new(0.5, -8, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 15, TextColor3 = s[3], ZIndex = 3, Parent = rr })
-			end
-			-- фильтр мутаций
-			local muts = create("Frame", { Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30), BackgroundTransparency = 1, ZIndex = 3, Parent = R })
-			hlist(muts, 4, Enum.HorizontalAlignment.Left)
-			for i, mm in ipairs(Theme.mutation) do
-				local b = Widgets.button({ LayoutOrder = i, Text = mm.label, Size = UDim2.fromOffset(i == 1 and 58 or 66, 28), MaxTextSize = 11,
-					Accent = mm.color, ZIndex = 3, Parent = muts })
-				if i > 1 then b.BackgroundColor3 = C.panelDeep; b.TextColor3 = mm.color end
-			end
-		else
-			-- слева: список семечек, справа — выбранное крупно и кнопки
-			local lst = create("Frame", { Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1, ZIndex = 3, Parent = L })
-			vlist(lst, 5)
-			for i, item in ipairs(BAG) do
-				local mut = Seeds.mutation(item.mutation)
-				rowItem(lst, i, 34, i == 2, C.storage, function(r, well)
-					thumbOr(well, item.biome, item.slot, "seed", { small = true })
-					label({ Text = "???", Size = UDim2.fromOffset(60, 22), Position = UDim2.fromOffset(50, 4), TextXAlignment = Enum.TextXAlignment.Left,
-						TextScaled = true, MaxTextSize = 17, TextColor3 = item.slotted and C.textDim or C.text, ZIndex = 3, Parent = r })
-					label({ Text = item.slotted and "IN YOUR SLOTS" or (item.mutation ~= "none" and ("Unknown · " .. mut.label) or "Unknown seed"),
-						Size = UDim2.new(1, -140, 0, 14), Position = UDim2.fromOffset(50, 27), TextXAlignment = Enum.TextXAlignment.Left,
-						TextScaled = true, MaxTextSize = 12, TextColor3 = item.slotted and C.locked or (item.mutation ~= "none" and mut.color or C.textDim), ZIndex = 3, Parent = r })
-					label({ Text = SIZE_LABEL[item.size], Size = UDim2.fromOffset(80, 20), Position = UDim2.new(1, -86, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-						TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 13, TextColor3 = C.textDim, ZIndex = 3, Parent = r })
+		local lst = create("Frame", { Size = UDim2.new(1, -142, 1, 0), Position = UDim2.fromOffset(142, 0), BackgroundTransparency = 1, ZIndex = 3, Parent = L })
+		vlist(lst, 6)
+		for slot = 1, 8 do
+			local info = Seeds.info(1, slot)
+			if info then
+				local have = KNOWN[slot] == true
+				rowItem(lst, slot, 46, slot == 1, book.accent, function(r, well)
+					if have then thumbOr(well, 1, slot, "plant", { small = true }) else question(well, 26) end
+					label({ Text = have and info.label or "???", Size = UDim2.new(1, -150, 0, 20), Position = UDim2.fromOffset(50, 4),
+						TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 16, TextColor3 = have and C.text or C.textDim, ZIndex = 3, Parent = r })
+					label({ Text = info.rarity, Size = UDim2.new(1, -150, 0, 15), Position = UDim2.fromOffset(50, 26),
+						TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 12, TextColor3 = RARITY[info.rarity] or C.textDim, ZIndex = 3, Parent = r })
+					label({ Text = ("$%s/s"):format(Seeds.rate(info.income)), Size = UDim2.fromOffset(90, 20), Position = UDim2.new(1, -96, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+						TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 14, TextColor3 = C.money, ZIndex = 3, Parent = r })
 				end)
 			end
-			hotbarStrip(L)
-			local item = BAG[2]
-			local mut = Seeds.mutation(item.mutation)
-			local big = Widgets.inset({ Size = UDim2.new(1, 0, 0, 210), ZIndex = 3, Parent = R })
-			thumbOr(big, item.biome, item.slot, "seed", { spin = true })
-			label({ Text = "???", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 216), TextScaled = true, MaxTextSize = 28, ZIndex = 3, Parent = R })
-			label({ Text = ("Unknown · %s  ·  %s"):format(mut.label, SIZE_LABEL[item.size]), Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 250),
-				TextScaled = true, MaxTextSize = 14, TextColor3 = mut.color, ZIndex = 3, Parent = R })
-			label({ Text = "Plant it to find out", Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 272),
-				TextScaled = true, MaxTextSize = 14, TextColor3 = C.textDim, ZIndex = 3, Parent = R })
-			local rr = Widgets.card({ Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 300), BackgroundColor3 = C.well, Outline = 2, ZIndex = 3, Parent = R })
-			label({ Text = "Mutation", Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 15, TextColor3 = C.textDim, ZIndex = 3, Parent = rr })
-			label({ Text = ("%s ×%d"):format(mut.label, mut.mult), Size = UDim2.new(0.5, -8, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 15, TextColor3 = mut.color, ZIndex = 3, Parent = rr })
-			Widgets.button({ Text = "PLANT", Size = UDim2.new(1, 0, 0, 56), Position = UDim2.new(0, 0, 1, -124), MaxTextSize = 24, Accent = C.growing, ZIndex = 3, Parent = R })
-			Widgets.button({ Text = "EQUIP TO SLOTS", Size = UDim2.new(1, 0, 0, 48), Position = UDim2.new(0, 0, 1, -56), MaxTextSize = 20, Accent = C.storage, ZIndex = 3, Parent = R })
 		end
+		local info = Seeds.info(1, 1)
+		local big = Widgets.inset({ Size = UDim2.new(1, 0, 0, 176), ZIndex = 3, Parent = R })
+		thumbOr(big, 1, 1, "plant", { spin = true })
+		label({ Text = info.label, Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 182), TextScaled = true, MaxTextSize = 26, ZIndex = 3, Parent = R })
+		label({ Text = ("%s  ·  Meadow  ·  slot 1"):format(info.rarity), Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 214),
+			TextScaled = true, MaxTextSize = 13, TextColor3 = RARITY[info.rarity], ZIndex = 3, Parent = R })
+		statLine(R, 238, "Income", ("$%s /s"):format(Seeds.rate(info.income)), C.money)
+		statLine(R, 272, "Sells for", "$ " .. Seeds.cash(info.sell), C.money)
+		statLine(R, 306, "Grows in", ("%d s"):format(info.grow), C.text)
+		statLine(R, 340, "Chance", Seeds.oddsText(Seeds.odds(1, 1)), C.textDim)
+		local muts = create("Frame", { Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30), BackgroundTransparency = 1, ZIndex = 3, Parent = R })
+		hlist(muts, 4, Enum.HorizontalAlignment.Left)
+		for i, mm in ipairs(Theme.mutation) do chip(muts, i, mm.label, i == 1 and 58 or 66, 28, i == 1, book.accent, mm.color) end
+	end
+
+	local function gardenBackpack(root)
+		hud(root, "garden")
+		local book = BOOKS.garden
+		local L, R, pw, ph = openBook(root, book, 2)
+		local lst = create("Frame", { Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1, ZIndex = 3, Parent = L })
+		vlist(lst, 5)
+		for i, item in ipairs(BAG) do
+			local mut = Seeds.mutation(item.mutation)
+			rowItem(lst, i, 34, i == 2, book.accent, function(r, well)
+				thumbOr(well, item.biome, item.slot, "seed", { small = true })
+				label({ Text = "???", Size = UDim2.fromOffset(60, 18), Position = UDim2.fromOffset(40, 2), TextXAlignment = Enum.TextXAlignment.Left,
+					TextScaled = true, MaxTextSize = 15, TextColor3 = item.slotted and C.textDim or C.text, ZIndex = 3, Parent = r })
+				label({ Text = item.slotted and "IN YOUR SLOTS" or (item.mutation ~= "none" and ("Unknown · " .. mut.label) or "Unknown seed"),
+					Size = UDim2.new(1, -130, 0, 12), Position = UDim2.fromOffset(40, 20), TextXAlignment = Enum.TextXAlignment.Left,
+					TextScaled = true, MaxTextSize = 11, TextColor3 = item.slotted and C.locked or (item.mutation ~= "none" and mut.color or C.textDim), ZIndex = 3, Parent = r })
+				label({ Text = SIZE_LABEL[item.size], Size = UDim2.fromOffset(80, 18), Position = UDim2.new(1, -86, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+					TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 12, TextColor3 = C.textDim, ZIndex = 3, Parent = r })
+			end)
+		end
+		-- полоса слотов: счётчик и одна опасная кнопка
+		local strip = Widgets.card({ Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34), ZIndex = 3,
+			BackgroundColor3 = C.panel, Outline = 3, Parent = L }, { Widgets.edge(2) })
+		label({ Text = "SLOTS  3 / 10  ·  BAG  10 / 50", Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(10, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 15, TextColor3 = C.textDim, ZIndex = 3, Parent = strip })
+		ubutton(strip, "CLEAR SLOTS", 134, 26, "danger", book.accent, { Position = UDim2.new(1, -142, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 3, max = 14 })
+		local item = BAG[2]
+		local mut = Seeds.mutation(item.mutation)
+		local big = Widgets.inset({ Size = UDim2.new(1, 0, 0, 176), ZIndex = 3, Parent = R })
+		thumbOr(big, item.biome, item.slot, "seed", { spin = true })
+		label({ Text = "???", Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 182), TextScaled = true, MaxTextSize = 26, ZIndex = 3, Parent = R })
+		label({ Text = "Plant it to find out", Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 214),
+			TextScaled = true, MaxTextSize = 13, TextColor3 = C.textDim, ZIndex = 3, Parent = R })
+		statLine(R, 238, "Mutation", ("%s ×%d"):format(mut.label, mut.mult), mut.color)
+		statLine(R, 272, "Weight", SIZE_LABEL[item.size], C.text)
+		ubutton(R, "PLANT", pw, 52, "main", book.accent, { Position = UDim2.new(0, 0, 1, -114), ZIndex = 3, max = 22 })
+		ubutton(R, "EQUIP TO SLOTS", pw, 48, "second", book.accent, { Position = UDim2.new(0, 0, 1, -54), ZIndex = 3, max = 18 })
 	end
 
 	----------------------------------------------------------------
-	-- щиты
+	-- щиты: три в ряд — закрыто, MENU на индексе, GARDEN на рюкзаке
 	----------------------------------------------------------------
 	local tb = workspace:FindFirstChild("Testbed") or workspace
 	local old = tb:FindFirstChild("MENU_STYLES"); if old then old:Destroy() end
 	local root = Instance.new("Folder"); root.Name = "MENU_STYLES"; root.Parent = tb
 	local Z = -6500
 	local BW, BH = 96, 54          -- 20 пикселей холста на студ
-	local variants = {
-		{ "1 · Ярусная витрина", showcase },
-		{ "2 · Боковой док", dock },
-		{ "3 · Книга-планшет", book },
+	local boards = {
+		{ "Закрыто — корешки по краям", closedState },
+		{ "MENU — INDEX", menuIndex },
+		{ "GARDEN — BACKPACK", gardenBackpack },
 	}
-	local states = { { "index", "INDEX" }, { "bag", "BACKPACK" } }
 	local floor = Instance.new("Part")
-	floor.Name = "Floor"; floor.Anchored = true; floor.Size = Vector3.new(300, 1, 60)
+	floor.Name = "Floor"; floor.Anchored = true; floor.Size = Vector3.new(340, 1, 60)
 	floor.Position = Vector3.new(0, 0.5, Z + 10); floor.Color = Color3.fromRGB(60, 66, 80); floor.Material = Enum.Material.Slate; floor.Parent = root
 
-	for r, v in ipairs(variants) do
-		for c, st in ipairs(states) do
-			local x = (c - 1.5) * (BW + 12)
-			local y = 8 + (BH / 2) + (3 - r) * (BH + 10)
-			local board = Instance.new("Part")
-			board.Name = ("Board_%d_%s"):format(r, st[1]); board.Anchored = true; board.CanCollide = false
-			board.Size = Vector3.new(BW, BH, 1); board.Color = Color3.fromRGB(20, 24, 32); board.Material = Enum.Material.SmoothPlastic
-			-- лицо на +Z: Front у Part смотрит в −Z, поэтому разворот
-			board.CFrame = CFrame.new(x, y, Z) * CFrame.Angles(0, math.pi, 0)
-			board.Parent = root
-			local gui = Instance.new("SurfaceGui")
-			gui.Face = Enum.NormalId.Front
-			gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-			gui.CanvasSize = Vector2.new(BW * 20, BH * 20)
-			gui.LightInfluence = 0
-			gui.Brightness = 1
-			gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-			gui.Parent = board
-			local screen = create("Frame", { Name = "Screen", Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, ClipsDescendants = true, Parent = gui },
-				{ create("UIScale", { Scale = SCALE }) })
-			backdrop(screen)
-			local ok, err = pcall(v[2], screen, st[1])
-			if not ok then warn(("[MenuMock] %s / %s: %s"):format(v[1], st[1], tostring(err))) end
-			-- модели в гнёздах: раскладка считается кадром позже
-			task.wait()
-			task.wait()
-			local models = Instance.new("Folder"); models.Name = board.Name .. "_models"; models.Parent = root
-			placeModels(board, models)
-			-- подпись под щитом: плита с текстом, а не билборд — билборд
-			-- в пикселях с расстояния накрывал соседние щиты
-			local tag = Instance.new("Part"); tag.Anchored = true; tag.CanCollide = false
-			tag.Size = Vector3.new(BW, 4, 0.6); tag.Color = Color3.fromRGB(20, 24, 32); tag.Material = Enum.Material.SmoothPlastic
-			tag.CFrame = CFrame.new(x, y - BH / 2 - 2.6, Z) * CFrame.Angles(0, math.pi, 0); tag.Parent = root
-			local sg = Instance.new("SurfaceGui"); sg.Face = Enum.NormalId.Front; sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-			sg.CanvasSize = Vector2.new(BW * 20, 80); sg.LightInfluence = 0; sg.Parent = tag
-			local lbl = Instance.new("TextLabel"); lbl.Size = UDim2.fromScale(1, 1); lbl.BackgroundTransparency = 1; lbl.TextScaled = true
-			lbl.Font = Enum.Font.FredokaOne; lbl.TextColor3 = Color3.new(1, 1, 1); lbl.Text = ("%s  —  %s"):format(v[1], st[2]); lbl.Parent = sg
-			local s = Instance.new("UIStroke"); s.Thickness = 3; s.Color = Color3.fromRGB(8, 12, 18); s.Parent = lbl
-		end
+	for i, b in ipairs(boards) do
+		local x = (i - 2) * (BW + 12)
+		local y = 8 + BH / 2
+		local board = Instance.new("Part")
+		board.Name = ("Board_%d"):format(i); board.Anchored = true; board.CanCollide = false
+		board.Size = Vector3.new(BW, BH, 1); board.Color = Color3.fromRGB(20, 24, 32); board.Material = Enum.Material.SmoothPlastic
+		-- лицо на +Z: Front у Part смотрит в −Z, поэтому разворот
+		board.CFrame = CFrame.new(x, y, Z) * CFrame.Angles(0, math.pi, 0)
+		board.Parent = root
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		gui.CanvasSize = Vector2.new(BW * 20, BH * 20)
+		gui.LightInfluence = 0
+		gui.Brightness = 1
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		gui.Parent = board
+		local screen = create("Frame", { Name = "Screen", Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, ClipsDescendants = true, Parent = gui },
+			{ create("UIScale", { Scale = SCALE }) })
+		backdrop(screen)
+		local ok, err = pcall(b[2], screen)
+		if not ok then warn(("[MenuMock] %s: %s"):format(b[1], tostring(err))) end
+		-- модели в гнёздах: раскладка считается кадром позже
+		task.wait()
+		task.wait()
+		local models = Instance.new("Folder"); models.Name = board.Name .. "_models"; models.Parent = root
+		placeModels(board, models)
+		-- подпись под щитом: плита с текстом, а не билборд — билборд
+		-- в пикселях с расстояния накрывал соседние щиты
+		local tag = Instance.new("Part"); tag.Anchored = true; tag.CanCollide = false
+		tag.Size = Vector3.new(BW, 4, 0.6); tag.Color = Color3.fromRGB(20, 24, 32); tag.Material = Enum.Material.SmoothPlastic
+		tag.CFrame = CFrame.new(x, y - BH / 2 - 2.6, Z) * CFrame.Angles(0, math.pi, 0); tag.Parent = root
+		local sg = Instance.new("SurfaceGui"); sg.Face = Enum.NormalId.Front; sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		sg.CanvasSize = Vector2.new(BW * 20, 80); sg.LightInfluence = 0; sg.Parent = tag
+		local lbl = Instance.new("TextLabel"); lbl.Size = UDim2.fromScale(1, 1); lbl.BackgroundTransparency = 1; lbl.TextScaled = true
+		lbl.Font = Enum.Font.FredokaOne; lbl.TextColor3 = Color3.new(1, 1, 1); lbl.Text = b[1]; lbl.Parent = sg
+		local s = Instance.new("UIStroke"); s.Thickness = 3; s.Color = Color3.fromRGB(8, 12, 18); s.Parent = lbl
 	end
 	print("[MenuMock] MENU_STYLES built")
 end
