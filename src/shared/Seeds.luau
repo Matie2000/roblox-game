@@ -182,10 +182,19 @@ function Seeds.cash(n: number): string
 end
 
 -- Целое с запятыми: очки скорости, счётчики, мелкие деньги.
+-- Целиком с запятыми до миллиарда, дальше — «1.23B», «4.5T»: владелец
+-- увидел на счётчике «150,429,805,000» и попросил резать с миллиарда.
+-- Ниже миллиарда каждый разряд остаётся — это всё ещё счётчик рекорда.
 function Seeds.count(n: number): string
-	local s = ("%d"):format(math.floor(n or 0))
-	local sign = ""
-	if s:sub(1, 1) == "-" then sign, s = "-", s:sub(2) end
+	n = n or 0
+	local sign = n < 0 and "-" or ""
+	local a = math.abs(n)
+	if a >= 1e12 then
+		return sign .. (("%.2fT"):format(a / 1e12):gsub("%.?0+T$", "T"))
+	elseif a >= 1e9 then
+		return sign .. (("%.2fB"):format(a / 1e9):gsub("%.?0+B$", "B"))
+	end
+	local s = ("%d"):format(math.floor(a))
 	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return sign .. (out:gsub("^,", ""))
 end

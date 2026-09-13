@@ -114,14 +114,16 @@ Config.daily = {
 -- и оправдывает цену велосипеда. Границы ниже — результат ремапа, не круглые
 -- и не должны ими быть: они обязаны совпадать с геометрией стен в месте.
 Config.zones = {
-	{ id = 1, theme = "meadow",   z0 = 510,    z1 = 885,    spots = { 5, 7 },  ref = 22,   style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  z0 = 885,    z1 = 1306.5, spots = { 5, 7 },  ref = 25,   style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   z0 = 1306.5, z1 = 1785,   spots = { 5, 7 },  ref = 29,   style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    z0 = 1785,   z1 = 2329.5, spots = { 8, 10 }, ref = 34.5, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   z0 = 2329.5, z1 = 2938.5, spots = { 8, 10 }, ref = 41,   style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", z0 = 2938.5, z1 = 3631.5, spots = { 8, 10 }, ref = 49.5, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  z0 = 3631.5, z1 = 4419,   spots = { 8, 10 }, ref = 60.5, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  z0 = 4419,   z1 = 5301,   spots = { 8, 10 }, ref = 74,   style = "volcano_columns" },
+	-- Лунок вдвое больше прежнего (было 5–7 и 8–10): владелец — «очень мало
+	-- сейчас спавнится». Всего около 125 на раскладку вместо 62.
+	{ id = 1, theme = "meadow",   z0 = 510,    z1 = 885,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  z0 = 885,    z1 = 1306.5, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   z0 = 1306.5, z1 = 1785,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    z0 = 1785,   z1 = 2329.5, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   z0 = 2329.5, z1 = 2938.5, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", z0 = 2938.5, z1 = 3631.5, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  z0 = 3631.5, z1 = 4419,   spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  z0 = 4419,   z1 = 5301,   spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
@@ -144,11 +146,14 @@ Config.zones = {
 -- диаметр норы (там разброс в двенадцать раз), а мягко: семь студов — это
 -- уже выше персонажа, дальше ноша закрывает обзор и не пролезает в дверь.
 Config.spotSizes = {
-	{ d = 3.9,  r = 1.43,  carry = 2.4, weight = 78899, label = "tiny",     pct = "78.899%" },
+	{ d = 3.9,  r = 1.43,  carry = 2.4, weight = 78850, label = "tiny",     pct = "78.85%" },
 	{ d = 6.0,  r = 2.18,  carry = 3.2, weight = 20000, label = "small",    pct = "20%" },
 	{ d = 12.0, r = 4.35,  carry = 4.2, weight = 1000,  label = "medium",   pct = "1%" },
 	{ d = 24.0, r = 8.70,  carry = 5.4, weight = 100,   label = "large",    pct = "0.1%" },
-	{ d = 45.0, r = 16.35, carry = 7.0, weight = 1,     label = "colossal", pct = "0.001%" },
+	-- Колоссальная 0.05 %, а не 0.001 %: владелец — «чтобы у колоссальной
+	-- было больше шанса». При 1 на 100 000 она была событием раз в 134 часа
+	-- сервера, теперь — раз в час с небольшим.
+	{ d = 45.0, r = 16.35, carry = 7.0, weight = 50,    label = "colossal", pct = "0.05%" },
 }
 Config.spotTotalWeight = 100000
 
