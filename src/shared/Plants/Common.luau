@@ -2,10 +2,12 @@
 -- Shared building blocks for every biome's plant and seed models.
 --
 -- One language for everything, seeds included: overlapping ellipsoids and
--- tapered tubes, with cubes only where angularity is natural. The seeds were
--- pixel-forward for a while (a stepped, blocky silhouette over a smooth core);
--- that was dropped by request — they read as a different game next to the
--- smooth plants. `pixels` stays for the biomes not yet redrawn.
+-- tapered tubes, with cubes only where angularity is natural (a crystal's
+-- facet, a basalt column). The seeds were pixel-forward for a while (a
+-- stepped, blocky silhouette over a smooth core); that was dropped by
+-- request — they read as a different game next to the smooth plants — and
+-- the pixel helpers (`pixels`, `husk`, the cube-edged `canopy`) are gone
+-- with them. All 126 models draw from the smooth toolkit below.
 --
 -- Each biome module fills a table of builder functions. A builder receives an
 -- empty Model and fills it; nothing is parented or positioned here.
@@ -149,23 +151,6 @@ function Common.part(m, shape, size, cf, color, mat)
 	return p
 end
 
--- Scatters cubes over the surface of an ellipsoid. Breaks a perfect sphere
--- edge into something chunky without going full voxel. Keep counts low on
--- plants: this is an accent, not the body.
-function Common.pixels(m, cx, cy, cz, rx, ry, rz, count, size, colors, seed, mat)
-	count = dense(count, 4)
-	local r = Random.new(seed)
-	for _ = 1, count do
-		local a, b = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.9, 0.95)
-		local s = math.sqrt(1 - b * b)
-		local d = size * r:NextNumber(0.7, 1.35)
-		Common.part(m, Common.BLOCK, Vector3.new(d, d, d),
-			CFrame.new(cx + math.cos(a) * s * rx, cy + b * ry, cz + math.sin(a) * s * rz)
-				* CFrame.Angles(0, r:NextNumber(0, 6), 0),
-			colors[r:NextInteger(1, #colors)], mat or Common.GRASS)
-	end
-end
-
 -- A tapered stack of cylinders. Segments overlap so no seam opens up.
 function Common.trunk(m, x, z, height, r0, r1, lean, colA, colB, mat)
 	local segs = 5
@@ -202,29 +187,6 @@ function Common.seat(model, pad)
 	return size
 end
 
--- Rings of cubes riding an egg profile. This is how every seed gets its
--- stepped, blocky read. Radius shrinks with height so the cubes hug the core
--- instead of standing off it like a cage.
--- colorAt(t, lit) receives the normalised height (-1..1) and how lit the
--- facing is (-1..1, light comes from -X/-Z).
-function Common.husk(m, cy, ry, rx, rz, rows, cube, colorAt, seed, mat)
-	local r = Random.new(seed)
-	for i = 0, rows - 1 do
-		local t = -0.88 + (i / math.max(1, rows - 1)) * 1.76
-		local f = math.sqrt(math.max(0.04, 1 - t * t))
-		local n = math.max(2, math.floor(3 + f * 3))
-		local y = math.max(cy + t * ry, cube * 0.6)
-		for k = 0, n - 1 do
-			local a = i * 0.7 + (k / n) * math.pi * 2 + r:NextNumber(-0.18, 0.18)
-			local d = cube * r:NextNumber(0.82, 1.18)
-			local lit = -(math.cos(a) + math.sin(a)) * 0.7071
-			Common.part(m, Common.BLOCK, Vector3.new(d, d * 0.94, d),
-				CFrame.new(math.cos(a) * f * rx, y, math.sin(a) * f * rz) * CFrame.Angles(0, a * 0.4, 0),
-				colorAt(t, lit), mat or Common.FABRIC)
-		end
-	end
-end
-
 -- Emissive light. Kept behind one call so the per-biome budget stays easy to
 -- see: only the rarest slot of a biome should ever call this.
 function Common.glow(p, color, range, brightness)
@@ -232,23 +194,6 @@ function Common.glow(p, color, range, brightness)
 	l.Color, l.Range, l.Brightness, l.Shadows = color, range or 20, brightness or 1.5, false
 	l.Parent = p
 	return l
-end
-
--- Overlapping ellipsoids plus a chunky edge. The workhorse for any foliage
--- mass: reads as rounded, but the silhouette is broken so it is not a ball.
-function Common.canopy(m, cx, cy, cz, rx, ry, tones, blobs, seed, mat)
-	local r = Random.new(seed)
-	Common.part(m, Common.BALL, Vector3.new(rx * 2, ry * 2, rx * 1.9),
-		CFrame.new(cx, cy, cz), tones[1], mat or Common.GRASS)
-	blobs = dense(blobs, 3)
-	for i = 1, blobs do
-		local a = (i / blobs) * math.pi * 2 + r:NextNumber(-0.3, 0.3)
-		local d = r:NextNumber(0.55, 0.8)
-		Common.part(m, Common.BALL, Vector3.new(rx * 1.3 * d, ry * 1.5 * d, rx * 1.3 * d),
-			CFrame.new(cx + math.cos(a) * rx * 0.62, cy + r:NextNumber(-ry * 0.4, ry * 0.5), cz + math.sin(a) * rx * 0.62),
-			tones[(i % #tones) + 1], mat or Common.GRASS)
-	end
-	Common.pixels(m, cx, cy, cz, rx * 1.05, ry * 0.95, rx, math.floor(rx * 1.2), rx * 0.28, tones, seed + 1, mat or Common.GRASS)
 end
 
 -- A ring of petals around a face CFrame. Petals overlap at the throat so the

@@ -3,7 +3,7 @@
 -- read as a step up from this one.
 
 local Common = require(script.Parent.Common)
-local part, pixels, limb = Common.part, Common.pixels, Common.limb
+local part, limb = Common.part, Common.limb
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage
 local vein, ring, speck, many = Common.vein, Common.ring, Common.speck, Common.many
@@ -226,7 +226,7 @@ end
 --
 -- Second order detail rides on three shared bricks: `vein` for ribs, furrows
 -- and seams, `ring` for what collects at the foot of a plant, `speck` for what
--- drifts around it. `ring`, `speck`, `foliage`, `petals` and `pixels` run their
+-- drifts around it. `ring`, `speck`, `foliage` and `petals` run their
 -- own counts through `Common.many` already, so those calls keep a plain
 -- literal; every loop written out here has to pass its own count through
 -- `many` instead, or the garden build saves nothing.

@@ -9,8 +9,8 @@
 -- the garden build actually sheds the weight the showcase carries.
 
 local Common = require(script.Parent.Common)
-local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
-local husk, frond, glow, canopy, petals, stem = Common.husk, Common.frond, Common.glow, Common.canopy, Common.petals, Common.stem
+local part, trunk, limb = Common.part, Common.trunk, Common.limb
+local frond, glow, petals, stem = Common.frond, Common.glow, Common.petals, Common.stem
 local wedge = Common.wedge
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage

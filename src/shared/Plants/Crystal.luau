@@ -11,8 +11,8 @@
 -- the shoulders, and a litter of cleaved chips on the rock it grew out of.
 
 local Common = require(script.Parent.Common)
-local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
-local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy, Common.petals, Common.stem
+local part, trunk, limb = Common.part, Common.trunk, Common.limb
+local glow, petals, stem = Common.glow, Common.petals, Common.stem
 local C = Common.C
 local tube, arc, blade, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.mound, Common.foliage
@@ -216,156 +216,282 @@ local function bedrock(m, rx, seed, veinCol)
 end
 
 ----------------------------------------------------------------
--- Seeds. Rough stone outside, cut gem inside — every one is a
--- pebble that has already begun to crystallise.
+-- Зёрна. Гладкая галька, из которой уже лезет камень: у каждой свой
+-- способ — кварц из трещины, аметист из кармана, жеода расколота, опал
+-- отполирован с одного бока, обсидиан сам себе галька. Огранка остаётся
+-- у кристалла, галька — только эллипсоиды.
 ----------------------------------------------------------------
 
-local function gemSeed(m, gemA, gemB, transp, refl, seed, lit)
-	part(m, BALL, Vector3.new(12, 13, 12), CFrame.new(0, 6.8, 0), ROCK_D, SLATE)
-	husk(m, 6.8, 5.6, 5.2, 5.2, 7, 2.4, function(t, l)
-		if t > 0.66 then return ROCK end
-		return (l > 0.3) and C(126, 122, 138) or ROCK_D
-	end, seed)
-	-- the split down the middle where the gem shows through
-	local slit = part(m, BLOCK, Vector3.new(3.4, 11, 13.2), CFrame.new(0, 6.8, 0), gemB, GLASS)
-	slit.Transparency, slit.Reflectance = transp, refl
-	shard(m, CFrame.new(0, 8.4, 0) * CFrame.Angles(0, 0, math.rad(-8)), 9, 2.2, gemA, gemB, transp, refl)
-	shard(m, CFrame.new(2.6, 7.6, 1.4) * CFrame.Angles(0, 0.7, math.rad(16)), 6, 1.5, gemA, gemB, transp, refl)
-	shard(m, CFrame.new(-2.4, 7.4, -1.2) * CFrame.Angles(0, -0.5, math.rad(-18)), 5, 1.3, gemB, gemA, transp, refl)
-	-- a few loose grains stuck to the stone: the pixel language keeps its
-	-- silhouette, this is only grit in the cracks
-	local r = Random.new(seed + 9)
-	for _ = 1, many(4, 2) do
-		local a = r:NextNumber(0, math.pi * 2)
-		local d = r:NextNumber(1.0, 1.9)
-		part(m, BLOCK, Vector3.new(d, d, d),
-			CFrame.new(math.cos(a) * 5.4, r:NextNumber(2.4, 9.6), math.sin(a) * 5.4)
-				* CFrame.Angles(0, a, r:NextNumber(0, 3)), gemA, GLASS)
+local kernel, seam, freckle = Common.kernel, Common.seam, Common.freckle
+
+-- A rounded grey stone with lumps and a lichen spot: the matrix every gem
+-- here grew in. `cf` is its frame; the lumps ride its skin.
+local function pebble(m, cf, rx, ry, rz, seed)
+	kernel(m, cf, rx, ry, rz, ROCK, ROCK_D, ROCK_L, SLATE)
+	local r = Random.new(seed)
+	for i = 1, many(8, 4) do
+		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-0.7, 0.9))
+		local ce = math.cos(e)
+		local sz = r:NextNumber(1.8, 3.4)
+		part(m, BALL, Vector3.new(sz, sz * 0.7, sz * 0.9),
+			cf * CFrame.new(math.cos(a) * ce * rx * 0.92, math.sin(e) * ry * 0.92, math.sin(a) * ce * rz * 0.92) * CFrame.Angles(e, -a, 0),
+			(i % 3 == 0) and ROCK_L or ((i % 2 == 0) and ROCK or ROCK_D), (i % 2 == 0) and PEBBLE or SLATE)
 	end
-	if lit then
-		local core = part(m, BALL, Vector3.new(4.4, 5.0, 4.4), CFrame.new(0, 6.8, 0), lit, NEON)
-		core.Transparency = 0.42
+	part(m, BALL, Vector3.new(3.0, 0.6, 2.6), cf * CFrame.new(-rx * 0.5, ry * 0.7, rz * 0.4) * CFrame.Angles(0.4, 0.6, -0.5), MOSS, PEBBLE)
+	part(m, BALL, Vector3.new(1.8, 0.5, 1.6), cf * CFrame.new(rx * 0.6, ry * 0.4, -rz * 0.6) * CFrame.Angles(-0.4, 1.2, 0.5), MOSS_D, PEBBLE)
+end
+
+-- Cleaved chips of the same stone lying round the foot of the pebble
+local function chips(m, seed, colA, colB, n)
+	local r = Random.new(seed)
+	for _ = 1, many(n or 5, 2) do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = r:NextNumber(5.0, 7.4)
+		local sz = r:NextNumber(1.2, 2.2)
+		local c = part(m, BLOCK, Vector3.new(sz, sz * 0.5, sz * 1.4),
+			CFrame.new(math.cos(a) * d, 0.5, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), r:NextNumber(-0.2, 0.2)),
+			(r:NextNumber() > 0.5) and colA or colB, GLASS)
+		c.Transparency, c.Reflectance = 0.26, 0.34
 	end
 end
 
 function Crystal.seeds.QuartzSeed(m)
-	gemSeed(m, C(232, 236, 244), C(196, 206, 222), 0.34, 0.28, 7101)
+	-- a pebble split across the top, a milky quartz point grown out of the
+	-- split at an angle, druzy sugar in the crack round it
+	local A, B, MILK = C(236, 240, 246), C(198, 210, 226), C(212, 222, 238)
+	local cf = CFrame.new(0, 6.0, 0) * CFrame.Angles(0, 0.4, math.rad(6))
+	pebble(m, cf, 6.4, 5.6, 5.8, 7101)
+	local crack = vein(m, cf:PointToWorldSpace(Vector3.new(-5.4, 2.4, 1.0)), cf:PointToWorldSpace(Vector3.new(5.0, 3.0, -1.4)), 1.4, C(50, 48, 60), SLATE)
+	facetShard(m, CFrame.new(0.4, 9.0, 0) * CFrame.Angles(math.rad(-14), 0.3, math.rad(18)), 11, 2.6, A, B, 0.3, 0.3, 7102, MILK)
+	facetShard(m, CFrame.new(-2.8, 8.4, 1.0) * CFrame.Angles(math.rad(10), 1.4, math.rad(-32)), 6.4, 1.5, B, A, 0.28, 0.32, 7103)
+	druzy(m, Vector3.new(0.4, 9.4, 0), 3.4, 1.4, 12, A, B, 7104)
+	chips(m, 7105, A, MILK)
 end
 
 function Crystal.seeds.AmethystSeed(m)
-	gemSeed(m, C(168, 118, 224), C(112, 68, 174), 0.3, 0.3, 7201)
-end
-
-function Crystal.seeds.GeodeSeed(m)
-	-- a stone already cracked open, gems packed inside the hollow
-	local A, B = C(96, 202, 216), C(52, 148, 172)
-	part(m, BALL, Vector3.new(15, 14, 15), CFrame.new(0, 7.4, 0), ROCK_D, SLATE)
-	pixels(m, 0, 7.4, 0, 7.0, 6.4, 7.0, 14, 3.4, { ROCK, ROCK_D }, 7301, SLATE)
-	local hollow = part(m, BALL, Vector3.new(11, 10, 11), CFrame.new(0, 8.4, 2.2), C(38, 46, 58), SLATE)
-	hollow.Transparency = 0
-	local r = Random.new(7302)
-	for _ = 1, many(13, 6) do
-		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 1.0)
-		local d = 4.0
-		local p = Vector3.new(math.cos(a) * math.cos(e) * d, 8.4 + math.sin(e) * d * 0.8, 2.2 + math.sin(a) * math.cos(e) * d)
-		spike(m, CFrame.new(p) * CFrame.Angles(e * -0.9, a, 0) * CFrame.Angles(math.rad(-90), 0, 0),
-			r:NextNumber(3, 6), r:NextNumber(0.9, 1.7), A, B, 0.24, 0.3)
+	-- a pebble with a pocket in its face: a dark hollow packed with purple
+	-- points growing toward the viewer, the rim of it chalky
+	local A, B, DEEP, PALE = C(176, 126, 232), C(120, 74, 182), C(80, 44, 130), C(214, 182, 250)
+	local cf = CFrame.new(0, 6.4, 0) * CFrame.Angles(math.rad(-16), 0.2, 0)
+	pebble(m, cf, 6.6, 6.0, 5.8, 7201)
+	local mouth = cf * CFrame.new(0, 0.8, 4.6)
+	part(m, BALL, Vector3.new(7.4, 6.4, 3.0), mouth, C(36, 26, 52), SLATE)
+	local g = Random.new(7202)
+	for _ = 1, many(14, 7) do
+		local u, v = g:NextNumber(-1, 1), g:NextNumber(-1, 1)
+		if u * u + v * v < 0.8 then
+			local deep = 1 - math.sqrt(u * u + v * v) / 0.9
+			spike(m, mouth * CFrame.new(u * 2.8, v * 2.4, 0.4) * CFrame.Angles(math.rad(90) + g:NextNumber(-0.3, 0.3), 0, g:NextNumber(-0.3, 0.3)),
+				2.4 + deep * 4.4, 0.8 + deep * 0.8, (g:NextNumber() > 0.5) and A or PALE, (g:NextNumber() > 0.5) and B or DEEP, 0.2, 0.36)
+		end
 	end
-end
-
-function Crystal.seeds.PrismSeed(m)
-	-- clear glass that splits its own colour into bands
-	local BAND = { C(238, 96, 96), C(244, 176, 84), C(240, 232, 110), C(126, 216, 132), C(110, 176, 244), C(168, 124, 228) }
-	part(m, BALL, Vector3.new(11, 11, 11), CFrame.new(0, 5.8, 0), ROCK_D, SLATE)
-	husk(m, 5.8, 4.6, 4.8, 4.8, 5, 2.4, function(_, l) return (l > 0.3) and ROCK or ROCK_D end, 7401)
-	shard(m, CFrame.new(0, 7.4, 0), 14, 3.4, C(240, 244, 250), C(212, 224, 240), 0.5, 0.34)
-	for i, col in ipairs(BAND) do
-		local p = part(m, BLOCK, Vector3.new(6.6, 1.5, 6.6), CFrame.new(0, 8.6 + i * 1.7, 0), col, NEON)
-		p.Transparency = 0.42
-	end
+	ring(m, mouth.Position, 3.6, 9, 1.4, { C(206, 212, 218), ROCK_L }, 7203, PEBBLE, 0.2, 0.8)
+	chips(m, 7204, A, PALE)
 end
 
 function Crystal.seeds.ObsidianSeed(m)
-	-- volcanic glass: near black, mirror finish, razor edges
-	local A, B = C(30, 28, 40), C(58, 52, 76)
-	part(m, BALL, Vector3.new(12, 12, 12), CFrame.new(0, 6.2, 0), C(44, 40, 54), SLATE)
-	husk(m, 6.2, 5.0, 5.0, 5.0, 6, 2.4, function(t, l)
-		if t > 0.7 then return C(72, 64, 92) end
-		return (l > 0.3) and B or A
-	end, 7501)
-	for k = 0, 4 do
-		local a = (k / 5) * math.pi * 2
-		shard(m, CFrame.new(math.cos(a) * 2.6, 8.0, math.sin(a) * 2.6)
-			* CFrame.Angles(math.sin(a) * 0.34, -a, math.cos(a) * -0.34),
-			8 - (k % 2) * 2.4, 1.7, A, B, 0.06, 0.5)
+	-- volcanic glass is its own pebble: a black teardrop with a glassy
+	-- skin (a mirror one reflected the sky and came out as a blue egg), a conchoidal chip out of one shoulder and a lit edge where the
+	-- glass runs thinnest, two flakes of it at the foot
+	local A, B, EDGE = C(28, 26, 38), C(56, 50, 74), C(146, 118, 196)
+	local cf = CFrame.new(0, 7.4, 0) * CFrame.Angles(0, 0.5, math.rad(-10))
+	kernel(m, cf, 5.0, 7.2, 4.4, A, C(18, 16, 26), C(96, 86, 128), GLASS)
+	for _, p in ipairs(m:GetChildren()) do
+		if p:IsA("BasePart") then p.Reflectance = 0.14 end
 	end
-end
-
-function Crystal.seeds.OpalSeed(m)
-	-- milky body with colour shifting across its faces
-	local A, B = C(228, 232, 236), C(190, 206, 216)
-	part(m, BALL, Vector3.new(12, 12, 12), CFrame.new(0, 6.2, 0), C(206, 200, 196), SLATE)
-	husk(m, 6.2, 5.0, 5.0, 5.0, 6, 2.4, function(_, l) return (l > 0.3) and A or B end, 7601)
-	local FIRE = { C(126, 232, 208), C(160, 176, 250), C(250, 176, 214), C(250, 220, 150) }
-	local r = Random.new(7602)
-	for i = 1, many(10, 5) do
-		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.4, 1.0)
-		local p = part(m, BLOCK, Vector3.new(3.0, 0.8, 3.0),
-			CFrame.new(math.cos(a) * math.cos(e) * 5.4, 6.2 + math.sin(e) * 5.0, math.sin(a) * math.cos(e) * 5.4)
-			* CFrame.Angles(e, -a, 0), FIRE[(i - 1) % 4 + 1], NEON)
-		p.Transparency = 0.36
+	part(m, BALL, Vector3.new(2.2, 3.4, 2.0), cf * CFrame.new(0, 7.6, 0), A, GLASS).Reflectance = 0.14
+	-- the chip: a shell-shaped scoop out of the shoulder with ripples in it
+	local scoop = cf * CFrame.new(2.6, 2.4, 3.0) * CFrame.Angles(0.5, 0.6, 0)
+	part(m, BALL, Vector3.new(4.0, 3.4, 1.6), scoop, B, GLASS).Reflectance = 0.18
+	for i = 1, 3 do
+		local rp = part(m, BALL, Vector3.new(3.4 - i * 0.7, 2.6 - i * 0.5, 0.5), scoop * CFrame.new(0, 0, 0.5 + i * 0.25), (i % 2 == 0) and A or C(76, 68, 100), GLASS)
+		rp.Reflectance = 0.18
 	end
-	shard(m, CFrame.new(0, 10.4, 0), 7, 2.2, A, C(236, 240, 244), 0.4, 0.36)
+	local e = part(m, BALL, Vector3.new(0.7, 9.0, 1.4), cf * CFrame.new(-4.6, 0.4, 0.8), EDGE, NEON)
+	e.Transparency = 0.4
+	for k = 1, 2 do
+		local fl = part(m, BALL, Vector3.new(3.4, 0.6, 2.6), CFrame.new(3.8 - k * 6.8, 0.4, 3.2 + k * 0.6) * CFrame.Angles(0, k * 1.1, 0), A, GLASS)
+		fl.Reflectance = 0.18
+	end
+	ring(m, Vector3.new(0, 0.5, 0), 5.0, 8, 1.2, { A, B, ROCK_D }, 7501, GLASS, 0.3, 0.4)
 end
 
 function Crystal.seeds.SkyshardSeed(m)
-	-- one core with splinters held off it by light
-	local A, B, LIGHT = C(150, 208, 250), C(94, 156, 220), C(196, 236, 255)
-	part(m, BALL, Vector3.new(11, 11, 11), CFrame.new(0, 5.8, 0), ROCK_D, SLATE)
-	husk(m, 5.8, 4.6, 4.6, 4.6, 5, 2.4, function(_, l) return (l > 0.3) and ROCK or ROCK_D end, 7701)
-	shard(m, CFrame.new(0, 7.0, 0), 10, 2.6, A, B, 0.28, 0.32)
-	for k = 0, 3 do
-		local a = (k / 4) * math.pi * 2 + 0.4
-		local x, z, y = math.cos(a) * 6.4, math.sin(a) * 6.4, 11 + (k % 2) * 3
-		local tether = part(m, CYL, Vector3.new(6.4, 0.7, 0.7),
-			CFrame.new(x * 0.5, (y + 8) * 0.5, z * 0.5) * CFrame.new(0, 0, 0), LIGHT, NEON)
-		tether.CFrame = CFrame.lookAt(Vector3.new(0, 8, 0), Vector3.new(x, y, z))
-			* CFrame.new(0, 0, -(Vector3.new(x, y - 8, z).Magnitude) * 0.5) * CFrame.Angles(0, math.rad(90), 0)
-		tether.Size = Vector3.new(Vector3.new(x, y - 8, z).Magnitude, 0.7, 0.7)
-		tether.Transparency = 0.5
-		shard(m, CFrame.new(x, y, z) * CFrame.Angles(math.rad(180) + math.sin(a), a, 0), 4.4, 1.2, A, B, 0.24, 0.34)
+	-- a pebble frosted with cold, and above it a splinter of sky crystal
+	-- hovering, held there by three threads of light with two motes of its
+	-- own in orbit
+	local A, B, LIGHT = C(156, 212, 250), C(98, 160, 224), C(200, 238, 255)
+	local cf = CFrame.new(0, 5.4, 0) * CFrame.Angles(0, 0.3, 0)
+	pebble(m, cf, 6.0, 4.8, 5.6, 7701)
+	for k = 1, many(6, 3) do
+		local a = k * 1.05
+		local fr = part(m, BALL, Vector3.new(2.6, 0.6, 2.0), cf * CFrame.new(math.cos(a) * 4.6, 2.6 + (k % 2) * 0.8, math.sin(a) * 4.2) * CFrame.Angles(0.3, -a, 0), C(226, 240, 252), GLASS)
+		fr.Transparency, fr.Reflectance = 0.3, 0.4
 	end
+	local top = Vector3.new(0, 15.4, 0)
+	facetShard(m, CFrame.new(top) * CFrame.Angles(math.rad(180), 0.4, math.rad(8)), 8.4, 2.2, A, B, 0.26, 0.34, 7702, LIGHT)
+	local knot = part(m, BALL, Vector3.new(2.4, 2.0, 2.4), CFrame.new(0, 9.4, 0), LIGHT, NEON)
+	knot.Transparency = 0.4
+	for k = 0, 2 do
+		local a = (k / 3) * math.pi * 2 + 0.4
+		local from = Vector3.new(math.cos(a) * 3.6, 9.4, math.sin(a) * 3.6)
+		local to = top + Vector3.new(math.cos(a) * 1.0, -3.4, math.sin(a) * 1.0)
+		local beam = part(m, CYL, Vector3.new((to - from).Magnitude, 0.6, 0.6), CFrame.lookAt(from:Lerp(to, 0.5), to) * CFrame.Angles(0, math.rad(90), 0), LIGHT, NEON)
+		beam.Transparency = 0.5
+		local root = part(m, BALL, Vector3.new(1.4, 1.2, 1.4), CFrame.new(from), LIGHT, NEON)
+		root.Transparency = 0.4
+	end
+	for k = 1, 2 do
+		local a = k * 2.2
+		spike(m, CFrame.new(top + Vector3.new(math.cos(a) * 4.4, -1.0 + k * 1.6, math.sin(a) * 4.4)) * CFrame.Angles(a, 0.6, 0.4), 2.6, 0.7, A, LIGHT, 0.3, 0.4)
+	end
+	motes(m, 6, 8, 20, 6, LIGHT, 7703)
+end
+
+function Crystal.seeds.GeodeSeed(m)
+	-- a nodule cracked clean in two and laid open, both halves lined with
+	-- points, the smaller half tipped on its back
+	local A, B = C(104, 214, 226), C(48, 152, 178)
+	local halves = { { CFrame.new(-3.8, 4.6, 0) * CFrame.Angles(math.rad(-30), math.rad(-34), math.rad(-14)), 1.0 },
+		{ CFrame.new(4.4, 3.6, 1.4) * CFrame.Angles(math.rad(-58), math.rad(40), math.rad(16)), 0.8 } }
+	for hi, h in ipairs(halves) do
+		local cf, sc = h[1], h[2]
+		kernel(m, cf * CFrame.new(0, 0, -1.4 * sc), 5.0 * sc, 5.4 * sc, 3.2 * sc, ROCK_D, C(50, 46, 60), ROCK, SLATE)
+		local r = Random.new(7300 + hi)
+		for _ = 1, many(6, 3) do
+			local u, v = r:NextNumber(-1, 1), r:NextNumber(-1, 1)
+			local sz = r:NextNumber(1.8, 3.0) * sc
+			part(m, BALL, Vector3.new(sz, sz * 0.8, sz * 0.9), cf * CFrame.new(u * 3.6 * sc, v * 4.0 * sc, -3.0 * sc), (r:NextNumber() > 0.5) and ROCK or ROCK_L, PEBBLE)
+		end
+		part(m, BALL, Vector3.new(8.8 * sc, 9.6 * sc, 1.6), cf * CFrame.new(0, 0, 0.4), C(96, 92, 108), SLATE)
+		part(m, BALL, Vector3.new(6.8 * sc, 7.4 * sc, 1.4), cf * CFrame.new(0, 0, 0.9), C(30, 38, 50), SLATE)
+		local g = Random.new(7310 + hi)
+		for _ = 1, many(14, 7) do
+			local u, v = g:NextNumber(-1, 1), g:NextNumber(-1, 1)
+			if u * u + v * v < 0.85 then
+				local deep = 1 - math.sqrt(u * u + v * v) / 0.95
+				spike(m, cf * CFrame.new(u * 3.0 * sc, v * 3.4 * sc, 1.2) * CFrame.Angles(math.rad(90) + g:NextNumber(-0.3, 0.3), 0, g:NextNumber(-0.3, 0.3)),
+					(1.6 + deep * 3.6) * sc, (0.6 + deep * 0.7) * sc, A, B, 0.2, 0.36)
+			end
+		end
+		ring(m, (cf * CFrame.new(0, 0, 0.6)).Position, 4.2 * sc, 8, 1.2 * sc, { C(206, 212, 218), ROCK_L }, 7320 + hi, PEBBLE, 0, 0.8)
+	end
+	chips(m, 7330, A, ROCK_L, 4)
+	local mote = part(m, BALL, Vector3.new(1.0, 1.0, 1.0), CFrame.new(0.4, 11, 1.4), A, NEON)
+	mote.Transparency = 0.4
+end
+
+function Crystal.seeds.PrismSeed(m)
+	-- a pebble with a clear point standing on it, and the colour the point
+	-- splits thrown across the stone in six fans of light
+	local CLEAR, CLEAR_D = C(238, 244, 252), C(202, 218, 238)
+	local BAND = { C(238, 96, 96), C(244, 176, 84), C(240, 232, 110), C(126, 216, 132), C(110, 176, 244), C(168, 124, 228) }
+	local cf = CFrame.new(0, 5.2, 0) * CFrame.Angles(0, 0.6, 0)
+	pebble(m, cf, 6.4, 4.6, 6.0, 7401)
+	facetShard(m, CFrame.new(0, 8.4, 0) * CFrame.Angles(math.rad(6), 0.2, math.rad(-8)), 12, 2.8, CLEAR, CLEAR_D, 0.44, 0.34, 7402, C(196, 216, 244))
+	for i, col in ipairs(BAND) do
+		local a = (i / 6) * math.pi * 2 + 0.3
+		local fan = part(m, BALL, Vector3.new(2.6, 0.4, 6.4), CFrame.new(math.cos(a) * 5.4, 0.6, math.sin(a) * 5.4) * CFrame.Angles(0, -a + math.pi / 2, 0), col, NEON)
+		fan.Transparency = 0.55
+		-- and a slat of the same colour caught inside the crystal
+		local sl = part(m, BLOCK, Vector3.new(2.0, 0.6, 1.4), CFrame.new(0, 9.6 + i * 1.2, 0) * CFrame.Angles(0, a, 0), col, NEON)
+		sl.Transparency = 0.5
+	end
+	druzy(m, Vector3.new(0, 8.6, 0), 3.4, 1.4, 10, CLEAR, CLEAR_D, 7403)
+	chips(m, 7404, CLEAR, CLEAR_D, 4)
+end
+
+function Crystal.seeds.OpalSeed(m)
+	-- a white pebble polished flat on the face that looks at you, and in the
+	-- polish the fire: patches of colour lying under the skin, a chip of cut
+	-- opal on the crown
+	local BODY, BODY_D = C(232, 236, 240), C(192, 206, 218)
+	local FIRE = { C(126, 232, 208), C(160, 176, 250), C(250, 176, 214), C(250, 220, 150), C(180, 250, 176) }
+	local cf = CFrame.new(0, 6.0, 0) * CFrame.Angles(math.rad(-12), 0.2, 0)
+	kernel(m, cf, 6.2, 5.6, 5.4, C(206, 200, 196), C(150, 142, 140), C(236, 232, 228), SLATE)
+	local r = Random.new(7601)
+	for i = 1, many(6, 3) do
+		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-0.6, 0.9))
+		local sz = r:NextNumber(1.8, 3.0)
+		part(m, BALL, Vector3.new(sz, sz * 0.7, sz * 0.9), cf * CFrame.new(math.cos(a) * math.cos(e) * 5.6, math.sin(e) * 5.0, math.sin(a) * math.cos(e) * 4.9) * CFrame.Angles(e, -a, 0),
+			(i % 2 == 0) and C(206, 200, 196) or C(176, 170, 168), PEBBLE)
+	end
+	-- the polished window: a flattened pale lens set into the front
+	local win = cf * CFrame.new(0, 0.6, 4.6) * CFrame.Angles(math.rad(-10), 0, 0)
+	local w = part(m, BALL, Vector3.new(8.4, 7.0, 2.6), win, BODY, GLASS)
+	w.Transparency, w.Reflectance = 0.2, 0.36
+	for i = 1, many(10, 5) do
+		local u, v = r:NextNumber(-1, 1), r:NextNumber(-1, 1)
+		if u * u + v * v < 0.85 then
+			local f = part(m, BALL, Vector3.new(r:NextNumber(1.4, 2.6), r:NextNumber(1.0, 2.0), 0.7), win * CFrame.new(u * 3.0, v * 2.4, 1.0) * CFrame.Angles(0, 0, r:NextNumber(0, 3)), FIRE[i % 5 + 1], NEON)
+			f.Transparency = 0.38
+		end
+	end
+	facetShard(m, CFrame.new(-1.0, 11.0, -0.6) * CFrame.Angles(math.rad(12), 0.8, math.rad(-20)), 6.0, 1.6, BODY, C(240, 244, 248), 0.32, 0.4, 7602, C(198, 238, 244))
+	motes(m, 5, 6, 16, 5, C(198, 238, 244), 7603)
+	chips(m, 7604, BODY, BODY_D, 4)
 end
 
 function Crystal.seeds.DiamondSeed(m)
-	-- rarest: a brilliant cut, held in a ring of light
-	local A, B, LIGHT = C(244, 250, 255), C(206, 226, 248), C(180, 240, 255)
-	part(m, BALL, Vector3.new(11, 10, 11), CFrame.new(0, 5.4, 0), ROCK_D, SLATE)
-	husk(m, 5.4, 4.4, 4.4, 4.4, 5, 2.2, function(_, l) return (l > 0.3) and ROCK or ROCK_D end, 7801)
+	-- rarest: a brilliant already cut, sitting in the gold-veined stone it
+	-- came out of, a hoop of light round its girdle and sparkle off the crown
+	local A, B, LIGHT, LIGHT_W = C(214, 232, 250), C(172, 204, 240), C(170, 236, 255), C(214, 240, 255)
+	local GOLD, GOLD_D = C(226, 186, 108), C(168, 130, 66)
+	local cf = CFrame.new(0, 4.8, 0) * CFrame.Angles(0, 0.3, 0)
+	pebble(m, cf, 6.4, 4.4, 6.0, 7801)
+	local r = Random.new(7802)
+	for i = 1, many(6, 3) do
+		local a = r:NextNumber(0, math.pi * 2)
+		vein(m, cf:PointToWorldSpace(Vector3.new(math.cos(a) * 5.4, r:NextNumber(-2, 1), math.sin(a) * 5.0)),
+			cf:PointToWorldSpace(Vector3.new(math.cos(a + 0.7) * 5.2, r:NextNumber(0, 3.4), math.sin(a + 0.7) * 4.8)), 0.8, (i % 2 == 0) and GOLD or GOLD_D, METAL)
+	end
+	-- prongs of gold holding the stone
+	for k = 0, 3 do
+		local a = (k / 4) * math.pi * 2 + 0.4
+		part(m, BALL, Vector3.new(1.6, 4.4, 1.6), CFrame.new(math.cos(a) * 4.6, 9.4, math.sin(a) * 4.6) * CFrame.Angles(math.cos(a) * -0.3, -a, math.sin(a) * -0.3), GOLD, METAL)
+		part(m, BALL, Vector3.new(1.4, 1.4, 1.4), CFrame.new(math.cos(a) * 4.0, 11.6, math.sin(a) * 4.0), C(240, 214, 152), METAL)
+	end
 	-- pavilion: hexagon layers narrowing downward, then the crown above
 	for i = 0, 4 do
 		local t = i / 5
-		local r = 5.6 * (1 - t * 0.78)
+		local rad = 5.2 * (1 - t * 0.78)
 		for k = 0, 2 do
-			local p = part(m, BLOCK, Vector3.new(r * 2, 1.7, r * 1.16),
-				CFrame.new(0, 8.4 - i * 1.5, 0) * CFrame.Angles(0, (k / 3) * math.pi + t, 0), (i % 2 == 0) and A or B, GLASS)
+			local p = part(m, BLOCK, Vector3.new(rad * 2, 1.7, rad * 1.16),
+				CFrame.new(0, 11.0 - i * 1.5, 0) * CFrame.Angles(0, (k / 3) * math.pi + t, 0), (i % 2 == 0) and A or B, GLASS)
 			p.Transparency, p.Reflectance = 0.24, 0.46
 		end
 	end
 	for k = 0, 2 do
-		local p = part(m, BLOCK, Vector3.new(13, 2.2, 7.6), CFrame.new(0, 10.0, 0) * CFrame.Angles(0, (k / 3) * math.pi, 0), A, GLASS)
+		local p = part(m, BLOCK, Vector3.new(12, 2.2, 7.0), CFrame.new(0, 12.6, 0) * CFrame.Angles(0, (k / 3) * math.pi, 0), A, GLASS)
 		p.Transparency, p.Reflectance = 0.2, 0.5
 	end
 	for i = 0, 2 do
-		local r = 5.4 * (1 - i * 0.3)
+		local rad = 5.0 * (1 - i * 0.3)
 		for k = 0, 2 do
-			local p = part(m, BLOCK, Vector3.new(r * 2, 1.4, r * 1.16),
-				CFrame.new(0, 11.6 + i * 1.2, 0) * CFrame.Angles(0, (k / 3) * math.pi + i * 0.4, 0), (i % 2 == 0) and B or A, GLASS)
+			local p = part(m, BLOCK, Vector3.new(rad * 2, 1.4, rad * 1.16),
+				CFrame.new(0, 14.2 + i * 1.2, 0) * CFrame.Angles(0, (k / 3) * math.pi + i * 0.4, 0), (i % 2 == 0) and B or A, GLASS)
 			p.Transparency, p.Reflectance = 0.22, 0.48
 		end
 	end
-	local halo = part(m, CYL, Vector3.new(0.8, 17, 17), CFrame.new(0, 10.0, 0) * CFrame.Angles(0, 0, math.rad(90)), LIGHT, NEON)
-	halo.Transparency = 0.55
+	local tbl = part(m, CYL, Vector3.new(0.8, 5.4, 5.4), CFrame.new(0, 16.6, 0) * CFrame.Angles(0, 0, math.rad(90)), LIGHT_W, NEON)
+	tbl.Transparency = 0.3
+	for i = 1, many(6, 3) do
+		local a = (i / 6) * math.pi * 2
+		local v = vein(m, Vector3.new(math.cos(a) * 2.6, 16.4, math.sin(a) * 2.6), Vector3.new(math.cos(a) * 6.0, 12.8, math.sin(a) * 6.0), 0.5, LIGHT_W, NEON)
+		if v then v.Transparency = 0.45 end
+	end
+	-- the hoop of light: a ring of beads, not a disc
+	ring(m, Vector3.new(0, 12.6, 0), 7.6, 14, 0.9, { LIGHT, LIGHT_W }, 7803, NEON, 0, 1.0)
+	-- sparkle: crossed slivers off the crown
+	for i = 1, many(3, 2) do
+		local a = i * 2.1
+		local at = Vector3.new(math.cos(a) * 6.2, 15.4 + (i % 2) * 2, math.sin(a) * 6.2)
+		for k = 0, 1 do
+			local sl = part(m, BLOCK, Vector3.new(0.35, 2.6, 0.35), CFrame.new(at) * CFrame.Angles(0, -a, math.rad(45 + k * 90)), LIGHT_W, NEON)
+			sl.Transparency = 0.25
+		end
+	end
+	chips(m, 7804, A, LIGHT_W, 4)
 end
 
 ----------------------------------------------------------------

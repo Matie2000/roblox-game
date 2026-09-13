@@ -4,8 +4,8 @@
 -- still reserved for the rarest slot.
 
 local Common = require(script.Parent.Common)
-local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
-local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy, Common.petals, Common.stem
+local part, trunk, limb = Common.part, Common.trunk, Common.limb
+local glow, petals, stem = Common.glow, Common.petals, Common.stem
 local C = Common.C
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage
@@ -35,13 +35,6 @@ local SANDC = C(224, 210, 176)
 local SHELLC, SHELL_GRIT = C(238, 228, 210), C(206, 192, 158)
 -- Turf algae. Every rock underwater is furred with it; bare stone reads dry.
 local ALGAE, ALGAE_D, ALGAE_L = C(86, 128, 74), C(58, 94, 56), C(126, 170, 96)
-
--- Every ocean plant needs something to hold on to. A rock and a scatter of
--- shell grit reads as seabed and keeps nothing floating.
-local function seabed(m, rx, tone, seed)
-	part(m, BALL, Vector3.new(rx * 2, rx * 0.8, rx * 1.9), CFrame.new(0, rx * 0.28, 0), tone or ROCK, SLATE)
-	pixels(m, 0, rx * 0.3, 0, rx * 0.9, rx * 0.22, rx * 0.9, 10, rx * 0.22, { ROCK_D, SANDC }, seed, SLATE)
-end
 
 -- Height of Common.mound's dome at radius r, so litter and small animals
 -- sit ON the sand rather than inside the lens (same as Jungle.soilTop).

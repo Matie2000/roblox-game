@@ -4,8 +4,8 @@
 -- one should look expensive rather than loud.
 
 local Common = require(script.Parent.Common)
-local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
-local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy, Common.petals, Common.stem
+local part, trunk, limb = Common.part, Common.trunk, Common.limb
+local glow, petals, stem = Common.glow, Common.petals, Common.stem
 local C = Common.C
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage
@@ -31,164 +31,6 @@ Sakura.order = {
 local BARK, BARK_D = C(94, 72, 68), C(66, 48, 46)
 local PINK, PINK_D, PINK_L = C(244, 172, 200), C(216, 130, 168), C(252, 218, 232)
 local GOLD, GOLD_D = C(226, 186, 96), C(178, 138, 56)
-
-----------------------------------------------------------------
--- Seeds
-----------------------------------------------------------------
-
-function Sakura.seeds.PlumSeed(m)
-	local A, B, GROOVE = C(196, 156, 124), C(148, 110, 82), C(112, 78, 58)
-	part(m, BALL, Vector3.new(11, 13, 10), CFrame.new(0, 7, 0), B, FABRIC)
-	husk(m, 7, 6.0, 5.0, 4.6, 7, 2.4, function(_, lit) return (lit > 0.3) and A or B end, 5101)
-	-- the deep suture a stone fruit pit always carries
-	for k = -3, 3 do
-		part(m, BLOCK, Vector3.new(1.2, 2.4, 5.4), CFrame.new(0, 7 + k * 1.8, 0) * CFrame.Angles(0, 0, math.rad(k * 4)), GROOVE, FABRIC)
-	end
-	-- the pitted face: a stone is never smooth between its ridges
-	for k = 1, many(6, 3) do
-		local a = k * 1.13
-		part(m, BLOCK, Vector3.new(1.4, 1.4, 1.4),
-			CFrame.new(math.cos(a) * 4.6, 4.4 + k * 1.1, math.sin(a) * 4.2) * CFrame.Angles(0, a, 0), GROOVE, FABRIC)
-	end
-end
-
-function Sakura.seeds.SakuraSeed(m)
-	local A, B = C(176, 108, 122), C(126, 68, 84)
-	part(m, BALL, Vector3.new(9, 12, 9), CFrame.new(0, 6.6, 0), B, FABRIC)
-	husk(m, 6.6, 5.4, 4.0, 4.0, 7, 2.2, function(t, lit)
-		if t > 0.6 then return PINK end
-		return (lit > 0.3) and A or B
-	end, 5201)
-	-- a single blossom already opening at the crown
-	local face = CFrame.new(0, 13.4, 0) * CFrame.Angles(math.rad(-26), 0.4, 0)
-	petals(m, face, 5, 6.4, 4.0, 1.2, PINK, PINK_L)
-	part(m, BALL, Vector3.new(2.2, 1.6, 2.2), face, C(250, 232, 168), FABRIC)
-	-- and a bud beside it, so the seed reads as about to break open
-	for k = 1, many(4, 2) do
-		local a = k * 1.6
-		part(m, BLOCK, Vector3.new(1.8, 1.8, 1.8),
-			CFrame.new(math.cos(a) * 3.2, 11.4, math.sin(a) * 3.2) * CFrame.Angles(0, a, 0), PINK_D, FABRIC)
-	end
-end
-
-function Sakura.seeds.MapleSeed(m)
-	local A, B, WING = C(178, 96, 62), C(132, 62, 38), C(232, 176, 128)
-	-- a samara: one heavy seed and one long papery wing
-	part(m, BALL, Vector3.new(9, 9, 8), CFrame.new(0, 5, 0), B, FABRIC)
-	husk(m, 5, 4.0, 4.0, 3.6, 5, 2.2, function(_, lit) return (lit > 0.3) and A or B end, 5301)
-	for i = 0, 5 do
-		local t = i / 5
-		part(m, BALL, Vector3.new(4.4 - t * 1.6, 0.9, 5.4),
-			CFrame.new(2.4 + t * 4.4, 8 + t * 7.4, 0) * CFrame.Angles(0, 0, math.rad(-34 - t * 8)),
-			(i % 2 == 0) and WING or C(214, 152, 104), FABRIC)
-	end
-	for i = 0, 3 do
-		part(m, BLOCK, Vector3.new(0.7, 3.4, 0.7), CFrame.new(3.4 + i * 1.6, 9.4 + i * 2.4, 0) * CFrame.Angles(0, 0, math.rad(-38)), A, FABRIC)
-	end
-	-- the ribs that run out through the paper of the wing
-	for k = 0, many(3, 2) - 1 do
-		part(m, BLOCK, Vector3.new(3.4, 0.6, 0.6),
-			CFrame.new(4.4 + k * 2.2, 10.4 + k * 3.0, 1.4) * CFrame.Angles(0, 0, math.rad(-40)), C(214, 152, 104), FABRIC)
-	end
-end
-
-function Sakura.seeds.WisteriaSeed(m)
-	local POD, POD_D, BEAN = C(158, 152, 118), C(116, 110, 82), C(112, 96, 146)
-	-- a velvety pod, split to show the beans inside
-	part(m, BALL, Vector3.new(8, 16, 7), CFrame.new(0, 8.4, 0), POD_D, FABRIC)
-	husk(m, 8.4, 7.4, 3.6, 3.2, 8, 2.1, function(_, lit) return (lit > 0.3) and POD or POD_D end, 5401)
-	for i = -1, 1 do
-		part(m, BALL, Vector3.new(4.4, 4.4, 4.4), CFrame.new(0, 8.4 + i * 4.4, 2.4), BEAN, FABRIC)
-	end
-	pixels(m, 0, 8.4, 0, 3.6, 7.0, 3.2, 12, 0.9, { C(196, 190, 158) }, 5402, FABRIC)
-	-- the seam the pod splits along
-	for k = 0, many(4, 2) - 1 do
-		part(m, BLOCK, Vector3.new(1.0, 3.6, 1.0), CFrame.new(0, 3.0 + k * 3.4, 3.6) * CFrame.Angles(math.rad(4), 0, 0), POD_D, FABRIC)
-	end
-end
-
-function Sakura.seeds.PeonySeed(m)
-	local A, B, SHEEN = C(64, 44, 52), C(40, 26, 32), C(214, 118, 148)
-	part(m, BALL, Vector3.new(11, 11, 11), CFrame.new(0, 6, 0), B, FABRIC)
-	husk(m, 6, 5.0, 5.0, 5.0, 6, 2.5, function(_, lit) return (lit > 0.35) and A or B end, 5501)
-	-- a peony seed is glossy near-black with a wine sheen
-	pixels(m, 0, 6.4, 0, 4.8, 4.8, 4.8, 10, 1.6, { SHEEN, A }, 5502, FABRIC)
-	local s = part(m, BALL, Vector3.new(6.4, 6.4, 6.4), CFrame.new(-1.4, 7.4, -1.4), SHEEN, FABRIC)
-	s.Transparency = 0.55
-	-- the pale scar where it sat in the pod
-	for k = 0, many(3, 2) - 1 do
-		part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6), CFrame.new(1.2 + k * 1.4, 1.6 + k * 0.4, 4.0), C(168, 140, 128), FABRIC)
-	end
-end
-
-function Sakura.seeds.LotusSeed(m)
-	local POD, POD_D, SEED = C(126, 152, 92), C(92, 118, 64), C(84, 66, 48)
-	-- the seed head: a flat pod with seeds sunk into wells
-	part(m, CYL, Vector3.new(9, 15, 15), CFrame.new(0, 6, 0) * CFrame.Angles(0, 0, math.rad(90)), POD_D, GRASS)
-	part(m, CYL, Vector3.new(2.4, 16, 16), CFrame.new(0, 10.6, 0) * CFrame.Angles(0, 0, math.rad(90)), POD, GRASS)
-	for k = 0, 6 do
-		local a = (k / 7) * math.pi * 2
-		local d = (k == 6) and 0 or 4.6
-		part(m, CYL, Vector3.new(2.6, 4.4, 4.4), CFrame.new(math.cos(a) * d, 11.2, math.sin(a) * d) * CFrame.Angles(0, 0, math.rad(90)), POD_D, GRASS)
-		part(m, BALL, Vector3.new(3.4, 3.4, 3.4), CFrame.new(math.cos(a) * d, 12.4, math.sin(a) * d), SEED, FABRIC)
-	end
-	part(m, CYL, Vector3.new(6, 4.4, 4.4), CFrame.new(0, 2.4, 0) * CFrame.Angles(0, 0, math.rad(90)), POD_D, GRASS)
-	-- the dried rim of the pod, gone brown at the edge
-	for k = 0, many(6, 3) - 1 do
-		local a = (k / 6) * math.pi * 2 + 0.3
-		part(m, BLOCK, Vector3.new(2.0, 1.4, 2.0),
-			CFrame.new(math.cos(a) * 7.2, 10.2, math.sin(a) * 7.2) * CFrame.Angles(0, a, 0), C(146, 128, 76), GRASS)
-	end
-end
-
-function Sakura.seeds.BonsaiSeed(m)
-	local A, B, SCALE = C(112, 86, 58), C(78, 58, 38), C(150, 128, 92)
-	-- a pine cone: overlapping scales all the way up
-	part(m, BALL, Vector3.new(10, 17, 10), CFrame.new(0, 9, 0), B, WOOD)
-	local r = Random.new(5701)
-	for row = 0, 7 do
-		local t = -0.85 + row * 0.24
-		local f = math.sqrt(math.max(0.05, 1 - t * t))
-		for k = 0, many(6, 4) - 1 do
-			local a = (k / 6) * math.pi * 2 + row * 0.52
-			local lit = -(math.cos(a) + math.sin(a)) * 0.7071
-			part(m, BALL, Vector3.new(3.6, 1.8, 3.0),
-				CFrame.new(math.cos(a) * f * 4.6, math.max(9 + t * 8, 1.6), math.sin(a) * f * 4.6)
-					* CFrame.Angles(0, -a, math.rad(-24)),
-				(lit > 0.35) and SCALE or ((row % 2 == 0) and A or B), WOOD)
-		end
-	end
-	part(m, BLOCK, Vector3.new(1.4, 2.6, 1.4), CFrame.new(0, 18.4, 0), B, WOOD)
-	-- resin beads caught between the scales
-	for k = 1, many(4, 2) do
-		local a = r:NextNumber(0, math.pi * 2)
-		part(m, BLOCK, Vector3.new(1.2, 1.2, 1.2),
-			CFrame.new(math.cos(a) * 4.4, r:NextNumber(5, 14), math.sin(a) * 4.4) * CFrame.Angles(0, a, math.rad(20)), C(212, 176, 104), FABRIC)
-	end
-end
-
-function Sakura.seeds.GoldenSeed(m)
-	-- rarest of the biome: gilded, and the only sakura seed with a lit core
-	part(m, BALL, Vector3.new(11, 14, 11), CFrame.new(0, 7.4, 0), GOLD_D, METAL)
-	husk(m, 7.4, 6.2, 4.8, 4.8, 7, 2.4, function(t, lit)
-		if t > 0.66 then return C(250, 230, 168) end
-		return (lit > 0.3) and GOLD or GOLD_D
-	end, 5801, METAL)
-	local core = part(m, BALL, Vector3.new(5.4, 6.4, 5.4), CFrame.new(0, 7.4, 0), C(255, 226, 140), NEON)
-	core.Transparency = 0.42
-	-- filigree band around the middle
-	for k = 0, many(8, 4) - 1 do
-		local a = (k / 8) * math.pi * 2
-		part(m, BLOCK, Vector3.new(1.6, 1.6, 1.6), CFrame.new(math.cos(a) * 5.2, 7.4, math.sin(a) * 5.2) * CFrame.Angles(0, -a, math.rad(45)), C(250, 234, 176), METAL)
-	end
-	-- a second, finer band at the shoulder
-	for k = 0, many(6, 3) - 1 do
-		local a = (k / 6) * math.pi * 2 + 0.4
-		part(m, BLOCK, Vector3.new(1.1, 1.1, 1.1), CFrame.new(math.cos(a) * 3.6, 11.4, math.sin(a) * 3.6) * CFrame.Angles(0, -a, math.rad(45)), GOLD, METAL)
-	end
-	local face = CFrame.new(0, 15.4, 0) * CFrame.Angles(math.rad(-24), 0.5, 0)
-	petals(m, face, 5, 7.4, 4.4, 1.2, C(250, 226, 158), GOLD)
-end
 
 ----------------------------------------------------------------
 -- Plants. Smooth language throughout. This biome's step up is petal work:
@@ -334,6 +176,268 @@ local function spray(m, at, yaw, len, colA, colB, colVein)
 		end
 	end
 	part(m, BALL, Vector3.new(len * 0.2, 0.9, len * 0.3), CFrame.lookAt(pts[#pts], pts[#pts] + dir * 4), colA, GRASS)
+end
+
+----------------------------------------------------------------
+-- Семечки. Гладкие, тем же языком, что растения. У сакуры семечко —
+-- чаще зачаток: бутон на веточке, крылатка, стручок, шишка; косточка
+-- там, где косточка узнаваема (слива). Помощники `bud` и `blossom` —
+-- те же, что строят цветы на деревьях, поэтому семечки лежат ПОСЛЕ них.
+----------------------------------------------------------------
+
+local kernel, seam, freckle, tuft = Common.kernel, Common.seam, Common.freckle, Common.tuft
+
+function Sakura.seeds.PlumSeed(m)
+	-- a plum stone standing on its edge: the flattened oval, the deep suture
+	-- riding round its rim, the face pitted all over, a curl of flesh still
+	-- on the shoulder and juice beading under it
+	local A, B, GROOVE, SHEEN = C(196, 156, 124), C(148, 110, 82), C(112, 78, 58), C(226, 196, 166)
+	local cf = CFrame.new(0, 8.6, 0) * CFrame.Angles(0, math.rad(22), math.rad(-8))
+	kernel(m, cf, 5.6, 8.0, 3.8, A, B, SHEEN, FABRIC)
+	-- the suture runs over the RIM, on the narrow edge, both sides
+	for _, az in ipairs({ 0, math.pi }) do
+		seam(m, cf, 5.6, 8.0, 3.8, az, -0.9, 0.9, 9, 1.2, GROOVE, FABRIC)
+		seam(m, cf, 5.6, 8.0, 3.8, az + 0.26, -0.6, 0.6, 5, 0.6, B, FABRIC)
+	end
+	freckle(m, cf, 5.6, 8.0, 3.8, 22, 1.2, { GROOVE, B }, 5101, FABRIC)
+	part(m, BALL, Vector3.new(2.0, 2.6, 1.6), cf * CFrame.new(0, 8.4, 0), B, FABRIC)
+	part(m, BALL, Vector3.new(4.4, 2.6, 3.0), cf * CFrame.new(-2.6, 4.4, 1.8) * CFrame.Angles(0, 0.4, 0.5), C(238, 196, 96), FABRIC)
+	part(m, BALL, Vector3.new(2.6, 1.6, 2.0), cf * CFrame.new(-3.6, 3.0, 2.6), C(218, 92, 96), FABRIC)
+	local drop = part(m, BALL, Vector3.new(1.4, 2.0, 1.4), cf * CFrame.new(-4.2, 0.4, 2.6), C(226, 120, 120), GLASS)
+	drop.Transparency = 0.3
+	-- what it fell on: a leaf, and one petal of the blossom that made it
+	local lf = CFrame.new(1.6, 0.5, -1.2) * CFrame.Angles(0, 0.9, 0)
+	part(m, BALL, Vector3.new(4.4, 0.7, 8.4), lf, C(96, 142, 74), GRASS)
+	vein(m, (lf * CFrame.new(0, 0.4, 3.6)).Position, (lf * CFrame.new(0, 0.4, -3.6)).Position, 0.45, C(66, 108, 56), GRASS)
+	part(m, BALL, Vector3.new(2.4, 0.5, 3.0), CFrame.new(-5.4, 0.4, 3.2) * CFrame.Angles(0, 0.5, 0), PINK_L, FABRIC)
+end
+
+function Sakura.seeds.SakuraSeed(m)
+	-- not a stone: a blossom bud on its twig, sepals folded round a fat pink
+	-- teardrop, a second tighter bud beside it and one leaf breaking
+	local BARK_T, BARK_TD = C(88, 66, 62), C(64, 46, 44)
+	local PET, PET_D, SEPAL = C(246, 172, 200), C(222, 128, 168), C(132, 92, 88)
+	local twig = { Vector3.new(-6.4, 1.6, 2.4), Vector3.new(-2.4, 3.8, 0.8), Vector3.new(0.4, 7.2, 0), Vector3.new(1.4, 10.0, -0.2) }
+	tube(m, twig, 2.6, 1.6, BARK_T, BARK_TD, WOOD)
+	-- lenticels across the bark, the cherry's own mark
+	for k = 1, many(4, 2) do
+		local at = twig[1]:Lerp(twig[3], k / 5)
+		vein(m, at + Vector3.new(-1.0, 1.0, 0.4), at + Vector3.new(1.0, 1.1, -0.4), 0.5, C(150, 122, 112), WOOD)
+	end
+	bud(m, Vector3.new(1.4, 12.6, -0.2), 1.75, PET, PET_D, SEPAL, 0.3)
+	-- the tighter second bud, off a side spur
+	tube(m, { twig[2], twig[2] + Vector3.new(1.8, 3.0, 2.4) }, 1.4, 1.0, BARK_TD, BARK_T, WOOD)
+	bud(m, twig[2] + Vector3.new(2.0, 5.2, 2.6), 1.0, PET_D, C(198, 104, 148), SEPAL, 0)
+	-- a leaf just unfolding, still creased
+	local lf = CFrame.new(-3.4, 5.4, -2.0) * CFrame.Angles(math.rad(-30), 2.4, 0)
+	part(m, BALL, Vector3.new(2.8, 0.8, 6.0), lf, C(112, 160, 84), GRASS)
+	part(m, BALL, Vector3.new(2.0, 0.6, 4.8), lf * CFrame.new(0, -0.45, 0), C(84, 130, 68), GRASS)
+	vein(m, (lf * CFrame.new(0, 0.5, 2.6)).Position, (lf * CFrame.new(0, 0.5, -2.6)).Position, 0.4, C(66, 108, 56), GRASS)
+	-- one petal already dropped
+	part(m, BALL, Vector3.new(2.6, 0.5, 3.2), CFrame.new(3.6, 0.4, 2.8) * CFrame.Angles(0, 0.8, 0), PET, FABRIC)
+end
+
+function Sakura.seeds.MapleSeed(m)
+	-- a pair of samaras still joined at the stem, standing on their seeds
+	-- with the wings up in a V: one heavy seed each and a long papery wing
+	-- with the veins running out through it
+	local SEED, SEED_D, WING, WING_D, RIB = C(178, 96, 62), C(132, 62, 38), C(232, 180, 130), C(214, 152, 104), C(190, 128, 84)
+	local function samara(side)
+		local root = Vector3.new(side * 1.6, 3.4, 0)
+		local scf = CFrame.new(root) * CFrame.Angles(0, 0, math.rad(side * -18))
+		kernel(m, scf, 2.6, 3.2, 2.0, SEED, SEED_D, C(206, 132, 96), FABRIC)
+		-- the wing: a spine curving up and out, laminae along it, widest at
+		-- two thirds and rounded at the tip
+		local pts = {}
+		for i = 0, 5 do
+			local t = i / 5
+			pts[i + 1] = root + Vector3.new(side * (2.0 + t * 7.4 + math.sin(t * 2) * 0.6), 2.4 + t * 11.4, math.sin(t * 3) * 0.4)
+		end
+		tube(m, pts, 1.3, 0.6, SEED_D, RIB, FABRIC)
+		for i = 1, 5 do
+			local t = i / 5
+			local w = 4.6 * math.sin(t * math.pi * 0.85 + 0.25)
+			local at = pts[i]:Lerp(pts[i + 1], 0.5)
+			-- the paper stands in the V's own plane, facing the viewer: lookAt
+			-- puts local X across the viewer's line, so the width goes on Y
+			local cf = CFrame.lookAt(at, pts[i + 1]) * CFrame.Angles(0, 0, math.rad(side * 6))
+			part(m, BALL, Vector3.new(0.55, w, (pts[i + 1] - pts[i]).Magnitude * 2.0), cf * CFrame.new(0, side * -w * 0.22, 0),
+				(i % 2 == 0) and WING or WING_D, FABRIC)
+		end
+		-- veins fanning across the paper from the spine
+		for i = 1, many(4, 2) do
+			local t = 0.2 + i * 0.16
+			local at = pts[1 + math.floor(t * 5)]
+			vein(m, at + Vector3.new(0, 0.35, 0), at + Vector3.new(side * -3.0, 0.7 + i * 0.4, 0.2), 0.4, RIB, FABRIC)
+		end
+		part(m, BALL, Vector3.new(2.6, 2.2, 0.55), CFrame.new(pts[6]) * CFrame.Angles(0, 0, math.rad(side * -30)), WING, FABRIC)
+	end
+	samara(-1)
+	samara(1)
+	-- the stem they hang from, and its knot
+	tube(m, { Vector3.new(0, 4.8, 0), Vector3.new(0.4, 1.4, 0.6), Vector3.new(2.4, 0.6, 2.0) }, 1.0, 0.7, SEED_D, C(96, 66, 46), WOOD)
+	part(m, BALL, Vector3.new(2.4, 1.8, 2.0), CFrame.new(0, 4.6, 0), SEED_D, FABRIC)
+	-- an autumn leaf it fell with
+	local lf = CFrame.new(-4.4, 0.45, 3.4) * CFrame.Angles(0, 0.7, 0)
+	for l = -1, 1 do
+		part(m, BALL, Vector3.new(2.0, 0.5, 4.4 - math.abs(l) * 1.0), lf * CFrame.Angles(0, l * 0.62, 0) * CFrame.new(0, 0, -2.0), C(226, 118, 44), FABRIC)
+	end
+end
+
+function Sakura.seeds.WisteriaSeed(m)
+	-- a wisteria pod: long, velvety, a little curved, the beans showing as
+	-- bumps along it; split at the tip with one bean already out
+	local POD, POD_D, POD_L, BEAN, BEAN_L = C(158, 152, 118), C(116, 110, 82), C(186, 180, 146), C(96, 82, 134), C(132, 118, 168)
+	local cf = CFrame.new(0.4, 9.6, 0) * CFrame.Angles(math.rad(-6), math.rad(14), math.rad(-16))
+	kernel(m, cf, 2.8, 8.6, 2.2, POD, POD_D, POD_L, FABRIC)
+	-- the beans inside, pushing the skin out
+	for i = -2, 2 do
+		part(m, BALL, Vector3.new(4.0, 3.6, 3.2), cf * CFrame.new(0, i * 3.2, 0.3), POD, FABRIC)
+	end
+	-- the seam down the front, and the velvet
+	seam(m, cf, 2.8, 8.6, 2.2, math.pi * 0.5, -0.9, 0.9, 8, 0.7, POD_D, FABRIC)
+	freckle(m, cf, 2.9, 8.8, 2.3, 16, 0.6, { POD_L, C(204, 198, 168) }, 5401, FABRIC)
+	-- the split tip, curling back, and the bean that fell out of it
+	part(m, BALL, Vector3.new(2.2, 3.4, 1.0), cf * CFrame.new(-1.2, 8.8, 0.8) * CFrame.Angles(math.rad(-30), 0, math.rad(34)), POD_D, FABRIC)
+	part(m, BALL, Vector3.new(2.2, 3.4, 1.0), cf * CFrame.new(1.2, 8.8, 0.8) * CFrame.Angles(math.rad(-30), 0, math.rad(-34)), POD, FABRIC)
+	kernel(m, CFrame.new(3.6, 1.4, 3.2) * CFrame.Angles(0, 0.7, math.rad(90)), 1.6, 1.3, 1.5, BEAN, C(66, 54, 96), BEAN_L, FABRIC)
+	-- the stalk it hung by, still on
+	tube(m, { cf:PointToWorldSpace(Vector3.new(0, -8.6, 0)), cf:PointToWorldSpace(Vector3.new(0.6, -10.4, -0.4)), Vector3.new(-2.4, 0.6, -2.0) }, 1.2, 0.8, C(92, 76, 58), C(66, 52, 40), WOOD)
+	-- a leaflet and a pea flower dropped beside it
+	part(m, BALL, Vector3.new(3.0, 0.6, 6.4), CFrame.new(-4.4, 0.4, 1.6) * CFrame.Angles(0, 0.5, 0), C(96, 156, 78), GRASS)
+	part(m, BALL, Vector3.new(2.6, 2.0, 1.8), CFrame.new(4.0, 1.2, -3.4) * CFrame.Angles(0, 0.4, math.rad(-20)), C(158, 128, 220), FABRIC)
+	part(m, BALL, Vector3.new(1.6, 1.8, 2.2), CFrame.new(4.6, 0.8, -2.6) * CFrame.Angles(0, 0.4, math.rad(20)), C(128, 96, 196), FABRIC)
+end
+
+function Sakura.seeds.PeonySeed(m)
+	-- the follicle: three pod lobes split open in a star, red-brown outside,
+	-- pale inside, and the glossy blue-black seeds still sitting in them
+	local POD, POD_D, POD_IN = C(150, 74, 62), C(108, 50, 44), C(214, 168, 148)
+	local SEED, SEED_D, SHEEN = C(46, 40, 68), C(28, 24, 42), C(118, 106, 160)
+	local hub = Vector3.new(0, 4.4, 0)
+	part(m, BALL, Vector3.new(5.4, 3.4, 5.4), CFrame.new(hub), POD_D, FABRIC)
+	tube(m, { hub + Vector3.new(0, -1, 0), Vector3.new(1.4, 0.6, 2.4), Vector3.new(4.4, 0.4, 4.0) }, 1.6, 1.0, C(96, 70, 52), C(70, 50, 38), WOOD)
+	for k = 0, 2 do
+		local a = (k / 3) * math.pi * 2 + 0.5
+		local d = Vector3.new(math.cos(a), 0, math.sin(a))
+		-- the lobe leans out and up like an open hand; the inner face is a
+		-- second, paler shell set just inside the first
+		local lobe = CFrame.lookAt(hub + d * 3.6 + Vector3.new(0, 3.4, 0), hub + d * 9 + Vector3.new(0, 9.4, 0))
+		part(m, BALL, Vector3.new(5.0, 3.2, 9.4), lobe, POD, FABRIC)
+		part(m, BALL, Vector3.new(4.0, 2.0, 8.0), lobe * CFrame.new(0, 1.0, 0), POD_IN, FABRIC)
+		-- the seam runs the LENGTH of the lobe over its top: seam walks a
+		-- meridian over the frame's Y pole, so the frame is turned to put
+		-- the lobe's long axis on Y
+		seam(m, lobe * CFrame.Angles(math.rad(90), 0, 0), 2.5, 4.7, 1.6, -math.pi * 0.5, -0.8, 0.8, 5, 0.5, POD_D, FABRIC)
+		-- two seeds in the trough, one of them still red and unripe
+		for j = -1, 1, 2 do
+			local sat = lobe * CFrame.new(j * 0.8, 1.9, j * 1.6)
+			kernel(m, sat * CFrame.Angles(0, 0, 0), 1.5, 1.4, 1.4, (j > 0 or k ~= 1) and SEED or C(190, 60, 60), (j > 0 or k ~= 1) and SEED_D or C(140, 36, 40), SHEEN, FABRIC)
+		end
+	end
+	-- and one that fell, rolled to the front
+	kernel(m, CFrame.new(3.8, 1.5, 4.6) * CFrame.Angles(0, 0.6, 0), 1.7, 1.5, 1.6, SEED, SEED_D, SHEEN, FABRIC)
+	-- a peony petal dropped with it
+	part(m, BALL, Vector3.new(4.4, 0.6, 5.4), CFrame.new(-4.6, 0.4, -2.0) * CFrame.Angles(0, 0.9, math.rad(6)), C(238, 128, 168), FABRIC)
+end
+
+function Sakura.seeds.LotusSeed(m)
+	-- the seed head: a cone widening to a flat top pitted with wells, a seed
+	-- in every well and one already shaken loose
+	local POD, POD_D, POD_L, SEED, SEED_L = C(126, 152, 92), C(92, 118, 64), C(150, 176, 108), C(84, 66, 48), C(118, 96, 70)
+	tube(m, { Vector3.new(0, 2.6, 0), Vector3.new(0, 6.4, 0), Vector3.new(0, 10.2, 0) }, 5.4, 12.4, POD_D, POD, GRASS)
+	part(m, CYL, Vector3.new(2.2, 13.8, 13.8), CFrame.new(0, 11.2, 0) * CFrame.Angles(0, 0, math.rad(90)), POD, GRASS)
+	part(m, BALL, Vector3.new(14.6, 2.6, 14.6), CFrame.new(0, 10.8, 0), POD_D, GRASS)
+	-- the wells and the seeds in them: the rim of every well raised
+	for k = 0, 6 do
+		local a = (k / 7) * math.pi * 2
+		local d = (k == 6) and 0 or 4.4
+		local at = Vector3.new(math.cos(a) * d, 12.3, math.sin(a) * d)
+		part(m, BALL, Vector3.new(4.0, 1.4, 4.0), CFrame.new(at), POD_L, GRASS)
+		part(m, BALL, Vector3.new(3.0, 1.4, 3.0), CFrame.new(at + Vector3.new(0, 0.3, 0)), POD_D, GRASS)
+		if k ~= 3 then
+			kernel(m, CFrame.new(at + Vector3.new(0, 1.6, 0)), 1.4, 1.6, 1.4, SEED, C(60, 46, 34), SEED_L, FABRIC)
+		end
+	end
+	-- the stem stub below, prickly the way a lotus stem is
+	tube(m, { Vector3.new(0, 0.6, 0), Vector3.new(0.4, 3.0, 0.2) }, 2.6, 3.0, POD_D, POD, GRASS)
+	for k = 1, many(5, 3) do
+		local a = k * 1.3
+		part(m, BALL, Vector3.new(0.6, 0.6, 0.6), CFrame.new(math.cos(a) * 1.5, 1.2 + k * 0.4, math.sin(a) * 1.5), POD_D, GRASS)
+	end
+	-- the dried rim, going brown at the edge, and the seed that fell
+	ring(m, Vector3.new(0, 11.4, 0), 6.6, 8, 1.6, { C(150, 132, 80), POD_L }, 5601, GRASS, 0.4, 0.5)
+	kernel(m, CFrame.new(5.6, 1.6, 4.2) * CFrame.Angles(0, 0.5, math.rad(70)), 1.5, 1.7, 1.5, SEED, C(60, 46, 34), SEED_L, FABRIC)
+	-- a scrap of petal still stuck to the side
+	part(m, BALL, Vector3.new(2.4, 0.5, 3.4), CFrame.new(-6.0, 8.8, 2.4) * CFrame.Angles(math.rad(20), 0.5, math.rad(30)), PINK_L, FABRIC)
+end
+
+function Sakura.seeds.BonsaiSeed(m)
+	-- a pine cone: scales in a spiral all the way up, lit on their upper
+	-- faces, resin caught between them, and one winged seed slipping out
+	local A, B, SCALE, SCALE_L = C(112, 86, 58), C(78, 58, 38), C(150, 128, 92), C(178, 154, 112)
+	local core = CFrame.new(0, 9.4, 0) * CFrame.Angles(0, 0, math.rad(-6))
+	part(m, BALL, Vector3.new(8.4, 16.4, 8.4), core, B, WOOD)
+	local r = Random.new(5701)
+	for row = 0, 7 do
+		local t = -0.86 + row * 0.245
+		local f = math.sqrt(math.max(0.06, 1 - t * t))
+		local n = many(7, 5)
+		for k = 0, n - 1 do
+			local a = (k / n) * math.pi * 2 + row * 0.58
+			local lp = Vector3.new(math.cos(a) * f * 4.6, t * 8.2, math.sin(a) * f * 4.6)
+			local nrm = Vector3.new(lp.X / 21, lp.Y / 67, lp.Z / 21).Unit
+			local out = (nrm + Vector3.new(0, -0.55, 0)).Unit
+			local at = core:PointToWorldSpace(lp)
+			local lit = -(math.cos(a) + math.sin(a)) * 0.7071
+			part(m, BALL, Vector3.new(3.2, 1.5, 3.6), CFrame.lookAt(at + core:VectorToWorldSpace(out) * 1.4, at + core:VectorToWorldSpace(out) * 6),
+				(lit > 0.35) and SCALE or ((row % 2 == 0) and A or B), WOOD)
+			-- the pale umbo at the tip of every scale
+			part(m, BALL, Vector3.new(1.4, 0.9, 1.4), CFrame.new(at + core:VectorToWorldSpace(out) * 3.0), SCALE_L, WOOD)
+		end
+	end
+	part(m, BALL, Vector3.new(1.6, 2.6, 1.6), core * CFrame.new(0, 8.6, 0), B, WOOD)
+	tube(m, { core:PointToWorldSpace(Vector3.new(0, -8.0, 0)), Vector3.new(2.0, 0.8, 1.6) }, 1.4, 1.0, B, A, WOOD)
+	-- resin beads caught between the scales
+	for k = 1, many(4, 2) do
+		local a = r:NextNumber(0, math.pi * 2)
+		local bead = part(m, BALL, Vector3.new(1.2, 1.4, 1.2), core * CFrame.new(math.cos(a) * 4.6, r:NextNumber(-4, 5), math.sin(a) * 4.6), C(232, 196, 110), GLASS)
+		bead.Transparency = 0.25
+	end
+	-- the winged seed slipping out, and a pair of needles on the ground
+	local wg = CFrame.new(4.6, 4.0, 3.0) * CFrame.Angles(math.rad(-20), 0.6, math.rad(-50))
+	part(m, BALL, Vector3.new(2.0, 0.5, 5.4), wg, C(196, 170, 122), FABRIC)
+	part(m, BALL, Vector3.new(1.4, 1.2, 1.6), wg * CFrame.new(0, 0.3, 2.6), C(96, 74, 50), FABRIC)
+	for sd = -1, 1, 2 do
+		part(m, BALL, Vector3.new(0.6, 0.5, 7.4), CFrame.new(-4.4 + sd * 0.5, 0.35, 2.4) * CFrame.Angles(0, 0.6 + sd * 0.12, 0), C(58, 106, 62), GRASS)
+	end
+end
+
+function Sakura.seeds.GoldenSeed(m)
+	-- rarest of the biome: a gilded blossom bud with a flame inside, a paper
+	-- prayer tag tied to its twig, gold dust in the air. The only sakura
+	-- seed allowed to glow.
+	local GBARK, GBARK_D, GOLD_L = C(78, 58, 52), C(52, 36, 34), C(250, 224, 158)
+	local twig = { Vector3.new(-6.0, 1.6, 2.0), Vector3.new(-2.4, 4.0, 0.8), Vector3.new(0.4, 7.6, 0), Vector3.new(1.2, 10.4, -0.2) }
+	tube(m, twig, 2.6, 1.6, GBARK, GBARK_D, WOOD)
+	for i = 2, 3 do
+		part(m, BALL, Vector3.new(3.4, 1.2, 3.4), CFrame.new(twig[i]), GOLD, METAL)
+	end
+	bud(m, Vector3.new(1.2, 13.0, -0.2), 1.75, GOLD_L, GOLD, GOLD_D, 0.45)
+	local flame = part(m, BALL, Vector3.new(2.8, 4.0, 2.8), CFrame.new(1.2, 17.4, -0.2), C(255, 226, 150), NEON)
+	flame.Transparency = 0.25
+	-- the tag: paper on a gold cord, hung from the fork
+	tube(m, { twig[2], twig[2] + Vector3.new(1.6, -2.4, 2.0) }, 0.6, 0.5, GOLD_D, GOLD, METAL)
+	local tag = twig[2] + Vector3.new(1.8, -4.6, 2.2)
+	part(m, BLOCK, Vector3.new(2.6, 3.6, 0.4), CFrame.new(tag) * CFrame.Angles(0, 0.7, math.rad(8)), C(250, 240, 220), FABRIC)
+	part(m, BLOCK, Vector3.new(2.8, 0.8, 0.5), CFrame.new(tag + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0.7, 0), GOLD, METAL)
+	part(m, BLOCK, Vector3.new(1.4, 1.4, 0.5), CFrame.new(tag + Vector3.new(0, -0.4, 0)) * CFrame.Angles(0, 0.7, 0), C(196, 48, 44), FABRIC)
+	-- a gold leaf, and dust in the air
+	local lf = CFrame.new(-3.4, 5.6, -2.0) * CFrame.Angles(math.rad(-30), 2.4, 0)
+	part(m, BALL, Vector3.new(2.8, 0.8, 6.0), lf, GOLD, METAL)
+	vein(m, (lf * CFrame.new(0, 0.5, 2.6)).Position, (lf * CFrame.new(0, 0.5, -2.6)).Position, 0.4, GOLD_D, METAL)
+	speck(m, Vector3.new(0, 11, 0), 7, 6, 10, 0.7, { C(255, 232, 170), C(255, 214, 120) }, 5870, NEON)
+	part(m, BALL, Vector3.new(2.6, 0.5, 3.2), CFrame.new(3.6, 0.4, 2.8) * CFrame.Angles(0, 0.8, 0), GOLD_L, METAL)
 end
 
 function Sakura.plants.PlumBlossom(m)

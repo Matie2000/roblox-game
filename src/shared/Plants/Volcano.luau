@@ -6,8 +6,8 @@
 -- materials, and the strongest glow in the game.
 
 local Common = require(script.Parent.Common)
-local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
-local husk, glow, canopy, petals, stem = Common.husk, Common.glow, Common.canopy, Common.petals, Common.stem
+local part, trunk, limb = Common.part, Common.trunk, Common.limb
+local glow, petals, stem = Common.glow, Common.petals, Common.stem
 local C = Common.C
 local tube, arc, blade, leaflets, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.leaflets, Common.mound, Common.foliage
@@ -144,153 +144,337 @@ local function embers(m, rx, y0, y1, count, seed, colA, colB)
 end
 
 ----------------------------------------------------------------
--- Seeds. Each one is a coal that has not gone out.
+-- Семечки. Каждое — уголь, который не погас: гладкий ком с светящимися
+-- трещинами, орех в пепле, столбик базальта, бутон шлака, серный
+-- самородок, лавовый плод, яйцо феникса, осколок сердца. Гладкое всё,
+-- кроме базальта: столбчатая отдельность — та же оговорка, что у огранки.
 ----------------------------------------------------------------
 
-local function coalSeed(m, coreCol, plateA, plateB, seed, sparks)
-	crust(m, 0, 6.8, 0, 6.2, 6.8, 6.2, 16, seed, coreCol, plateA, plateB)
-	husk(m, 6.8, 5.4, 5.4, 5.4, 6, 2.4, function(t, l)
-		if t > 0.72 then return plateB or STONE_D end
-		return (l > 0.3) and (plateA or STONE) or (plateB or STONE_D)
-	end, seed + 3)
-	-- a few cubes of the seam left uncovered: the pixel language keeps its
-	-- stepped edge, it just gets one hot accent
-	local r = Random.new(seed + 9)
-	for _ = 1, many(4, 2) do
-		local a = r:NextNumber(0, math.pi * 2)
-		local lit = part(m, BLOCK, Vector3.new(2.0, 1.6, 2.0),
-			CFrame.new(math.cos(a) * 5.6, 4.4 + r:NextNumber(0, 5), math.sin(a) * 5.6) * CFrame.Angles(0, -a, 0),
-			coreCol or LAVA, NEON)
-		lit.Transparency = 0.18
+local kernel, seam, freckle, tuft = Common.kernel, Common.seam, Common.freckle, Common.tuft
+
+-- A wisp of smoke standing off a coal: three grey puffs, thinner as they rise
+local function smoke(m, at, seed)
+	local r = Random.new(seed)
+	for i = 1, many(4, 2) do
+		local sz = 1.6 + i * 0.7
+		local p = part(m, BALL, Vector3.new(sz, sz * 0.9, sz), CFrame.new(at + Vector3.new(r:NextNumber(-0.8, 0.8) * i, i * 2.2, r:NextNumber(-0.8, 0.8) * i)), ASH_L, SLATE)
+		p.Transparency = 0.45 + i * 0.1
 	end
-	if sparks then embers(m, 5.4, 13, 22, sparks, seed + 5) end
 end
 
 function Volcano.seeds.EmberSeed(m)
-	coalSeed(m, LAVA, STONE, STONE_D, 8101, 5)
+	-- a coal: a black lump, cracked, the fire still in the cracks, one
+	-- corner burned through to the glow, smoke off the top and ash round it
+	local cf = CFrame.new(0, 5.6, 0) * CFrame.Angles(0, 0.4, math.rad(8))
+	kernel(m, cf, 6.0, 5.2, 5.4, STONE, STONE_D, STONE_L, SLATE)
+	for k = 1, 3 do
+		local a = k * 2.1
+		part(m, BALL, Vector3.new(4.4, 3.0, 3.8), cf * CFrame.new(math.cos(a) * 3.6, 1.6 + (k % 2), math.sin(a) * 3.4) * CFrame.Angles(0, -a, 0), (k % 2 == 0) and STONE_D or STONE, SLATE)
+	end
+	-- the cracks: veins of fire wandering over the skin
+	local r = Random.new(8101)
+	for k = 1, many(6, 3) do
+		local a = r:NextNumber(0, math.pi * 2)
+		local e0 = r:NextNumber(-0.5, 0.5)
+		local v = vein(m, cf:PointToWorldSpace(Vector3.new(math.cos(a) * 5.4, e0 * 4.4, math.sin(a) * 4.8)),
+			cf:PointToWorldSpace(Vector3.new(math.cos(a + 0.6) * 5.2, (e0 + r:NextNumber(0.2, 0.6)) * 4.4, math.sin(a + 0.6) * 4.6)), 1.0, (k % 2 == 0) and LAVA or LAVA_H, NEON)
+		if v then v.Transparency = 0.2 end
+	end
+	-- the corner burned through
+	local hot = part(m, BALL, Vector3.new(4.0, 3.4, 3.6), cf * CFrame.new(3.6, -1.4, 3.2), LAVA_H, NEON)
+	hot.Transparency = 0.1
+	part(m, BALL, Vector3.new(2.6, 2.0, 2.4), cf * CFrame.new(4.6, -0.4, 4.0), STONE_D, SLATE)
+	smoke(m, cf:PointToWorldSpace(Vector3.new(-1.0, 5.0, 0)), 8102)
+	ring(m, Vector3.new(0, 0.6, 0), 6.4, 9, 1.4, { ASH_L, ASH_M, STONE_D }, 8103, SLATE, 0.3, 0.5)
+	embers(m, 4.4, 9, 16, 5, 8104)
 end
 
 function Volcano.seeds.AshSeed(m)
-	-- gone grey on the outside, still warm underneath
-	local ASH, ASH_D = C(150, 142, 140), C(104, 98, 100)
-	coalSeed(m, C(224, 108, 56), ASH, ASH_D, 8201)
-	local r = Random.new(8202)
-	for i = 1, many(12, 5) do
-		local p = part(m, BALL, Vector3.new(r:NextNumber(1.4, 2.6), r:NextNumber(1.4, 2.6), r:NextNumber(1.4, 2.6)),
-			CFrame.new(r:NextNumber(-5, 5), 13 + i * 1.2, r:NextNumber(-5, 5)), C(178, 172, 170), SLATE)
-		p.Transparency = 0.3 + i * 0.04
+	-- a palm nut gone grey in the ash, the fibre of its husk still on it,
+	-- and one crack showing it is warm underneath
+	local ASH, ASH_D, FIBRE = C(150, 142, 140), C(104, 98, 100), C(120, 112, 104)
+	local cf = CFrame.new(0, 7.0, 0) * CFrame.Angles(math.rad(-8), 0.5, math.rad(-14))
+	kernel(m, cf, 4.8, 6.6, 4.6, ASH, ASH_D, C(186, 180, 178), SLATE)
+	-- three germination eyes at the base, the way a coconut carries them
+	for k = 0, 2 do
+		local a = (k / 3) * math.pi * 2
+		part(m, BALL, Vector3.new(1.6, 1.4, 1.6), cf * CFrame.new(math.cos(a) * 1.4, -6.2, math.sin(a) * 1.4), ASH_D, SLATE)
+	end
+	-- the husk fibre, matted round the shoulders and fraying at the top
+	freckle(m, cf, 4.9, 6.7, 4.7, 12, 1.4, { FIBRE, ASH_D }, 8201, SLATE, { -0.3, 0.8 })
+	tuft(m, cf:PointToWorldSpace(Vector3.new(0, 6.2, 0)), cf:VectorToWorldSpace(Vector3.new(0, 1, 0)), 8, 3.4, 0.4, 0.8, { FIBRE, C(140, 132, 126) }, 8202, SLATE)
+	for k = 1, many(5, 2) do
+		local a = k * 1.3
+		local from = cf:PointToWorldSpace(Vector3.new(math.cos(a) * 4.4, 3.0, math.sin(a) * 4.2))
+		limb(m, from, from + cf:VectorToWorldSpace(Vector3.new(math.cos(a) * 1.6, 2.4, math.sin(a) * 1.6)), 0.5, FIBRE, SLATE)
+	end
+	-- the crack, and the heat in it
+	seam(m, cf, 4.9, 6.7, 4.7, math.pi * 0.5, -0.4, 0.5, 5, 0.9, LAVA_C, NEON)
+	local warm = part(m, BALL, Vector3.new(1.6, 3.0, 1.2), cf * CFrame.new(0, 0.2, 4.4), LAVA, NEON)
+	warm.Transparency = 0.2
+	-- ash it lies in, drifting off it
+	part(m, BALL, Vector3.new(12, 2.0, 10), CFrame.new(0, 0.8, 0), ASH_M, SLATE)
+	ring(m, Vector3.new(0, 1.4, 0), 5.0, 9, 1.6, { ASH_L, ASH_M }, 8203, SLATE, 0.3, 0.5)
+	local r = Random.new(8204)
+	for i = 1, many(8, 4) do
+		local p = part(m, BALL, Vector3.new(r:NextNumber(1.0, 1.8), r:NextNumber(1.0, 1.8), r:NextNumber(1.0, 1.8)),
+			CFrame.new(r:NextNumber(-4, 4), 12 + i * 1.1, r:NextNumber(-4, 4)), ASH_L, SLATE)
+		p.Transparency = 0.35 + i * 0.05
 	end
 end
 
 function Volcano.seeds.BasaltSeed(m)
-	-- basalt cracks into hexagons; the seed already shows the pattern
-	local A, B = C(48, 46, 54), C(70, 66, 78)
-	local core = part(m, BALL, Vector3.new(9, 10, 9), CFrame.new(0, 6.0, 0), LAVA_C, NEON)
-	core.Transparency = 0.2
-	for row = 0, 3 do
-		local y = 2.6 + row * 3.0
-		local rad = 6.6 * math.sqrt(math.max(0.08, 1 - ((y - 6.4) / 6.4) ^ 2))
-		local n = many(math.max(5, math.floor(rad * 1.5)), 5)
-		for k = 0, n - 1 do
-			local a = (k / n) * math.pi * 2 + row * 0.4
-			part(m, BLOCK, Vector3.new(3.2, 3.0, 2.4), CFrame.new(math.cos(a) * rad, y, math.sin(a) * rad)
-				* CFrame.Angles(0, -a, 0), ((k + row) % 2 == 0) and A or B, SLATE)
+	-- a drum of a basalt column, the hexagon already in it, lava in the
+	-- joint across its middle and a second smaller drum leaning on it.
+	-- Columnar jointing keeps its facets, like the crystal keeps its cut.
+	local A, B, D = C(56, 52, 62), C(76, 70, 84), C(36, 32, 40)
+	local function drum(cf, rad, h, seedA)
+		for sgm = 0, 1 do
+			for k = 0, 2 do
+				part(m, BLOCK, Vector3.new(rad * 2, h * 0.5 - 0.5, rad * 1.16),
+					cf * CFrame.new(0, -h * 0.25 + sgm * h * 0.5, 0) * CFrame.Angles(0, (k / 3) * math.pi + seedA, 0), ((sgm + k) % 2 == 0) and A or B, SLATE)
+			end
+		end
+		local joint = part(m, CYL, Vector3.new(0.7, rad * 2.1, rad * 2.1), cf * CFrame.Angles(0, 0, math.rad(90)), LAVA_C, NEON)
+		joint.Transparency = 0.4
+		part(m, CYL, Vector3.new(0.5, rad * 2.2, rad * 2.2), cf * CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.rad(90)), D, SLATE)
+		for g = 1, many(3, 2) do
+			local ga = (g / 3) * math.pi * 2 + seedA + 0.5
+			part(m, BLOCK, Vector3.new(rad * 0.3, h - 1.6, rad * 0.3), cf * CFrame.new(math.cos(ga) * rad, 0, math.sin(ga) * rad) * CFrame.Angles(0, -ga, 0), D, SLATE)
 		end
 	end
-	part(m, BLOCK, Vector3.new(7.4, 2.2, 6.4), CFrame.new(0, 14.0, 0) * CFrame.Angles(0, 0.5, 0), A, SLATE)
-	part(m, BLOCK, Vector3.new(6.0, 1.8, 5.2), CFrame.new(0, 15.4, 0) * CFrame.Angles(0, 1.1, 0), B, SLATE)
+	drum(CFrame.new(0, 7.4, 0) * CFrame.Angles(0, 0.2, math.rad(4)), 4.4, 13, 0.2)
+	drum(CFrame.new(6.4, 3.2, 2.4) * CFrame.Angles(math.rad(70), 0.9, math.rad(20)), 2.8, 7, 0.9)
+	-- the broken top, and the crack across it still lit
+	for k = 0, 2 do
+		part(m, BLOCK, Vector3.new(6.4, 2.0, 4.0), CFrame.new(0.6, 14.6, 0) * CFrame.Angles(0, (k / 3) * math.pi + 0.2, math.rad(6)), D, SLATE)
+	end
+	local capSeam = part(m, BALL, Vector3.new(5.4, 0.7, 1.6), CFrame.new(0, 15.6, 0) * CFrame.Angles(0, 0.9, 0), LAVA_C, NEON)
+	capSeam.Transparency = 0.4
+	-- sulphur staining down one face, olivine in the joint, chips at the foot
+	part(m, BALL, Vector3.new(3.4, 4.4, 1.0), CFrame.new(-4.4, 9.0, 1.6) * CFrame.Angles(0, 0.5, 0), C(196, 184, 132), SLATE)
+	local ol = part(m, BALL, Vector3.new(1.2, 0.9, 1.4), CFrame.new(4.4, 7.6, 1.2) * CFrame.Angles(0, 0.3, 0), C(150, 196, 96), GLASS)
+	ol.Transparency, ol.Reflectance = 0.2, 0.3
+	local r = Random.new(8301)
+	for _ = 1, many(6, 3) do
+		local ra, rd = r:NextNumber(0, math.pi * 2), r:NextNumber(5.4, 7.4)
+		local sz = r:NextNumber(1.2, 2.4)
+		part(m, BLOCK, Vector3.new(sz, sz * 0.7, sz * 1.2), CFrame.new(math.cos(ra) * rd, 0.6, math.sin(ra) * rd) * CFrame.Angles(r:NextNumber(-0.3, 0.3), r:NextNumber(0, 3), 0), (r:NextNumber() > 0.5) and B or D, SLATE)
+	end
+	embers(m, 5, 10, 18, 4, 8302)
 end
 
 function Volcano.seeds.CinderSeed(m)
-	-- petals of cooled slag already curling off it
-	local A, B = C(96, 44, 44), C(62, 30, 34)
-	coalSeed(m, C(255, 148, 68), A, B, 8401, 4)
-	local n = many(6, 4)
-	for k = 0, n - 1 do
-		local a = (k / n) * math.pi * 2
-		local p = part(m, BALL, Vector3.new(6.4, 1.6, 3.4), CFrame.new(math.cos(a) * 4.4, 11.4, math.sin(a) * 4.4)
-			* CFrame.Angles(0, -a, math.rad(38)), (k % 2 == 0) and A or B, SLATE)
-		local lit = part(m, BALL, Vector3.new(4.6, 0.8, 2.2), p.CFrame * CFrame.new(-0.6, -0.8, 0), LAVA, NEON)
-		lit.Transparency = 0.28
+	-- a bud of slag: dark red petal-scales wrapped round a molten centre,
+	-- the seams between them lit, the tip already glowing through, on a
+	-- charred stalk stub
+	local PET, PET_D, PET_L = C(102, 44, 44), C(64, 28, 32), C(146, 66, 54)
+	tube(m, { Vector3.new(0, 0.6, 0), Vector3.new(0.4, 3.0, 0.2), Vector3.new(0.2, 5.4, 0) }, 2.6, 3.2, C(58, 48, 46), C(42, 34, 34), SLATE)
+	local core = part(m, BALL, Vector3.new(7.0, 9.4, 7.0), CFrame.new(0, 10.0, 0), LAVA, NEON)
+	core.Transparency = 0.1
+	for rank = 0, 1 do
+		local n = many(6, 4)
+		for k = 0, n - 1 do
+			local a = (k / n) * math.pi * 2 + rank * 0.5
+			local rr = 3.4 - rank * 1.0
+			local lean = 12 + rank * 16
+			local p = part(m, BALL, Vector3.new(1.4, 9.4 - rank * 2.0, 3.8 - rank * 0.6),
+				CFrame.new(math.cos(a) * rr, 9.0 + rank * 1.8, math.sin(a) * rr) * CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, math.rad(-lean)),
+				(k % 2 == 0) and PET or PET_D, SLATE)
+			vein(m, (p.CFrame * CFrame.new(0.7, -3.4, 0)).Position, (p.CFrame * CFrame.new(0.7, 3.6, 0)).Position, 0.6, PET_L, SLATE)
+			if rank == 0 then
+				local lit = part(m, BALL, Vector3.new(0.5, 6.4, 1.2), p.CFrame * CFrame.new(-0.6, 0, 1.6), LAVA_H, NEON)
+				lit.Transparency = 0.25
+			end
+		end
 	end
+	local tip = part(m, BALL, Vector3.new(3.0, 4.4, 3.0), CFrame.new(0, 15.6, 0), LAVA_H, NEON)
+	tip.Transparency = 0.1
+	part(m, BALL, Vector3.new(2.0, 2.6, 2.0), CFrame.new(0, 17.6, 0), LAVA_H, NEON)
+	-- the sepals, charred, and cinders dropped round the stalk
+	ring(m, Vector3.new(0, 5.6, 0), 3.4, 6, 2.4, { PET_D, C(58, 48, 46) }, 8401, SLATE, 0.6, 0.7)
+	ring(m, Vector3.new(0, 0.6, 0), 5.4, 8, 1.4, { PET_D, STONE_D, OUT }, 8402, PEBBLE, 0.3, 0.6)
+	embers(m, 4.4, 12, 22, 5, 8403)
 end
 
 function Volcano.seeds.SulfurSeed(m)
-	-- sulphur yellow, crusted, with a sour green core
-	local A, B, CORE = C(226, 200, 68), C(168, 142, 40), C(178, 236, 96)
-	crust(m, 0, 6.6, 0, 6.0, 6.6, 6.0, 18, 8501, CORE, A, B)
-	husk(m, 6.6, 5.2, 5.2, 5.2, 6, 2.4, function(t, l)
-		if t > 0.7 then return C(244, 226, 128) end
-		return (l > 0.3) and A or B
-	end, 8502)
-	-- crystalline sulphur needles on the crown
-	local r = Random.new(8503)
-	for _ = 1, many(9, 4) do
-		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(0.1, 1.2)
-		local d = 5.0
-		local from = Vector3.new(math.cos(a) * math.cos(e) * d, 6.6 + math.sin(e) * d, math.sin(a) * math.cos(e) * d)
-		limb(m, from, from * 1.5 + Vector3.new(0, 1.6, 0), r:NextNumber(1.0, 1.8), C(244, 226, 128), GLASS)
+	-- a sulphur nugget: a yellow lump, crusted, with needles already
+	-- sprouting from its crown and the sour gas leaking out between them
+	local A, B, CRUST = C(232, 206, 76), C(178, 150, 44), C(120, 100, 34)
+	local NEEDLE, NEEDLE_L, GAS = C(246, 228, 130), C(252, 244, 190), C(186, 240, 108)
+	local cf = CFrame.new(0, 5.8, 0) * CFrame.Angles(0, 0.3, math.rad(6))
+	kernel(m, cf, 6.2, 5.0, 5.6, A, B, C(244, 226, 128), SLATE)
+	for k = 1, 4 do
+		local a = k * 1.6
+		part(m, BALL, Vector3.new(3.6, 2.6, 3.2), cf * CFrame.new(math.cos(a) * 4.0, 1.0 + (k % 2) * 1.2, math.sin(a) * 3.6) * CFrame.Angles(0, -a, 0), (k % 2 == 0) and B or CRUST, SLATE)
 	end
+	freckle(m, cf, 6.3, 5.1, 5.7, 12, 1.0, { CRUST, B }, 8501, SLATE, { -0.5, 0.6 })
+	-- the needles: tapering tubes fanning off the crown, pale tips
+	local r = Random.new(8502)
+	for k = 0, many(8, 5) - 1 do
+		local a = (k / 8) * math.pi * 2 + r:NextNumber(-0.2, 0.2)
+		local el = r:NextNumber(0.5, 1.2)
+		local len = r:NextNumber(4.4, 7.4)
+		local dir = Vector3.new(math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el))
+		local from = cf:PointToWorldSpace(Vector3.new(math.cos(a) * 2.6, 3.4, math.sin(a) * 2.4))
+		tube(m, { from, from + dir * (len * 0.55), from + dir * len }, 1.6, 0.6, NEEDLE, A, GLASS)
+		part(m, BALL, Vector3.new(0.7, 0.7, 1.6), CFrame.lookAt(from + dir * (len + 0.5), from + dir * (len + 2)), NEEDLE_L, GLASS)
+	end
+	-- green stain running down from the crown, and gas above it
+	for k = 1, many(3, 2) do
+		local a = k * 2.0 + 0.4
+		vein(m, cf:PointToWorldSpace(Vector3.new(math.cos(a) * 3.0, 3.6, math.sin(a) * 2.8)), cf:PointToWorldSpace(Vector3.new(math.cos(a + 0.2) * 6.0, -0.4, math.sin(a + 0.2) * 5.4)), 0.8, C(150, 176, 60), SLATE)
+	end
+	for i = 1, many(4, 2) do
+		local p = part(m, BALL, Vector3.new(2.0 + i * 0.6, 1.8 + i * 0.5, 2.0 + i * 0.6), CFrame.new(r:NextNumber(-1.5, 1.5), 12 + i * 2.2, r:NextNumber(-1.5, 1.5)), GAS, NEON)
+		p.Transparency = 0.66 + i * 0.06
+	end
+	ring(m, Vector3.new(0, 0.6, 0), 6.2, 9, 1.6, { B, CRUST, STONE_D }, 8503, PEBBLE, 0.3, 0.6)
 end
 
 function Volcano.seeds.MagmaSeed(m)
-	-- barely holding together: more lava than stone
-	local core = crust(m, 0, 7.0, 0, 6.4, 7.0, 6.4, 9, 8601, LAVA_H, STONE, STONE_D)
-	core.Transparency = 0.05
-	local r = Random.new(8602)
-	for _ = 1, many(7, 3) do
-		local a = r:NextNumber(0, math.pi * 2)
-		-- lava running down the outside
-		local from = Vector3.new(math.cos(a) * 5.0, 12.4, math.sin(a) * 5.0)
-		limb(m, from, Vector3.new(math.cos(a) * 6.6, r:NextNumber(1.4, 4.4), math.sin(a) * 6.6), r:NextNumber(1.6, 2.6), LAVA, NEON)
+	-- a lava fruit: more lava than stone, three plates of crust floating on
+	-- the glow with the seams wide open, the stalk it hung by charred to a
+	-- stub, and a drip already running off it to a pool
+	local core = part(m, BALL, Vector3.new(11, 12.4, 11), CFrame.new(0, 7.4, 0), LAVA, NEON)
+	core.Transparency = 0.08
+	local hotc = part(m, BALL, Vector3.new(6.4, 7.4, 6.4), CFrame.new(0, 7.4, 0), LAVA_H, NEON)
+	hotc.Transparency = 0.05
+	local r = Random.new(8601)
+	for i = 1, many(9, 5) do
+		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-0.8, 0.9))
+		local ce = math.cos(e)
+		local sz = r:NextNumber(3.6, 5.4)
+		part(m, BALL, Vector3.new(sz, sz * 0.5, sz * 0.9),
+			CFrame.new(math.cos(a) * ce * 5.4, 7.4 + math.sin(e) * 6.0, math.sin(a) * ce * 5.4) * CFrame.Angles(e, -a, r:NextNumber(-0.3, 0.3)),
+			(i % 3 == 0) and STONE_D or STONE, SLATE)
 	end
-	part(m, BALL, Vector3.new(15, 3.0, 15), CFrame.new(0, 1.4, 0), LAVA_C, NEON)
-	embers(m, 6.0, 14, 26, 8, 8603)
+	for _ = 1, many(6, 3) do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.6, 0.7)
+		local ce = math.cos(e)
+		local v = vein(m, Vector3.new(math.cos(a) * ce * 5.5, 7.4 + math.sin(e) * 6.1, math.sin(a) * ce * 5.5),
+			Vector3.new(math.cos(a + 0.5) * ce * 5.5, 7.4 + math.sin(e) * 6.1 + r:NextNumber(-1.5, 1.5), math.sin(a + 0.5) * ce * 5.5), 0.9, LAVA_H, NEON)
+		if v then v.Transparency = 0.1 end
+	end
+	tube(m, { Vector3.new(0, 13.0, 0), Vector3.new(0.6, 15.4, 0.4), Vector3.new(1.8, 17.0, 1.0) }, 1.8, 1.0, C(46, 38, 40), C(28, 22, 24), WOOD)
+	part(m, BALL, Vector3.new(3.4, 1.6, 3.4), CFrame.new(0, 13.2, 0), STONE_D, SLATE)
+	drip(m, Vector3.new(4.4, 6.0, 3.0), Vector3.new(6.4, 0.8, 4.4), 1.4, 8602)
+	ring(m, Vector3.new(0, 0.6, 0), 5.8, 8, 1.6, { STONE_D, LAVA_C, OUT }, 8603, PEBBLE, 0.3, 0.6)
+	embers(m, 5.0, 12, 22, 7, 8604)
 end
 
 function Volcano.seeds.PhoenixSeed(m)
-	-- an egg in a nest of embers; gold plates over white heat
-	local GOLD, GOLD_D, WHITE = C(238, 176, 72), C(176, 118, 38), C(255, 238, 190)
-	local core = part(m, BALL, Vector3.new(11, 15, 11), CFrame.new(0, 8.4, 0), WHITE, NEON)
-	core.Transparency = 0.14
+	-- the egg: gold, in a nest of charred twigs, cracks of fire across the
+	-- shell and the white heat showing at the widest one; three feathers the
+	-- parent left, gold with a lit quill
+	local GOLD, GOLD_D, GOLD_L, WHITE = C(238, 176, 72), C(176, 118, 38), C(250, 224, 158), C(255, 238, 190)
+	-- the nest first: twigs laid round in a ring, two layers
+	for layer = 0, 1 do
+		local n = many(12, 7)
+		for k = 0, n - 1 do
+			local a = (k / n) * math.pi * 2 + layer * 0.3
+			local from = Vector3.new(math.cos(a) * 7.0, 1.2 + layer * 1.6, math.sin(a) * 7.0)
+			local to = Vector3.new(math.cos(a + 1.0) * 7.2, 1.8 + layer * 1.6, math.sin(a + 1.0) * 7.2)
+			tube(m, { from, from:Lerp(to, 0.5) + Vector3.new(0, 0.6, 0), to }, 1.5, 1.1, (k % 2 == 0) and C(88, 62, 44) or C(58, 40, 30), C(46, 34, 28), WOOD)
+		end
+	end
+	part(m, BALL, Vector3.new(10, 2.4, 10), CFrame.new(0, 1.8, 0), C(58, 40, 30), WOOD)
+	local cf = CFrame.new(0, 9.0, 0) * CFrame.Angles(0, 0.4, math.rad(6))
+	kernel(m, cf, 5.0, 6.8, 5.0, GOLD, GOLD_D, GOLD_L, METAL)
+	-- the cracks, and the heat behind the widest
 	local r = Random.new(8701)
-	for i = 1, many(22, 9) do
-		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-0.9, 1))
-		local ce = math.cos(e)
-		part(m, BALL, Vector3.new(4.2, 2.4, 4.2),
-			CFrame.new(math.cos(a) * ce * 5.2, 8.4 + math.sin(e) * 7.2, math.sin(a) * ce * 5.2) * CFrame.Angles(e, -a, 0),
-			(i % 3 == 0) and GOLD_D or GOLD, METAL)
+	for k = 1, many(5, 3) do
+		local a = r:NextNumber(0, math.pi * 2)
+		local e0 = r:NextNumber(-0.4, 0.4)
+		local v = vein(m, cf:PointToWorldSpace(Vector3.new(math.cos(a) * 4.8, e0 * 6.4, math.sin(a) * 4.8)),
+			cf:PointToWorldSpace(Vector3.new(math.cos(a + 0.5) * 4.6, (e0 + r:NextNumber(0.25, 0.5)) * 6.4, math.sin(a + 0.5) * 4.6)), 0.7, LAVA_H, NEON)
+		if v then v.Transparency = 0.15 end
 	end
-	-- the nest
-	local n = many(14, 8)
-	for k = 0, n - 1 do
-		local a = (k / n) * math.pi * 2
-		limb(m, Vector3.new(math.cos(a) * 8.4, 1.2, math.sin(a) * 8.4),
-			Vector3.new(math.cos(a + 1.1) * 8.4, 3.4, math.sin(a + 1.1) * 8.4), 1.6, (k % 2 == 0) and C(88, 62, 44) or C(58, 40, 30), WOOD)
+	local heat = part(m, BALL, Vector3.new(2.4, 3.4, 1.4), cf * CFrame.new(1.4, 1.0, 4.6) * CFrame.Angles(0, 0, 0.5), WHITE, NEON)
+	heat.Transparency = 0.1
+	-- feathers against the nest
+	for k = 1, 3 do
+		local a = k * 2.0 + 0.6
+		local fe = CFrame.new(math.cos(a) * 6.6, 3.6, math.sin(a) * 6.6) * CFrame.Angles(0, -a, math.rad(-50)) * CFrame.Angles(math.rad(10), 0, 0)
+		part(m, BALL, Vector3.new(0.6, 7.4, 2.4), fe, (k % 2 == 0) and GOLD or GOLD_L, METAL)
+		vein(m, (fe * CFrame.new(0.35, -3.4, 0)).Position, (fe * CFrame.new(0.35, 3.2, 0)).Position, 0.4, LAVA_H, NEON)
+		for b = 1, many(4, 2) do
+			local t = (b - 0.5) / 4
+			part(m, BALL, Vector3.new(0.4, 0.4, 2.2), fe * CFrame.new(0.3, -2.6 + t * 5.4, 0) * CFrame.Angles(math.rad(-30 + t * 20), 0, 0), GOLD_D, METAL)
+		end
 	end
-	embers(m, 6.4, 16, 28, 10, 8702, C(255, 226, 150), LAVA_H)
+	embers(m, 5.4, 14, 24, 8, 8702, C(255, 226, 150), LAVA_H)
 end
 
 function Volcano.seeds.CoreSeed(m)
-	-- rarest in the game: a piece of the mountain's heart, and it burns
-	local PLATE, PLATE_D = C(42, 36, 44), C(24, 20, 26)
-	local WHITE, HOT = C(255, 244, 214), C(255, 158, 60)
-	local core = part(m, BALL, Vector3.new(12, 14, 12), CFrame.new(0, 7.6, 0), WHITE, NEON)
-	core.Transparency = 0.06
-	glow(core, HOT, 26, 1.8)
-	-- floating plates held apart by the heat, seams wide open
-	local r = Random.new(8801)
-	for i = 1, many(20, 8) do
-		local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(-1, 1))
-		local ce = math.cos(e)
-		local d = r:NextNumber(6.6, 8.0)
-		part(m, BLOCK, Vector3.new(r:NextNumber(3.4, 5.4), r:NextNumber(1.4, 2.4), r:NextNumber(3.4, 5.4)),
-			CFrame.new(math.cos(a) * ce * d, 7.6 + math.sin(e) * d * 1.05, math.sin(a) * ce * d)
-			* CFrame.Angles(e, -a, r:NextNumber(-0.4, 0.4)), (i % 3 == 0) and PLATE_D or PLATE, SLATE)
+	-- rarest in the game: a shard of the mountain's heart, shaped like one —
+	-- two lobes and a point — white inside, crust on it in plates with the
+	-- seams alight, a hoop of gold round it, and it burns
+	local PLATE, PLATE_D, PLATE_L = C(42, 36, 44), C(24, 20, 26), C(64, 56, 68)
+	local WHITE, HOT = C(255, 236, 190), C(255, 152, 52)
+	local GOLD, GOLD_D = C(240, 190, 92), C(172, 124, 48)
+	local HC = Vector3.new(0, 9.4, 0)
+	local body = part(m, BALL, Vector3.new(8.4, 9.0, 7.4), CFrame.new(HC), LAVA, NEON)
+	body.Transparency = 0.1
+	for sd = -1, 1, 2 do
+		local lobe = part(m, BALL, Vector3.new(5.4, 5.4, 4.8), CFrame.new(HC + Vector3.new(sd * 2.6, 3.0, 0)), HOT, NEON)
+		lobe.Transparency = 0.1
 	end
-	local ring1 = part(m, CYL, Vector3.new(1.4, 21, 21), CFrame.new(0, 7.6, 0) * CFrame.Angles(0, 0, math.rad(90)), HOT, NEON)
-	ring1.Transparency = 0.5
-	embers(m, 8.0, 16, 32, 14, 8802, WHITE, HOT)
+	local pt = part(m, BALL, Vector3.new(4.8, 5.0, 4.2), CFrame.new(HC + Vector3.new(0, -3.4, 0)), LAVA, NEON)
+	pt.Transparency = 0.1
+	local pt2 = part(m, BALL, Vector3.new(2.4, 3.2, 2.2), CFrame.new(HC + Vector3.new(0, -6.2, 0)), WHITE, NEON)
+	pt2.Transparency = 0.1
+	local kern = part(m, BALL, Vector3.new(3.6, 4.4, 3.2), CFrame.new(HC), WHITE, NEON)
+	kern.Transparency = 0.05
+	-- the one lamp a seed in this game carries, and it is a small one
+	glow(kern, HOT, 14, 0.8)
+	local r = Random.new(8801)
+	local function plates(cen, rx, ry, rz, count, band)
+		for i = 1, many(count, math.floor(count * 0.5)) do
+			local a, e = r:NextNumber(0, math.pi * 2), math.asin(r:NextNumber(band[1], band[2]))
+			local ce = math.cos(e)
+			local sz = r:NextNumber(0.4, 0.62)
+			part(m, BALL, Vector3.new(rx * sz * 1.4, ry * sz * 0.5, rz * sz * 1.4),
+				CFrame.new(cen + Vector3.new(math.cos(a) * ce * rx, math.sin(e) * ry, math.sin(a) * ce * rz)) * CFrame.Angles(e, -a, r:NextNumber(-0.3, 0.3)),
+				(i % 4 == 0) and PLATE_L or ((i % 3 == 0) and PLATE_D or PLATE), SLATE)
+		end
+	end
+	plates(HC, 4.3, 4.6, 3.8, 12, { -0.5, 0.5 })
+	plates(HC + Vector3.new(2.6, 3.0, 0), 2.8, 2.8, 2.5, 5, { -0.2, 1 })
+	plates(HC + Vector3.new(-2.6, 3.0, 0), 2.8, 2.8, 2.5, 5, { -0.2, 1 })
+	plates(HC + Vector3.new(0, -3.4, 0), 2.5, 2.6, 2.2, 4, { -1, 0.3 })
+	for _ = 1, many(8, 4) do
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.6, 0.5)
+		local ce = math.cos(e)
+		local v = vein(m, Vector3.new(math.cos(a) * ce * 4.2, HC.Y + math.sin(e) * 4.5, math.sin(a) * ce * 3.7),
+			Vector3.new(math.cos(a + 0.5) * ce * 4.2, HC.Y + math.sin(e) * 4.5 + r:NextNumber(-1.2, 1.2), math.sin(a + 0.5) * ce * 3.7), 0.7, LAVA_H, NEON)
+		if v then v.Transparency = 0.15 end
+	end
+	-- flames out of the cleft
+	for k = 0, many(4, 2) - 1 do
+		local a = (k / 4) * math.pi * 2
+		local base = HC + Vector3.new(math.cos(a) * 0.8, 4.4, math.sin(a) * 0.8)
+		local d = Vector3.new(math.cos(a) * 0.3, 1, math.sin(a) * 0.3).Unit
+		local lick = part(m, BALL, Vector3.new(1.2, 1.2, 3.4), CFrame.lookAt(base + d * 1.7, base + d * 3.4), (k % 2 == 0) and HOT or LAVA_H, NEON)
+		lick.Transparency = 0.24
+	end
+	-- the hoop of gold, tilted, built as a loop of tube (a cylinder is a disc)
+	local ax = CFrame.Angles(0, math.rad(30), math.rad(62))
+	local pts = {}
+	for i = 0, 20 do
+		local a = (i / 20) * math.pi * 2
+		pts[i + 1] = (CFrame.new(HC) * ax * CFrame.new(0, math.cos(a) * 8.0, math.sin(a) * 8.0)).Position
+	end
+	tube(m, pts, 1.1, 1.1, GOLD, GOLD_D, METAL)
+	for k = 0, 2 do
+		local a = (k / 3) * math.pi * 2 + 0.5
+		local at = (CFrame.new(HC) * ax * CFrame.new(0, math.cos(a) * 8.0, math.sin(a) * 8.0)).Position
+		part(m, BALL, Vector3.new(1.6, 1.9, 1.4), CFrame.new(at) * CFrame.Angles(a, 0.5, 0), (k == 1) and GOLD or PLATE_D, (k == 1) and METAL or SLATE)
+	end
+	-- the crust it lies on, cracked, and embers
+	part(m, BALL, Vector3.new(11, 2.2, 10), CFrame.new(0, 0.9, 0), PLATE_D, SLATE)
+	ring(m, Vector3.new(0, 1.4, 0), 4.6, 8, 1.5, { PLATE, PLATE_L, HOT }, 8802, PEBBLE, 0.3, 0.6)
+	embers(m, 6.0, 14, 24, 10, 8803, WHITE, HOT)
 end
 
 ----------------------------------------------------------------

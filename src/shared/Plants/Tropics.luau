@@ -4,8 +4,8 @@
 -- in the game. The rarest slot is the only one allowed to glow.
 
 local Common = require(script.Parent.Common)
-local part, pixels, trunk, limb = Common.part, Common.pixels, Common.trunk, Common.limb
-local husk, frond, glow = Common.husk, Common.frond, Common.glow
+local part, trunk, limb = Common.part, Common.trunk, Common.limb
+local frond, glow = Common.frond, Common.glow
 local tube, arc, blade, leaflets, fruit, mound =
 	Common.tube, Common.arc, Common.blade, Common.leaflets, Common.fruit, Common.mound
 local vein, ring, speck, many, foliage = Common.vein, Common.ring, Common.speck, Common.many, Common.foliage
