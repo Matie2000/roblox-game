@@ -105,6 +105,14 @@ local function defaults()
 		-- пока игрок не вырастил породу до зрелости, он не знает, что нёс.
 		-- Отсюда и «???» на карточке, и тёмный силуэт в индексе.
 		known = {},
+		-- САМОЕ РЕДКОЕ, что вырастил: { biome, slot, mutation, size, chance }
+		-- по Seeds.oddsExact. Пишется в момент созревания (тогда же порода
+		-- открывается) и стоит на табличке огорода — «чтобы другие видели,
+		-- какое рождение может быть». Семечки в рюкзаке не считаются:
+		-- их имя закрыто, и табличка выдала бы его.
+		rarest = nil,
+		-- Бусты за Robux: id → unix-время конца (Robux.luau, Shops.boostActive).
+		boosts = {},
 	}
 end
 
@@ -150,6 +158,7 @@ local function heal(data)
 	if type(data.garden) ~= "table" then data.garden = {} end
 	if type(data.codes) ~= "table" then data.codes = {} end
 	if type(data.known) ~= "table" then data.known = {} end
+	if type(data.boosts) ~= "table" then data.boosts = {} end
 	if type(data.options) ~= "table" then data.options = {} end
 	for key, value in pairs(base.options) do
 		if data.options[key] == nil then data.options[key] = value end
@@ -339,6 +348,8 @@ function Profile.snapshot(data)
 		-- Открытые виды: по ним карточки семечек решают, писать название
 		-- или «???», а индекс — рисовать вид или тёмный силуэт.
 		known = data.known,
+		rarest = data.rarest,
+		boosts = data.boosts,
 		-- Панель наград рисуется целиком отсюда: ни одного нового ремоута
 		-- ради семи карточек. codes в слепок НЕ кладутся намеренно — по ним
 		-- ничего не рисуется, а состав введённого клиенту знать незачем.

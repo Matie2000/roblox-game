@@ -186,9 +186,11 @@ Shops.bikes = {
 	{ id = 0, name = "Gym Trainer",    cost =          0, rate =   1000, color = Color3.fromRGB(150, 154, 162) },
 	{ id = 1, name = "Samurai Bike",   cost =      13500, rate =   2000, color = Color3.fromRGB(222,  52,  44) },
 	{ id = 2, name = "Jellyfish Bike", cost =     750000, rate =   6000, color = Color3.fromRGB(110, 200, 232) },
-	{ id = 3, name = "Scorpion Bike",  cost =   12750000, rate =  20000, color = Color3.fromRGB( 70,  58,  76) },
+	-- Осьминог и скорпион поменяны местами (владелец: «скорпион — самый
+	-- редкий байк»); шаблоны в месте переименованы следом (bike3 ↔ bike5).
+	{ id = 3, name = "Octopus Bike",   cost =   12750000, rate =  20000, color = Color3.fromRGB(140,  84, 200) },
 	{ id = 4, name = "Valkyrie Bike",  cost =  217500000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
-	{ id = 5, name = "Octopus Bike",   cost = 3750000000, rate = 180000, color = Color3.fromRGB(140,  84, 200) },
+	{ id = 5, name = "Scorpion Bike",  cost = 3750000000, rate = 180000, color = Color3.fromRGB( 70,  58,  76) },
 }
 
 function Shops.bike(id: number?)
@@ -404,6 +406,92 @@ function Shops.gearSpec(id: string?)
 end
 
 ----------------------------------------------------------------
+-- За Robux
+----------------------------------------------------------------
+-- Владелец (сентябрь 2026): «в шопе продавать штучки за робуксы: бусты
+-- 2x денег, 2x скорости, 2x к скорости роста; плюс к скорости пять
+-- вариантов, деньги точно так же, и что ещё можно закинуть». Всё —
+-- Developer Products (одноразовые), кроме ступеней ходьбы x2…x32,
+-- которые живут в Panels.speed и множат очки внутри кривой.
+--
+-- ID ТОВАРОВ ЗАВОДИТ ВЛАДЕЛЕЦ в Creator Dashboard → Monetization →
+-- Developer Products и вписывает в `Shops.robux.products` (id товара
+-- здесь → числовой ProductId). Пока ID нет (0), кнопка отвечает
+-- «Not on sale yet», а покупка ничего не стоит и не даёт. Выдачу делает
+-- Robux.luau по ProcessReceipt; в Studio отладка — `robux <id>` в Debug.
+--
+-- ЛЕСТНИЦЫ. Очки скорости: 2M — порог второй локации ×⅓, 20B — почти
+-- половина вулкана; деньги: 500K — место в саду на старте, 5B — почти
+-- четыре последних места. Цены 49/99/199/399/799 — каждая следующая пачка
+-- в десять раз больше за вдвое больше Robux: крупная выгоднее, так это
+-- устроено везде. Бусты по 30 минут — один заход в игру.
+Shops.robux = {
+	boosts = {
+		{ id = "money2x", name = "2x MONEY",     price =  79, minutes = 30, glyph = "money", accent = Color3.fromRGB( 95, 216, 106),
+		  gain = "garden income ×2 · 30 min", blurb = "Every ripe plant pays double while the timer runs." },
+		{ id = "train2x", name = "2x TRAINING",  price =  79, minutes = 30, glyph = "speed", accent = Color3.fromRGB(127, 212, 255),
+		  gain = "bike & deliveries ×2 · 30 min", blurb = "Speed points from the bike and from every delivered seed are doubled." },
+		{ id = "grow2x",  name = "2x GROWTH",    price =  59, minutes = 30, glyph = "seed", accent = Color3.fromRGB(143, 224, 112),
+		  gain = "seeds grow twice as fast · 30 min", blurb = "Everything in the garden ages at double speed." },
+		{ id = "growall", name = "GROW ALL",     price =  99, glyph = "seed", accent = Color3.fromRGB(168, 232,  92),
+		  gain = "everything ripens now", blurb = "Every seed in your garden becomes a grown plant this second." },
+		{ id = "lucky",   name = "LUCKY SEED",   price = 149, glyph = "bag", accent = Color3.fromRGB(255, 195,  61),
+		  gain = "a Legendary seed, colossal size", blurb = "One colossal-burrow seed from the deepest zone you have delivered from." },
+		{ id = "slot",    name = "+1 GARDEN SLOT", price = 199, glyph = "plot", accent = Color3.fromRGB(232, 192,  90),
+		  gain = "one more plant, forever", blurb = "A ninth and a tenth place in the garden that money cannot buy." },
+	},
+	speed = {
+		{ id = "speed1", points =        2000000, price =  49 },
+		{ id = "speed2", points =       20000000, price =  99 },
+		{ id = "speed3", points =      200000000, price = 199 },
+		{ id = "speed4", points =     2000000000, price = 399 },
+		{ id = "speed5", points =    20000000000, price = 799 },
+	},
+	money = {
+		{ id = "money1", cash =        500000, price =  49 },
+		{ id = "money2", cash =       5000000, price =  99 },
+		{ id = "money3", cash =      50000000, price = 199 },
+		{ id = "money4", cash =     500000000, price = 399 },
+		{ id = "money5", cash =    5000000000, price = 799 },
+	},
+	-- id товара → ProductId из Creator Dashboard. Ноль — ещё не заведён.
+	products = {
+		money2x = 0, train2x = 0, grow2x = 0, growall = 0, lucky = 0, slot = 0,
+		speed1 = 0, speed2 = 0, speed3 = 0, speed4 = 0, speed5 = 0,
+		money1 = 0, money2 = 0, money3 = 0, money4 = 0, money5 = 0,
+	},
+	slotCap = 10,   -- мест в саду с учётом купленных за Robux (деньгами — slotMax)
+}
+
+-- Буст жив? data.boosts[id] — unix-время конца (пишет Robux.luau).
+-- Одна функция и серверу (доход, очки, рост), и клиенту (таймер в витрине).
+function Shops.boostActive(data, id: string): boolean
+	local until_ = data and data.boosts and data.boosts[id]
+	return type(until_) == "number" and until_ > os.time()
+end
+
+function Shops.boostMult(data, id: string): number
+	return Shops.boostActive(data, id) and 2 or 1
+end
+
+function Shops.robuxItem(id: string?)
+	for _, list in ipairs({ Shops.robux.boosts, Shops.robux.speed, Shops.robux.money }) do
+		for _, it in ipairs(list) do
+			if it.id == id then return it end
+		end
+	end
+	return nil
+end
+
+-- Что за товар по ProductId (ProcessReceipt знает только его).
+function Shops.robuxByProduct(productId: number?)
+	for id, pid in pairs(Shops.robux.products) do
+		if pid ~= 0 and pid == productId then return Shops.robuxItem(id) end
+	end
+	return nil
+end
+
+----------------------------------------------------------------
 -- Где стоят лавки
 ----------------------------------------------------------------
 -- Площадь лежит перед порогом (Config.threshold 720): киоски на Z=634
@@ -428,12 +516,18 @@ Shops.slotY = 2.9
 Shops.stands = {
 	-- Разведены к стенам после роста базы (полуширина 300; владелец:
 	-- «магазинчики ближе к краю, они слишком в центре»): было −180…180.
-	{ id = "bat",      title = "BAT WORKSHOP", sub = "Reach and power",   x = -250, accent = Color3.fromRGB(216, 164, 106), glyph = "bat" },
-	{ id = "market",   title = "MARKET",     sub = "Sell your harvest",   x = -185, accent = Color3.fromRGB( 96, 200,  44), glyph = "💰" },
+	-- Сентябрь 2026, по слову владельца: крайний левый — ВЕСЬ гир, и бита
+	-- в нём одной карточкой «BAT +1» (следующий уровень); рынок зовётся
+	-- SELL и красный; крайний правый — PREMIUM, товары за Robux (тот же
+	-- магазин, что в книге MENU → Shop): «последний киоск — не знаю,
+	-- что поместить» — по краям «против людей» и «за Robux», в середине
+	-- деньги и скорость.
+	{ id = "gear",     title = "GEAR SHOP",  sub = "Bat and tools",       x = -250, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
+	{ id = "market",   title = "SELL",       sub = "Sell your harvest",   x = -185, accent = Color3.fromRGB(226,  54,  54), glyph = "💰" },
 	{ id = "upgrades", title = "UPGRADES",   sub = "Room to grow",        x = -120, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
 	{ id = "trails",   title = "TRAIL SHOP", sub = "Multiply training",   x =  120, accent = Color3.fromRGB(246, 176,  28), glyph = "✨" },
 	{ id = "bikes",    title = "BIKE SHOP",  sub = "Train while you sit", x =  185, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
-	{ id = "gear",     title = "GEAR SHOP",  sub = "Against the others",  x =  250, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
+	{ id = "premium",  title = "PREMIUM",    sub = "Boosts for Robux",    x =  250, accent = Color3.fromRGB(120, 210,  90), glyph = "R$" },
 }
 
 -- Где стоит прилавок по имени. Одно место на проект: координата рынка

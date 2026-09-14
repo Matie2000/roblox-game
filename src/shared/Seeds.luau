@@ -227,6 +227,23 @@ function Seeds.count(n: number): string
 	return sign .. (out:gsub("^,", ""))
 end
 
+-- ЖИВОЙ СЧЁТЧИК: то же, что count, но с миллиарда четыре знака и без
+-- обрезки нулей — «150.5523B». На «150.55B» число меняется раз в двадцать
+-- секунд, и владелец на велосипеде видел, что «скорость даёт меньше,
+-- чем написано сверху»: над головой тикали миллионы, в углу стояла
+-- одна и та же цифра. Для карточек и подписей остаётся count.
+function Seeds.countLive(n: number): string
+	n = n or 0
+	local sign = n < 0 and "-" or ""
+	local a = math.abs(n)
+	if a >= 1e12 then
+		return sign .. ("%.4fT"):format(a / 1e12)
+	elseif a >= 1e9 then
+		return sign .. ("%.4fB"):format(a / 1e9)
+	end
+	return Seeds.count(n)
+end
+
 function Seeds.sellValue(biome: number, slot: number, mutation: string?): number
 	local m = Seeds.mutation(mutation)
 	return math.max(1, math.floor(Seeds.income(biome, slot) * m.mult * Seeds.sellSeconds))

@@ -3,8 +3,11 @@
 -- Panels size themselves with scale plus min/max limits so they fit any screen.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Audio = require(ReplicatedStorage.Shared.Audio)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local SpotSizes = require(ReplicatedStorage.Shared.Config).spotSizes
@@ -136,71 +139,137 @@ end
 ----------------------------------------------------------------
 -- Shop
 ----------------------------------------------------------------
+-- ПОКУПКА ЗА ROBUX с любой кнопки: витрина SHOP, «GROW ALL» в шапке роста,
+-- «+1 SLOT» в шапке сада. ProductId берётся из Shops.robux.products; ноль —
+-- товар ещё не заведён владельцем, кнопка коротко пишет SOON. Выдачу делает
+-- сервер по квитанции (Robux.luau), клиент только открывает окно оплаты.
+function Panels.robuxBuy(id: string, button: TextButton?)
+	local item = ShopList.robuxItem(id)
+	local productId = ShopList.robux.products[id] or 0
+	if not item or productId == 0 then
+		Audio.play("bad")
+		if button then
+			local was = button.Text
+			button.Text = "SOON"
+			task.delay(1.4, function() if button.Parent then button.Text = was end end)
+		end
+		return
+	end
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(Players.LocalPlayer, productId)
+	end)
+	if not ok then warn("[Panels] Robux: " .. tostring(err)) end
+end
+
+-- Сколько минут буста осталось, или nil.
+local function boostLeft(id: string): number?
+	local snap = State.get()
+	local until_ = snap.boosts and snap.boosts[id]
+	if type(until_) ~= "number" or until_ <= os.time() then return nil end
+	return math.ceil((until_ - os.time()) / 60)
+end
+
+-- Витрина за Robux (владелец: «в шопе будут продаваться штучки за робуксы:
+-- бусты, пять пачек скорости, пять пачек денег, и что ещё можно»). Три
+-- полки: бусты (три в ряд), очки скорости и деньги (по пять в ряд).
+-- Цены в прайс-листе Shops.robux, там же ID товаров.
 function Panels.shop(): Frame
 	local root, body = shell("SHOP", "shop", Theme.color.shop)
 	local list = scroller(body)
-	-- ширина ячейки в долях: четыре в ряд при любом размере панели.
-	-- Фиксированные пиксели наезжали друг на друга на узком экране.
-	create("UIGridLayout", {
-		CellSize = UDim2.new(0.232, 0, 0, 162),
-		CellPadding = UDim2.new(0.019, 0, 0, 12),
-		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
+	create("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+	local ROBUX = Color3.fromRGB(120, 210, 90)
+
+	local order = 0
+	local function shelf(title: string, perRow: number, cellH: number)
+		order += 1
+		Widgets.label({
+			Text = title, LayoutOrder = order, Size = UDim2.new(1, -10, 0, 26),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
+			TextColor3 = Theme.color.textDim, Parent = list,
+		})
+		order += 1
+		local rows = create("Frame", {
+			LayoutOrder = order, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1, Parent = list,
+		})
+		create("UIGridLayout", {
+			CellSize = UDim2.new(1 / perRow, -8, 0, cellH), CellPadding = UDim2.new(0, 8, 0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder, Parent = rows,
+		})
+		return rows
+	end
+
+	local function card(parent, i, spec, glyph, accent, name, gain, priceText, blurb)
+		local cell = Widgets.card({
+			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = parent,
+		}, { Widgets.edge(2), Widgets.sheen(0.26) })
+		Widgets.inset({
+			Glyph = glyph, MaxTextSize = 36, Size = UDim2.new(1, -20, 0, 54), Position = UDim2.fromOffset(10, 8), Parent = cell,
+		})
+		create("Frame", {
+			Size = UDim2.new(1, -20, 0, 4), Position = UDim2.fromOffset(10, 64),
+			BackgroundColor3 = accent, BorderSizePixel = 0, Parent = cell,
+		})
+		Widgets.label({
+			Text = name, Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 72),
+			TextScaled = true, MaxTextSize = 17, Parent = cell,
+		})
+		Widgets.label({
+			Text = gain, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 95),
+			TextScaled = true, MaxTextSize = 14, TextColor3 = accent, Parent = cell,
+		})
+		if blurb then
+			Widgets.label({
+				Text = blurb, Size = UDim2.new(1, -16, 1, -166), Position = UDim2.fromOffset(8, 116),
+				TextWrapped = true, TextSize = 13, TextScaled = false, TextYAlignment = Enum.TextYAlignment.Top,
+				TextColor3 = Theme.color.textDim, Parent = cell,
+			})
+		end
+		local btn = Widgets.button({
+			Text = priceText, Size = UDim2.new(1, -20, 0, 38), Position = UDim2.new(0, 10, 1, -46),
+			MaxTextSize = 18, Accent = ROBUX, Parent = cell,
+		})
+		btn.Activated:Connect(function() Panels.robuxBuy(spec.id, btn) end)
+		return cell, btn
+	end
+
+	local boostBtns = {}
+	local rows = shelf("BOOSTS", 3, 206)
+	for i, b in ipairs(ShopList.robux.boosts) do
+		local _, btn = card(rows, i, b, b.glyph, b.accent, b.name, b.gain, ("R$ %d"):format(b.price), b.blurb)
+		if b.minutes then boostBtns[#boostBtns + 1] = { id = b.id, btn = btn, price = b.price } end
+	end
+	rows = shelf("SPEED POINTS", 5, 150)
+	for i, p in ipairs(ShopList.robux.speed) do
+		card(rows, i, p, "speed", Theme.color.speed, ("+%s"):format(Seeds.count(p.points)), "speed points", ("R$ %d"):format(p.price))
+	end
+	rows = shelf("MONEY", 5, 150)
+	for i, p in ipairs(ShopList.robux.money) do
+		card(rows, i, p, "money", Theme.color.money, ("$ %s"):format(Seeds.cash(p.cash)), "to your wallet", ("R$ %d"):format(p.price))
+	end
+	order += 1
+	Widgets.label({
+		Text = "Boosts run 30 minutes from purchase and stack in time. Bought money does not count on the TOP EARNED board.",
+		LayoutOrder = order, Size = UDim2.new(1, -10, 0, 34), TextWrapped = true, TextScaled = true, MaxTextSize = 13,
+		TextColor3 = Theme.color.textDim, Parent = list,
 	})
 
-	local goods = {
-		{ "Bat",        "1,200",   "bat", false },
-		{ "Shovel",     "3,500",   "shovel", false },
-		{ "Boots",      "8,000",   "speed", false },
-		{ "Backpack +5","24,000",  "bag", false },
-		{ "Sprinkler",  "60,000",  "sprinkler", false },
-		{ "Lock +30s",  "150,000", "lock", false },
-		{ "Watering Can","420,000","wateringcan", true  },
-		{ "Greenhouse", "1,800,000","greenhouse", true },
-	}
-	for i, g in ipairs(goods) do
-		local locked = g[4]
-		local cell = Widgets.card({
-			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
-		}, { Widgets.sheen(0.26) })
-
-		-- Значок кладём через Glyph самого гнезда: оно само отличит имя
-		-- иконки от эмодзи и построит нужное. Отдельная подпись поверх
-		-- гнезда, как было раньше, картинку не покажет вовсе.
-		local slot = Widgets.inset({
-			Glyph = locked and "lock" or g[3], MaxTextSize = 44,
-			Size = UDim2.new(1, -20, 0, 62), Position = UDim2.fromOffset(10, 10), Parent = cell,
-		})
-		local mark = slot:FindFirstChild("Glyph")
-		if mark and locked then
-			if mark:IsA("ImageLabel") then
-				mark.ImageTransparency = 0.45
-			else
-				(mark :: TextLabel).TextTransparency = 0.45
-			end
-		end
-		Widgets.label({
-			Text = g[1], Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 78),
-			TextScaled = true, MaxTextSize = 18,
-			TextColor3 = locked and Theme.color.locked or Theme.color.text, Parent = cell,
-		})
-		if locked then
-			-- заблокированный товар остаётся видимым, но не кликабельным:
-			-- игрок должен понимать, что его ждёт дальше
-			local tag = Widgets.card({
-				Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 110),
-				BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = cell,
-			})
-			Widgets.label({
-				Text = "LOCKED", Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 16,
-				TextColor3 = Theme.color.locked, Parent = tag,
-			})
-		else
-			Widgets.button({
-				Text = "$ " .. g[2], Size = UDim2.new(1, -20, 0, 36), Position = UDim2.fromOffset(10, 110),
-				MaxTextSize = 18, Accent = Theme.color.money, Parent = cell,
-			})
+	-- активный буст — на кнопке остаток, а не цена
+	local function paint()
+		for _, b in ipairs(boostBtns) do
+			local left = boostLeft(b.id)
+			b.btn.Text = left and ("ACTIVE %dm"):format(left) or ("R$ %d"):format(b.price)
 		end
 	end
+	paint()
+	State.changed:Connect(paint)
+	task.spawn(function()
+		while not root.Parent do task.wait() end
+		while root.Parent do
+			if root.Visible then paint() end
+			task.wait(5)
+		end
+	end)
 	return root
 end
 
@@ -689,11 +758,12 @@ function Panels.growing(): Frame
 	local root, body, header = shell("GROWING", "seed", Theme.color.growing)
 
 	-- вырастить всё разом: покупка за Robux, поэтому кнопка живёт в шапке
-	Widgets.button({
-		Name = "GrowAll", Text = "GROW ALL  R$ 99", Size = UDim2.fromOffset(150, 32),
+	local growAll = Widgets.button({
+		Name = "GrowAll", Text = ("GROW ALL  R$ %d"):format(ShopList.robuxItem("growall").price), Size = UDim2.fromOffset(150, 32),
 		Position = UDim2.new(1, -196, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		MaxTextSize = 17, Accent = Theme.color.storage, Parent = header,
 	})
+	growAll.Activated:Connect(function() Panels.robuxBuy("growall", growAll) end)
 	local count = Widgets.label({
 		Name = "Count", Text = "0 / 3", Size = UDim2.fromOffset(80, 24),
 		Position = UDim2.new(1, -284, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
@@ -710,6 +780,7 @@ function Panels.growing(): Frame
 	})
 
 	local rows: { any } = {}
+	local collecting = false
 
 	local function rebuild()
 		for _, r in ipairs(rows) do r.row:Destroy() end
@@ -748,12 +819,30 @@ function Panels.growing(): Frame
 			Widgets.label({ Text = title, RichText = true,
 				Size = UDim2.new(1, -230, 0, 26), Position = UDim2.fromOffset(86, 12),
 				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 21, Parent = row })
-			local bar = Widgets.bar({ Size = UDim2.new(1, -250, 0, 14), Position = UDim2.fromOffset(86, 50),
+			local bar = Widgets.bar({ Size = UDim2.new(1, -350, 0, 14), Position = UDim2.fromOffset(86, 50),
 				Fill = 0, Accent = Theme.color.growing, Parent = row })
-			local clock = Widgets.label({ Text = "", Size = UDim2.fromOffset(130, 30), Position = UDim2.new(1, -138, 0.5, 0),
+			local clock = Widgets.label({ Text = "", Size = UDim2.fromOffset(120, 30), Position = UDim2.new(1, -240, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 20,
 				TextColor3 = Theme.color.growing, Parent = row })
-			table.insert(rows, { row = row, bar = bar, clock = clock, entry = g })
+			-- Созрело — снять на склад прямо отсюда (владелец: «кнопочка, чтобы
+			-- быстро снять растения себе в инвентарь»). Тот же CollectPlant,
+			-- что у подсказки над грядкой; пока растёт, кнопки нет.
+			local take = Widgets.button({
+				Name = "Collect", Text = "COLLECT", Size = UDim2.fromOffset(104, 36),
+				Position = UDim2.new(1, -112, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+				MaxTextSize = 16, Accent = Theme.color.money, Visible = false, Parent = row,
+			})
+			take.Activated:Connect(function()
+				if collecting then return end
+				collecting = true
+				take.Text = "..."
+				task.spawn(function()
+					pcall(function() Net.fn("CollectPlant"):InvokeServer(g.id) end)
+					task.wait(0.3)
+					collecting = false
+				end)
+			end)
+			table.insert(rows, { row = row, bar = bar, clock = clock, take = take, entry = g })
 		end
 	end
 
@@ -771,6 +860,7 @@ function Panels.growing(): Frame
 				r.clock.Text = "+$" .. Seeds.rate(r.entry.income or 0) .. "/s"
 				r.clock.TextColor3 = Color3.fromRGB(140, 240, 130)
 				r.bar.Fill.BackgroundColor3 = Color3.fromRGB(140, 240, 130)
+				r.take.Visible = true
 			else
 				local s = math.floor(left)
 				r.clock.Text = s >= 60 and ("%dm %02ds"):format(s // 60, s % 60) or ("%ds"):format(s)
@@ -1059,7 +1149,7 @@ function Panels.storage(): Frame
 				snap.storeUsed or 0, snap.storeSize or 0, money(snap.storageWorth or 0))
 		end,
 		list = function(snap) return snap.storage end,
-		empty = "Nothing harvested yet.\nGrow something, then sell it at the MARKET on the plaza.",
+		empty = "Nothing harvested yet.\nGrow something, then sell it at SELL on the plaza.",
 	})
 end
 
@@ -1074,11 +1164,12 @@ function Panels.garden(): Frame
 		Position = UDim2.new(1, -320, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		TextScaled = true, MaxTextSize = 19, Parent = header,
 	})
-	Widgets.button({
-		Name = "AddSlot", Text = "+1 SLOT  R$ 149", Size = UDim2.fromOffset(158, 32),
+	local addSlot = Widgets.button({
+		Name = "AddSlot", Text = ("+1 SLOT  R$ %d"):format(ShopList.robuxItem("slot").price), Size = UDim2.fromOffset(158, 32),
 		Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		MaxTextSize = 16, Accent = Theme.color.storage, Parent = header,
 	})
+	addSlot.Activated:Connect(function() Panels.robuxBuy("slot", addSlot) end)
 
 	local list = scroller(body, { Size = UDim2.new(1, 0, 1, -40) })
 	create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
@@ -1228,6 +1319,74 @@ local BOARD_FOOT = 46
 --
 -- state: "buy" — можно купить, "poor" — не хватает денег, "owned" — уже
 -- твоё, "locked" — сначала предыдущее, "maxed" — потолок.
+-- КАРТИНКА ТРЕЙЛА (владелец: «иконки трейлов не нравятся — фотографии
+-- реальных трейлов»): маленькая сцена во вьюпорт — тёмная фигурка бегуна
+-- и лента за спиной, как её рисует Trails.luau: тот же цвет, к хвосту
+-- светлеет, тает и сужается; поверх — искры в характере ступени (пыль,
+-- искры, иней, угли, бездна). Trail-инстанс во вьюпорте не рисуется,
+-- лента собрана из плоских неоновых пластин по волне.
+local function trailPicture(spec): Model
+	local m = Instance.new("Model")
+	m.Name = "Trail_" .. tostring(spec.id)
+	local function part(size, cf, color, mat, shape)
+		local p = Instance.new("Part")
+		p.Size, p.CFrame, p.Color = size, cf, color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.Shape = shape or Enum.PartType.Block
+		p.Anchored, p.CanCollide, p.CastShadow = true, false, false
+		p.Parent = m
+		return p
+	end
+	local INK = Color3.fromRGB(34, 38, 48)
+	-- бегун: голова, тело, ноги в шаге
+	part(Vector3.new(1.1, 1.1, 1.1), CFrame.new(3.2, 3.2, 0), INK, nil, Enum.PartType.Ball)
+	part(Vector3.new(1.2, 1.7, 0.8), CFrame.new(3.2, 1.9, 0), INK)
+	part(Vector3.new(0.45, 1.3, 0.45), CFrame.new(3.6, 0.6, 0) * CFrame.Angles(0, 0, math.rad(-25)), INK)
+	part(Vector3.new(0.45, 1.3, 0.45), CFrame.new(2.8, 0.6, 0) * CFrame.Angles(0, 0, math.rad(30)), INK)
+	local light = spec.color:Lerp(Color3.new(1, 1, 1), 0.55)
+	local n = 14
+	for i = 0, n - 1 do
+		local t = i / (n - 1)
+		local x = 2.3 - t * 9.5
+		local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t)
+		local h = 1.9 * (1 - 0.72 * t)
+		local p = part(Vector3.new(0.72, h, 0.14), CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.cos(t * 5.2) * 0.35), spec.color:Lerp(light, t), Enum.Material.Neon)
+		p.Transparency = 0.1 + 0.62 * t
+	end
+	local r = Random.new(spec.id * 77)
+	for k = 1, 10 do
+		local t = r:NextNumber(0.1, 1)
+		local x = 2.0 - t * 9.5
+		local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t) + r:NextNumber(-1.2, 1.2)
+		local z = r:NextNumber(-0.6, 0.6)
+		local s = r:NextNumber(0.22, 0.42)
+		if spec.id == 1 then
+			part(Vector3.new(s * 1.6, s * 1.2, s * 1.6), CFrame.new(x, y - 0.8, z), spec.color, nil, Enum.PartType.Ball).Transparency = 0.35
+		elseif spec.id == 2 then
+			part(Vector3.new(s, s, s), CFrame.new(x, y, z), Color3.fromRGB(255, 236, 140), Enum.Material.Neon, Enum.PartType.Ball)
+		elseif spec.id == 3 then
+			part(Vector3.new(s, s, s), CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(236, 250, 255), Enum.Material.Neon)
+		elseif spec.id == 4 then
+			part(Vector3.new(s, s * 1.4, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 90, 40), Enum.Material.Neon, Enum.PartType.Ball)
+		else
+			part(Vector3.new(s, s, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(60, 20, 90) or Color3.fromRGB(220, 170, 255), Enum.Material.Neon, Enum.PartType.Ball)
+		end
+	end
+	if spec.id == 5 then
+		-- бездна: тёмная сердцевина ленты
+		for i = 0, 6 do
+			local t = i / 6
+			local x = 2.0 - t * 8
+			local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t)
+			part(Vector3.new(0.5, 0.7 * (1 - 0.6 * t), 0.2), CFrame.new(x, y, 0.1), Color3.fromRGB(40, 12, 70), Enum.Material.Neon).Transparency = 0.2 + 0.5 * t
+		end
+	end
+	m.WorldPivot = CFrame.new()
+	local box = m:GetBoundingBox()
+	m.WorldPivot = CFrame.new(box.Position)
+	return m
+end
+
 local function boardSpec(id: string, snap)
 	local cash = snap.money or 0
 
@@ -1283,7 +1442,7 @@ local function boardSpec(id: string, snap)
 			elseif t.id > owned + 1 then state = "locked"
 			else state = cash >= t.cost and "buy" or "poor" end
 			table.insert(cards, {
-				what = "", glyph = "trail", accent = t.color,
+				what = "", glyph = "trail", accent = t.color, picture = function() return trailPicture(t) end,
 				name = t.name:upper(), gain = ("x%.2f training"):format(t.mult),
 				-- Главное число на карточке — не икс, а итог: сколько очков
 				-- в секунду даст ЭТА связка с твоим нынешним велосипедом.
@@ -1333,43 +1492,34 @@ local function boardSpec(id: string, snap)
 		}
 	end
 
-	-- Мастерская биты: пять уровней рядом, как трейлы. Главное число —
-	-- досягаемость и откидывание ЭТОГО уровня, а не «+2»: игрок сравнивает
-	-- то, что держит, с тем, что купит.
-	if id == "bat" then
-		local level = snap.batLevel or 0
-		local cards = {}
-		for l = 1, #ShopList.bat.costs do
-			local st = ShopList.batStats(l)
-			local cost = ShopList.bat.costs[l]
-			local state
-			if l <= level then state = "owned"
-			elseif l > level + 1 then state = "locked"
-			else state = cash >= cost and "buy" or "poor" end
-			table.insert(cards, {
-				what = "up", glyph = "bat", accent = Theme.color.storage,
-				name = ("BAT +%d"):format(l), gain = ("reach %d  ·  knock %d"):format(st.range, st.knock),
-				note = l == level + 1 and ("Now reach %d, knock %d"):format(ShopList.batStats(level).range, ShopList.batStats(level).knock)
-					or (l <= level and "Yours" or "Buy the one before it first"),
-				cost = cost, state = state,
-				blurb = l == 2 and "The barrel goes steel and the swing reaches past the gate posts."
-					or l == 3 and "Halfway: red barrel, neon ring. Everyone sees what you are swinging."
-					or l == 5 and "The last one glows. Nobody carrying your plant gets out of the garden."
-					or "Longer reach, harder shove. A hit knocks a stolen plant out of the thief's hands.",
-			})
-		end
-		local st = ShopList.batStats(level)
-		return {
-			title = "BAT WORKSHOP", glyph = "bat", accent = Theme.color.storage,
-			foot = ("Bat +%d: reach %d, knock %d  ·  you have $%s"):format(level, st.range, st.knock, money(cash)),
-			cards = cards,
-		}
-	end
-
-	-- Полка вещей: каждая покупается один раз, порядок — порядок цен.
+	-- ГИР: одна лавка на всё (владелец: «в крайнем левом продаются все гиры,
+	-- и бита — плюс одна прокачка: купил, пишет ещё плюс один»). Первая
+	-- карточка — бита СЛЕДУЮЩЕГО уровня с числами этого уровня, дальше
+	-- полка вещей, каждая покупается один раз, порядок — порядок цен.
 	if id == "gear" then
 		local owned = snap.gear or {}
+		local level = snap.batLevel or 0
 		local cards = {}
+		local maxLevel = #ShopList.bat.costs
+		local nextL = math.min(level + 1, maxLevel)
+		local st = ShopList.batStats(nextL)
+		local cost = ShopList.bat.costs[nextL]
+		local batState
+		if level >= maxLevel then batState = "maxed"
+		else batState = cash >= cost and "buy" or "poor" end
+		table.insert(cards, {
+			what = "up", glyph = "bat", accent = Theme.color.storage,
+			name = level >= maxLevel and "BAT +5" or ("BAT +%d"):format(nextL),
+			gain = level >= maxLevel and ("reach %d  ·  knock %d"):format(ShopList.batStats(level).range, ShopList.batStats(level).knock)
+				or ("reach %d  ·  knock %d"):format(st.range, st.knock),
+			note = level >= maxLevel and "Fully upgraded"
+				or ("Now +%d: reach %d, knock %d"):format(level, ShopList.batStats(level).range, ShopList.batStats(level).knock),
+			cost = cost or 0, state = batState,
+			blurb = nextL == 2 and "The barrel goes steel and the swing reaches past the gate posts."
+				or nextL == 3 and "Halfway: red barrel, neon ring. Everyone sees what you are swinging."
+				or nextL == 5 and "The last one glows. Nobody carrying your plant gets out of the garden."
+				or "Longer reach, harder shove. A hit knocks a stolen plant out of the thief's hands.",
+		})
 		for _, g in ipairs(ShopList.gear) do
 			local state
 			if owned[g.id] then state = "owned"
@@ -1385,8 +1535,8 @@ local function boardSpec(id: string, snap)
 		local n = 0
 		for _ in pairs(owned) do n += 1 end
 		return {
-			title = "GEAR SHOP", glyph = "⚡", accent = Theme.color.danger,
-			foot = ("%d of %d owned  ·  you have $%s"):format(n, #ShopList.gear, money(cash)),
+			title = "GEAR SHOP", glyph = "bat", accent = Theme.color.danger,
+			foot = ("Bat +%d  ·  %d of %d tools  ·  you have $%s"):format(level, n, #ShopList.gear, money(cash)),
 			cards = cards,
 		}
 	end
@@ -1511,7 +1661,7 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 			-- «в магазин картинки, как выглядит велик, без них некрасиво»):
 			-- гнездо выше, в нём настоящий шаблон из ReplicatedStorage.BikeMeshes
 			-- через Thumb.fromModel, крутится. Без модели — иконка, как было.
-			local pic = card.model and pictureOf(card.model)
+			local pic = (card.model and pictureOf(card.model)) or (card.picture and card.picture())
 			local wellH = pic and 96 or 56
 			local well = Widgets.inset({
 				Glyph = pic and "" or card.glyph, MaxTextSize = 36,
@@ -1817,16 +1967,18 @@ function Panels.market(): (Frame, () -> (), () -> ())
 		create("UISizeConstraint", { MinSize = SELL_MIN, MaxSize = SELL_MAX }),
 	})
 
+	-- Рынок зовётся SELL и красный (владелец: «маркет переименуем как sell
+	-- и сделаем более красным, что там продаёшь растения»).
 	local header = Widgets.card({
 		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
+		BackgroundColor3 = Theme.color.danger, Outline = 4, Parent = root,
 	}, { Widgets.edge(2), Widgets.sheen() })
 	Widgets.inset({
 		Name = "Well", Glyph = "money", MaxTextSize = 28,
 		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	Widgets.label({
-		Text = "MARKET", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
+		Text = "SELL", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
 	})
 	local close = Widgets.button({

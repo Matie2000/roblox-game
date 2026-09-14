@@ -669,11 +669,18 @@ function Hud.start()
 				end
 			end
 			if found ~= inZone then
+				local wasPremium = inZone == "premium"
 				inZone = found
 				hideBoard()
 				hideMarket()
+				-- PREMIUM — не доска с карточками, а книга MENU на витрине
+				-- за Robux: товаров шестнадцать, в ряд доски не лезут.
+				if wasPremium and found ~= "premium" then menuBook.close() end
 				if found == "market" then
 					showMarket()
+					Audio.play("ui_open")
+				elseif found == "premium" then
+					menuBook.open(1)
 					Audio.play("ui_open")
 				elseif found then
 					showBoard(found)
@@ -751,7 +758,7 @@ function Hud.start()
 		-- «12.0M» — как округление. Студов в секунду НЕ ПОКАЗЫВАЕМ: цифра
 		-- «27.7» рядом с миллионами очков выдавала бы, что скорости на самом
 		-- деле немного. Пусть игрок видит только, как растёт число.
-		speedValue.Text = Panels.count(livePoints())
+		speedValue.Text = Seeds.countLive(livePoints())
 		topSpeed.Text = speedValue.Text
 		-- С краденым растением в руках счётчик гаснет, поверх — лента.
 		local ch = player.Character
@@ -763,7 +770,7 @@ function Hud.start()
 	local function paint()
 		local snap = State.get()
 		shownPoints, shownAt = snap.speedPoints or 0, os.clock()
-		moneyValue.Text = "$ " .. Panels.money(snap.money)
+		moneyValue.Text = "$ " .. Seeds.countLive(math.floor(snap.money or 0))
 		-- Тот же формат, что на табличке над грядкой: Seeds.rate держит три
 		-- значащих цифры, а Panels.money округлил бы первое выращенное
 		-- растение до честного нуля.
@@ -812,7 +819,7 @@ function Hud.start()
 	-- Деньги идут отдельным сообщением каждую секунду: полный слепок ради
 	-- одного числа перестраивал бы все панели.
 	State.moneyChanged:Connect(function(money)
-		moneyValue.Text = "$ " .. Panels.money(money)
+		moneyValue.Text = "$ " .. Seeds.countLive(math.floor(money or 0))
 	end)
 
 	----------------------------------------------------------------

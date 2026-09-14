@@ -23,6 +23,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
 local Plots = require(script.Parent.Plots)
 local Items = require(script.Parent.Items)
@@ -719,6 +720,44 @@ end
 ----------------------------------------------------------------
 -- Восстановление после входа и такт роста
 ----------------------------------------------------------------
+-- Табличка рекорда: самое редкое из выращенного. Считается по точному
+-- шансу экземпляра (размер норы и мутация), пишется в профиль и на ряд
+-- Rare таблички огорода. Возвращает true, если рекорд побит.
+local function rareText(r): (string, string)
+	local info = Seeds.info(r.biome, r.slot, r.mutation)
+	if not info then return "", "" end
+	local m = Seeds.mutation(r.mutation)
+	local species = info.label
+	if m and m.id ~= "none" then
+		local c = m.color
+		species = ("%s · <font color=\"#%02x%02x%02x\">%s</font>"):format(info.label,
+			math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255), m.label)
+	end
+	return species, Seeds.oddsText(r.chance)
+end
+
+function Garden.recordRare(player: Player, data, e): boolean
+	if not (e and e.biome and e.slot) then return false end
+	local chance = Seeds.oddsExact(e.biome, e.slot, e.mutation, e.size or 1)
+	if chance <= 0 then return false end
+	local cur = data.rarest
+	if cur and cur.chance and cur.chance <= chance then return false end
+	data.rarest = { biome = e.biome, slot = e.slot, mutation = e.mutation, size = e.size or 1, chance = chance }
+	Garden.showRare(player, data)
+	return true
+end
+
+function Garden.showRare(player: Player, data)
+	local plot = Plots.of(player)
+	if not plot then return end
+	if data.rarest then
+		local species, odds = rareText(data.rarest)
+		Plots.setRare(plot, species, odds)
+	else
+		Plots.setRare(plot, "", "")
+	end
+end
+
 function Garden.restore(player: Player)
 	local data = Profile.wait(player, 12)
 	if not data then return end
@@ -755,8 +794,14 @@ function Garden.restore(player: Player)
 			-- После перезахода растение продолжает с той стадии, до которой
 			-- доросло без игрока.
 			place(player, e, stageOf(now - e.planted, info.grow))
+			if ripe then Garden.recordRare(player, data, e) end
 		end
 	end
+	-- Рекорд редкости добирается и со склада: старые профили его не писали.
+	for _, it in ipairs(data.items or {}) do
+		if it.kind == "plant" then Garden.recordRare(player, data, it) end
+	end
+	Garden.showRare(player, data)
 	Profile.push(player)
 end
 
@@ -772,14 +817,27 @@ end
 
 -- Один игрок за такт. Своя песочница на каждого: упавшая модель у одного
 -- не должна съедать доход у всех остальных.
+-- Такт прошлого раза на игрока: по нему буст роста знает, на сколько
+-- секунд состарить грядку сверх календаря.
+local lastTick: { [number]: number } = {}
+
 local function tickPlayer(player: Player, now: number)
 	local data = Profile.get(player)
 	if not data then return end
 	local earned = 0
 	local structural = false
+	-- Бусты за Robux (Shops.boostMult): доход ×2, рост ×2 — растущее
+	-- стареет на лишний dt каждый такт, календарь остаётся честным.
+	local moneyMult = ShopList.boostMult(data, "money2x")
+	local growFast = ShopList.boostActive(data, "grow2x")
+	local dt = math.max(0, now - (lastTick[player.UserId] or now))
+	lastTick[player.UserId] = now
 	for _, e in ipairs(data.garden) do
 		local info = Seeds.info(e.biome, e.slot, e.mutation)
 		if info then
+			if growFast and dt > 0 and now - e.planted < info.grow then
+				e.planted -= dt
+			end
 			local age = now - e.planted
 			local key = slotKey(player, e.id)
 			local slot = grown[key]
@@ -790,7 +848,7 @@ local function tickPlayer(player: Player, now: number)
 				-- может опоздать, а деньги обязаны сойтись по часам.
 				local from = e.paidUntil or (e.planted + info.grow)
 				if now > from then
-					earned += info.income * (now - from)
+					earned += info.income * (now - from) * moneyMult
 					e.paidUntil = now
 				end
 			end
@@ -822,6 +880,7 @@ local function tickPlayer(player: Player, now: number)
 						structural = true
 						notify(player, ("New species: %s"):format(info.label), "good")
 					end
+					if Garden.recordRare(player, data, e) then structural = true end
 					structural = true
 				end
 				-- Рост виден всё время: семечко подрастает первую половину,

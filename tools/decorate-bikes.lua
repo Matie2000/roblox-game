@@ -131,6 +131,12 @@ return function(only)
 		for k = 0, 2 do
 			part(m, BALL, V3(0.1, 0.1, 0.02), sc * CFrame.new(-0.25 + k * 0.25, -0.2, -0.08), YEL, SP)
 		end
+		-- держатель телефона на руле и серые накладки пульса на рогах
+		part(m, BLOCK, V3(0.7, 1.2, 0.08), CFrame.new(0.8, bar.Y + 0.9, bar.Z + 0.2) * CFrame.Angles(rad(-20), 0, 0), INK, SP)
+		part(m, BLOCK, V3(0.56, 1.0, 0.03), CFrame.new(0.8, bar.Y + 0.92, bar.Z + 0.26) * CFrame.Angles(rad(-20), 0, 0), C(80, 160, 230), NEON)
+		for sx = -1, 1, 2 do
+			part(m, CYL, V3(1.4, 0.36, 0.36), CFrame.new(sx * 1.35, bar.Y - 0.05, bar.Z), C(120, 124, 132), Enum.Material.Rubber)
+		end
 	end
 
 	-- 1. САМУРАЙ: содэ по бокам маховика, сикоро за рулевой колонкой,
@@ -180,6 +186,11 @@ return function(only)
 		for k = -1, 1 do
 			limb(m, V3(k * 0.35, seat.Y - 0.45, seat.Z - 0.8), V3(k * 0.35, seat.Y - 1.1, seat.Z - 0.9), 0.08, CREAM, FABRIC)
 		end
+		-- золотые заклёпки по стойке седла и по рулевой колонке
+		for k = 0, 3 do
+			part(m, BALL, V3(0.2, 0.2, 0.14), CFrame.new(0.32, seat.Y - 1.0 - k * 0.5, seat.Z + 0.1), GOLD, METAL)
+			part(m, BALL, V3(0.2, 0.2, 0.14), CFrame.new(-0.32, bar.Y - 1.4 - k * 0.5, bar.Z + 0.05), GOLD, METAL)
+		end
 	end
 
 	-- 2. МЕДУЗА: юбка-бахрома под куполом, светящийся обод, четыре ротовые
@@ -206,8 +217,8 @@ return function(only)
 			for _, p in ipairs(tube(m, smooth(pts), 0.3, 0.12, PINK_L, PINK, SP)) do p.Transparency = 0.2 end
 		end
 		local r = Random.new(202)
-		for k = 0, 5 do
-			local a = (k / 6) * math.pi + math.pi * 0.98 + 0.05   -- назад, веером
+		for k = 0, 7 do
+			local a = (k / 8) * math.pi + math.pi * 0.98 + 0.05   -- назад, веером
 			local x0, z0 = math.cos(a) * 0.9, seat.Z - 0.2 + math.sin(a) * 0.5
 			local pts = { V3(x0 * 0.5, seat.Y - 0.5, seat.Z - 0.3) }
 			for j = 1, 6 do
@@ -224,9 +235,12 @@ return function(only)
 		bubbles(m, V3(2.2, 6.5, 3.0), 9, 203, C(220, 245, 255))
 	end
 
-	-- 3. СКОРПИОН: три пары члеников-ног, клешни у руля, спинные щитки
-	-- по верхней трубе, дополнительные глаза, светящееся жало
-	DECOR[3] = function(m, seat, bar, size)
+	-- 5. СКОРПИОН (самый редкий; владелец поменял его местами с осьминогом,
+	-- шаблон bike5): три пары члеников-ног, клешни у руля, спинные щитки
+	-- по верхней трубе, дополнительные глаза, светящееся жало; третий
+	-- проход — шипы на суставах, зубцы клешней, панцирные кольца на стойках,
+	-- алое ядро маховика
+	DECOR[5] = function(m, seat, bar, size)
 		local INK, RED, RED_D = C(34, 30, 36), C(214, 44, 52), C(130, 22, 30)
 		for sx = -1, 1, 2 do
 			for k = 0, 2 do
@@ -262,6 +276,25 @@ return function(only)
 			part(m, BALL, V3(1.3, 0.34, 1.0), CFrame.new(p) * CFrame.Angles(rad(-8), 0, 0), RED_D, SP)
 			part(m, BALL, V3(1.1, 0.36, 0.8), CFrame.new(p + V3(0, 0.06, 0)) * CFrame.Angles(rad(-8), 0, 0), INK, SP)
 		end
+		-- шипы на суставах ног и зубцы на клешнях
+		for sx = -1, 1, 2 do
+			for k = 0, 2 do
+				local z = 1.2 - k * 1.25
+				local knee = V3(sx * 2.4, 3.0, z + 0.15 - k * 0.1)
+				part(m, BALL, V3(0.22, 0.7, 0.22), CFrame.new(knee + V3(sx * 0.1, 0.5, 0)) * CFrame.Angles(0, 0, rad(-sx * 20)), RED_D, SP)
+			end
+			local hand = V3(sx * 0.95, 2.7, 2.2) + V3(sx * 1.1, 0.2, 1.2) + V3(sx * 0.2, 0, 0.5)
+			for k = 0, 3 do
+				part(m, BALL, V3(0.14, 0.3, 0.14), CFrame.new(hand + V3(sx * 0.05, -0.05, 0.45 + k * 0.28)), INK, SP)
+			end
+		end
+		-- панцирные кольца на стойке седла и рулевой колонке
+		for k = 0, 2 do
+			part(m, CYL, V3(0.3, 0.9 + k * 0.1, 0.9 + k * 0.1), CFrame.new(0, seat.Y - 1.2 - k * 0.55, seat.Z + 0.05) * CFrame.Angles(0, 0, rad(90)), RED_D, SP)
+			part(m, CYL, V3(0.3, 0.9 + k * 0.1, 0.9 + k * 0.1), CFrame.new(0, bar.Y - 1.6 - k * 0.55, bar.Z + 0.05) * CFrame.Angles(0, 0, rad(90)), RED_D, SP)
+		end
+		-- алое ядро маховика: неоновый диск в колесе, читается с обеих сторон
+		part(m, CYL, V3(0.9, 1.6, 1.6), CFrame.new(0, 1.9, 1.5), C(255, 60, 40), NEON)
 		-- жало светится: кончик хвоста (см. vendor-bikes: root (0,1.6,zr) + (0,6.5,2.0), жало ниже)
 		local zr = -size.Z / 2 + 0.3
 		local tip = V3(0, 1.6 + 6.5, zr + 2.0) + V3(0, -0.5, 0.9) + V3(0, -0.95, 0.55)
@@ -335,11 +368,24 @@ return function(only)
 			local a = k * 1.4
 			part(m, BLOCK, V3(0.04, 0.42, 0.22), CFrame.new(-0.62, 1.9 + math.sin(a) * 0.75, 1.3 + math.cos(a) * 0.75), SKY, NEON)
 		end
+		-- плащ со стойки седла назад, три полотнища, и меч на правом боку
+		for k = 0, 2 do
+			local cp = CFrame.new(0, seat.Y - 1.3 - k * 0.9, seat.Z - 0.9 - k * 0.55) * CFrame.Angles(rad(-28 - k * 8), 0, 0)
+			part(m, BLOCK, V3(1.6 + k * 0.3, 1.1, 0.08), cp, (k % 2 == 0) and RED or C(160, 30, 40), FABRIC)
+		end
+		local sw0 = V3(1.55, 2.6, -2.2)
+		local sw1 = V3(1.55, 3.0, 1.2)
+		limb(m, sw0, sw1, 0.22, C(80, 60, 44), WOOD)
+		plate(m, sw1, (sw1 - sw0).Unit, 1.6, 0.36, 0.06, SILVER, METAL)
+		disc(m, sw1, (sw1 - sw0).Unit, 0.7, 0.1, GOLD, METAL)
+		part(m, BALL, V3(0.24, 0.24, 0.24), CFrame.new(sw0), GOLD, METAL)
 	end
 
-	-- 5. ОСЬМИНОГ: мантия с глазами за седлом, два щупальца по раме
-	-- к рулю, два к земле, присоски, чернильная лужа, пузыри
-	DECOR[5] = function(m, seat, bar, size)
+	-- 3. ОСЬМИНОГ (шаблон bike3 после перестановки): мантия за седлом,
+	-- два щупальца по раме к рулю, два к земле, присоски, чернильная
+	-- лужа, пузыри; лицо переработано (владелец: «переработал бы лицо»):
+	-- большие глаза с двойным бликом, брови, улыбка-клюв, румянец
+	DECOR[3] = function(m, seat, bar, size)
 		local PURPLE, PURPLE_D, PINK, WHITE, INK = C(150, 80, 210), C(110, 50, 170), C(240, 170, 220), C(250, 250, 255), C(40, 20, 60)
 		local mc = V3(0, seat.Y + 0.35, seat.Z - 2.1)
 		part(m, BALL, V3(2.5, 2.2, 2.3), CFrame.new(mc), PURPLE, SP)
@@ -349,12 +395,22 @@ return function(only)
 			part(m, BALL, V3(0.42, 0.3, 0.42), CFrame.new(mc + V3(math.cos(a) * 1.05, 0.5 + math.sin(a * 2) * 0.4, math.sin(a) * 0.95)), PURPLE_D, SP)
 		end
 		for sx = -1, 1, 2 do
-			local e = mc + V3(sx * 0.75, 0.15, 0.95)
-			part(m, BALL, V3(0.7, 0.7, 0.7), CFrame.new(e), WHITE, SP)
-			part(m, BALL, V3(0.36, 0.36, 0.36), CFrame.new(e + V3(0, 0.02, 0.25)), INK, SP)
-			part(m, BALL, V3(0.12, 0.12, 0.12), CFrame.new(e + V3(sx * 0.1, 0.14, 0.36)), WHITE, SP)
-			part(m, BALL, V3(0.8, 0.28, 0.5), CFrame.new(e + V3(0, 0.34, 0.05)) * CFrame.Angles(rad(-20), 0, rad(-sx * 15)), PURPLE, SP)
+			local e = mc + V3(sx * 0.78, 0.2, 0.95)
+			part(m, BALL, V3(0.95, 0.95, 0.95), CFrame.new(e), WHITE, SP)
+			part(m, BALL, V3(0.52, 0.52, 0.5), CFrame.new(e + V3(sx * 0.04, 0.0, 0.3)), INK, SP)
+			part(m, BALL, V3(0.18, 0.18, 0.12), CFrame.new(e + V3(sx * 0.16, 0.18, 0.5)), WHITE, SP)
+			part(m, BALL, V3(0.09, 0.09, 0.08), CFrame.new(e + V3(-sx * 0.08, -0.1, 0.52)), WHITE, SP)
+			-- веко и бровь: чуть насупленный, а не пустой взгляд
+			part(m, BALL, V3(1.0, 0.3, 0.7), CFrame.new(e + V3(0, 0.44, 0.1)) * CFrame.Angles(rad(-25), 0, rad(-sx * 12)), PURPLE, SP)
+			part(m, BALL, V3(0.7, 0.18, 0.28), CFrame.new(e + V3(0, 0.66, 0.35)) * CFrame.Angles(0, 0, rad(sx * 18)), PURPLE_D, SP)
+			-- румянец
+			part(m, BALL, V3(0.36, 0.22, 0.14), CFrame.new(e + V3(sx * 0.42, -0.42, 0.42)), PINK, SP)
 		end
+		-- улыбка-клюв: две дужки уголками вверх
+		for sx = -1, 1, 2 do
+			part(m, BLOCK, V3(0.5, 0.1, 0.12), CFrame.new(mc + V3(sx * 0.3, -0.42, 1.05)) * CFrame.Angles(0, 0, rad(sx * 25)), INK, SP)
+		end
+		part(m, BALL, V3(0.22, 0.16, 0.12), CFrame.new(mc + V3(0, -0.36, 1.1)), INK, SP)
 		local function suckers(pts, n, seed)
 			local r = Random.new(seed)
 			for k = 1, n do

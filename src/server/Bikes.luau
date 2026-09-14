@@ -27,9 +27,9 @@ local CHROME = Color3.fromRGB(196, 202, 214)
 local seats: { [number]: Seat } = {}
 
 -- Насколько шаблон растянут вдоль носа. Сначала «чуть длиннее, но не
--- больше» — 1.18; потом владелец: «слишком коротенькие, чуть-чуть
--- длиннее» — 1.32.
-local STRETCH = 1.32
+-- больше» — 1.18; потом «слишком коротенькие, чуть-чуть длиннее» — 1.32;
+-- и ещё раз то же слово — 1.45.
+local STRETCH = 1.45
 
 -- Педали для позы седока: два аттачмента на оси каретки, которую крутит
 -- клиент (`Pedals.luau`), поэтому у каждого клиента стопы едут по кругу
@@ -571,7 +571,8 @@ local function tick(dt: number)
 				pushedAt[player.UserId] = nil
 			end
 		else
-			local gain = ShopList.gainPerSecond(data.bike, data.trail)
+			-- буст 2x TRAINING множит и начисление, и число над головой
+			local gain = ShopList.gainPerSecond(data.bike, data.trail) * ShopList.boostMult(data, "train2x")
 			local was = ShopList.walkSpeed(data.speedPoints, ShopList.tierMult(data.speedTier))
 			if not riding[player.UserId] then
 				riding[player.UserId] = true

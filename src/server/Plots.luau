@@ -121,10 +121,14 @@ local function label(plot: Instance, text: string?)
 	-- точку и налезали друг на друга — билборд в пикселях не мельчает
 	-- с расстоянием. Ряд Lock заполняет Defense; ему же нужна дальность:
 	-- срок должен читаться со всей базы, имя — нет, но табличка одна.
+	-- Чуть крупнее прежних 260×92 (владелец: «табличку чуть-чуть побольше,
+	-- и там самое редкое растение, которое получал, с шансом»): третий
+	-- ряд Rare — порода с мутацией и «1 in 364,000» под ней (Plots.setRare,
+	-- пишет Garden при созревании и при входе).
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PlotTag"
-	gui.Size = UDim2.fromOffset(260, 92)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 15, 0)
+	gui.Size = UDim2.fromOffset(310, 160)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 16, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 700
 	gui.Parent = anchor
@@ -150,8 +154,24 @@ local function label(plot: Instance, text: string?)
 	end
 	-- Ряд имени зовётся Owner, а не Name: `gui.Name` — это свойство инстанса,
 	-- и ребёнок с таким именем через точку недостижим.
-	row("Owner", 0, 48, 34, text)
-	row("Lock", 50, 40, 30, "")
+	row("Owner", 0, 50, 36, text)
+	local rare = row("Rare", 52, 30, 24, "")
+	rare.RichText = true
+	local odds = row("Odds", 82, 30, 26, "")
+	odds.TextColor3 = Color3.fromRGB(255, 214, 96)
+	row("Lock", 116, 40, 30, "")
+end
+
+-- Строка рекорда на табличке: порода с мутацией и шанс. Пустой текст
+-- гасит ряд. Зовут Garden (созревание, вход) — у Plots профиля нет.
+function Plots.setRare(plot: Instance, species: string?, odds: string?)
+	local gate = plot:FindFirstChild("Gate")
+	local header = gate and gate:FindFirstChild("Header")
+	local gui = header and header:FindFirstChild("PlotTag")
+	if not gui then return end
+	local rare, oddsRow = gui:FindFirstChild("Rare"), gui:FindFirstChild("Odds")
+	if rare then rare.Text = species or "" end
+	if oddsRow then oddsRow.Text = odds or "" end
 end
 
 -- Игрок должен получить ТОТ ЖЕ огород, что и в прошлый раз. Координаты

@@ -34,9 +34,9 @@ return function(only)
 		[0] = tb["1_row"].Item2, -- Store: зальный тренажёр
 		[1] = tb["1_row"].Item4, -- AI: самурай
 		[2] = tb["2_row"].Item1, -- AI: медуза
-		[3] = tb["2_row"].Item2, -- AI: скорпион
+		[3] = tb["1_row"].Item6, -- AI: осьминог (был пятым; владелец поменял местами со скорпионом)
 		[4] = tb["1_row"].Item5, -- AI: валькирия
-		[5] = tb["1_row"].Item6, -- AI: осьминог
+		[5] = tb["2_row"].Item2, -- AI: скорпион — самый редкий
 	}
 	local H = 6.5
 	local want = {}
@@ -181,7 +181,7 @@ return function(only)
 					limb(m, at, at + Vector3.new(0, -1.3, 0.1), 0.14, GOLD, Enum.Material.Fabric)
 					part(m, Enum.PartType.Ball, Vector3.new(0.5, 0.9, 0.5), CFrame.new(at + Vector3.new(0, -1.8, 0.1)), RED, Enum.Material.Fabric)
 				end
-			elseif id == 3 then
+			elseif id == 5 then
 				-- СКОРПИОН: хвост из шести члеников дугой над седлом и жало,
 				-- пара красных глаз на передке
 				-- Хвост растёт из хвостовой стойки, поднимается за седлом на две

@@ -428,6 +428,14 @@ function COMMANDS.age(player, frac)
 	return table.concat(out, ", ")
 end
 
+-- Выдать товар за Robux без оплаты: d:Invoke("robux", "имя", "speed3").
+-- Строка первым аргументом — имя игрока, товар идёт вторым (как у gear).
+function COMMANDS.robux(player, _, id)
+	local Robux = require(script.Parent.Robux)
+	local ok = Robux.grant(player, tostring(id))
+	return ok and ("выдано: " .. tostring(id)) or ("нет такого товара: " .. tostring(id))
+end
+
 function COMMANDS.grow(player)
 	local data = Profile.get(player)
 	local n = 0

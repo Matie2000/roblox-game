@@ -44,9 +44,9 @@ local WARM = Color3.fromRGB(255, 226, 150)
 
 -- иконка вывески: у стендов гира и рынка в прайс-листе стоят смайлики,
 -- на вывеске нужна картинка из набора
-local GLYPH = { bat = "bat", market = "money", upgrades = "bag", trails = "trail", bikes = "bike", gear = "speedup" }
+local GLYPH = { market = "money", upgrades = "bag", trails = "trail", bikes = "bike", gear = "bat", premium = "R$" }
 -- меловая табличка на фасаде: не повтор подзаголовка, а зазывалка
-local CHALK_TEXT = { bat = "5 LEVELS · ★", market = "BEST PRICES!", upgrades = "MORE ROOM ↑", trails = "×1.2 … ×2.6", bikes = "TRAIN & EARN", gear = "VS PLAYERS" }
+local CHALK_TEXT = { market = "BEST PRICES!", upgrades = "MORE ROOM ↑", trails = "×1.2 … ×2.6", bikes = "TRAIN & EARN", gear = "BAT +1 · VS PLAYERS", premium = "BOOSTS · R$" }
 
 local function lighten(c, k) return c:Lerp(Color3.new(1, 1, 1), k) end
 local function darken(c, k) return c:Lerp(INK, k) end
@@ -141,15 +141,44 @@ end
 
 -- Товар на прилавке: узнаётся с подхода, у каждой лавки своё.
 local function props(parent, y, id, accent)
-	if id == "bat" then
-		-- стойка с тремя битами и точильный круг
-		part(parent, Vector3.new(7, 0.4, 2.2), y * CFrame.new(0, 0.2, 0), WOOD_D, Enum.Material.Wood)
+	if id == "gear" then
+		-- гир и бита в одной лавке: стойка с тремя битами слева, щит,
+		-- молния и мешок ловушек справа
+		part(parent, Vector3.new(5, 0.4, 2.2), y * CFrame.new(-4.4, 0.2, 0), WOOD_D, Enum.Material.Wood)
 		for i = -1, 1 do
 			local tone = ({ WOOD, Color3.fromRGB(230, 190, 90), STEEL })[i + 2]
-			part(parent, Vector3.new(0.7, 6, 0.7), y * CFrame.new(i * 2.2, 3.2, 0) * CFrame.Angles(0, 0, math.rad(10 * i)), tone, Enum.Material.Wood, Enum.PartType.Cylinder)
-			part(parent, Vector3.new(0.5, 1.6, 0.5), y * CFrame.new(i * 2.2 - math.sin(math.rad(10 * i)) * 2.2, 0.9, 0) * CFrame.Angles(0, 0, math.rad(10 * i)), INK, nil, Enum.PartType.Cylinder)
+			part(parent, Vector3.new(0.7, 6, 0.7), y * CFrame.new(-4.4 + i * 1.6, 3.2, 0) * CFrame.Angles(0, 0, math.rad(10 * i)), tone, Enum.Material.Wood, Enum.PartType.Cylinder)
+			part(parent, Vector3.new(0.5, 1.6, 0.5), y * CFrame.new(-4.4 + i * 1.6 - math.sin(math.rad(10 * i)) * 2.2, 0.9, 0) * CFrame.Angles(0, 0, math.rad(10 * i)), INK, nil, Enum.PartType.Cylinder)
 		end
-		part(parent, Vector3.new(0.6, 2.4, 2.4), y * CFrame.new(5.2, 1.4, 0), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder)
+		part(parent, Vector3.new(2.2, 3.0, 0.6), y * CFrame.new(0.4, 1.5, 0), accent)
+		part(parent, Vector3.new(1.3, 1.9, 0.3), y * CFrame.new(0.4, 1.5, 0.35), lighten(accent, 0.4))
+		part(parent, Vector3.new(0.5, 0.5, 0.5), y * CFrame.new(0.4, 1.5, 0.55), BRASS, Enum.Material.Metal, Enum.PartType.Ball)
+		neon(parent, Vector3.new(0.8, 2.4, 0.6), y * CFrame.new(2.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(-18)), Color3.fromRGB(250, 220, 60))
+		neon(parent, Vector3.new(0.8, 1.4, 0.6), y * CFrame.new(3.4, 2.7, 0) * CFrame.Angles(0, 0, math.rad(20)), Color3.fromRGB(250, 220, 60))
+		part(parent, Vector3.new(2.4, 2.0, 1.8), y * CFrame.new(5.6, 1.0, 0), Color3.fromRGB(140, 230, 86), Enum.Material.Fabric)
+		part(parent, Vector3.new(0.9, 0.6, 0.9), y * CFrame.new(5.6, 2.2, 0), INK)
+	elseif id == "premium" then
+		-- за Robux: сундук с монетами, стопки монет, зелёный кристалл
+		-- на подставке, светится — прилавок должен читаться «премиум» с подхода
+		part(parent, Vector3.new(3.6, 2.0, 2.4), y * CFrame.new(-3.8, 1.0, 0), WOOD_D, Enum.Material.WoodPlanks)
+		part(parent, Vector3.new(3.8, 0.9, 2.6), y * CFrame.new(-3.8, 2.35, -0.4) * CFrame.Angles(math.rad(-35), 0, 0), WOOD, Enum.Material.WoodPlanks)
+		for _, dx in ipairs({ -1.2, 0, 1.2 }) do
+			part(parent, Vector3.new(0.3, 2.0, 2.5), y * CFrame.new(-3.8 + dx, 1.0, 0), BRASS, Enum.Material.Metal)
+		end
+		for k = 1, 7 do
+			local a = k * 0.9
+			part(parent, Vector3.new(0.7, 0.16, 0.7), y * CFrame.new(-3.8 + math.cos(a) * 1.1, 2.1 + (k % 3) * 0.16, math.sin(a) * 0.7), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, Enum.PartType.Cylinder).CFrame = y * CFrame.new(-3.8 + math.cos(a) * 1.1, 2.1 + (k % 3) * 0.16, math.sin(a) * 0.7) * UPRIGHT
+		end
+		for i, h in ipairs({ 6, 4, 8 }) do
+			for k = 0, h - 1 do
+				local c = part(parent, Vector3.new(0.8, 0.16, 0.8), y * CFrame.new(-0.4 + i * 1.1, 0.08 + k * 0.17, 0.3 * (i % 2)), Color3.fromRGB(255, 208, 70), Enum.Material.Metal, Enum.PartType.Cylinder)
+				c.CFrame = c.CFrame * UPRIGHT
+			end
+		end
+		part(parent, Vector3.new(2.0, 0.5, 2.0), y * CFrame.new(5.2, 0.25, 0), INK, nil, Enum.PartType.Cylinder).CFrame = y * CFrame.new(5.2, 0.25, 0) * UPRIGHT
+		local gem = neon(parent, Vector3.new(1.4, 2.2, 1.4), y * CFrame.new(5.2, 1.8, 0) * CFrame.Angles(0, math.rad(45), 0), Color3.fromRGB(120, 230, 96))
+		gem.Transparency = 0.1
+		neon(parent, Vector3.new(1.0, 1.0, 1.0), y * CFrame.new(5.2, 3.2, 0) * CFrame.Angles(math.rad(45), math.rad(45), 0), Color3.fromRGB(180, 250, 160))
 	elseif id == "market" then
 		-- три ящика с плодами разного цвета и весы
 		for i = -1, 1 do
@@ -198,15 +227,6 @@ local function props(parent, y, id, accent)
 		part(parent, Vector3.new(0.5, 3.0, 0.5), y * CFrame.new(4.4, 1.5, 0), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder).CFrame = y * CFrame.new(4.4, 1.5, 0) * UPRIGHT
 		part(parent, Vector3.new(1.8, 0.3, 0.3), y * CFrame.new(4.4, 3.1, 0), INK)
 		part(parent, Vector3.new(1.6, 0.3, 0.8), y * CFrame.new(4.4, 0.15, 0), INK)
-	elseif id == "gear" then
-		-- щит, молния и мешок ловушек
-		part(parent, Vector3.new(2.6, 3.4, 0.6), y * CFrame.new(-3.2, 1.7, 0), accent)
-		part(parent, Vector3.new(1.6, 2.2, 0.3), y * CFrame.new(-3.2, 1.7, 0.35), lighten(accent, 0.4))
-		part(parent, Vector3.new(0.5, 0.5, 0.5), y * CFrame.new(-3.2, 1.7, 0.55), BRASS, Enum.Material.Metal, Enum.PartType.Ball)
-		neon(parent, Vector3.new(0.9, 2.6, 0.7), y * CFrame.new(0.6, 1.5, 0) * CFrame.Angles(0, 0, math.rad(-18)), Color3.fromRGB(250, 220, 60))
-		neon(parent, Vector3.new(0.9, 1.6, 0.7), y * CFrame.new(1.3, 2.9, 0) * CFrame.Angles(0, 0, math.rad(20)), Color3.fromRGB(250, 220, 60))
-		part(parent, Vector3.new(2.6, 2.2, 2.0), y * CFrame.new(4.4, 1.1, 0), Color3.fromRGB(140, 230, 86), Enum.Material.Fabric)
-		part(parent, Vector3.new(1.0, 0.6, 1.0), y * CFrame.new(4.4, 2.4, 0), INK)
 	end
 end
 
@@ -292,6 +312,60 @@ function ShopStand.build(parent: Instance, spec, cf: CFrame, opts)
 	----------------------------------------------------------------
 	part(parent, Vector3.new(27.8, 10.5, 0.6), cf * CFrame.new(0, 11.2, -6.4), darken(a, 0.55))
 	part(parent, Vector3.new(27.8, 0.5, 0.62), cf * CFrame.new(0, 16.2, -6.4), lighten(a, 0.35))
+	----------------------------------------------------------------
+	-- ТЫЛ (владелец: «сзади магазинчик некрасиво отображается»): снаружи
+	-- задняя стенка была голой крашеной плитой над пустотой. Теперь —
+	-- цоколь под стенкой, крашеные доски внахлёст, закрытый ставень
+	-- с петлями и ручкой, афиша, водосток с бочкой, ящики и мешки,
+	-- фонарь на кронштейне и плющ по угловой стойке с цветами в тон.
+	----------------------------------------------------------------
+	part(parent, Vector3.new(27.8, 5.4, 0.6), cf * CFrame.new(0, 3.3, -6.4), darken(WOOD_D, 0.2), Enum.Material.WoodPlanks)   -- цоколь
+	for i = 0, 5 do
+		part(parent, Vector3.new(27.8, 1.55, 0.3), cf * CFrame.new(0, 6.6 + i * 1.7, -6.85), (i % 2 == 0) and darken(a, 0.42) or darken(a, 0.58), Enum.Material.WoodPlanks)
+	end
+	-- ставень: две створки с диагональю, петли и ручка
+	for _, sx in ipairs({ -1, 1 }) do
+		part(parent, Vector3.new(3.2, 6.4, 0.35), cf * CFrame.new(sx * 1.7, 11.2, -7.15), WOOD, Enum.Material.Wood)
+		part(parent, Vector3.new(0.5, 6.8, 0.15), cf * CFrame.new(sx * 1.7, 11.2, -7.36) * CFrame.Angles(0, 0, math.rad(sx * 28)), WOOD_D, Enum.Material.Wood)
+		for _, dy in ipairs({ -2.4, 2.4 }) do
+			part(parent, Vector3.new(0.9, 0.5, 0.2), cf * CFrame.new(sx * 3.1, 11.2 + dy, -7.36), INK, Enum.Material.Metal)
+		end
+	end
+	part(parent, Vector3.new(0.4, 1.4, 0.3), cf * CFrame.new(0, 11.2, -7.45), BRASS, Enum.Material.Metal)
+	-- афиша слева: кремовый лист с полосой в цвет лавки
+	part(parent, Vector3.new(5.4, 4.6, 0.2), cf * CFrame.new(-8.4, 11.6, -7.1), CREAM, Enum.Material.SmoothPlastic)
+	part(parent, Vector3.new(4.6, 1.0, 0.1), cf * CFrame.new(-8.4, 13.1, -7.22), a, Enum.Material.SmoothPlastic)
+	for k = 0, 2 do
+		part(parent, Vector3.new(3.8 - k * 0.6, 0.35, 0.1), cf * CFrame.new(-8.8 + k * 0.3, 11.6 - k * 0.8, -7.22), Color3.fromRGB(120, 118, 126), Enum.Material.SmoothPlastic)
+	end
+	-- водосток: жёлоб по кромке крыши сзади и труба в бочку
+	part(parent, Vector3.new(28.6, 0.5, 0.7), cf * CFrame.new(0, 16.9, -7.0), STEEL, Enum.Material.Metal)
+	part(parent, Vector3.new(0.5, 11.5, 0.5), cf * CFrame.new(12.6, 11.0, -7.1), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder).CFrame = cf * CFrame.new(12.6, 11.0, -7.1) * UPRIGHT
+	local barrel = part(parent, Vector3.new(3.4, 3.0, 3.0), cf * CFrame.new(12.6, 2.3, -8.6), WOOD_D, Enum.Material.Wood, Enum.PartType.Cylinder)
+	barrel.CFrame = cf * CFrame.new(12.6, 2.3, -8.6) * UPRIGHT
+	for _, dy in ipairs({ -1.0, 0.9 }) do
+		local hoop = part(parent, Vector3.new(0.3, 3.1, 3.1), cf * CFrame.new(12.6, 2.3 + dy, -8.6), INK, Enum.Material.Metal, Enum.PartType.Cylinder)
+		hoop.CFrame = cf * CFrame.new(12.6, 2.3 + dy, -8.6) * UPRIGHT
+	end
+	-- ящики и мешки у цоколя
+	part(parent, Vector3.new(3.0, 2.6, 2.6), cf * CFrame.new(-11.6, 2.1, -8.4), WOOD, Enum.Material.WoodPlanks)
+	part(parent, Vector3.new(2.6, 2.2, 2.2), cf * CFrame.new(-11.4, 4.5, -8.3) * CFrame.Angles(0, math.rad(12), 0), WOOD_D, Enum.Material.WoodPlanks)
+	part(parent, Vector3.new(3.4, 2.4, 2.2), cf * CFrame.new(-6.4, 1.9, -8.2) * CFrame.Angles(0, math.rad(-10), 0), Color3.fromRGB(196, 150, 96), Enum.Material.Fabric, Enum.PartType.Ball)
+	part(parent, Vector3.new(3.0, 2.2, 2.0), cf * CFrame.new(-3.6, 1.8, -8.6) * CFrame.Angles(0, math.rad(18), 0), Color3.fromRGB(178, 132, 84), Enum.Material.Fabric, Enum.PartType.Ball)
+	-- фонарь на кронштейне справа
+	part(parent, Vector3.new(0.4, 0.4, 2.2), cf * CFrame.new(9.6, 14.6, -7.6), post, Enum.Material.Metal)
+	part(parent, Vector3.new(1.1, 1.5, 1.1), cf * CFrame.new(9.6, 13.5, -8.5), INK, Enum.Material.Metal)
+	neon(parent, Vector3.new(0.7, 0.9, 0.7), cf * CFrame.new(9.6, 13.5, -8.5), WARM)
+	-- плющ по левой задней стойке
+	for k = 0, 7 do
+		local t = k / 7
+		local yy = 1.6 + t * 14
+		local sway = math.sin(k * 1.9) * 0.5
+		part(parent, Vector3.new(1.3, 1.1, 1.3), cf * CFrame.new(-13.4 + sway, yy, -7.2 - (k % 2) * 0.4), (k % 2 == 0) and LEAF or Color3.fromRGB(80, 150, 70), Enum.Material.Grass, Enum.PartType.Ball)
+		if k % 3 == 1 then
+			part(parent, Vector3.new(0.7, 0.7, 0.7), cf * CFrame.new(-13.4 + sway + 0.6, yy + 0.4, -7.6), lighten(a, 0.25), nil, Enum.PartType.Ball)
+		end
+	end
 	local glass = part(parent, Vector3.new(24, 7.6, 0.4), cf * CFrame.new(0, 11.4, -6.0), GLASS, Enum.Material.Glass)
 	glass.Transparency = 0.5
 	local glint = part(parent, Vector3.new(5, 9, 0.2), cf * CFrame.new(-6.5, 11.4, -5.7) * CFrame.Angles(0, 0, math.rad(22)), Color3.new(1, 1, 1))

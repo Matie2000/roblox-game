@@ -278,7 +278,7 @@ local function stow(player: Player, slot)
 	-- за дорогу с добычей, а велосипед остаётся полом для отошедших.
 	local data = Profile.get(player)
 	if ok and data then
-		local gain = Shops.deliverPoints(slot.biome, slot.size)
+		local gain = Shops.deliverPoints(slot.biome, slot.size) * Shops.boostMult(data, "train2x")
 		data.speedPoints = (data.speedPoints or 0) + gain
 		-- Глубина, из которой игрок УЖЕ доносил. По ней ежедневная награда
 		-- решает, из какого биома дарить семечко: подарок никогда не должен

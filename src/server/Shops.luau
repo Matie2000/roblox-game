@@ -316,21 +316,22 @@ local HANDLERS = {
 	upgrades = { slots = Shops.buySlot, store = Shops.buyStore, bag = Shops.buyBag },
 	trails = Shops.buyTrail,
 	bikes = Shops.buyBike,
-	-- Гир: мастерская биты — одна покупка «следующий уровень», полка
-	-- вещей — по обработчику на каждую вещь из прайс-листа, тот же белый
-	-- список, что у UPGRADES.
-	bat = Gear.buyBat,
+	-- Гир: одна полка на всё — бита как «следующий уровень» (what = "up")
+	-- и по обработчику на каждую вещь из прайс-листа, тот же белый список,
+	-- что у UPGRADES. Отдельной мастерской биты больше нет.
 	gear = (function()
-		local t = {}
+		local t = { up = Gear.buyBat }
 		for _, g in ipairs(ShopList.gear) do
 			t[g.id] = function(player) Gear.buy(player, g.id) end
 		end
 		return t
 	end)(),
+	-- PREMIUM продаёт за Robux: покупки идут через MarketplaceService
+	-- (Robux.luau), ремоуту ShopBuy тут делать нечего.
 }
 local ACTION = {
 	market = "Browse", upgrades = "Browse", trails = "Browse", bikes = "Browse",
-	bat = "Browse", gear = "Browse",
+	gear = "Browse", premium = "Browse",
 }
 -- Проверка близости на сервере. Круг лежит в ZONE_OUT студах от прилавка
 -- и сам радиусом ZONE_R, значит дальняя его кромка — на 22 студах; берём
