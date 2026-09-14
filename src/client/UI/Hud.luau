@@ -47,14 +47,14 @@ end
 -- коридора ровно посередине верхней кромки экрана, куда игрок и смотрит
 -- на бегу. 0.42 — то самое число, что стояло здесь до кирпичей.
 local function makeTimer(parent: Instance): (TextLabel, Frame)
-	-- Студы: плашки нет — иконка и строка прямо поверх мира, как на
-	-- референсе («in 1m 28s» с луной в углу).
-	local bar = create("Frame", {
+	-- Тёмная плита под таймером: на референсе её нет, но без неё владелец
+	-- увидел «бэкграунд слетел» — плашка остаётся.
+	local bar = Widgets.card({
 		Name = "Timer",
 		Size = UDim2.fromOffset(214, 52),
 		Position = UDim2.new(0.5, 0, 0, 12),
 		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Theme.color.panel, BackgroundTransparency = 0.15,
 		Parent = parent,
 	})
 
@@ -96,12 +96,12 @@ local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
 	-- На тач-экране правый нижний угол занят штатной кнопкой прыжка:
 	-- плашка поднимается над ней, иначе таймер под пальцем.
 	local touch = game:GetService("UserInputService").TouchEnabled
-	local bar = create("Frame", {
+	local bar = Widgets.card({
 		Name = "Lock",
 		Size = UDim2.fromOffset(160, 44),
 		Position = UDim2.new(1, -12, 1, touch and -132 or -12),
 		AnchorPoint = Vector2.new(1, 1),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Theme.color.panel, BackgroundTransparency = 0.15,
 		Visible = false,
 		Parent = parent,
 	})
@@ -406,48 +406,48 @@ end
 -- Чуть меньше прежних 272×46 (владелец: «показатели скорости и денег чуть
 -- поменьше, не сильно»): пятнадцать знаков с запятыми на потолке всё ещё
 -- влезают при 19 кегле.
--- Студы: плиты нет — иконка и крупная цветная цифра прямо поверх мира,
--- как на референсе («2.5B» с кроссовком, «$14.6T» с пачкой денег);
--- «+» — маленькая объёмная кнопка у иконки.
-local STAT_W, STAT_H = 300, 44
+-- Три цифры слева снизу на тёмной плите в студах: строки — тёмные
+-- карточки с иконкой, цветной цифрой и объёмным «+». Референс держит
+-- цифры прямо на мире, но без плиты владелец увидел «бэкграунд слетел».
+local STAT_W, STAT_H = 262, 42
 
 local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame)
-	local box = create("Frame", {
-		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 12),
-		Position = UDim2.new(0, 14, 1, -12), AnchorPoint = Vector2.new(0, 1),
-		BackgroundTransparency = 1, Parent = parent,
+	local box = Widgets.studs({
+		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 24),
+		Position = UDim2.new(0, 12, 1, -12), AnchorPoint = Vector2.new(0, 1),
+		Parent = parent,
 	})
+	Widgets.outline(3).Parent = box
 
 	local list = create("Frame", {
 		Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = box,
 	}, {
 		create("UIListLayout", {
 			Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
-			HorizontalAlignment = Enum.HorizontalAlignment.Left,
-			VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
 		}),
 	})
 
 	local function row(order: number, glyph: string, text: string, accent: Color3, plus: boolean?): TextLabel
-		local card = create("Frame", {
-			Name = glyph, LayoutOrder = order, Size = UDim2.fromOffset(STAT_W, STAT_H),
-			BackgroundTransparency = 1, Parent = list,
+		local card = Widgets.card({
+			Name = glyph, LayoutOrder = order, Size = UDim2.fromOffset(STAT_W - 16, STAT_H),
+			BackgroundColor3 = Theme.color.panelLight, Outline = 2.5, Parent = list,
 		})
 		Widgets.inset({
-			Name = "Well", Glyph = glyph, MaxTextSize = 30,
-			Size = UDim2.fromOffset(STAT_H, STAT_H), Position = UDim2.fromOffset(0, 0), Parent = card,
+			Name = "Well", Glyph = glyph, MaxTextSize = 24,
+			Size = UDim2.fromOffset(STAT_H - 8, STAT_H - 8), Position = UDim2.fromOffset(4, 4), Parent = card,
 		})
 		local value = Widgets.label({
 			Name = "Value", Text = text,
-			Size = UDim2.new(1, -(STAT_H + 10), 1, 0), Position = UDim2.fromOffset(STAT_H + 8, 0),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 30,
+			Size = UDim2.new(1, plus and -(STAT_H + 44) or -(STAT_H + 8), 1, 0), Position = UDim2.fromOffset(STAT_H + 2, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 22,
 			TextColor3 = accent, Parent = card,
 		})
 		if plus then
-			-- плюсик сидит на углу иконки, как на референсе
 			Widgets.button({
-				Text = "+", Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(STAT_H - 12, STAT_H - 20),
-				MaxTextSize = 18, Accent = Theme.color.speed, ZIndex = 3, Parent = card,
+				Text = "+", Size = UDim2.fromOffset(32, 30), Position = UDim2.new(1, -38, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 24, Accent = accent, Parent = card,
 			})
 		end
 		return value
@@ -460,9 +460,9 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	-- видеть, что прямо сейчас они почти ничего не значат.
 	local slow = Widgets.card({
 		Name = "Slow", Visible = false, ZIndex = 3,
-		Size = UDim2.new(1, -(STAT_H + 10), 0, 26), Position = UDim2.new(0, STAT_H + 8, 0.5, 0),
+		Size = UDim2.new(1, -(STAT_H + 44), 0, 26), Position = UDim2.new(0, STAT_H + 2, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Theme.color.danger, Outline = 3, Parent = speed.Parent,
+		BackgroundColor3 = Theme.color.danger, Outline = 2.5, Parent = speed.Parent,
 	}, { Widgets.band() })
 	Widgets.label({
 		Text = "STOLEN PLANT · SLOWED", Size = UDim2.fromScale(1, 1), ZIndex = 4,

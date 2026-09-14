@@ -27,6 +27,25 @@ Plants.biomes = {
 	[8] = require(script.Volcano),
 }
 
+-- СЕКРЕТЫ — слоты 9 и 10 своего биома (сентябрь 2026, владелец: «добавь
+-- секретки, в пять раз реже легендарок»). Растение строит Secrets,
+-- семечко у всех одно — яйцо с трещинами в цвет локации (Secrets.seed).
+-- Вписываются в тот же order, что и обычные виды: Seeds считает доход
+-- и срок от номера слота, индекс и рюкзак ничего про секреты не знают.
+local Secrets = require(script.Secrets)
+Plants.Secrets = Secrets
+for biome, list in pairs(Secrets.list) do
+	local set = Plants.biomes[biome]
+	if set then
+		for i, entry in ipairs(list) do
+			local seedName = "Secret" .. entry.id
+			set.plants[entry.id] = entry.build
+			set.seeds[seedName] = function(m) Secrets.seed(m, biome, i) end
+			table.insert(set.order, { slot = 8 + i, seed = seedName, plant = entry.id, label = entry.name, secret = true })
+		end
+	end
+end
+
 -- kind is "seeds" or "plants"
 function Plants.build(biome: number, kind: string, name: string)
 	local set = Plants.biomes[biome]

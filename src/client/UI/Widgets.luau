@@ -355,8 +355,8 @@ function Widgets.button(props: { [string]: any }): TextButton
 	local accent = props.Accent or Theme.color.shop
 	local maxSize = props.MaxTextSize or 20
 	local enabled = props.Enabled ~= false
-	local icon = props.Icon
-	props.Accent, props.MaxTextSize, props.Enabled, props.Icon = nil, nil, nil, nil
+	local icon, iconColor = props.Icon, props.IconColor
+	props.Accent, props.MaxTextSize, props.Enabled, props.Icon, props.IconColor = nil, nil, nil, nil, nil
 	props.BackgroundColor3 = enabled and accent or Theme.color.locked
 	props.AutoButtonColor = false
 	props.Font = Theme.font
@@ -378,7 +378,8 @@ function Widgets.button(props: { [string]: any }): TextButton
 	local btn = rounded(create("TextButton", props, kids))
 	if icon then
 		create("ImageLabel", {
-			Name = "Icon", Image = icon, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+			Name = "Icon", Image = icon, ImageColor3 = iconColor or WHITE, BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
 			Size = UDim2.new(0, 20, 0.6, 0), Position = UDim2.new(0, -20, 0.4, 0), AnchorPoint = Vector2.new(0, 0.5),
 			Parent = btn,
 		})

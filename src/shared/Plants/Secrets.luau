@@ -1820,4 +1820,65 @@ Secrets.list[8] = {
 	{ id = "SolarBloom", name = "Little Sun", ru = "Маленькое солнце", build = SolarBloom },
 }
 
+----------------------------------------------------------------
+-- СЕМЕЧКО СЕКРЕТА
+----------------------------------------------------------------
+-- Загадка обязана читаться иначе, чем прочие семечки, иначе колоссальная
+-- нора не удивит: «яйцо-обсидиан» — тёмная скорлупа, по ней ветвятся
+-- светящиеся трещины в цвет локации, снизу золотой обруч, вокруг искры.
+-- Одно на все восемь секретов, разница — цвет трещин; имя семечко всё
+-- равно не выдаёт («???» всегда), так что и одинаковость — по правилу.
+local SECRET_TONE = {
+	[3] = C(96, 230, 140),   -- джунгли — нефрит
+	[4] = C(96, 210, 250),   -- океан — лазурь
+	[5] = C(255, 200, 70),   -- сакура — золото
+	[6] = C(190, 120, 255),  -- грибы — лиловый
+	[7] = C(150, 220, 255),  -- кристаллы — лёд
+	[8] = C(255, 140, 50),   -- вулкан — жар
+}
+function Secrets.seed(m, biome, _index)
+	local tone = SECRET_TONE[biome] or C(255, 255, 255)
+	local RX, RY = 6.4, 8.6
+	local cy = RY + 0.4
+	local shell = C(30, 28, 38)
+	part(m, BALL, V3(RX * 2, RY * 2, RX * 2), CFrame.new(0, cy, 0), shell, GLASS)
+	-- блик на плече
+	part(m, BALL, V3(3.2, 4.6, 2.0), CFrame.new(-RX * 0.42, cy + RY * 0.45, -RX * 0.62), C(96, 92, 112), Enum.Material.SmoothPlastic)
+	-- точка на поверхности яйца по широте (t: 0 макушка … 1 низ) и долготе
+	local function surf(t, a, out)
+		local phi = t * math.pi
+		local r = RX * math.sin(phi) + (out or 0)
+		return V3(math.cos(a) * r, cy + RY * math.cos(phi), math.sin(a) * r)
+	end
+	-- три ветвистые трещины сверху вниз, с ответвлениями через звено
+	local rng = Random.new(biome * 17 + 3)
+	for k = 1, 3 do
+		local a = (k - 1) * 2 * math.pi / 3 + rng:NextNumber(-0.3, 0.3)
+		local t = 0.08
+		local prev = surf(t, a, 0.25)
+		for i = 1, many(7, 4) do
+			t = math.min(0.9, t + rng:NextNumber(0.08, 0.14))
+			a = a + rng:NextNumber(-0.42, 0.42)
+			local nxt = surf(t, a, 0.25)
+			vein(m, prev, nxt, 0.55 - i * 0.03, tone, NEON)
+			if i % 2 == 0 then
+				local ba = a + (i % 4 == 0 and 0.7 or -0.7)
+				local tip = surf(math.min(0.95, t + 0.1), ba, 0.25)
+				vein(m, nxt, tip, 0.34, tone, NEON)
+			end
+			prev = nxt
+		end
+	end
+	-- золотой обруч у подножия и подставка
+	local pts = {}
+	for i = 0, 24 do
+		local a = i / 24 * 2 * math.pi
+		pts[#pts + 1] = surf(0.86, a, 0.5)
+	end
+	tube(m, pts, 0.9, 0.9, C(255, 200, 70), C(255, 200, 70), METAL)
+	part(m, CYL, V3(1.2, 9.5, 9.5), CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, rad(90)), C(64, 56, 72), SLATE)
+	-- искры вокруг
+	speck(m, V3(0, cy, 0), RX + 2.5, RY, many(14, 6), 0.5, { tone, C(255, 255, 255) }, biome * 31, NEON)
+end
+
 return Secrets

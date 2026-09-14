@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local SpotSizes = require(ReplicatedStorage.Shared.Config).spotSizes
 local DailyPlan = require(ReplicatedStorage.Shared.Config).daily
 local Theme = require(script.Parent.Theme)
@@ -36,6 +37,7 @@ local RARITY_COLOR = {
 	Rare = Color3.fromRGB(52, 122, 240),
 	Epic = Color3.fromRGB(178, 62, 224),
 	Legendary = Color3.fromRGB(240, 194, 30),
+	Secret = Color3.fromRGB(226, 60, 46),
 }
 
 -- Названо ли то, что лежит перед игроком. Семечко — НИКОГДА, растение —
@@ -333,7 +335,8 @@ function Panels.index(): Frame
 			on.TextColor3 = Theme.color.onColor
 		end
 
-		for slot = 1, 8 do
+		-- слоты 9 и 10 — секреты (есть с джунглей), их клетки красные
+		for slot = 1, 10 do
 			local info = Seeds.info(biome, slot)
 			if not info then continue end
 			local have = owned[("%d:%d"):format(biome, slot)] == true
@@ -407,9 +410,12 @@ function Panels.index(): Frame
 	end
 
 	for i = 1, 8 do
+		-- закладка локации: своя иконка слева (Icons.biomeN), имя справа
+		local ic = Icons.get("biome" .. i)
 		local btn = Widgets.button({
-			LayoutOrder = i, Text = ("%s %s"):format(BIOME_GLYPH[i] or "", biomeName(i)),
+			Name = "Biome" .. i, LayoutOrder = i, Text = biomeName(i),
 			Size = UDim2.new(1, 0, 0, 40), MaxTextSize = 14,
+			Icon = ic and ic.id or nil, IconColor = ic and ic.color or nil,
 			Accent = Theme.color.index, Parent = tabs,
 		})
 		btn.Activated:Connect(function()
@@ -1856,12 +1862,22 @@ function Panels.daily(): Frame
 				or (day < today and "done" or "soon")
 			local dim = state ~= "ready"
 			local info = dailyCard(day, snap)
-			-- сегодняшний день — золотая плитка с лучами, остальные тёмные
+			-- сегодняшний день — золотая плитка с лучами; будущие — тёмные;
+			-- ЗАБРАННЫЕ — ещё темнее, серым (владелец: «забранные дейлики
+			-- другим цветом, каким-то более тёмно-серым»)
 			local cell = Widgets.tile({
 				LayoutOrder = day, Size = UDim2.new(1 / 7, -8, 1, 0),
-				BackgroundColor3 = dim and Theme.color.panelLight or Theme.color.speed,
+				BackgroundColor3 = (state == "done" and Color3.fromRGB(28, 30, 38))
+					or (dim and Theme.color.panelLight or Theme.color.speed),
 				Outline = state == "ready" and 4 or 3, Parent = row,
 			}, { create("UISizeConstraint", { MaxSize = Vector2.new(112, 196), MinSize = Vector2.new(64, 150) }) })
+			if state == "done" then
+				-- у забранного и лучи, и студы приглушены: плитка спит
+				for _, layer in ipairs({ "Rays", "Studs" }) do
+					local l = cell:FindFirstChild(layer)
+					if l and l:IsA("ImageLabel") then l.ImageTransparency = 0.85 end
+				end
+			end
 			Widgets.label({
 				Text = "DAY " .. day, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 6),
 				TextScaled = true, MaxTextSize = 13,

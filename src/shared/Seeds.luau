@@ -33,7 +33,16 @@ Seeds.bands = {
 Seeds.rarity = {
 	[1] = "Common", [2] = "Common", [3] = "Uncommon", [4] = "Uncommon",
 	[5] = "Rare", [6] = "Rare", [7] = "Epic", [8] = "Legendary",
+	[9] = "Secret", [10] = "Secret",
 }
+
+-- СЕКРЕТЫ — слоты 9 и 10, только из колоссальной норы, и «в пять раз
+-- реже легендарок» (владелец): колоссальная отдаёт легендарку в пяти
+-- случаях из шести и секрет в одном. Где секрета два (кристаллы, вулкан),
+-- этот один делится 2:1 — второй слот реже первого. На лугу и в пустыне
+-- секретов нет, там колоссальная — всегда легендарка.
+Seeds.secretShare = 1 / 6
+Seeds.secretWeights = { 2, 1 }
 
 -- Мутация решается при раскладке норы и больше не меняется. Множитель
 -- идёт на доход и на цену продажи.
@@ -259,7 +268,8 @@ function Seeds.info(biome: number, slot: number, mutation: string?)
 		slot = slot,
 		seed = entry.seed,
 		plant = entry.plant,
-		label = pretty(entry.plant),
+		label = entry.label or pretty(entry.plant),
+		secret = entry.secret == true,
 		biomeName = Plants.biomes[biome].name,
 		rarity = Seeds.rarity[slot],
 		mutation = m.id,
@@ -294,8 +304,31 @@ end
 ----------------------------------------------------------------
 -- Слот в пределах полосы своего размера. Луг без пятого слота — поэтому
 -- выбираем из фактически заполненных, а не из отрезка чисел.
+-- Секреты биома (слоты 9+), отсортированные
+local function secretsOf(biome: number): { number }
+	local out = {}
+	for _, slot in ipairs(slotsOf[biome] or {}) do
+		if slot >= 9 then table.insert(out, slot) end
+	end
+	return out
+end
+
 function Seeds.rollSlot(biome: number, sizeIndex: number, rng: Random): number
 	local band = Seeds.bands[math.clamp(sizeIndex, 1, 5)]
+	-- колоссальная нора: сначала бросок «секрет или легендарка»
+	if sizeIndex >= 5 then
+		local secrets = secretsOf(biome)
+		if #secrets > 0 and rng:NextNumber() < Seeds.secretShare then
+			local total = 0
+			for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
+			local pick = rng:NextNumber() * total
+			for i, slot in ipairs(secrets) do
+				pick -= Seeds.secretWeights[i] or 1
+				if pick <= 0 then return slot end
+			end
+			return secrets[#secrets]
+		end
+	end
 	local pool = {}
 	for _, slot in ipairs(slotsOf[biome] or {}) do
 		if slot >= band[1] and slot <= band[2] then table.insert(pool, slot) end
@@ -321,6 +354,7 @@ end
 -- пятый слот пуст, и без этого арифметика врёт.
 function Seeds.sizeOdds(biome: number, slot: number): { { size: number, chance: number } }
 	local rows = {}
+	local secrets = secretsOf(biome)
 	for i, spec in ipairs(Config.spotSizes) do
 		local band = Seeds.bands[i]
 		local pool = 0
@@ -331,17 +365,29 @@ function Seeds.sizeOdds(biome: number, slot: number): { { size: number, chance: 
 				if s == slot then inside = true end
 			end
 		end
+		-- Колоссальная — событие, а не бросок: её вес ноль, а шанс
+		-- на ОДНУ нору считается от шанса события, делённого на среднее
+		-- число нор раскладки — так карточка честно пишет «1 из N».
+		local per = spec.weight / Config.spotTotalWeight
+		if spec.weight == 0 and Config.legendary then
+			local avg = 0
+			for _, z in ipairs(Config.zones) do avg += (z.spots[1] + z.spots[2]) / 2 end
+			per = Config.legendary.chance / math.max(1, avg)
+		end
 		if inside and pool > 0 then
-			-- Колоссальная — событие, а не бросок: её вес ноль, а шанс
-			-- на ОДНУ нору считается от шанса события, делённого на среднее
-			-- число нор раскладки — так карточка честно пишет «1 из N».
-			local per = spec.weight / Config.spotTotalWeight
-			if spec.weight == 0 and Config.legendary then
-				local avg = 0
-				for _, z in ipairs(Config.zones) do avg += (z.spots[1] + z.spots[2]) / 2 end
-				per = Config.legendary.chance / math.max(1, avg)
-			end
+			-- из колоссальной легендарка выпадает, только если не выпал секрет
+			if i == 5 and #secrets > 0 then per *= (1 - Seeds.secretShare) end
 			table.insert(rows, { size = i, chance = per / pool })
+		elseif i == 5 and slot >= 9 then
+			local total, mine = 0, 0
+			for k, s in ipairs(secrets) do
+				local w = Seeds.secretWeights[k] or 1
+				total += w
+				if s == slot then mine = w end
+			end
+			if mine > 0 then
+				table.insert(rows, { size = 5, chance = per * Seeds.secretShare * mine / total })
+			end
 		end
 	end
 	return rows

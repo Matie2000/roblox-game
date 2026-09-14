@@ -45,6 +45,19 @@ Icons.list = {
 	leaf     = { id = "rbxassetid://140326503431168", color = Color3.fromRGB( 79, 175,  63) },
 	lock     = { id = "rbxassetid://93767049138182",  color = Color3.fromRGB(138, 147, 166) },
 
+	-- Локации — закладки индекса (сентябрь 2026, «обнови иконки индекса»:
+	-- прежде стояли смайлики). game-icons.net, белые на прозрачном, залиты
+	-- через upload_image с локального http: wheat, cactus, fern, wave-crest,
+	-- lotus-flower, spotted-mushroom, crystal-growth, volcano.
+	biome1   = { id = "rbxassetid://94822793550183",  color = Color3.fromRGB(240, 208,  96) },
+	biome2   = { id = "rbxassetid://123604121709825", color = Color3.fromRGB(240, 186, 110) },
+	biome3   = { id = "rbxassetid://95291821422128",  color = Color3.fromRGB(110, 220, 110) },
+	biome4   = { id = "rbxassetid://125048812912486", color = Color3.fromRGB( 96, 200, 250) },
+	biome5   = { id = "rbxassetid://137335478471529", color = Color3.fromRGB(255, 160, 200) },
+	biome6   = { id = "rbxassetid://117017136050150", color = Color3.fromRGB(210, 130, 255) },
+	biome7   = { id = "rbxassetid://140195853566276", color = Color3.fromRGB(160, 230, 255) },
+	biome8   = { id = "rbxassetid://97937344080565",  color = Color3.fromRGB(255, 150,  70) },
+
 	-- Товары панели SHOP. Сама панель пока макет с выдуманным набором,
 	-- и когда набор станет настоящим, часть этих строк уедет вместе с ним.
 	bat         = { id = "rbxassetid://71282852991824",  color = Color3.fromRGB(216, 164, 106) },
