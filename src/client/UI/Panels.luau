@@ -1893,10 +1893,15 @@ function Panels.daily(): Frame
 				TextScaled = true, MaxTextSize = 13,
 				TextColor3 = dim and Theme.color.textDim or Theme.color.text, Parent = cell,
 			})
-			Widgets.inset({
-				Glyph = info.glyph, MaxTextSize = 24, IconColor = dim and nil or Theme.color.onColor,
+			-- иконки цветные (пак), поэтому забранный день гасится
+			-- прозрачностью картинки, а не цветом: умножение на серый
+			-- только грязнит цветную иконку
+			local gwell = Widgets.inset({
+				Glyph = info.glyph, MaxTextSize = 24, IconColor = Theme.color.onColor,
 				Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0.5, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
 			})
+			local gimg = gwell:FindFirstChild("Glyph")
+			if dim and gimg and gimg:IsA("ImageLabel") then gimg.ImageTransparency = 0.55 end
 			Widgets.label({
 				Text = info.gain, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 70),
 				TextWrapped = true, TextScaled = false, TextSize = 12,
