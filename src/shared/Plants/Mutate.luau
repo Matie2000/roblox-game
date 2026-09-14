@@ -351,7 +351,10 @@ function Mutate.apply(model: Model, id: string?, opts: any?): Model
 			p.Parent = zone("crown")
 		elseif name == "base" or name == "ring" then
 			local d = math.max(size.X, size.Z) * 0.9
-			p = box(model, "MutationPool", CFrame.new(cx, bottom + 0.3, cz), Vector3.new(d, 0.6, d))
+			-- лужа у отметки земли модели, не у низа коробки: насыпь тонет
+			-- в грядку (GroundY), и лужа на низе коробки ушла бы под землю
+			local ground = model:GetAttribute("GroundY") or bottom
+			p = box(model, "MutationPool", CFrame.new(cx, ground + 0.3, cz), Vector3.new(d, 0.6, d))
 			zones.base, zones.ring = p, p
 		end
 		zones[name] = p

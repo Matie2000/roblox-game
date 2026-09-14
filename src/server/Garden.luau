@@ -290,40 +290,10 @@ end
 -- Возвращает, удалось ли. Старое сносится только после того, как новое
 -- построено: упавшая постройка не должна оставлять пустую ямку вместо
 -- растения, за которое игрок бежал через полкарты.
--- РАСТЕНИЕ ТВЁРДОЕ (владелец, сентябрь 2026: «сделаем растения физическими,
--- чтобы игрок сквозь них не мог проходить, а упирался»). Не детали модели —
--- их сотни, и в кроне персонаж застревал бы между эллипсоидами, — а один
--- невидимый цилиндр по стволу на всю высоту. Радиус меряется по поясу
--- модели от 12 до 35 % высоты в её натуральном масштабе: ниже — насыпь
--- и мусор у корня (камни, упавшие плоды — по ним ходят), выше — крона;
--- берутся детали не мельче 0.6 и не плоские (высота меньше 0.45 ширины),
--- от оси до дальнего края. У дерева выходит ствол (яблоня 5, бамбук 3.5
--- в саду при размере 1), у куста сам куст (клубника 16), потолок 12
--- натуральных — раффлезия в 32 закрывала бы полгрядки. Радиус в единицах
--- модели, в саду множится на масштаб вместе с высотой (`settle`).
-local function trunkRadius(model: Model, natural: Vector3): number
-	local cf = model:GetBoundingBox()
-	local cx, cz = cf.Position.X, cf.Position.Z
-	local bottom = cf.Position.Y - natural.Y / 2
-	local best = 0
-	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("BasePart") then
-			local r, sz = p.CFrame.Rotation, p.Size
-			local ax, ay, az = r.XVector, r.YVector, r.ZVector
-			local hx = (math.abs(ax.X) * sz.X + math.abs(ay.X) * sz.Y + math.abs(az.X) * sz.Z) / 2
-			local hy = (math.abs(ax.Y) * sz.X + math.abs(ay.Y) * sz.Y + math.abs(az.Y) * sz.Z) / 2
-			local hz = (math.abs(ax.Z) * sz.X + math.abs(ay.Z) * sz.Y + math.abs(az.Z) * sz.Z) / 2
-			local wide = math.max(hx, hz)
-			local rel = p.Position.Y - bottom
-			if rel >= natural.Y * 0.12 and rel < natural.Y * 0.35 and hy >= 0.45 * wide and math.max(wide, hy) >= 0.6 then
-				local d = math.sqrt((p.Position.X - cx) ^ 2 + (p.Position.Z - cz) ^ 2) + wide
-				if d > best then best = d end
-			end
-		end
-	end
-	return math.clamp(best, 1.5, 12)
-end
-
+-- РАСТЕНИЯ ПРОХОДИМЫ НАСКВОЗЬ. Был заход со столбом столкновения по стволу
+-- (владелец: «сделаем … физическими»), но следом: «деревья прозрачными,
+-- чтобы сквозь них можно было ходить на огороде» — столб снят, все
+-- детали модели CanCollide = false, как и было.
 local function place(player: Player, entry, stage: number): boolean
 	local plot = Plots.of(player)
 	if not plot then return false end
@@ -369,17 +339,22 @@ local function place(player: Player, entry, stage: number): boolean
 	-- подрастает по ходу, только что созревшее растение выскакивает из земли
 	-- маленьким и разворачивается за несколько секунд.
 	local _, natural = model:GetBoundingBox()
+	-- Насыпь тонет в грядку на Sink (Plants.build, см. Common.mound):
+	-- высота считается по ВИДИМОЙ части, иначе растение с широкой насыпью
+	-- выходило бы ниже лестницы на её утопленную часть.
+	local sink = model:GetAttribute("Sink") or 0
+	local visible = math.max(1, natural.Y - sink)
 	-- Семечко упирается в высоту шва долей, растение — ровно в высоту
 	-- лестницы по размеру норы, из которой оно пришло.
 	local base
 	if asPlant then
-		base = PLANT_H * grow / math.max(1, natural.Y)
+		base = PLANT_H * grow / visible
 	else
-		base = math.min(SEED_SCALE, SPROUT_H / math.max(1, natural.Y))
+		base = math.min(SEED_SCALE, SPROUT_H / visible)
 	end
 	-- Доля, на которой росток имеет ту же высоту, что и семечко в конце
 	-- первой половины. С неё он и начинает — тогда подмена не читается скачком.
-	local sproutFrom = math.clamp(SPROUT_H / math.max(1, base * natural.Y), 0.05, 0.9)
+	local sproutFrom = math.clamp(SPROUT_H / math.max(1, base * visible), 0.05, 0.9)
 
 	local x, z = world(plot, entry)
 	local soilY = plot:GetAttribute("SoilTop") or entry.y or 3.8
@@ -405,34 +380,15 @@ local function place(player: Player, entry, stage: number): boolean
 	local label = tag(anchor)
 	local gui = label.Parent :: BillboardGui
 
-	-- Столб столкновения лежит ВНУТРИ якоря: кто сносит якорь, сносит и его,
-	-- и четыре места удаления ничего о нём не знают. Семечку в земле
-	-- столба нет: сажают и под ноги, а растущий столб выталкивал бы игрока.
-	local trunkR = asPlant and trunkRadius(model, natural) or 0
-	local body: Part? = nil
-	if trunkR > 0 then
-		body = Instance.new("Part")
-		body.Name = "Body"
-		body.Shape = Enum.PartType.Cylinder
-		body.Transparency = 1
-		body.CastShadow = false
-		body.Anchored, body.CanCollide, body.CanQuery, body.CanTouch = true, true, false, false
-		body.Parent = anchor
-	end
-
 	-- Ставим по габаритной коробке: PivotTo двигает опорную деталь, и модель
 	-- повисает в воздухе, если опорная не в самом низу.
 	local function settle(scale: number)
 		model:ScaleTo(scale)
-		model:PivotTo(CFrame.new(x, soilY + natural.Y * scale / 2, z))
-		-- Табличка всегда над макушкой: макушка на soilY + natural*scale,
+		-- центр коробки на полвысоты над почвой, минус утопленная насыпь
+		model:PivotTo(CFrame.new(x, soilY + natural.Y * scale / 2 - sink * scale, z))
+		-- Табличка всегда над макушкой: макушка на soilY + visible*scale,
 		-- деталь стоит на soilY + 3, отсюда вычитание.
-		gui.StudsOffsetWorldSpace = Vector3.new(0, math.max(1.5, natural.Y * scale - 3 + 2.2), 0)
-		if body then
-			local h = natural.Y * scale
-			body.Size = Vector3.new(h, trunkR * 2 * scale, trunkR * 2 * scale)
-			body.CFrame = CFrame.new(x, soilY + h / 2, z) * CFrame.Angles(0, 0, math.rad(90))
-		end
+		gui.StudsOffsetWorldSpace = Vector3.new(0, math.max(1.5, visible * scale - 3 + 2.2), 0)
 	end
 	-- Пересаженное взрослое разворачивается на глазах, всё остальное
 	-- продолжает с той доли, на которой его застали.

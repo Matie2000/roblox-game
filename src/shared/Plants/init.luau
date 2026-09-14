@@ -56,8 +56,14 @@ function Plants.build(biome: number, kind: string, name: string)
 	-- of the box, so that PivotTo(soil + height/2) lands the model on the
 	-- soil and ScaleTo grows it about its own middle.
 	model.WorldPivot = CFrame.new()
-	local box = model:GetBoundingBox()
+	local box, boxSize = model:GetBoundingBox()
 	model.WorldPivot = CFrame.new(box.Position)
+	-- На сколько модель тонет в землю при посадке: от низа коробки до
+	-- отметки земли, которую записала насыпь (Common.mound, GroundY).
+	-- Без насыпи — ноль, сажают по низу коробки, как раньше.
+	local ground = model:GetAttribute("GroundY")
+	local bottom = box.Position.Y - boxSize.Y / 2
+	model:SetAttribute("Sink", ground and math.max(0, ground - bottom) or 0)
 	return model
 end
 

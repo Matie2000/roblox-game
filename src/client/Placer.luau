@@ -133,13 +133,15 @@ local function buildGhost(tool: Tool)
 	if not ok or typeof(model) ~= "Instance" then return nil end
 	local _, natural = model:GetBoundingBox()
 	-- Та же высота, что задаст грядка: растение по лестнице размеров,
-	-- семечко — высота шва.
+	-- семечко — высота шва; насыпь тонет на Sink, как в Garden.settle.
+	local sink = model:GetAttribute("Sink") or 0
+	local visible = math.max(1, natural.Y - sink)
 	local scale
 	if asPlant then
 		local grow = Config.plantGrow[math.clamp(size, 1, #Config.plantGrow)] or 1
-		scale = Config.plantHeight * grow / math.max(1, natural.Y)
+		scale = Config.plantHeight * grow / visible
 	else
-		scale = math.min(SEED_SCALE, SPROUT_H / math.max(1, natural.Y))
+		scale = math.min(SEED_SCALE, SPROUT_H / visible)
 	end
 	model:ScaleTo(scale)
 	for _, d in ipairs(model:GetDescendants()) do
@@ -161,7 +163,7 @@ local function buildGhost(tool: Tool)
 	disc.Parent = bin
 	model.Name = "Ghost"
 	model.Parent = bin
-	return { model = model, tool = tool, uid = tool:GetAttribute("Uid"), half = natural.Y * scale / 2, disc = disc, at = nil }
+	return { model = model, tool = tool, uid = tool:GetAttribute("Uid"), half = natural.Y * scale / 2 - sink * scale, disc = disc, at = nil }
 end
 
 local function dropGhost()

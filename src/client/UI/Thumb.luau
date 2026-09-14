@@ -190,6 +190,7 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	vp.Ambient = Color3.fromRGB(200, 205, 220)
 	vp.LightColor = Color3.fromRGB(255, 252, 244)
 	vp.LightDirection = Vector3.new(-0.5, -1, -0.4)
+	vp.ZIndex = opts.zIndex or vp.ZIndex
 	vp.Parent = parent
 
 	local world = Instance.new("WorldModel")

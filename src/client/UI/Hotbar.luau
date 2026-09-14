@@ -67,9 +67,13 @@ local TABS_W = 52                   -- колонка закладок слев�
 -- Закладки сетки: только семечки, только растения, только гир. Владелец:
 -- «слева иконки, где переключиться между семечками, растениями и гирами,
 -- и чтобы отображало только эти варианты».
+-- Закладки семечек и растений показывают НАСТОЯЩИЕ МОДЕЛИ (семечко
+-- яблони и яблоню, `thumb`), не иконки: росток и лист из набора были обе
+-- зелёные и друг от друга не отличались (владелец: «смайлики не хорошо
+-- подобраны, надо подобрать семечку и растение»). Гир — по-прежнему бита.
 local TABS = {
-	{ id = "seed", glyph = "seed", label = "Seeds", accent = Theme.color.growing },
-	{ id = "plant", glyph = "leaf", label = "Plants", accent = Theme.color.money },
+	{ id = "seed", glyph = "seed", thumb = { biome = 1, slot = 1, kind = "seed" }, label = "Seeds", accent = Theme.color.growing },
+	{ id = "plant", glyph = "leaf", thumb = { biome = 1, slot = 1, kind = "plant" }, label = "Plants", accent = Theme.color.money },
 	{ id = "gear", glyph = "bat", accent = Theme.color.danger, label = "Gear" },
 }
 
@@ -267,7 +271,11 @@ local function buildDock(gui: ScreenGui)
 			Position = UDim2.fromOffset(10, 46 + (i - 1) * (TABS_W - 4)),
 			BackgroundColor3 = Theme.color.panelDeep, Outline = 2.5, ZIndex = 10, Parent = panel,
 		}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(4) })
-		Widgets.inset({ Glyph = t.glyph, Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), ZIndex = 10, Parent = b })
+		local well = Widgets.inset({ Glyph = t.thumb and "" or t.glyph, Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), ZIndex = 10, Parent = b })
+		if t.thumb and not Thumb.make(well, t.thumb.biome, t.thumb.slot, t.thumb.kind, { small = true, zIndex = 11 }) then
+			local g = well:FindFirstChildWhichIsA("TextLabel")
+			if g then g.Text = t.glyph end
+		end
 		local hit = create("TextButton", {
 			Name = "Hit", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 13, Parent = b,
 		})

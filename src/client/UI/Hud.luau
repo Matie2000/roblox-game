@@ -186,9 +186,12 @@ local function makeBook(parent: Instance, book: Book)
 	local left = book.side < 0
 	local accent = book.accent
 
-	-- корешок у края экрана
+	-- корешок у края экрана: ОДНА ИКОНКА, без слова (владелец, сентябрь
+	-- 2026: «слева просто иконку книжечки, справа иконку огорода, без
+	-- надписи меню и без надписи»). Слева — книга (та же, что у индекса),
+	-- справа — грядка.
 	local spine = create("TextButton", {
-		Name = book.title .. "Spine", Size = UDim2.fromOffset(56, 150),
+		Name = book.title .. "Spine", Size = UDim2.fromOffset(66, 66),
 		Position = left and UDim2.new(0, 10, 0.5, 0) or UDim2.new(1, -10, 0.5, 0),
 		AnchorPoint = Vector2.new(left and 0 or 1, 0.5),
 		BackgroundColor3 = accent, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
@@ -196,14 +199,8 @@ local function makeBook(parent: Instance, book: Book)
 	}, { Widgets.edge(2), Widgets.sheen(), Widgets.bevel(6), Widgets.outline(4) })
 	Widgets.rounded(spine)
 	Widgets.inset({
-		Name = "Well", Glyph = book.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = spine,
-	})
-	local letters = {}
-	for ch in book.title:gmatch(".") do table.insert(letters, ch) end
-	Widgets.label({
-		Text = table.concat(letters, "\n"), Size = UDim2.new(1, 0, 1, -56), Position = UDim2.fromOffset(0, 52),
-		TextScaled = true, MaxTextSize = 17, Parent = spine,
+		Name = "Well", Glyph = book.glyph, MaxTextSize = 30, Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = spine,
 	})
 
 	-- книга: обложка по центру, закладки над ней

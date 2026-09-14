@@ -217,6 +217,7 @@ function ShopStand.build(parent: Instance, spec, cf: CFrame, opts)
 	local a = spec.accent
 	local post = darken(a, 0.62)
 	local W, D = 30, 16
+	local firstNew = #parent:GetChildren() + 1
 
 	----------------------------------------------------------------
 	-- настил и коврик
@@ -435,6 +436,24 @@ function ShopStand.build(parent: Instance, spec, cf: CFrame, opts)
 		}) do
 			local disc = neon(parent, Vector3.new(layer.t, layer.d, layer.d), ringCF * CFrame.new(i * 0.05, 0, 0), layer.c, Enum.PartType.Cylinder)
 			disc.Transparency = layer.al
+		end
+	end
+	-- КИОСК ТВЁРДЫЙ (владелец, сентябрь 2026: «сделаем витрины физическими,
+	-- чтобы игрок сквозь них не мог проходить, а упирался»): настил,
+	-- прилавок, стенки, стойки — всё крупное ниже десяти студов. Мелочь
+	-- (флажки, банки, гирлянда, круг перед прилавком) остаётся проходимой,
+	-- чтобы не цепляться за неё; на стенде (`opts.zone` нет) тоже твёрдо —
+	-- по стенду ходят.
+	local kids = parent:GetChildren()
+	for i = firstNew, #kids do
+		local p = kids[i]
+		if p:IsA("BasePart") then
+			local sz = p.Size
+			local low = math.min(sz.X, sz.Y, sz.Z)
+			local rel = cf:PointToObjectSpace(p.Position)
+			if low >= 0.5 and math.max(sz.X, sz.Y, sz.Z) >= 3 and rel.Y <= 10 and p.Material ~= Enum.Material.Neon then
+				p.CanCollide = true
+			end
 		end
 	end
 	return subLabel

@@ -195,7 +195,10 @@ end
 
 function Common.seat(model, pad)
 	local cf, size = model:GetBoundingBox()
-	local target = Vector3.new(pad.Position.X, pad.Position.Y + pad.Size.X / 2 + size.Y / 2, pad.Position.Z)
+	-- Насыпь тонет в постаменте: отметка земли модели (Sink, см. mound)
+	-- ложится вровень с верхом постамента, а не низ коробки.
+	local sink = (model:GetAttribute("Sink") or 0) * model:GetScale()
+	local target = Vector3.new(pad.Position.X, pad.Position.Y + pad.Size.X / 2 + size.Y / 2 - sink, pad.Position.Z)
 	local delta = target - cf.Position
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") then
@@ -353,6 +356,19 @@ function Common.fruit(m, at, rx, ry, rz, body, shade, sheen, stalk, stalkTo, mat
 end
 
 -- Smooth ground so nothing sprouts out of thin air.
+--
+-- НАСЫПЬ ПОЧТИ ЦЕЛИКОМ УХОДИТ ПОД ЗЕМЛЮ (владелец, сентябрь 2026: «каждому
+-- растению уменьшить платформу; у грибов она не особо хорошая»). Модели
+-- не трогаются: тело каждого растения посажено на купол, и ужать купол
+-- значило бы пересаживать все шестьдесят три. Вместо этого насыпь пишет
+-- на модель GroundY — высоту, которая в саду и на стенде ляжет вровень
+-- с землёй: макушка купола (0.57 rx) минус тонкая видимая шайба
+-- (Common.PAD · rx). Всё, что ниже, — сам купол, кольца камней и мусора
+-- по его склону, — тонет в грядке; видна плоская шайба в четверть
+-- прежней высоты и в три четверти ширины. Сажают по этой отметке
+-- `Plants.build` (атрибут Sink), `Common.seat`, `Garden.settle`
+-- и призрак посадки; в руках и в миниатюре модель по-прежнему целиком.
+Common.PAD = 0.14
 function Common.mound(m, rx, tone, tone2, mat)
 	mat = mat or Common.SAND
 	Common.part(m, Common.BALL, Vector3.new(rx * 2, rx * 0.7, rx * 1.85), CFrame.new(0, rx * 0.22, 0), tone, mat)
@@ -360,6 +376,9 @@ function Common.mound(m, rx, tone, tone2, mat)
 		CFrame.new(rx * 0.2, rx * 0.3, -rx * 0.15), tone2 or tone, mat)
 	Common.part(m, Common.BALL, Vector3.new(rx * 1.1, rx * 0.4, rx * 1.0),
 		CFrame.new(-rx * 0.3, rx * 0.26, rx * 0.22), tone, mat)
+	if m:IsA("Model") then
+		m:SetAttribute("GroundY", rx * 0.57 - rx * Common.PAD)
+	end
 end
 
 -- A canopy: overlapping masses with individual leaves laid over the skin of
