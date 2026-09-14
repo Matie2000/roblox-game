@@ -392,17 +392,11 @@ function USE.bat(player: Player, data)
 	local stats = ShopList.batStats(data.batLevel)
 	local me = hrpOf(player)
 	if not me then return false, "" end
-	local tool = Gear.tool(player, "bat")
-	-- Замах: штатный скрипт персонажа играет toolslash по этой метке,
-	-- загружать анимацию не нужно.
-	if tool then
-		local anim = Instance.new("StringValue")
-		anim.Name = "toolanim"
-		anim.Value = "Slash"
-		anim.Parent = tool
-		-- Клиент снимает метку у себя, на сервере она осталась бы навсегда.
-		Debris:AddItem(anim, 1)
-	end
+	-- Замах: атрибут с серверным временем, каждый клиент крутит бейсбольный
+	-- замах у себя по кадрам BatPose (штатный toolslash снят вместе
+	-- с горизонтальным хватом).
+	local character = player.Character
+	if character then character:SetAttribute("Swing", now()) end
 	Audio.world("gear_swing", me.Position)
 	local victim = target(player, stats.range, 85)
 	if not victim then return true, "" end

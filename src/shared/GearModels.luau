@@ -94,7 +94,8 @@ end
 
 -- Вещь из шаблона в месте: невидимая ручка в ладони, детали шаблона
 -- ставятся относительно неё в той раме, в какой лежат, и привариваются.
-local function fromTemplate(tool: Tool, key: string): boolean
+-- `turn` — дополнительный поворот шаблона вокруг ладони (бита: стоймя).
+local function fromTemplate(tool: Tool, key: string, turn: CFrame?): boolean
 	local tmpl = template(key)
 	if not tmpl then return false end
 	local h = handle(tool, Vector3.new(0.4, 0.4, 0.4), INK)
@@ -102,7 +103,7 @@ local function fromTemplate(tool: Tool, key: string): boolean
 	for _, d in ipairs(tmpl:GetChildren()) do
 		if d:IsA("BasePart") then
 			local c = d:Clone()
-			c.CFrame = h.CFrame * d.CFrame
+			c.CFrame = h.CFrame * (turn or CFrame.new()) * d.CFrame
 			c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.Massless, c.CastShadow = false, false, false, false, true, false
 			c.Parent = tool
 			weld(h, c)
@@ -124,14 +125,21 @@ local BAT_COLORS = {
 	{ Color3.fromRGB(186, 96, 255), Enum.Material.Neon },
 }
 
+-- БИТА СТОИТ СТОЙМЯ. Шаблоны лежат вдоль −Z ручки (вперёд по руке), как
+-- любой инструмент, и в штатной позе бита торчала горизонтально вперёд.
+-- Владелец: «держать вертикально». Поворот на 90° вокруг X кладёт
+-- −Z шаблона на +Y ручки: набалдашник под кулаком, ствол вверх — как
+-- классический меч. Хват двумя руками и замах — Pose.luau + BatPose.
+local BAT_UP = CFrame.Angles(math.rad(90), 0, 0)
+
 function GearModels.bat(tool: Tool, level: number?)
 	local lvl = math.clamp((level or 0) + 1, 1, #TEMPLATES.bat)
-	if fromTemplate(tool, TEMPLATES.bat[lvl]) then
+	if fromTemplate(tool, TEMPLATES.bat[lvl], BAT_UP) then
 		-- Пятый уровень — та же золотая бита, но светится: последняя ступень
 		-- обязана читаться в чужих руках, а шестой модели у нас нет.
 		if lvl >= 6 then
 			local h = tool:FindFirstChild("Handle") :: Part
-			local glow = add(tool, h, Vector3.new(1.05, 1.05, 0.3), CFrame.new(0, 0, -2.2) * ALONG_Z, Color3.fromRGB(255, 236, 140), Enum.Material.Neon, Enum.PartType.Cylinder)
+			local glow = add(tool, h, Vector3.new(1.05, 1.05, 0.3), BAT_UP * CFrame.new(0, 0, -2.2) * ALONG_Z, Color3.fromRGB(255, 236, 140), Enum.Material.Neon, Enum.PartType.Cylinder)
 			glow.Transparency = 0.25
 		end
 		return tool
@@ -141,14 +149,15 @@ function GearModels.bat(tool: Tool, level: number?)
 	-- Ручка — БЛОК, не цилиндр: движок ставит Handle по своим осям, и поворот,
 	-- заданный при постройке, не переживает экипировку. Цилиндр лёг бы
 	-- вдоль руки поперёк. Ладонь держит середину рукояти, набалдашник назад.
-	local h = handle(tool, Vector3.new(0.44, 0.44, 1.3), INK)
-	add(tool, h, Vector3.new(0.62, 0.62, 0.26), CFrame.new(0, 0, 0.78) * ALONG_Z, INK, nil, Enum.PartType.Cylinder)         -- набалдашник
-	add(tool, h, Vector3.new(0.5, 0.5, 0.4), CFrame.new(0, 0, -0.55) * ALONG_Z, Color3.fromRGB(230, 230, 236), nil, Enum.PartType.Cylinder) -- обмотка
-	add(tool, h, Vector3.new(0.66, 0.66, 1.1), CFrame.new(0, 0, -1.25) * ALONG_Z, color, material, Enum.PartType.Cylinder)  -- сужение
-	add(tool, h, Vector3.new(0.92, 0.92, 1.9), CFrame.new(0, 0, -2.7) * ALONG_Z, color, material, Enum.PartType.Cylinder)   -- ствол
-	add(tool, h, Vector3.new(0.92, 0.92, 0.92), CFrame.new(0, 0, -3.65), color, material, Enum.PartType.Ball)              -- торец
+	local h = handle(tool, Vector3.new(0.44, 0.44, 0.44), INK)
+	add(tool, h, Vector3.new(0.44, 0.44, 1.3), BAT_UP * ALONG_Z, INK, nil, Enum.PartType.Cylinder)                                   -- рукоять
+	add(tool, h, Vector3.new(0.62, 0.62, 0.26), BAT_UP * CFrame.new(0, 0, 0.78) * ALONG_Z, INK, nil, Enum.PartType.Cylinder)         -- набалдашник
+	add(tool, h, Vector3.new(0.5, 0.5, 0.4), BAT_UP * CFrame.new(0, 0, -0.55) * ALONG_Z, Color3.fromRGB(230, 230, 236), nil, Enum.PartType.Cylinder) -- обмотка
+	add(tool, h, Vector3.new(0.66, 0.66, 1.1), BAT_UP * CFrame.new(0, 0, -1.25) * ALONG_Z, color, material, Enum.PartType.Cylinder)  -- сужение
+	add(tool, h, Vector3.new(0.92, 0.92, 1.9), BAT_UP * CFrame.new(0, 0, -2.7) * ALONG_Z, color, material, Enum.PartType.Cylinder)   -- ствол
+	add(tool, h, Vector3.new(0.92, 0.92, 0.92), BAT_UP * CFrame.new(0, 0, -3.65), color, material, Enum.PartType.Ball)              -- торец
 	if (level or 0) >= 3 then
-		add(tool, h, Vector3.new(0.98, 0.98, 0.22), CFrame.new(0, 0, -2.0) * ALONG_Z, Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Cylinder)
+		add(tool, h, Vector3.new(0.98, 0.98, 0.22), BAT_UP * CFrame.new(0, 0, -2.0) * ALONG_Z, Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Cylinder)
 	end
 	return tool
 end

@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local BatPose = require(ReplicatedStorage.Shared.BatPose)
 
 local Gear = {}
 
@@ -43,6 +44,13 @@ local function wire(tool: Tool)
 	tool.Activated:Connect(function()
 		if busy then return end
 		busy = true
+		-- Бита: замах у себя сразу, не дожидаясь сервера, — так удар
+		-- отзывается в ту же долю секунды; атрибут Swing, который придёт
+		-- следом, для своего персонажа пропускается (см. swingOf).
+		if id == "bat" and player.Character then
+			local ready = (tool:GetAttribute("ReadyAt") or 0) <= now()
+			if ready then Gear.swing(player.Character, true) end
+		end
 		task.spawn(function()
 			pcall(function() Net.fn("GearUse"):InvokeServer(id) end)
 			task.wait(0.15)
@@ -81,6 +89,62 @@ local function sweep()
 			end
 		end
 	end
+end
+
+----------------------------------------------------------------
+-- Замах битой
+----------------------------------------------------------------
+-- Каждый клиент крутит замах у себя: аттачмент BatGrip на торсе (цель
+-- правой кисти, поставил сервер) едет по кадрам BatPose, а левая кисть
+-- держится за ручку сама — её цель на ручке. CFrame аттачмента с клиента
+-- не реплицируется, поэтому сервер всё время видит покой, а замах
+-- рисует тот, кто смотрит. Свой персонаж: замах стартует по нажатию,
+-- а пришедший следом атрибут Swing пропускается, если с нажатия прошло
+-- меньше половины секунды.
+local swinging: { [Model]: number } = {}   -- персонаж → когда начали
+
+function Gear.swing(character: Model, mine: boolean?)
+	local torso = character:FindFirstChild("UpperTorso")
+	local at = torso and torso:FindFirstChild("BatGrip")
+	local tool = character:FindFirstChildOfClass("Tool")
+	local hand = character:FindFirstChild("RightHand")
+	local gripAtt = hand and hand:FindFirstChild("RightGripAttachment")
+	if not (at and tool and gripAtt and tool:GetAttribute("Gear") == "bat") then return end
+	local t0 = os.clock()
+	if mine == nil and swinging[character] and t0 - swinging[character] < 0.5 then return end
+	swinging[character] = t0
+	local grip = tool.Grip
+	task.spawn(function()
+		while true do
+			local t = os.clock() - t0
+			if swinging[character] ~= t0 or not at.Parent then return end
+			if t >= BatPose.DURATION then break end
+			at.CFrame = BatPose.handTarget(BatPose.at(t), grip, gripAtt)
+			RunService.RenderStepped:Wait()
+		end
+		if at.Parent then
+			at.CFrame = BatPose.handTarget(BatPose.handleFrame(BatPose.REST), grip, gripAtt)
+		end
+		if swinging[character] == t0 then swinging[character] = nil end
+	end)
+end
+
+local watched: { [Model]: boolean } = {}
+
+local function watchSwings(other: Player)
+	local function hook(character: Model)
+		if watched[character] then return end
+		watched[character] = true
+		character:GetAttributeChangedSignal("Swing"):Connect(function()
+			if character:GetAttribute("Swing") then Gear.swing(character, nil) end
+		end)
+		character.Destroying:Connect(function()
+			watched[character] = nil
+			swinging[character] = nil
+		end)
+	end
+	if other.Character then hook(other.Character) end
+	other.CharacterAdded:Connect(hook)
 end
 
 ----------------------------------------------------------------
@@ -193,6 +257,8 @@ end
 function Gear.start()
 	Net.event("Knock").OnClientEvent:Connect(knock)
 	Net.event("Frozen").OnClientEvent:Connect(frozen)
+	for _, other in ipairs(Players:GetPlayers()) do watchSwings(other) end
+	Players.PlayerAdded:Connect(watchSwings)
 
 	task.spawn(function()
 		while true do

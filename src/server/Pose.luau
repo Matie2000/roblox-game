@@ -36,6 +36,9 @@
 -- ставится НИЗОМ у этих рук и растёт вверх (Held.carryFrame).
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BatPose = require(ReplicatedStorage.Shared.BatPose)
 
 local Pose = {}
 
@@ -80,6 +83,66 @@ local function torsoOf(character: Model): BasePart?
 	return (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")) :: BasePart?
 end
 
+-- Хват биты: две руки на рукояти, бита вертикально, см. BatPose.
+local function clearBat(character: Model)
+	local hum = character:FindFirstChildWhichIsA("Humanoid")
+	for _, name in ipairs({ "BatGrip", "BatGripL" }) do
+		local ik = hum and hum:FindFirstChild(name)
+		if ik then ik:Destroy() end
+	end
+	local torso = torsoOf(character)
+	local at = torso and torso:FindFirstChild("BatGrip")
+	if at then at:Destroy() end
+end
+
+local function buildBat(character: Model, tool: Tool): boolean
+	local hum = character:FindFirstChildWhichIsA("Humanoid")
+	local torso = torsoOf(character)
+	local handle = tool:FindFirstChild("Handle")
+	local rHand, rArm = character:FindFirstChild("RightHand"), character:FindFirstChild("RightUpperArm")
+	local lHand, lArm = character:FindFirstChild("LeftHand"), character:FindFirstChild("LeftUpperArm")
+	local gripAtt = rHand and rHand:FindFirstChild("RightGripAttachment")
+	if not (hum and torso and handle and rHand and rArm and lHand and lArm and gripAtt) then return false end
+	if not hum:FindFirstChildWhichIsA("Animator") then return false end
+	if hum:FindFirstChild("BatGrip") then return true end
+
+	local at = Instance.new("Attachment")
+	at.Name = "BatGrip"
+	at.CFrame = BatPose.handTarget(BatPose.handleFrame(BatPose.REST), tool.Grip, gripAtt)
+	at.Parent = torso
+
+	local ik = Instance.new("IKControl")
+	ik.Name = "BatGrip"
+	ik.Type = Enum.IKControlType.Transform
+	ik.ChainRoot = rArm
+	ik.EndEffector = rHand
+	ik.Target = at
+	-- Сглаживание почти нулевое: замах быстрый, и при 0.05 кисть отставала
+	-- от цели на три четверти студа посреди удара.
+	ik.SmoothTime = 0.03
+	ik.Weight = 1
+	ik.Parent = hum
+
+	-- Левая кисть едет за ручкой: цель на самой ручке, ниже правой.
+	local atL = handle:FindFirstChild("BatGripL")
+	if not atL then
+		atL = Instance.new("Attachment")
+		atL.Name = "BatGripL"
+		atL.CFrame = BatPose.LEFT_OFFSET
+		atL.Parent = handle
+	end
+	local ikL = Instance.new("IKControl")
+	ikL.Name = "BatGripL"
+	ikL.Type = Enum.IKControlType.Position
+	ikL.ChainRoot = lArm
+	ikL.EndEffector = lHand
+	ikL.Target = atL
+	ikL.SmoothTime = 0.03
+	ikL.Weight = 1
+	ikL.Parent = hum
+	return true
+end
+
 function Pose.clear(character: Model?)
 	if not character then return end
 	local hum = character:FindFirstChildWhichIsA("Humanoid")
@@ -89,6 +152,7 @@ function Pose.clear(character: Model?)
 	local at = torso and torso:FindFirstChild("PoseGrip")
 	if at then at:Destroy() end
 	character:SetAttribute("PoseGrip", nil)
+	clearBat(character)
 end
 
 -- Построить хват. Идемпотентно: второй вызов подряд ничего не пересоздаёт,
@@ -147,9 +211,12 @@ local function wants(character: Model): string?
 	if character:GetAttribute("CarryBiome") then return "carry" end
 	local tool = character:FindFirstChildOfClass("Tool")
 	if not tool then return nil end
-	-- Гир держится штатной позой движка: у него настоящий Handle в кисти
-	-- и свой замах (toolslash). Хват IK поверх него уносил бы биту над
-	-- голову, как семечко, и съедал бы анимацию удара.
+	-- Бита — свой хват: две руки, вертикально, замах через BatPose (только
+	-- R15: у R6 нет ни кистей, ни плеч как отдельных костей). Остальной гир
+	-- держится штатной позой движка: настоящий Handle в кисти.
+	if tool:GetAttribute("Gear") == "bat" then
+		return character:FindFirstChild("UpperTorso") and "bat" or nil
+	end
 	if tool:GetAttribute("Gear") then return nil end
 	return tool:GetAttribute("Kind") == "plant" and "heavy" or "hold"
 end
@@ -157,7 +224,14 @@ end
 local function refresh(character: Model)
 	if not character.Parent then return end
 	local grip = wants(character)
-	if grip then
+	if grip == "bat" then
+		local tool = character:FindFirstChildOfClass("Tool")
+		local hum = character:FindFirstChildWhichIsA("Humanoid")
+		local old = hum and hum:FindFirstChild("PoseGrip")
+		if old then Pose.clear(character) end
+		if tool then buildBat(character, tool) end
+	elseif grip then
+		clearBat(character)
 		build(character, grip)
 	else
 		Pose.clear(character)
