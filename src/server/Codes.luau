@@ -17,15 +17,36 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Shops = require(ReplicatedStorage.Shared.Shops)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Profile = require(script.Parent.Profile)
+local Items = require(script.Parent.Items)
+local Carry = require(script.Parent.Carry)
+
+local rng = Random.new()
 
 local Codes = {}
 
 -- Ключ — канонический вид, каким его увидит нормализация: строчные буквы,
 -- цифры, дефис и подчёркивание. label — как код показать игроку в ответе.
 -- expires — отметка времени `os.time()`, ноль или nil означает «навсегда».
+-- Четыре кода на выпуск (сентябрь 2026, владелец: «два на старт —
+-- небольшой буст, два — чтобы влияли и на late game»). Имена — рабочие,
+-- меняются здесь; ключ — строчными, label — как показывать.
+--   money  — деньги (в earned не идут, см. ниже)
+--   points — очки скорости
+--   seed   — семечко: size 1…5 (размер норы), biome — номер или "deepest"
+--            (самая глубокая локация, из которой игрок ДОНОСИЛ): так подарок
+--            растёт вместе с игроком и не перепрыгивает локацию
+--   boost  — { id = "money2x", minutes = N }: тот же буст, что за Robux
 local CODES = {
-	release = { label = "RELEASE", money = 25000 },
+	-- старт: половина первого велосипеда и одно редкое семечко луга
+	welcome   = { label = "WELCOME",   money = 8000 },
+	firstseed = { label = "FIRSTSEED", seed = { size = 3, biome = 1 } },
+	-- дальше: растут вместе с игроком — доход сада ×2 на двадцать минут
+	-- и крупное семечко из самой глубокой пройденной локации
+	fortress  = { label = "FORTRESS",  boost = { id = "money2x", minutes = 20 } },
+	deepdig   = { label = "DEEPDIG",   seed = { size = 4, biome = "deepest" } },
 }
 
 -- Полсекунды мало: у кода, в отличие от лавки, нет второй опоры вроде
@@ -106,12 +127,40 @@ function Codes.redeem(player: Player, raw: any): (boolean, string)
 	if data.codes[id] then
 		return false, ("You already used %s"):format(spec.label)
 	end
+	-- Место под семечко проверяется ДО отметки, как у дейлика: иначе код
+	-- съеден, а семечко не влезло. Отказ называет числа.
+	if spec.seed and not Items.room(player, "seed") then
+		return false, ("Backpack full — %d/%d seeds — make room first"):format(
+			Items.countKind(player, "seed"), Items.cap(data, "seed"))
+	end
 
 	-- Отметка ДО выдачи, по тому же правилу, что нора гасится до начисления
 	-- семечка: между проверкой и выдачей поток может уступить.
 	data.codes[id] = os.time()
 
 	local said = {}
+	if spec.points then
+		data.speedPoints = (data.speedPoints or 0) + spec.points
+		table.insert(said, Seeds.count(spec.points) .. " SPEED")
+	end
+	if spec.seed then
+		local biome = spec.seed.biome == "deepest" and (data.deepest or 1) or (spec.seed.biome or 1)
+		local seed = Seeds.roll(biome, spec.seed.size or 1, rng)
+		seed.kind, seed.stored = "seed", true
+		if Items.add(player, seed) then
+			table.insert(said, "a seed from the " .. (Config.zones[biome] and Config.zones[biome].title or "corridor"))
+		end
+	end
+	if spec.boost then
+		data.boosts = data.boosts or {}
+		local was = data.boosts[spec.boost.id]
+		if was ~= Shops.FOREVER then
+			local from = math.max(os.time(), type(was) == "number" and was or 0)
+			data.boosts[spec.boost.id] = from + (spec.boost.minutes or 0) * 60
+		end
+		local item = Shops.robuxItem(spec.boost.id)
+		table.insert(said, ("%s %d min"):format(item and item.name or spec.boost.id, spec.boost.minutes or 0))
+	end
 	if spec.money then
 		data.money += spec.money
 		-- К `earned` НЕ прибавляем, и это не забывчивость. `earned` держит
@@ -123,6 +172,7 @@ function Codes.redeem(player: Player, raw: any): (boolean, string)
 	end
 
 	Profile.push(player)
+	if spec.points then Carry.refresh(player) end
 	Net.event("Sound"):FireClient(player, "buy")
 	notify(player, ("%s  ·  %s"):format(spec.label, table.concat(said, "  ·  ")), "good")
 	return true, ("%s redeemed"):format(spec.label)

@@ -761,6 +761,29 @@ function Panels.settings(): Frame
 		list.CanvasPosition = Vector2.new(0, list.AbsoluteCanvasSize.Y)
 	end)
 
+	----------------------------------------------------------------
+	-- Авторство: game-icons.net отдаёт силуэты под CC BY 3.0, и строка
+	-- с указанием авторов — условие лицензии, а не любезность. Пак
+	-- @gvesster и партнёрские библиотеки Store этого не требуют, но
+	-- стоят рядом: одна строка на всё, что взято снаружи.
+	----------------------------------------------------------------
+	create("Frame", {
+		Name = "Rule2", LayoutOrder = 95, Size = UDim2.new(1, -10, 0, 4),
+		BackgroundColor3 = Theme.color.textDim, BackgroundTransparency = 0.5,
+		BorderSizePixel = 0, Parent = list,
+	})
+	Widgets.label({
+		Text = "CREDITS", LayoutOrder = 96, Size = UDim2.new(1, -10, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18,
+		TextColor3 = Theme.color.textDim, Parent = list,
+	})
+	Widgets.label({
+		Text = "Icons: game-icons.net (CC BY 3.0) · Free Icon Pack by @gvesster\nMusic & sounds: APM Music, Pro Sound Effects, Roblox — via Creator Store",
+		LayoutOrder = 97, Size = UDim2.new(1, -10, 0, 40), TextWrapped = true, TextScaled = false, TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Theme.color.textDim, Shadow = false, Parent = list,
+	})
+
 	State.changed:Connect(function()
 		for _, f in ipairs(painters) do f() end
 	end)

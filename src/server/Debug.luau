@@ -533,6 +533,15 @@ function COMMANDS.tutorial(player)
 	return "tutorialDone = false, профиль сохранён"
 end
 
+-- Забыть введённые коды: чтобы владелец мог проверить их ещё раз.
+function COMMANDS.clearcodes(player)
+	local data = Profile.get(player)
+	local n = 0
+	for _ in pairs(data.codes or {}) do n += 1 end
+	data.codes = {}
+	return ("забыто кодов: %d"):format(n)
+end
+
 function COMMANDS.state(player)
 	local data = Profile.get(player)
 	local seeds, plants = 0, 0

@@ -113,11 +113,23 @@ local function clutterList(): { Instance }
 	if path then table.insert(list, path) end
 	return list
 end
+-- Плоское на земле — не помеха: борозды расчёсанного песка и круги
+-- сакуры лежат по всей локации слоем в десятую студа, и с ними как
+-- с декором сакура клала 6 нор вместо 14–18 (397 точек из 400 были
+-- «заняты»). Мерится вертикальный габарит детали В МИРЕ, а не Size.Y:
+-- круг — плита, повёрнутая набок, у неё Size.Y 36, а высота 0.1.
+local function worldHeight(p: BasePart): number
+	local cf, sz = p.CFrame, p.Size
+	return math.abs(cf.RightVector.Y) * sz.X + math.abs(cf.UpVector.Y) * sz.Y + math.abs(cf.LookVector.Y) * sz.Z
+end
 local function clutterAt(x: number, y: number, z: number, R: number): boolean
 	if #clutterParams.FilterDescendantsInstances == 0 then return false end
 	local w = R * 2 + 6
 	local hits = workspace:GetPartBoundsInBox(CFrame.new(x, y + 6, z), Vector3.new(w, 12, w), clutterParams)
-	return #hits > 0
+	for _, h in ipairs(hits) do
+		if worldHeight(h) > 0.6 then return true end
+	end
+	return false
 end
 
 ----------------------------------------------------------------
