@@ -523,6 +523,16 @@ function COMMANDS.options(player)
 	return table.concat(out, " ")
 end
 
+-- Сбросить флаг обучения: при следующем входе слайды покажутся снова
+-- (профиль сохраняется тут же, чтобы пережить остановку Play).
+function COMMANDS.tutorial(player)
+	local data = Profile.get(player)
+	if type(data.options) ~= "table" then data.options = {} end
+	data.options.tutorialDone = false
+	Profile.save(player)
+	return "tutorialDone = false, профиль сохранён"
+end
+
 function COMMANDS.state(player)
 	local data = Profile.get(player)
 	local seeds, plants = 0, 0
