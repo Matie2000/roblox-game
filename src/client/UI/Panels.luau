@@ -718,38 +718,40 @@ function Panels.growing(): Frame
 		count.Text = ("%d / %d"):format(#snap.garden, snap.slots)
 		empty.Visible = #snap.garden == 0
 
+		-- Строка выше и картинка крупнее, текста меньше (владелец: «в Growing
+		-- очень много текста, увеличил бы картинки»): имя, мутация СВОИМ
+		-- цветом, полоса и справа — доход в секунду, а не цена продажи.
 		for i, g in ipairs(snap.garden) do
 			local row = Widgets.card({
-				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 62),
+				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 84),
 				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
 			}, { Widgets.edge(2), Widgets.sheen(0.3) })
 			-- Пока растёт — показываем СЕМЕЧКО, после созревания растение:
 			-- ровно то, что стоит на грядке в эту секунду.
 			local ripe = g.age and g.grow and g.age >= g.grow
 			local well = Widgets.inset({
-				Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(7, 7), Parent = row,
+				Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(7, 7), Parent = row,
 			})
 			if not Thumb.make(well, g.biome, g.slot, ripe and "plant" or "seed", { small = true }) then
 				Widgets.label({
 					Text = BIOME_GLYPH[g.biome] or "🌱", Size = UDim2.fromScale(1, 1),
-					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 30,
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 36,
 					Shadow = false, Parent = well,
 				})
 			end
 			-- Название открывается вместе с породой: посадил загадку —
 			-- узнал, когда выросло.
 			local open = isKnown(ripe and "plant" or "seed")
-			Widgets.label({ Text = open and g.label or "???",
-				Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(63, 6),
-				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19, Parent = row })
-			local sub = (g.mutation and g.mutation ~= "none") and (g.rarity .. " · " .. g.mutation) or g.rarity
-			Widgets.label({ Text = sub, Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(63, 27),
-				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
-				TextColor3 = RARITY_COLOR[g.rarity] or Theme.color.textDim, Parent = row })
-			local bar = Widgets.bar({ Size = UDim2.new(1, -240, 0, 11), Position = UDim2.fromOffset(63, 46),
+			local mut = (g.mutation and g.mutation ~= "none") and Seeds.mutation(g.mutation) or nil
+			local title = open and g.label or "???"
+			if mut then title = title .. ('  <font color="#%s">%s</font>'):format(mut.color:ToHex(), mut.label) end
+			Widgets.label({ Text = title, RichText = true,
+				Size = UDim2.new(1, -230, 0, 26), Position = UDim2.fromOffset(86, 12),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 21, Parent = row })
+			local bar = Widgets.bar({ Size = UDim2.new(1, -250, 0, 14), Position = UDim2.fromOffset(86, 50),
 				Fill = 0, Accent = Theme.color.growing, Parent = row })
-			local clock = Widgets.label({ Text = "", Size = UDim2.fromOffset(96, 26), Position = UDim2.new(1, -104, 0.5, 0),
-				AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 18,
+			local clock = Widgets.label({ Text = "", Size = UDim2.fromOffset(130, 30), Position = UDim2.new(1, -138, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 20,
 				TextColor3 = Theme.color.growing, Parent = row })
 			table.insert(rows, { row = row, bar = bar, clock = clock, entry = g })
 		end
@@ -764,7 +766,9 @@ function Panels.growing(): Frame
 			local left = grow - age
 			r.bar.Fill.Size = UDim2.fromScale(math.clamp(age / grow, 0, 1), 1)
 			if left <= 0 then
-				r.clock.Text = "$ " .. money(r.entry.sell)
+				-- Созрело: справа доход в секунду (владелец: «если это цена
+				-- продажи — поменяй на то, что приносит в секунду»).
+				r.clock.Text = "+$" .. Seeds.rate(r.entry.income or 0) .. "/s"
 				r.clock.TextColor3 = Color3.fromRGB(140, 240, 130)
 				r.bar.Fill.BackgroundColor3 = Color3.fromRGB(140, 240, 130)
 			else
@@ -821,10 +825,29 @@ local function itemPanel(cfg: { [string]: any }): Frame
 		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
 	local stripText = Widgets.label({
-		Text = "", Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(10, 0),
+		Text = "", Size = UDim2.new(1, -420, 1, 0), Position = UDim2.fromOffset(10, 0),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = true, MaxTextSize = 17, Parent = strip,
 	})
+	-- СОРТИРОВКА (владелец: «неудобно смотреть семечки — кнопка сортировки
+	-- по редкости и по дате»): две кнопки в полосе, активная — цветом
+	-- панели. По редкости — редкие сверху, при равной — мутация дороже
+	-- выше; по дате — новые сверху (номер записи растёт со временем).
+	local sortMode = "date"
+	local sortBtns = {}
+	local rebuildRef
+	for i, mode in ipairs({ { id = "date", text = "NEWEST" }, { id = "rarity", text = "RAREST" } }) do
+		local b = Widgets.button({
+			Name = "Sort_" .. mode.id, Text = mode.text, Size = UDim2.fromOffset(88, 26),
+			Position = UDim2.new(1, -142 - 96 * (3 - i), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			MaxTextSize = 13, Accent = cfg.accent, Parent = strip,
+		})
+		sortBtns[mode.id] = b
+		b.Activated:Connect(function()
+			sortMode = mode.id
+			if rebuildRef then rebuildRef() end
+		end)
+	end
 	-- Убрать всё разом. Без этой кнопки игрок с полным хотбаром обязан
 	-- экипировать по одному и десять раз нажать G: механика есть,
 	-- а пользоваться ей невозможно.
@@ -862,10 +885,31 @@ local function itemPanel(cfg: { [string]: any }): Frame
 
 	stowAll.Activated:Connect(function() ask("StowItem", "all") end)
 
+	local RANK = { Legendary = 5, Epic = 4, Rare = 3, Uncommon = 2, Common = 1 }
+	local function sorted(items)
+		local out = table.clone(items)
+		if sortMode == "rarity" then
+			table.sort(out, function(a, b)
+				local ra, rb = RANK[a.rarity] or 0, RANK[b.rarity] or 0
+				if ra ~= rb then return ra > rb end
+				local ma = (Seeds.mutation(a.mutation) or {}).mult or 1
+				local mb = (Seeds.mutation(b.mutation) or {}).mult or 1
+				if ma ~= mb then return ma > mb end
+				return (a.uid or 0) > (b.uid or 0)
+			end)
+		else
+			table.sort(out, function(a, b) return (a.uid or 0) > (b.uid or 0) end)
+		end
+		return out
+	end
+
 	local cells: { Instance } = {}
 	local function rebuild()
 		for _, c in ipairs(cells) do c:Destroy() end
 		table.clear(cells)
+		for id, b in pairs(sortBtns) do
+			b.BackgroundColor3 = (id == sortMode) and cfg.accent or Theme.color.panelDeep
+		end
 		local snap = State.get()
 		badge.Text = cfg.badge(snap)
 		local used, max = snap.hotbarUsed or 0, snap.hotbarMax or 10
@@ -952,26 +996,22 @@ local function itemPanel(cfg: { [string]: any }): Frame
 				-- Убрать конкретный предмет, не экипируя его: иначе вернуть
 				-- вещь из слотов можно только взяв её в руки.
 				local back = Widgets.button({
-					Text = "STOW", Size = UDim2.new(1, -20, 0, BTN_H),
+					Text = "STORE", Size = UDim2.new(1, -20, 0, BTN_H),
 					Position = UDim2.fromOffset(10, BTN_Y), MaxTextSize = 15,
 					Accent = Theme.color.danger, Parent = cell,
 				})
 				back.Activated:Connect(function() ask("StowItem", uid) end)
 			else
+				-- Только EQUIP (владелец: «убрал бы PLANT — сажаем с рук»):
+				-- посадка идёт из хотбара по прицелу, см. Placer.
 				local equip = Widgets.button({
 					Text = full and "FULL" or "EQUIP", Enabled = not full,
-					Size = UDim2.new(0.5, -13, 0, BTN_H), Position = UDim2.fromOffset(10, BTN_Y),
+					Size = UDim2.new(1, -20, 0, BTN_H), Position = UDim2.fromOffset(10, BTN_Y),
 					MaxTextSize = 15, Accent = cfg.accent, Parent = cell,
 				})
 				if not full then
 					equip.Activated:Connect(function() ask("EquipItem", uid) end)
 				end
-				local plant = Widgets.button({
-					Text = "PLANT",
-					Size = UDim2.new(0.5, -13, 0, BTN_H), Position = UDim2.new(0.5, 3, 0, BTN_Y),
-					MaxTextSize = 15, Accent = Theme.color.growing, Parent = cell,
-				})
-				plant.Activated:Connect(function() ask("PlantSeed", uid) end)
 			end
 			table.insert(cells, cell)
 		end
@@ -980,12 +1020,13 @@ local function itemPanel(cfg: { [string]: any }): Frame
 		-- сейчас, и искать его в хвосте длинной сетки неудобно. Внизу под
 		-- ним — запас, который лежит в панели.
 		local rest = {}
-		for _, s in ipairs(cfg.list(snap) or {}) do
+		for _, s in ipairs(sorted(cfg.list(snap) or {})) do
 			if s.stored == false then card(s, true) else table.insert(rest, s) end
 		end
 		for _, s in ipairs(rest) do card(s, false) end
 		empty.Visible = shown == 0
 	end
+	rebuildRef = rebuild
 
 	rebuild()
 	State.changed:Connect(rebuild)
@@ -1092,35 +1133,39 @@ function Panels.garden(): Frame
 
 		for i, g in ipairs(sorted) do
 			local ripe = State.age(g) >= (g.grow or 0)
+			-- Строка выше, картинка крупнее, мутация своим цветом в имени
+			-- (владелец: «в Garden поменять цвета мутаций, увеличить картинки»).
 			local row = Widgets.card({
-				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 54),
+				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 70),
 				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
 			}, { Widgets.sheen(0.3) })
 			-- Та же модель, что стоит на грядке: пока растёт — семечко,
 			-- созрело — растение.
 			local well = Widgets.inset({
-				Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(6, 6), Parent = row,
+				Size = UDim2.fromOffset(58, 58), Position = UDim2.fromOffset(6, 6), Parent = row,
 			})
 			if not Thumb.make(well, g.biome, g.slot, ripe and "plant" or "seed", { small = true }) then
 				Widgets.label({
 					Text = BIOME_GLYPH[g.biome] or "🌱", Size = UDim2.fromScale(1, 1),
-					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 30,
+					Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 32,
 					Shadow = false, Parent = well,
 				})
 			end
 			local open = isKnown(ripe and "plant" or "seed")
-			Widgets.label({ Text = open and g.label or "???", Size = UDim2.new(1, -230, 0, 20), Position = UDim2.fromOffset(55, 6),
-				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18, Parent = row })
-			local mut = (g.mutation and g.mutation ~= "none") and (g.mutation .. "   ") or ""
+			local mutInfo = (g.mutation and g.mutation ~= "none") and Seeds.mutation(g.mutation) or nil
+			local title = open and g.label or "???"
+			if mutInfo then title = title .. ('  <font color="#%s">%s</font>'):format(mutInfo.color:ToHex(), mutInfo.label) end
+			Widgets.label({ Text = title, RichText = true, Size = UDim2.new(1, -240, 0, 24), Position = UDim2.fromOffset(72, 9),
+				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20, Parent = row })
 			local function subText(): string
-				if ripe then return ("%s$%s/s"):format(mut, Seeds.rate(g.income or 0)) end
+				if ripe then return ("$%s/s"):format(Seeds.rate(g.income or 0)) end
 				local left = math.max(0, math.floor((g.grow or 0) - State.age(g)))
-				return left >= 60 and ("%sgrows in %dm %02ds"):format(mut, left // 60, left % 60)
-					or ("%sgrows in %ds"):format(mut, left)
+				return left >= 60 and ("grows in %dm %02ds"):format(left // 60, left % 60)
+					or ("grows in %ds"):format(left)
 			end
-			local sub = Widgets.label({ Text = subText(), Size = UDim2.new(1, -230, 0, 18),
-				Position = UDim2.fromOffset(55, 27), TextXAlignment = Enum.TextXAlignment.Left,
-				TextScaled = true, MaxTextSize = 15,
+			local sub = Widgets.label({ Text = subText(), Size = UDim2.new(1, -240, 0, 20),
+				Position = UDim2.fromOffset(72, 38), TextXAlignment = Enum.TextXAlignment.Left,
+				TextScaled = true, MaxTextSize = 16,
 				TextColor3 = ripe and Theme.color.money or (RARITY_COLOR[g.rarity] or Theme.color.textDim), Parent = row })
 			local btn = Widgets.button({ Text = ripe and "COLLECT" or "GROWING", Size = UDim2.fromOffset(96, 32),
 				Position = UDim2.new(1, -102, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
@@ -1590,12 +1635,17 @@ function Panels.daily(): Frame
 	local size = root:FindFirstChildWhichIsA("UISizeConstraint")
 	if size then size.MaxSize = DAILY_MAX end
 
+	-- Неделя — ряд компактных карточек по центру, а не семь колонн во всю
+	-- высоту (владелец: «слоты слишком огромные, уменьшить, пусть будет
+	-- свободное место, иконки меньше»).
 	local row = create("Frame", {
-		Name = "Week", Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, Parent = body,
+		Name = "Week", Size = UDim2.new(1, -16, 0, 196), Position = UDim2.new(0.5, 0, 0.5, -30),
+		AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = body,
 	}, {
 		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
 		}),
 	})
 	local foot = Widgets.card({
@@ -1634,39 +1684,38 @@ function Panels.daily(): Frame
 			local dim = state ~= "ready"
 			local info = dailyCard(day, snap)
 			local cell = Widgets.card({
-				LayoutOrder = day, Size = UDim2.new(1 / 7, -6, 1, 0),
+				LayoutOrder = day, Size = UDim2.new(1 / 7, -8, 1, 0),
 				BackgroundColor3 = dim and Theme.color.panelDeep or Theme.color.panel,
 				Outline = state == "ready" and 4 or 3, Parent = row,
-			}, { Widgets.edge(2), Widgets.sheen(dim and 0.6 or 0.3) })
+			}, { Widgets.edge(2), Widgets.sheen(dim and 0.6 or 0.3),
+				create("UISizeConstraint", { MaxSize = Vector2.new(112, 196), MinSize = Vector2.new(64, 150) }) })
 			Widgets.label({
-				Text = "DAY " .. day, Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 8),
-				TextScaled = true, MaxTextSize = 15,
+				Text = "DAY " .. day, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 6),
+				TextScaled = true, MaxTextSize = 13,
 				TextColor3 = dim and Theme.color.textDim or Theme.color.text, Parent = cell,
 			})
 			Widgets.inset({
-				Glyph = info.glyph, MaxTextSize = 30,
+				Glyph = info.glyph, MaxTextSize = 24,
 				-- Нейтральное гнездо: цвет несёт иконка, см. витрину прилавка.
 				BackgroundColor3 = dim and Theme.color.well:Lerp(Theme.color.ink, 0.35) or Theme.color.well,
-				Size = UDim2.new(1, -22, 0, 48), Position = UDim2.fromOffset(11, 32), Parent = cell,
+				Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0.5, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
 			})
 			Widgets.label({
-				Text = info.gain, Size = UDim2.new(1, -8, 0, 32), Position = UDim2.fromOffset(4, 86),
-				TextWrapped = true, TextScaled = false, TextSize = 14,
+				Text = info.gain, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 70),
+				TextWrapped = true, TextScaled = false, TextSize = 12,
 				TextColor3 = dim and Theme.color.textDim or info.accent, Parent = cell,
 			})
-			-- Пояснение сразу под наградой, а не прижато к низу: иначе между
-			-- ними зияет дыра во всю свободную высоту карточки.
 			Widgets.label({
-				Text = info.note, Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 118),
-				TextWrapped = true, TextScaled = false, TextSize = 12,
+				Text = info.note, Size = UDim2.new(1, -6, 0, 26), Position = UDim2.fromOffset(3, 100),
+				TextWrapped = true, TextScaled = false, TextSize = 10,
 				TextColor3 = Theme.color.textDim, Parent = cell,
 			})
 			-- Состояние внизу отдельной строкой: это не про награду, а про то,
 			-- взял ты её или нет.
 			Widgets.label({
 				Text = state == "done" and "CLAIMED" or (state == "ready" and "TODAY" or ""),
-				Size = UDim2.new(1, -8, 0, 20), Position = UDim2.new(0, 4, 1, -26),
-				TextScaled = true, MaxTextSize = 13,
+				Size = UDim2.new(1, -8, 0, 18), Position = UDim2.new(0, 4, 1, -24),
+				TextScaled = true, MaxTextSize = 12,
 				TextColor3 = state == "ready" and Theme.color.money or Theme.color.locked,
 				Parent = cell,
 			})

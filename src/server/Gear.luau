@@ -412,7 +412,7 @@ end
 function USE.ray(player: Player, data, spec)
 	local me = hrpOf(player)
 	local victim = target(player, spec.range, spec.cone)
-	if not victim or not me then return false, "Nobody in front of you" end
+	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
 	beam(me.Position + Vector3.new(0, 1, 0), vh.Position, spec.color, 0.5, 0.25)
 	Audio.world("gear_zap", vh.Position)
@@ -428,7 +428,7 @@ end
 function USE.taser(player: Player, data, spec)
 	local me = hrpOf(player)
 	local victim = target(player, spec.range, spec.cone)
-	if not victim or not me then return false, "Nobody close enough" end
+	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
 	beam(me.Position + Vector3.new(0, 1, 0), vh.Position, spec.color, 0.35, 0.2)
 	local spark = fxPart(Vector3.new(2.2, 2.2, 2.2), CFrame.new(vh.Position), spec.color, 0.4, Enum.PartType.Ball)
@@ -442,7 +442,7 @@ end
 function USE.grapple(player: Player, data, spec)
 	local me = hrpOf(player)
 	local victim = target(player, spec.range, spec.cone)
-	if not victim or not me then return false, "Nobody in front of you" end
+	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
 	beam(me.Position + Vector3.new(0, 1, 0), vh.Position, spec.color, 0.3, 0.45)
 	Audio.world("gear_hit", vh.Position)
@@ -463,7 +463,7 @@ end
 function USE.thunder(player: Player, data, spec)
 	local me = hrpOf(player)
 	local victim = target(player, spec.range, spec.cone)
-	if not victim or not me then return false, "Nobody in sight" end
+	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
 	bolt(vh.Position, spec.color)
 	Audio.world("gear_thunder", vh.Position)
@@ -509,8 +509,11 @@ function Gear.use(player: Player, id: string): (boolean, string)
 	if not handler then return false, "bad request" end
 
 	local cd = id == "bat" and ShopList.bat.cooldown or spec.cooldown
+	-- Промах и откат МОЛЧАТ (владелец: «табличка прокает слишком часто,
+	-- когда не попадаешь, и закрывает весь экран»). Тост остаётся только
+	-- за попадание — своё и по тебе. Откат и так виден тенью на слоте.
 	local left = ready(player, id) - now()
-	if left > 0 then return false, ("Ready in %ds"):format(math.ceil(left)) end
+	if left > 0 then return false, "" end
 
 	local ok, msg = handler(player, data, spec)
 	-- Промах по пустоте ничего не стоит: откат идёт только за применение.

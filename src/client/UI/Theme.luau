@@ -43,9 +43,13 @@ Theme.mutation = {
 	{ id = "shadow",      label = "Shadow",      color = Color3.fromRGB( 44,  48,  60) },
 }
 
--- Square corners everywhere. The reference HUD has no radius at all, and a
--- 90 degree corner is what makes a panel read as a stack of bricks.
-Theme.corner = 0
+-- Углы СКРУГЛЕНЫ (сентябрь 2026). Референс был с прямыми углами, и они
+-- держались до слов владельца «всё слишком квадратное — это относится
+-- ко всему меню и ко всему UI». Радиус общий и один: кирпич, кнопка,
+-- гнездо и плита берут его из Widgets.corner(); огранка (кромка, блик,
+-- фаска) скругляется тем же радиусом, иначе её прямые углы торчат
+-- из-под скруглённой плиты.
+Theme.corner = 10
 Theme.stud = 26           -- сторона студа в пикселях
 Theme.outline = 4         -- thick black border
 Theme.gap = 8

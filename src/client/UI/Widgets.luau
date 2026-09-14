@@ -31,11 +31,27 @@ end
 
 local create = Widgets.create
 
--- Kept for call sites, but the radius is zero: the HUD has square corners
--- everywhere on purpose.
+-- Скругление кирпича. Радиус один на весь HUD (Theme.corner); нулевой
+-- радиус вернёт прямые углы, и все места вызова это переживут.
 function Widgets.corner(radius: number?): UICorner
 	return create("UICorner", { CornerRadius = UDim.new(0, radius or Theme.corner) })
 end
+
+-- Скруглить готовый блок и его огранку: кромка, блик и фаска — полосы
+-- во всю ширину, и без своего скругления они высовываются из-под плиты.
+local function rounded(frame: GuiObject, radius: number?)
+	if (radius or Theme.corner) <= 0 then return frame end
+	Widgets.corner(radius).Parent = frame
+	for _, c in ipairs(frame:GetChildren()) do
+		if c:IsA("Frame") and (c.Name == "Sheen" or c.Name == "Bevel" or c.Name == "Edge" or c.Name == "Fill" or c.Name == "Shade" or c.Name == "Lip" or c.Name == "Studs") then
+			Widgets.corner(radius).Parent = c
+		elseif c:IsA("ImageLabel") and c.Name == "Studs" then
+			Widgets.corner(radius).Parent = c
+		end
+	end
+	return frame
+end
+Widgets.rounded = rounded
 
 -- Studded backing plate. The reference HUD lays its panels on a lattice of
 -- seams, and that lattice is what makes a flat frame read as brick. Lines are
@@ -72,7 +88,7 @@ function Widgets.studs(props: { [string]: any }): Frame
 		ZIndex = 0,
 		Parent = frame,
 	})
-	return frame
+	return rounded(frame)
 end
 
 -- Тёмная фаска по низу блока. Одна полоса, а плоская заливка превращается
@@ -106,6 +122,7 @@ function Widgets.inset(props: { [string]: any }): Frame
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.well
 	props.BorderSizePixel = 0
 	local frame = create("Frame", props, {
+		Widgets.corner(math.max(4, Theme.corner - 3)),
 		Widgets.outline(2.5),
 		create("Frame", {
 			Name = "Shade", Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = Theme.color.ink,
@@ -197,10 +214,11 @@ end
 function Widgets.card(props: { [string]: any }, children: { Instance }?): Frame
 	local kids = { Widgets.outline(props.Outline) }
 	for _, c in ipairs(children or {}) do table.insert(kids, c) end
+	local radius = props.Radius
 	props.Radius, props.Outline = nil, nil
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.panel
 	props.BorderSizePixel = 0
-	return create("Frame", props, kids)
+	return rounded(create("Frame", props, kids), radius)
 end
 
 -- Press feedback that never changes Size: inside a UIListLayout a resize
@@ -241,7 +259,7 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 1, BorderSizePixel = 0,
 	}))
-	local button = create("TextButton", props, kids)
+	local button = rounded(create("TextButton", props, kids))
 
 	Widgets.inset({
 		Name = "Well", Glyph = glyph, MaxTextSize = 30,
@@ -292,7 +310,7 @@ function Widgets.button(props: { [string]: any }): TextButton
 		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 1, BorderSizePixel = 0,
 	}))
-	local btn = create("TextButton", props, kids)
+	local btn = rounded(create("TextButton", props, kids))
 	-- Погашенной отклик не нужен: подсветка под курсором обещает нажатие,
 	-- которого не будет.
 	if enabled then pressable(btn, btn:FindFirstChild("Fill") :: Frame) end
@@ -305,13 +323,13 @@ function Widgets.bar(props: { [string]: any }): Frame
 	props.Fill, props.Accent = nil, nil
 	props.BackgroundColor3 = Theme.color.panelDeep
 	props.BorderSizePixel = 0
-	return create("Frame", props, {
+	return rounded(create("Frame", props, {
 		Widgets.outline(2.5),
 		create("Frame", {
 			Name = "Fill", Size = UDim2.fromScale(math.clamp(fill, 0, 1), 1),
 			BackgroundColor3 = accent, BorderSizePixel = 0,
 		}),
-	})
+	}), math.max(4, Theme.corner - 3))
 end
 
 return Widgets

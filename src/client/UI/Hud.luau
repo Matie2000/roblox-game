@@ -180,6 +180,8 @@ local function closeBooks()
 	for _, b in ipairs(books) do b.close() end
 end
 
+local TAB_W = 64
+
 local function makeBook(parent: Instance, book: Book)
 	local left = book.side < 0
 	local accent = book.accent
@@ -192,6 +194,7 @@ local function makeBook(parent: Instance, book: Book)
 		BackgroundColor3 = accent, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
 		Parent = parent,
 	}, { Widgets.edge(2), Widgets.sheen(), Widgets.bevel(6), Widgets.outline(4) })
+	Widgets.rounded(spine)
 	Widgets.inset({
 		Name = "Well", Glyph = book.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(40, 40),
 		Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = spine,
@@ -253,7 +256,7 @@ local function makeBook(parent: Instance, book: Book)
 		for k, btn in ipairs(buttons) do
 			local on = k == i
 			btn.BackgroundColor3 = on and accent or Theme.color.panelDeep
-			btn.Size = UDim2.new(0.19, -8, 0, on and TAB_H + 10 or TAB_H)
+			btn.Size = UDim2.fromOffset(TAB_W, on and TAB_H + 10 or TAB_H)
 			btn.ZIndex = on and 7 or 5
 			local lbl = btn:FindFirstChild("Label") :: TextLabel?
 			if lbl then lbl.TextColor3 = on and Theme.color.text or Theme.color.textDim end
@@ -293,29 +296,25 @@ local function makeBook(parent: Instance, book: Book)
 		panel.Parent = pages
 		panels[i] = panel
 
+		-- ЗАКЛАДКА — ОДНА ИКОНКА, без слов (владелец: «слева и справа в меню
+		-- просто иконки, текст уберём»). Подпись и подстрочник остаются
+		-- в дереве невидимыми: по ним paint() обновляет счётчики, а имя
+		-- страницы и так стоит в её шапке.
 		local btn = create("TextButton", {
-			Name = "Tab" .. i, LayoutOrder = i, Size = UDim2.new(0.19, -8, 0, TAB_H),
+			Name = "Tab" .. i, LayoutOrder = i, Size = UDim2.fromOffset(TAB_W, TAB_H),
 			BackgroundColor3 = Theme.color.panelDeep, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
 			ZIndex = 5, Parent = tabs,
-		}, { Widgets.edge(2), Widgets.sheen(0.3), Widgets.bevel(5), Widgets.outline(4),
-			create("UISizeConstraint", { MinSize = Vector2.new(96, 44) }) })
+		}, { Widgets.edge(2), Widgets.sheen(0.3), Widgets.bevel(5), Widgets.outline(4) })
+		Widgets.rounded(btn)
 		Widgets.inset({
-			Name = "Well", Glyph = tab.glyph, MaxTextSize = 22, Size = UDim2.fromOffset(30, 30),
-			Position = UDim2.new(0, 8, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = btn,
+			Name = "Well", Glyph = tab.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(38, 38),
+			Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = btn,
 		})
 		Widgets.label({
-			Name = "Label", Text = tab.label, Size = UDim2.new(1, -50, 0, tab.sub and 20 or 30),
-			Position = UDim2.new(0, 44, 0.5, tab.sub and -12 or 0), AnchorPoint = Vector2.new(0, 0.5),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 16,
-			TextColor3 = Theme.color.textDim, Parent = btn,
+			Name = "Label", Text = tab.label, Size = UDim2.new(1, 0, 0, 20), Visible = false, Parent = btn,
 		})
 		if tab.sub then
-			Widgets.label({
-				Name = "Sub", Text = tab.sub, Size = UDim2.new(1, -50, 0, 14),
-				Position = UDim2.new(0, 44, 0.5, 8), AnchorPoint = Vector2.new(0, 0.5),
-				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 12,
-				TextColor3 = Theme.color.textDim, Parent = btn,
-			})
+			Widgets.label({ Name = "Sub", Text = tab.sub, Size = UDim2.new(1, 0, 0, 14), Visible = false, Parent = btn })
 		end
 		btn.Activated:Connect(function()
 			Audio.play("ui_click")
@@ -438,7 +437,10 @@ end
 -- они строками из приложения. Теперь обе лежат на одной студовой плите
 -- с общей рамкой: один предмет вместо двух, и тот же язык, что у колонок.
 ----------------------------------------------------------------
-local STAT_W, STAT_H = 272, 46
+-- Чуть меньше прежних 272×46 (владелец: «показатели скорости и денег чуть
+-- поменьше, не сильно»): пятнадцать знаков с запятыми на потолке всё ещё
+-- влезают при 19 кегле.
+local STAT_W, STAT_H = 240, 40
 
 local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame)
 	local box = Widgets.studs({
@@ -469,19 +471,19 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 			Widgets.bevel(4),
 		})
 		Widgets.inset({
-			Name = "Well", Glyph = glyph, MaxTextSize = 24,
-			Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(6, 6), Parent = card,
+			Name = "Well", Glyph = glyph, MaxTextSize = 22,
+			Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(5, 5), Parent = card,
 		})
 		local value = Widgets.label({
 			Name = "Value", Text = text,
-			Size = UDim2.new(1, plus and -100 or -58, 1, 0), Position = UDim2.fromOffset(48, 0),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 22,
+			Size = UDim2.new(1, plus and -90 or -52, 1, 0), Position = UDim2.fromOffset(42, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 19,
 			TextColor3 = accent, Parent = card,
 		})
 		if plus then
 			Widgets.button({
-				Text = "+", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(1, -44, 0.5, 0),
-				AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 26, Accent = accent, Parent = card,
+				Text = "+", Size = UDim2.fromOffset(34, 28), Position = UDim2.new(1, -40, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 24, Accent = accent, Parent = card,
 			})
 		end
 		return value
@@ -495,7 +497,7 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	-- на поле числа, кнопка «+» справа остаётся открытой.
 	local slow = Widgets.card({
 		Name = "Slow", Visible = false, ZIndex = 3,
-		Size = UDim2.new(1, -100, 0, 30), Position = UDim2.new(0, 48, 0.5, 0),
+		Size = UDim2.new(1, -90, 0, 26), Position = UDim2.new(0, 42, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Theme.color.danger, Outline = 3, Parent = speed.Parent,
 	}, { Widgets.edge(2), Widgets.bevel(3) })
@@ -654,6 +656,7 @@ function Hud.start()
 	-- вешает себе UIScale, поэтому до Responsive.start.
 	local ok, err = pcall(Hotbar.start, gui)
 	if not ok then warn("[Hud] хотбар: " .. tostring(err)) end
+	if ok and Hotbar.avoid then Hotbar.avoid(statsBox) end
 	Responsive.start(gui)
 
 	----------------------------------------------------------------

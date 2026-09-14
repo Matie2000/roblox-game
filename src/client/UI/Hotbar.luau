@@ -55,6 +55,9 @@ local create = Widgets.create
 
 local N = 10
 local SLOT, GAP = 60, 6
+-- Полупрозрачность хотбара (владелец: «меню снизу полупрозрачное»):
+-- на неё гасятся плита слота, огранка, гнездо и сама миниатюра.
+local ALPHA = 0.3
 local LIFT = 8                       -- на сколько приподнят взятый в руки
 local GOLD = Color3.fromRGB(255, 208, 72)
 local DRAG_START = 10                -- пикселей до начала переноса
@@ -145,12 +148,21 @@ local function makeSlot(parent: Instance, index: number)
 	local root = Widgets.card({
 		Name = "Slot" .. index, Size = UDim2.fromOffset(SLOT, SLOT),
 		Position = UDim2.fromOffset(x, LIFT), BackgroundColor3 = Theme.color.panel, Outline = 3,
-		Parent = parent,
+		BackgroundTransparency = ALPHA, Parent = parent,
 	}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(6) })
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("Frame") then c.BackgroundTransparency = 1 - (1 - c.BackgroundTransparency) * (1 - ALPHA) end
+		if c:IsA("UIStroke") then c.Transparency = ALPHA * 0.6 end
+	end
 	local well = Widgets.inset({
 		Name = "Well", Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Parent = root,
 	})
 	well.ClipsDescendants = true
+	well.BackgroundTransparency = ALPHA
+	for _, c in ipairs(well:GetChildren()) do
+		if c:IsA("Frame") then c.BackgroundTransparency = 1 - (1 - c.BackgroundTransparency) * (1 - ALPHA) end
+		if c:IsA("UIStroke") then c.Transparency = ALPHA * 0.6 end
+	end
 	-- Номер в уголке: тёмный чип, чтобы читался и на светлой миниатюре.
 	local chip = create("Frame", {
 		Name = "Chip", Size = UDim2.fromOffset(16, 14), Position = UDim2.fromOffset(2, 2),
@@ -224,10 +236,10 @@ local function buildDock(gui: ScreenGui)
 		BackgroundColor3 = Theme.color.panel, Outline = 4, Visible = false, ZIndex = 9, Parent = dock,
 	}, { Widgets.edge(2), Widgets.bevel(7) })
 	Widgets.studs({ Size = UDim2.new(1, 0, 1, -40), Position = UDim2.fromOffset(0, 40), Parent = panel })
-	local header = create("Frame", {
+	local header = Widgets.rounded(create("Frame", {
 		Name = "Header", Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.color.storage,
 		BorderSizePixel = 0, ZIndex = 10, Parent = panel,
-	}, { Widgets.edge(2), Widgets.sheen(0.4), Widgets.bevel(5) })
+	}, { Widgets.edge(2), Widgets.sheen(0.4), Widgets.bevel(5) }))
 	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 6), ZIndex = 11, Parent = header })
 	local title = Widgets.label({
 		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(170, 40), Position = UDim2.fromOffset(44, 0),
@@ -495,7 +507,53 @@ function Hotbar.start(gui: ScreenGui)
 		s.tool = tool
 		s.key = key
 		s.root.BackgroundColor3 = tool and Theme.color.panelLight or Theme.color.panel
-		s.well.BackgroundTransparency = tool and 0 or 0.35
+		local vp = s.well:FindFirstChildOfClass("ViewportFrame")
+		if vp then vp.ImageTransparency = ALPHA * 0.5 end
+	end
+
+	-- ПУСТЫЕ СЛОТЫ НЕ ПОКАЗЫВАЮТСЯ (владелец: «в седьмом, восьмом, девятом
+	-- и нулевом ничего не лежит — пусть не отображаются»). Занятые сдвигаются
+	-- влево вплотную, номера на чипах остаются своими, док ужимается
+	-- до занятых, и панель с кнопкой рюкзака едут за ним.
+	local function layout()
+		local shown = 0
+		for i = 1, N do
+			local s = slots[i]
+			if s.tool then
+				s.x = shown * (SLOT + GAP)
+				s.root.Position = UDim2.fromOffset(s.x, s.lifted and 0 or LIFT)
+				s.root.Visible = true
+				shown += 1
+			else
+				s.root.Visible = false
+			end
+		end
+		local width = math.max(1, shown) * (SLOT + GAP) - GAP
+		dock.Size = UDim2.fromOffset(width, SLOT + LIFT)
+	end
+
+	-- ХОТБАР НЕ НАЕЗЖАЕТ НА СЧЁТЧИКИ. По центру экрана он стоит, пока
+	-- слева хватает места; на узком экране сдвигается вправо, чтобы не
+	-- закрывать плиту скорости и денег (`Hotbar.avoid`).
+	local avoid: GuiObject? = nil
+	local function reposition()
+		local cam = workspace.CurrentCamera
+		local vw = cam and cam.ViewportSize.X or 1280
+		local half = dock.AbsoluteSize.X / 2
+		local cx = vw / 2
+		if avoid and avoid.Visible then
+			local minLeft = avoid.AbsolutePosition.X + avoid.AbsoluteSize.X + 14 + (SLOT * 0.7 + 10) * (dock.AbsoluteSize.X / math.max(1, dock.Size.X.Offset))
+			cx = math.max(cx, minLeft + half)
+		end
+		dock.Position = UDim2.new(0, cx, 1, UserInputService.TouchEnabled and -20 or -10)
+	end
+	function Hotbar.avoid(frame: GuiObject)
+		avoid = frame
+		reposition()
+	end
+	dock:GetPropertyChangedSignal("AbsoluteSize"):Connect(reposition)
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(reposition)
 	end
 
 	local held: Tool? = nil
@@ -522,6 +580,7 @@ function Hotbar.start(gui: ScreenGui)
 			local tool = order[i] and have[order[i]] or nil
 			paintSlot(s, tool)
 		end
+		layout()
 		-- отладке: порядок ключей одной строкой
 		local keys = {}
 		for i = 1, N do keys[i] = order[i] or "-" end
@@ -620,7 +679,14 @@ function Hotbar.start(gui: ScreenGui)
 		return p.X >= a.X and p.X <= a.X + sz.X and p.Y >= a.Y and p.Y <= a.Y + sz.Y
 	end
 	local function slotAt(p: Vector2): number?
-		for i = 1, N do if inside(slots[i].root, p) then return i end end
+		for i = 1, N do if slots[i].root.Visible and inside(slots[i].root, p) then return i end end
+		return nil
+	end
+	-- Бросили на док мимо видимого слота (пустые спрятаны) — в первый свободный.
+	local function slotOrFree(p: Vector2): number?
+		local i = slotAt(p)
+		if i then return i end
+		if inside(dock, p) then return firstFree() end
 		return nil
 	end
 	local function makeGhost(source: Frame): Frame
@@ -668,7 +734,7 @@ function Hotbar.start(gui: ScreenGui)
 			return
 		end
 		d.ghost:Destroy()
-		local target = slotAt(p)
+		local target = slotOrFree(p)
 		if d.from == "slot" then
 			if target and target ~= d.index then
 				order[d.index], order[target] = order[target], order[d.index]

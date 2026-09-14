@@ -360,6 +360,11 @@ function ShopStand.build(parent: Instance, spec, cf: CFrame, opts)
 	end
 	neon(parent, Vector3.new(24, 0.3, 0.3), cf * CFrame.new(0, sy - 3.2, 0.9), lighten(a, 0.3))       -- подсветка снизу
 	local subLabel = sign(board, spec.title, spec.sub, a, GLYPH[spec.id] or spec.glyph)
+	-- И С ТЫЛА ТОЖЕ (владелец: «сзади смотришь — некрасиво»): вторая плита
+	-- позади рамки с той же вывеской на грани Front — грань Front самой доски
+	-- сидит внутри рамки и снаружи не видна.
+	local back = part(parent, Vector3.new(26, 6.6, 0.6), cf * CFrame.new(0, sy, -0.9), INK)
+	sign(back, spec.title, spec.sub, a, GLYPH[spec.id] or spec.glyph, { face = Enum.NormalId.Front })
 	-- табличка OPEN на цепочках под кронштейном правого фонаря (под вывеской
 	-- она попадала внутрь крыши)
 	for _, dx in ipairs({ 11.2, 13.4 }) do

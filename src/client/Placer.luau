@@ -13,8 +13,8 @@
 -- (`Plants.build` с плотностью грядки, высота по лестнице размеров
 -- у растения и высота шва у семечка), полупрозрачная, и диск под ней:
 -- зелёный — можно, красный — ближе двадцати студов к чужой посадке
--- (маркеры `Growing/Marker_*`, тот же MIN_GAP, что у сервера) или
--- сад полон. Клик (Tool.Activated) шлёт `PlantSeed(uid, точка)`;
+-- (маркеры `Growing/Marker_*`, тот же MIN_GAP, что у сервера; сейчас
+-- он ноль — сажать можно куда угодно, даже внутрь другого) или сад полон. Клик (Tool.Activated) шлёт `PlantSeed(uid, точка)`;
 -- сервер сверяет точку тем же `Plots.tierAt`, что и ноги.
 --
 -- ТАЧ. Наведения нет, поэтому первый тап ставит призрак в точку тапа,
@@ -37,7 +37,8 @@ local State = require(script.Parent.UI.State)
 local Placer = {}
 
 local player = Players.LocalPlayer
-local MIN_GAP = 20            -- как Garden.MIN_GAP
+local MIN_GAP = 0             -- как Garden.MIN_GAP: сажать можно вплотную и внутрь
+local DISC = 12               -- диск под призраком, чисто подсказка места
 local PLANT_DETAIL = 0.5      -- как Garden.PLANT_DETAIL
 local SPROUT_H = 5.5          -- как Garden.SPROUT_H: высота семечка в земле
 local SEED_SCALE = 0.42
@@ -92,6 +93,7 @@ local function aim(screen: Vector2): (Vector3?, Instance?)
 end
 
 local function tooClose(plot: Instance, at: Vector3): boolean
+	if MIN_GAP <= 0 then return false end
 	local growing = plot:FindFirstChild("Growing")
 	for _, ch in ipairs(growing and growing:GetChildren() or {}) do
 		if ch:IsA("BasePart") and ch.Name:sub(1, 7) == "Marker_" then
@@ -151,7 +153,7 @@ local function buildGhost(tool: Tool)
 	local disc = Instance.new("Part")
 	disc.Name = "Disc"
 	disc.Shape = Enum.PartType.Cylinder
-	disc.Size = Vector3.new(0.2, MIN_GAP, MIN_GAP)
+	disc.Size = Vector3.new(0.2, DISC, DISC)
 	disc.Material = Enum.Material.Neon
 	disc.Color = OK_COLOR
 	disc.Transparency = 0.6

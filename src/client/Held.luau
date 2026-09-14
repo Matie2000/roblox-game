@@ -414,26 +414,40 @@ local GOLD = Color3.fromRGB(250, 196, 72)
 
 -- Разряды: «+456656» читается кашей, «+456,656» — числом.
 
+-- Две строки: сверху крупно НАБЕЖАВШЕЕ за эту посадку — тикает каждый
+-- кадр (владелец: «чтобы над тобой каждую миллисекунду тикало, и игрок
+-- понимал, что получает»), под ним мельче — сколько в секунду.
 local function trainGui(character: Model, torso: BasePart)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "TrainMeter"
-	gui.Size = UDim2.fromOffset(190, 34)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+	gui.Size = UDim2.fromOffset(220, 56)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
 	-- AlwaysOnTop НЕ ставим: с ним билборд в этом месте не рисуется вовсе.
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 120
 	gui.Adornee = torso
 	gui.Parent = character
 	local lbl = Instance.new("TextLabel")
-	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.fromScale(1, 1), 1, true
-	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, GOLD
+	lbl.Size, lbl.BackgroundTransparency, lbl.TextScaled = UDim2.new(1, 0, 0, 34), 1, true
+	lbl.Font, lbl.TextColor3 = Enum.Font.FredokaOne, Color3.fromRGB(140, 240, 130)
 	lbl.Text = ""
 	lbl.Parent = gui
 	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize, cap.MinTextSize = 22, 9
+	cap.MaxTextSize, cap.MinTextSize = 28, 9
 	cap.Parent = lbl
 	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = Color3.fromRGB(8, 12, 18); st.Parent = lbl
-	return gui, lbl
+	local rate = Instance.new("TextLabel")
+	rate.Name = "Rate"
+	rate.Size, rate.Position = UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 34)
+	rate.BackgroundTransparency, rate.TextScaled = 1, true
+	rate.Font, rate.TextColor3 = Enum.Font.FredokaOne, GOLD
+	rate.Text = ""
+	rate.Parent = gui
+	local cap2 = Instance.new("UITextSizeConstraint")
+	cap2.MaxTextSize, cap2.MinTextSize = 16, 8
+	cap2.Parent = rate
+	local st2 = Instance.new("UIStroke"); st2.Thickness = 2.4; st2.Color = Color3.fromRGB(8, 12, 18); st2.Parent = rate
+	return gui, lbl, rate
 end
 
 -- Всплывающее «+1 SPEED»: поднимается и тает. Живёт своей жизнью и убирает
@@ -442,7 +456,7 @@ local function popup(character: Model, torso: BasePart, text: string)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "TrainPop"
 	gui.Size = UDim2.fromOffset(170, 30)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 5.4, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 7.2, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 120
 	gui.Adornee = torso
@@ -454,7 +468,7 @@ local function popup(character: Model, torso: BasePart, text: string)
 	lbl.Parent = gui
 	local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = Color3.fromRGB(8, 12, 18); st.Parent = lbl
 	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(0, 8.2, 0) }):Play()
+	TweenService:Create(gui, info, { StudsOffsetWorldSpace = Vector3.new(0, 10.0, 0) }):Play()
 	TweenService:Create(lbl, info, { TextTransparency = 1 }):Play()
 	TweenService:Create(st, info, { Transparency = 1 }):Play()
 	task.delay(1.0, function() gui:Destroy() end)
@@ -474,20 +488,18 @@ local function drawTrain(character: Model, torso: BasePart)
 	end
 
 	if not slot then
-		local gui, lbl = trainGui(character, torso)
-		slot = { gui = gui, label = lbl, level = level, pulse = os.clock() }
+		local gui, lbl, rate = trainGui(character, torso)
+		slot = { gui = gui, label = lbl, rate = rate, level = level, since = os.clock(), pulse = os.clock() }
 		trainers[character] = slot
 	end
-	slot.label.Text = ("+%s / s"):format(Seeds.count(gain))
-	-- Число вылетает раз в три секунды и несёт прибавку за все три:
-	-- уровней больше нет, есть очки, и без всплывающей прибавки сидение
-	-- на велосипеде выглядит так, будто ничего не происходит. Раз в секунду
-	-- было слишком часто, а само число — слишком мелким: владелец видел
-	-- мельтешение «+3,000» вместо весомого «+9,000».
-	--
-	-- Такт отсчитывает сам клиент: он знает прибавку из атрибута, и гонять
-	-- ради этого сообщение с сервера на каждого игрока незачем.
-	local POP_EVERY = 3
+	-- Набежавшее тикает каждый кадр: клиент знает прибавку в секунду
+	-- из атрибута и время посадки, гонять ради этого сообщения с сервера
+	-- незачем. Раз в десять секунд вылетает зелёное число с прибавкой
+	-- за десять — редко, чтобы не мельтешило под тикающим счётчиком.
+	local acc = gain * (os.clock() - slot.since)
+	slot.label.Text = ("+%s"):format(Seeds.count(acc))
+	slot.rate.Text = ("%s / s"):format(Seeds.count(gain))
+	local POP_EVERY = 10
 	if os.clock() - (slot.pulse or 0) >= POP_EVERY then
 		slot.pulse = os.clock()
 		popup(character, torso, ("+%s"):format(Seeds.count(gain * POP_EVERY)))

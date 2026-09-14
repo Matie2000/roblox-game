@@ -31,7 +31,13 @@ local Defense = require(script.Parent.Defense)
 
 local Garden = {}
 
-local MIN_GAP = 20          -- между растениями, чтобы кроны не влезали друг в друга
+-- Запретного круга между посадками БОЛЬШЕ НЕТ (владелец: «убери
+-- ограничения на дальность, чтобы одно растение садить в другое — игрок
+-- прячет редкое в нищем»). Ноль отключает проверку при посадке и при
+-- возврате краденого; сетка свободных мест для старых записей идёт своим
+-- шагом GRID_STEP.
+local MIN_GAP = 0
+local GRID_STEP = 22
 local SEED_SCALE = 0.42     -- насколько ужимается семечко, пока лежит в грядке
 -- Взрослое растение растёт В ВЫСОТУ, а не долей от полного роста. Раньше
 -- доля 0.44 с потолком 24: яблоня в 57 студов упиралась в потолок, а
@@ -119,7 +125,7 @@ end
 -- ярус нынешнего огорода.
 local function freeSpot(plot: Instance, data, skipId: number?): (number?, number?)
 	local c = Plots.center(plot)
-	local step = MIN_GAP * 1.1
+	local step = GRID_STEP
 	for _, tier in ipairs(Plots.tiers(plot)) do
 		if tier:GetAttribute("Unlocked") then
 			local b = Plots.bounds(tier)
@@ -132,7 +138,7 @@ local function freeSpot(plot: Instance, data, skipId: number?): (number?, number
 						for _, e in ipairs(data.garden) do
 							if e.id ~= skipId and e.dx then
 								local ex, ez = world(plot, e)
-								if Vector2.new(ex - x, ez - z).Magnitude < MIN_GAP then
+								if Vector2.new(ex - x, ez - z).Magnitude < GRID_STEP * 0.5 then
 									free = false
 									break
 								end
@@ -462,11 +468,13 @@ function Garden.plant(player: Player, uid: number?, at: Vector3?): (boolean, str
 
 	-- Запретный круг ничем не нарисован, поэтому в отказе говорим, на сколько
 	-- отойти: иначе игрок делает шаг и получает тот же отказ.
-	for _, e in ipairs(data.garden) do
-		local ex, ez = world(plot, e)
-		local gap = (Vector2.new(ex - x, ez - z)).Magnitude
-		if gap < MIN_GAP then
-			return false, ("Too close — step %d studs away"):format(math.ceil(MIN_GAP - gap) + 1)
+	if MIN_GAP > 0 then
+		for _, e in ipairs(data.garden) do
+			local ex, ez = world(plot, e)
+			local gap = (Vector2.new(ex - x, ez - z)).Magnitude
+			if gap < MIN_GAP then
+				return false, ("Too close — step %d studs away"):format(math.ceil(MIN_GAP - gap) + 1)
+			end
 		end
 	end
 
@@ -619,7 +627,7 @@ function Garden.returnStolen(fromUserId: number, entry): boolean
 		local x, z = world(plot, entry)
 		for _, e in ipairs(data.garden) do
 			local ex, ez = world(plot, e)
-			if Vector2.new(ex - x, ez - z).Magnitude < MIN_GAP then
+			if MIN_GAP > 0 and Vector2.new(ex - x, ez - z).Magnitude < MIN_GAP then
 				local dx, dz = freeSpot(plot, data, entry.id)
 				if not dx then return false end
 				entry.dx, entry.dz = dx, dz

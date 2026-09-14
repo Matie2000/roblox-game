@@ -71,7 +71,15 @@ local Shops = {}
 -- даёт те же сутки до вулкана, что и на шестнадцати.
 Shops.speedBase = 22          -- базовая скорость персонажа
 Shops.speedCap = 99           -- потолок: выше страдает управление и пол под ногами
-Shops.speedScale = 3000000000 -- очков на единицу под корнем
+-- СКОРОСТЬ ДАЁТСЯ ЩЕДРЕЕ (сентябрь 2026; владелец: «получение скорости
+-- переделать, всё очень дорого, пусть даёт чуть больше»): масштаб под
+-- корнем 3e9 → 2e9 — те же очки дают ту же скорость в полтора раза
+-- раньше, плюс очки за доставку 240k → 270k. Пороги локаций в очках
+-- делятся на полтора: тропики 4M, джунгли 56M, океан 342M, сакура 1.3B,
+-- грибы 4B, кристаллы 11.5B, вулкан 29B, потолок 100B. Прогон
+-- tools/pace.py: обычный игрок в вулкане на 2.4 сутки (было 4.2),
+-- без велосипеда — на пятые (было двенадцатые).
+Shops.speedScale = 2000000000 -- очков на единицу под корнем
 Shops.speedCurve = 0.32
 
 -- Одно место на весь проект: это же число рисует счётчик в углу экрана.
@@ -122,7 +130,8 @@ function Shops.deliverPoints(biome: number, size: number?): number
 	-- сложнее» — плюс треть очков за доставку при срезанном запасе времени
 	-- (Config.carrySlack). Прогон: вулкан у обычного игрока на 3.4 сутки
 	-- вместо 4.0, без велосипеда — 8 вместо 11.
-	return math.floor(240000 * (biome ^ 2.75) * mult)
+	-- Потом 270 000 вместе со смягчённой кривой скорости (speedScale).
+	return math.floor(270000 * (biome ^ 2.75) * mult)
 end
 
 ----------------------------------------------------------------
@@ -417,12 +426,14 @@ Shops.slotY = 2.9
 -- постамента из шести под три кнопки «купить следующее», а трейлам
 -- не хватило витрины вовсе.
 Shops.stands = {
-	{ id = "bat",      title = "BAT WORKSHOP", sub = "Reach and power",   x = -180, accent = Color3.fromRGB(216, 164, 106), glyph = "bat" },
-	{ id = "market",   title = "MARKET",     sub = "Sell your harvest",   x = -125, accent = Color3.fromRGB( 96, 200,  44), glyph = "💰" },
-	{ id = "upgrades", title = "UPGRADES",   sub = "Room to grow",        x =  -70, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
-	{ id = "trails",   title = "TRAIL SHOP", sub = "Multiply training",   x =   70, accent = Color3.fromRGB(246, 176,  28), glyph = "✨" },
-	{ id = "bikes",    title = "BIKE SHOP",  sub = "Train while you sit", x =  125, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
-	{ id = "gear",     title = "GEAR SHOP",  sub = "Against the others",  x =  180, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
+	-- Разведены к стенам после роста базы (полуширина 300; владелец:
+	-- «магазинчики ближе к краю, они слишком в центре»): было −180…180.
+	{ id = "bat",      title = "BAT WORKSHOP", sub = "Reach and power",   x = -250, accent = Color3.fromRGB(216, 164, 106), glyph = "bat" },
+	{ id = "market",   title = "MARKET",     sub = "Sell your harvest",   x = -185, accent = Color3.fromRGB( 96, 200,  44), glyph = "💰" },
+	{ id = "upgrades", title = "UPGRADES",   sub = "Room to grow",        x = -120, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
+	{ id = "trails",   title = "TRAIL SHOP", sub = "Multiply training",   x =  120, accent = Color3.fromRGB(246, 176,  28), glyph = "✨" },
+	{ id = "bikes",    title = "BIKE SHOP",  sub = "Train while you sit", x =  185, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
+	{ id = "gear",     title = "GEAR SHOP",  sub = "Against the others",  x =  250, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
 }
 
 -- Где стоит прилавок по имени. Одно место на проект: координата рынка

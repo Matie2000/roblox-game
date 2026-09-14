@@ -54,9 +54,9 @@ def bag0(s): return 17_500 * 1.92 ** s
 # То, что лежит в Shops.luau и Config.luau. Менять здесь И там.
 # slot/bag/bike/trail — множители цен относительно лестницы до мутаций
 # (SLOT0, bag0, BIKE0, TRAILC0 выше): сад ×2.5, велосипеды и трейлы ×1.5.
-CUR = dict(base=22, cap=99, scale=3e9, curve=0.32,
+CUR = dict(base=22, cap=99, scale=2e9, curve=0.32,
            refs=[22, 25, 29, 34.5, 41, 49.5, 60.5, 74],
-           deliver=240_000, slack=1.10, flat=3, slot=2.5, bag=2.5, bike=1.5, trail=1.5)
+           deliver=270_000, slack=1.10, flat=3, slot=2.5, bag=2.5, bike=1.5, trail=1.5)
 PREV = dict(base=22, cap=99, scale=3e9, curve=0.32,
             refs=[22, 25, 29, 34.5, 41, 49.5, 60.5, 74],
             deliver=180_000, slack=1.15, flat=4, slot=1.0, bag=1.0, bike=1.0, trail=1.0)
