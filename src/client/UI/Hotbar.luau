@@ -1,0 +1,741 @@
+--!nonstrict
+-- СВОЙ ХОТБАР И БЫСТРЫЙ РЮКЗАК вместо штатной нижней панели Roblox.
+--
+-- ЗАЧЕМ. Штатный хотбар показывает только Tool.Name — гир там читался
+-- подписью «Slow Ray 7s» вместо картинки, слоты были голыми серыми
+-- квадратами, а «~» открывал роблоксовский инвентарь, который про наши
+-- панели ничего не знает. Владелец: «гиры снизу картинками, а не
+-- названиями; переключать их снизу; рюкзак на ё, куда перетянуть слоты,
+-- чтобы они не занимали циферки; и оформить слоты, контур покрасивее».
+-- Штатная панель выключается (SetCoreGuiEnabled Backpack), и вместе с ней
+-- освобождаются цифры 1…0 и «`» — раньше их держал BindCoreAction.
+--
+-- ЧТО ЗДЕСЬ. Десять слотов у нижнего края: кирпичик с огранкой, номер
+-- в уголке, в гнезде — НАСТОЯЩАЯ модель (семечко, растение или сама вещь
+-- гира во вьюпорте), у гира поверх — тень отката с секундами и счётчик
+-- зарядов ловушки. Взятое в руки — приподнято и обведено золотом.
+-- «`» (и кнопка с рюкзаком слева на телефоне) открывает над хотбаром
+-- сетку всего, что лежит в панелях (семечки и растения со stored=true).
+-- Перетаскивание: слот ↔ слот — поменять местами; слот → сетка — убрать
+-- в панель (StowItem); сетка → слот — экипировать (EquipItem) ровно в этот
+-- слот; тап по слоту — взять в руки / убрать из рук; тап по карточке
+-- сетки — экипировать в первый свободный.
+--
+-- ЧТО ЗДЕСЬ НЕ РЕШАЕТСЯ. Кто в слотах, а кто в панели, по-прежнему знает
+-- только сервер (Items.sync: Tool есть — в слотах, нет — в панели). Хотбар
+-- лишь показывает Tool-ы из Backpack и персонажа, а ПОРЯДОК слотов —
+-- клиентский, на сессию: гир вперёд, потом предметы по номеру; перенос
+-- переставляет ключи в этом списке. Экипировать в руки клиент вправе сам:
+-- Humanoid:EquipTool с клиента реплицируется, так и работает штатная
+-- панель. Порядок переживает смерть (ключи те же), но не перезаход.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local ShopList = require(ReplicatedStorage.Shared.Shops)
+local Icons = require(ReplicatedStorage.Shared.Icons)
+local Audio = require(ReplicatedStorage.Shared.Audio)
+local Theme = require(script.Parent.Theme)
+local Widgets = require(script.Parent.Widgets)
+local Thumb = require(script.Parent.Thumb)
+local State = require(script.Parent.State)
+local Responsive = require(script.Parent.Responsive)
+
+local Hotbar = {}
+
+local player = Players.LocalPlayer
+local create = Widgets.create
+
+local N = 10
+local SLOT, GAP = 60, 6
+local LIFT = 8                       -- на сколько приподнят взятый в руки
+local GOLD = Color3.fromRGB(255, 208, 72)
+local DRAG_START = 10                -- пикселей до начала переноса
+local GRID_COLS, GRID_ROWS = 10, 5
+local CELL, CELL_GAP = 56, 6
+
+-- Ключ слота: гир по имени вещи, предмет по номеру. Один и тот же ключ
+-- у Tool-а до смерти и после — порядок переживает респавн.
+local function keyOf(tool: Tool): string?
+	local gear = tool:GetAttribute("Gear")
+	if gear then return "g:" .. tostring(gear) end
+	local uid = tool:GetAttribute("Uid")
+	if uid then return "i:" .. tostring(uid) end
+	return nil
+end
+
+-- Все Tool-ы игрока: в рюкзаке движка и в руках.
+local function tools(): { [string]: Tool }
+	local out = {}
+	local bag = player:FindFirstChildOfClass("Backpack")
+	local ch = player.Character
+	for _, holder in ipairs({ bag, ch }) do
+		if holder then
+			for _, t in ipairs(holder:GetChildren()) do
+				if t:IsA("Tool") then
+					local k = keyOf(t)
+					if k then out[k] = t end
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function rankOf(key: string): number
+	if key == "g:bat" then return 0 end
+	if key:sub(1, 2) == "g:" then return 1 end
+	return 2
+end
+
+----------------------------------------------------------------
+-- Миниатюры
+----------------------------------------------------------------
+-- Вещь гира во вьюпорте: клон её деталей (без невидимой ручки), камера
+-- по коробке, как у растений в Thumb. Дюжина деталей — дешевле картинки.
+local function gearThumb(parent: Instance, tool: Tool): ViewportFrame?
+	local model = Instance.new("Model")
+	local n = 0
+	for _, p in ipairs(tool:GetChildren()) do
+		if p:IsA("BasePart") and p.Transparency < 0.99 then
+			local c = p:Clone()
+			for _, d in ipairs(c:GetChildren()) do
+				if not (d:IsA("SpecialMesh") or d:IsA("Decal") or d:IsA("Texture")) then d:Destroy() end
+			end
+			c.Anchored = true
+			c.Parent = model
+			n += 1
+		end
+	end
+	if n == 0 then model:Destroy(); return nil end
+	-- Кадр в Thumb не берёт детали мельче полутора студов (мошкара крон),
+	-- а вещь гира вся из таких: увеличиваем клон вчетверо, вьюпорту всё равно.
+	model:ScaleTo(4)
+	return Thumb.fromModel(parent, model, { spin = false })
+end
+
+local function itemThumb(parent: Instance, tool: Tool): boolean
+	local biome, slot = tool:GetAttribute("Biome"), tool:GetAttribute("Slot")
+	local kind = tool:GetAttribute("Kind") or "seed"
+	if not (biome and slot) then return false end
+	return Thumb.make(parent, biome, slot, kind, { small = true }) ~= nil
+end
+
+----------------------------------------------------------------
+-- Слот
+----------------------------------------------------------------
+local function makeSlot(parent: Instance, index: number)
+	local x = (index - 1) * (SLOT + GAP)
+	local root = Widgets.card({
+		Name = "Slot" .. index, Size = UDim2.fromOffset(SLOT, SLOT),
+		Position = UDim2.fromOffset(x, LIFT), BackgroundColor3 = Theme.color.panel, Outline = 3,
+		Parent = parent,
+	}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(6) })
+	local well = Widgets.inset({
+		Name = "Well", Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Parent = root,
+	})
+	well.ClipsDescendants = true
+	-- Номер в уголке: тёмный чип, чтобы читался и на светлой миниатюре.
+	local chip = create("Frame", {
+		Name = "Chip", Size = UDim2.fromOffset(16, 14), Position = UDim2.fromOffset(2, 2),
+		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.25, BorderSizePixel = 0,
+		ZIndex = 3, Parent = root,
+	})
+	Widgets.label({
+		Name = "Num", Text = index == 10 and "0" or tostring(index), Size = UDim2.fromScale(1, 1),
+		TextScaled = true, MaxTextSize = 12, Shadow = false, TextColor3 = Theme.color.textDim,
+		ZIndex = 4, Parent = chip,
+	})
+	-- Тень отката: тёмная плёнка снизу вверх и секунды.
+	local veil = create("Frame", {
+		Name = "Veil", Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.45, BorderSizePixel = 0,
+		Visible = false, ZIndex = 2, Parent = well,
+	})
+	local cool = Widgets.label({
+		Name = "Cool", Text = "", Size = UDim2.new(1, -4, 0, 18), Position = UDim2.new(0, 2, 1, -19),
+		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.text, Visible = false,
+		ZIndex = 5, Parent = root,
+	})
+	local badge = Widgets.label({
+		Name = "Badge", Text = "", Size = UDim2.fromOffset(26, 14), Position = UDim2.new(1, -28, 0, 2),
+		TextScaled = true, MaxTextSize = 12, TextColor3 = GOLD, Visible = false,
+		ZIndex = 5, Parent = root,
+	})
+	-- Кнопка во весь слот: и тап, и начало переноса.
+	local button = create("TextButton", {
+		Name = "Hit", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
+		AutoButtonColor = false, ZIndex = 6, Parent = root,
+	})
+	return { root = root, well = well, chip = chip, veil = veil, cool = cool, badge = badge, button = button,
+		key = nil, tool = nil, thumbKey = nil, x = x }
+end
+
+----------------------------------------------------------------
+-- Каркас: док со слотами, кнопка рюкзака, панель с сеткой. Чистый
+-- интерфейс без поведения — им же пользуется Hotbar.preview в Edit.
+----------------------------------------------------------------
+local function buildDock(gui: ScreenGui)
+	local touch = UserInputService.TouchEnabled
+	local width = N * (SLOT + GAP) - GAP
+	local dock = create("Frame", {
+		Name = "Hotbar", Size = UDim2.fromOffset(width, SLOT + LIFT),
+		Position = UDim2.new(0.5, 0, 1, touch and -20 or -10), AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 1, ZIndex = 9, Parent = gui,
+	})
+	Responsive.attach(dock)
+
+	local slots = {}
+	for i = 1, N do slots[i] = makeSlot(dock, i) end
+
+	-- Кнопка рюкзака слева от слотов — для тача, где «`» нет.
+	local bagBtn = Widgets.card({
+		Name = "Bag", Size = UDim2.fromOffset(SLOT * 0.7, SLOT * 0.7),
+		Position = UDim2.fromOffset(-(SLOT * 0.7 + 10), LIFT + SLOT * 0.3),
+		BackgroundColor3 = Theme.color.storage, Outline = 3, Parent = dock,
+	}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(5) })
+	Widgets.inset({ Glyph = "bag", Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), Parent = bagBtn })
+	local bagHit = create("TextButton", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 6, Parent = bagBtn,
+	})
+
+	-- Сетка рюкзака над хотбаром
+	local gridW = GRID_COLS * (CELL + CELL_GAP) - CELL_GAP + 24
+	local gridH = GRID_ROWS * (CELL + CELL_GAP) - CELL_GAP + 24 + 40
+	local panel = Widgets.card({
+		Name = "Quick", Size = UDim2.fromOffset(gridW, gridH),
+		Position = UDim2.new(0.5, 0, 0, -12), AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = Theme.color.panel, Outline = 4, Visible = false, ZIndex = 9, Parent = dock,
+	}, { Widgets.edge(2), Widgets.bevel(7) })
+	Widgets.studs({ Size = UDim2.new(1, 0, 1, -40), Position = UDim2.fromOffset(0, 40), Parent = panel })
+	local header = create("Frame", {
+		Name = "Header", Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.color.storage,
+		BorderSizePixel = 0, ZIndex = 10, Parent = panel,
+	}, { Widgets.edge(2), Widgets.sheen(0.4), Widgets.bevel(5) })
+	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 6), ZIndex = 11, Parent = header })
+	Widgets.label({
+		Name = "Title", Text = "BACKPACK", Size = UDim2.fromOffset(170, 40), Position = UDim2.fromOffset(44, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20, ZIndex = 11, Parent = header,
+	})
+	local hint = Widgets.label({
+		Name = "Hint", Text = "", Size = UDim2.new(1, -420, 0, 40), Position = UDim2.fromOffset(214, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14, RichText = true,
+		TextColor3 = Theme.color.text, ZIndex = 11, Parent = header,
+	})
+	local counter = Widgets.label({
+		Name = "Count", Text = "", Size = UDim2.fromOffset(120, 40), Position = UDim2.new(1, -262, 0, 0),
+		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.text, ZIndex = 11, Parent = header,
+	})
+	local clearBtn = Widgets.button({
+		Name = "Clear", Text = "CLEAR SLOTS", Size = UDim2.fromOffset(124, 26),
+		Position = UDim2.new(1, -134, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 13,
+		Accent = Theme.color.danger, ZIndex = 11, Parent = header,
+	})
+	local grid = create("ScrollingFrame", {
+		Name = "Grid", Size = UDim2.new(1, -24, 1, -52), Position = UDim2.fromOffset(12, 46),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Theme.color.studLine, CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 10, Parent = panel,
+	}, {
+		create("UIGridLayout", {
+			CellSize = UDim2.fromOffset(CELL, CELL), CellPadding = UDim2.fromOffset(CELL_GAP, CELL_GAP),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local emptyLabel = Widgets.label({
+		Name = "Empty", Text = "Nothing put away.\nDig seeds in the corridor, harvest plants in your garden.",
+		Size = UDim2.new(1, -40, 0, 60), Position = UDim2.fromOffset(20, 90),
+		TextScaled = true, MaxTextSize = 16, TextColor3 = Theme.color.textDim, ZIndex = 10, Parent = panel,
+	})
+	return {
+		dock = dock, slots = slots, bagBtn = bagBtn, bagHit = bagHit, panel = panel, header = header,
+		hint = hint, counter = counter, clearBtn = clearBtn, grid = grid, emptyLabel = emptyLabel,
+	}
+end
+
+-- Карточка сетки: гнездо с моделью и точка мутации. Возвращает ячейку и её кнопку.
+local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
+	local cell = Widgets.card({
+		Name = "Cell", LayoutOrder = i, BackgroundColor3 = Theme.color.panelDeep, Outline = 2.5, ZIndex = 10, Parent = grid,
+	}, { Widgets.edge(2), Widgets.sheen(0.3) })
+	local well = Widgets.inset({ Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 10, Parent = cell })
+	well.ClipsDescendants = true
+	if not Thumb.make(well, s.biome, s.slot, s.kind or "seed", { small = true }) then
+		Widgets.label({ Text = s.kind == "plant" and "🌿" or "🌱", Size = UDim2.fromScale(1, 1),
+			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 28, Shadow = false, ZIndex = 11, Parent = well })
+	end
+	local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
+	if mut then
+		create("Frame", {
+			Name = "Mut", Size = UDim2.fromOffset(10, 10), Position = UDim2.new(1, -13, 0, 3),
+			BackgroundColor3 = mut.color, BorderSizePixel = 0, ZIndex = 12, Parent = cell,
+		}, { Widgets.outline(1.5) })
+	end
+	local hit = create("TextButton", {
+		Name = "Hit", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
+		AutoButtonColor = false, ZIndex = 13, Parent = cell,
+	})
+	cell:SetAttribute("Uid", s.uid)
+	cell:SetAttribute("Kind", s.kind)
+	return cell, hit
+end
+
+----------------------------------------------------------------
+function Hotbar.start(gui: ScreenGui)
+	-- Штатную панель — прочь, вместе с её захватом цифр и «`».
+	task.spawn(function()
+		for _ = 1, 20 do
+			local ok = pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
+			if ok then return end
+			task.wait(0.5)
+		end
+	end)
+
+	local ui = buildDock(gui)
+	local dock, slots, bagHit, panel = ui.dock, ui.slots, ui.bagHit, ui.panel
+	local hint, counter, clearBtn, grid, emptyLabel = ui.hint, ui.counter, ui.clearBtn, ui.grid, ui.emptyLabel
+	clearBtn.Activated:Connect(function()
+		task.spawn(function() pcall(function() Net.fn("StowItem"):InvokeServer("all") end) end)
+	end)
+
+	local beginDrag   -- объявлен ниже, сетка зовёт его из своих ячеек
+	local function describe(s): string
+		local open = s.kind ~= "seed"
+		local name = open and s.label or "???"
+		local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
+		local text = name
+		if mut then text = text .. ('  <font color="#%s">%s</font>'):format(mut.color:ToHex(), mut.label) end
+		return text
+	end
+
+	local cells: { Frame } = {}
+	local gridDirty = true
+	local function rebuildGrid()
+		for _, c in ipairs(cells) do c:Destroy() end
+		table.clear(cells)
+		local snap = State.get()
+		local list = {}
+		for _, s in ipairs(snap.backpack or {}) do if s.stored ~= false then table.insert(list, s) end end
+		for _, s in ipairs(snap.storage or {}) do if s.stored ~= false then table.insert(list, s) end end
+		counter.Text = ("%d / %d"):format(snap.hotbarUsed or 0, snap.hotbarMax or N)
+		emptyLabel.Visible = #list == 0
+		for i, s in ipairs(list) do
+			local cell, hit = makeCell(grid, i, s)
+			hit.MouseEnter:Connect(function() hint.Text = describe(s) end)
+			hit.MouseLeave:Connect(function() if hint.Text == describe(s) then hint.Text = "" end end)
+			hit.InputBegan:Connect(function(input)
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+				beginDrag({ from = "grid", uid = s.uid, kind = s.kind }, cell, Vector2.new(input.Position.X, input.Position.Y))
+			end)
+			table.insert(cells, cell)
+		end
+		gridDirty = false
+	end
+
+	local function setPanel(on: boolean)
+		panel.Visible = on
+		if on then
+			if gridDirty then rebuildGrid() end
+			Audio.play("ui_open")
+		end
+	end
+	State.changed:Connect(function()
+		gridDirty = true
+		if panel.Visible then rebuildGrid() end
+	end)
+
+	----------------------------------------------------------------
+	-- Порядок и отрисовка слотов
+	----------------------------------------------------------------
+	local order: { string } = {}       -- индекс слота → ключ
+	local pending: { [string]: number } = {}   -- ключ → куда положить, когда появится
+
+	local function indexOf(key: string): number?
+		for i = 1, N do if order[i] == key then return i end end
+		return nil
+	end
+	local function firstFree(): number?
+		for i = 1, N do if order[i] == nil then return i end end
+		return nil
+	end
+	local function place(key: string)
+		if indexOf(key) then return end
+		local want = pending[key]
+		pending[key] = nil
+		if want and order[want] then
+			-- слот занят: занявший едет в первый свободный
+			local free = firstFree()
+			if free then order[free] = order[want] else want = nil end
+		end
+		if not want then want = firstFree() end
+		if want then order[want] = key end
+	end
+
+	local function paintSlot(s, tool: Tool?)
+		local key = tool and keyOf(tool) or nil
+		if s.thumbKey ~= key then
+			for _, c in ipairs(s.well:GetChildren()) do
+				if c:IsA("ViewportFrame") or c.Name == "Glyph" then c:Destroy() end
+			end
+			s.thumbKey = key
+			if tool then
+				local ok = false
+				if tool:GetAttribute("Gear") then
+					ok = gearThumb(s.well, tool) ~= nil
+				else
+					ok = itemThumb(s.well, tool)
+				end
+				if not ok then
+					local icon = Icons.get(tool:GetAttribute("Gear"))
+					if icon then
+						create("ImageLabel", { Name = "Glyph", Image = icon.id, ImageColor3 = icon.color,
+							BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+							Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 2, Parent = s.well })
+					else
+						Widgets.label({ Name = "Glyph", Text = tool:GetAttribute("Kind") == "plant" and "🌿" or "🌱",
+							Size = UDim2.fromScale(1, 1), Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 26,
+							Shadow = false, ZIndex = 2, Parent = s.well })
+					end
+				end
+			end
+		end
+		s.tool = tool
+		s.key = key
+		s.root.BackgroundColor3 = tool and Theme.color.panelLight or Theme.color.panel
+		s.well.BackgroundTransparency = tool and 0 or 0.35
+	end
+
+	local held: Tool? = nil
+	local function refresh()
+		local have = tools()
+		-- пропавшие — вон из порядка
+		for i = 1, N do
+			local k = order[i]
+			if k and not have[k] then order[i] = nil end
+		end
+		-- новые — по рангу: бита, гир, предметы по номеру
+		local fresh = {}
+		for k in pairs(have) do if not indexOf(k) then table.insert(fresh, k) end end
+		table.sort(fresh, function(a, b)
+			local ra, rb = rankOf(a), rankOf(b)
+			if ra ~= rb then return ra < rb end
+			return a < b
+		end)
+		for _, k in ipairs(fresh) do place(k) end
+		local ch = player.Character
+		held = ch and ch:FindFirstChildOfClass("Tool") or nil
+		for i = 1, N do
+			local s = slots[i]
+			local tool = order[i] and have[order[i]] or nil
+			paintSlot(s, tool)
+		end
+		-- отладке: порядок ключей одной строкой
+		local keys = {}
+		for i = 1, N do keys[i] = order[i] or "-" end
+		dock:SetAttribute("Order", table.concat(keys, ","))
+	end
+
+	-- Кадровый такт: подсветка взятого, откаты, заряды.
+	local function tick()
+		local now = workspace:GetServerTimeNow()
+		for i = 1, N do
+			local s = slots[i]
+			local tool = s.tool
+			local inHand = tool ~= nil and tool.Parent == player.Character
+			if s.lifted ~= inHand then
+				s.lifted = inHand
+				TweenService:Create(s.root, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ Position = UDim2.fromOffset(s.x, inHand and 0 or LIFT) }):Play()
+			end
+			local stroke = s.root:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = inHand and GOLD or Theme.color.ink
+				stroke.Thickness = inHand and 3.5 or 3
+			end
+			if tool and tool:GetAttribute("Gear") then
+				local id = tool:GetAttribute("Gear")
+				local spec = ShopList.gearSpec(id)
+				local left = (tool:GetAttribute("ReadyAt") or 0) - now
+				if left > 0 then
+					local total = spec and spec.cooldown or (id == "bat" and 1.2 or 10)
+					s.veil.Visible = true
+					s.veil.Size = UDim2.fromScale(1, math.clamp(left / math.max(total, 0.1), 0, 1))
+					s.cool.Visible = true
+					s.cool.Text = ("%ds"):format(math.ceil(left))
+				else
+					s.veil.Visible = false
+					s.cool.Visible = false
+				end
+				if id == "trap" then
+					s.badge.Visible = true
+					s.badge.Text = "x" .. tostring(tool:GetAttribute("Charges") or 0)
+				elseif id == "bat" then
+					local lvl = tool:GetAttribute("Level") or 0
+					s.badge.Visible = lvl > 0
+					s.badge.Text = "+" .. tostring(lvl)
+				else
+					s.badge.Visible = false
+				end
+			else
+				s.veil.Visible = false
+				s.cool.Visible = false
+				s.badge.Visible = false
+			end
+		end
+	end
+
+	----------------------------------------------------------------
+	-- Действия
+	----------------------------------------------------------------
+	local function humanoid(): Humanoid?
+		local ch = player.Character
+		return ch and ch:FindFirstChildWhichIsA("Humanoid") or nil
+	end
+	local function toggleSlot(i: number)
+		local s = slots[i]
+		local tool = s.tool
+		local hum = humanoid()
+		if not (tool and hum) then return end
+		if tool.Parent == player.Character then
+			hum:UnequipTools()
+		else
+			hum:EquipTool(tool)
+		end
+		Audio.play("ui_click")
+	end
+	local busy = false
+	local function ask(remote: string, arg)
+		if busy then return end
+		busy = true
+		task.spawn(function()
+			pcall(function() Net.fn(remote):InvokeServer(arg) end)
+			task.wait(0.15)
+			busy = false
+		end)
+	end
+
+	----------------------------------------------------------------
+	-- Перенос
+	----------------------------------------------------------------
+	local drag = nil      -- { from = "slot"|"grid", index?, uid?, kind?, key?, ghost, start: Vector2 }
+	local ghostHolder = create("Frame", {
+		Name = "Ghost", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 50, Parent = gui,
+	})
+
+	local function inside(obj: GuiObject, p: Vector2): boolean
+		local a, sz = obj.AbsolutePosition, obj.AbsoluteSize
+		return p.X >= a.X and p.X <= a.X + sz.X and p.Y >= a.Y and p.Y <= a.Y + sz.Y
+	end
+	local function slotAt(p: Vector2): number?
+		for i = 1, N do if inside(slots[i].root, p) then return i end end
+		return nil
+	end
+	local function makeGhost(source: Frame): Frame
+		local g = Widgets.card({
+			Size = UDim2.fromOffset(SLOT, SLOT), BackgroundColor3 = Theme.color.panelLight,
+			BackgroundTransparency = 0.15, Outline = 3, ZIndex = 51, Parent = ghostHolder,
+		}, { Widgets.edge(2), Widgets.sheen(0.34) })
+		local well = source:FindFirstChild("Well")
+		local vp = well and (well:FindFirstChildOfClass("ViewportFrame") or well:FindFirstChild("Glyph"))
+		if vp then
+			local c = vp:Clone()
+			c.Size = UDim2.new(1, -12, 1, -12)
+			c.Position = UDim2.fromOffset(6, 6)
+			c.ZIndex = 52
+			c.Parent = g
+		end
+		return g
+	end
+
+	beginDrag = function(spec, source: Frame, at: Vector2)
+		drag = spec
+		drag.armed = at
+		drag.source = source
+	end
+	local function startGhost()
+		if drag.ghost then return end
+		drag.ghost = makeGhost(drag.source)
+		if drag.from == "slot" then slots[drag.index].root.BackgroundTransparency = 0.5 end
+	end
+	local function endDrag(p: Vector2)
+		local d = drag
+		drag = nil
+		if not d then return end
+		if d.from == "slot" then slots[d.index].root.BackgroundTransparency = 0 end
+		if not d.ghost then
+			-- тап без переноса
+			if d.from == "slot" then toggleSlot(d.index)
+			elseif d.from == "grid" then
+				pending["i:" .. tostring(d.uid)] = firstFree()
+				ask("EquipItem", d.uid)
+			end
+			return
+		end
+		d.ghost:Destroy()
+		local target = slotAt(p)
+		if d.from == "slot" then
+			if target and target ~= d.index then
+				order[d.index], order[target] = order[target], order[d.index]
+				refresh()
+				Audio.play("ui_click")
+			elseif not target and panel.Visible and inside(panel, p) then
+				if d.key and d.key:sub(1, 2) == "i:" then
+					ask("StowItem", tonumber(d.key:sub(3)))
+				else
+					-- Гир из слотов не убирается: бита всегда при себе.
+					Audio.play("bad")
+				end
+			end
+		elseif d.from == "grid" then
+			if target then
+				pending["i:" .. tostring(d.uid)] = target
+				ask("EquipItem", d.uid)
+			end
+		end
+	end
+
+	-- Слоты: кнопка ловит нажатие, движение и отпускание смотрит UIS.
+	for i = 1, N do
+		slots[i].button.InputBegan:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			if not slots[i].tool then return end
+			beginDrag({ from = "slot", index = i, key = slots[i].key }, slots[i].root, Vector2.new(input.Position.X, input.Position.Y))
+		end)
+	end
+	UserInputService.InputChanged:Connect(function(input)
+		if not drag then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+		local p = Vector2.new(input.Position.X, input.Position.Y)
+		if not drag.ghost and (p - drag.armed).Magnitude >= DRAG_START then startGhost() end
+		if drag.ghost then
+			drag.ghost.Position = UDim2.fromOffset(p.X - SLOT / 2, p.Y - SLOT / 2)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if not drag then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+		endDrag(Vector2.new(input.Position.X, input.Position.Y))
+	end)
+
+	bagHit.Activated:Connect(function() setPanel(not panel.Visible) end)
+
+	-- Цифры и «`». Штатная панель выключена, поэтому клавиши свободны.
+	local NUM = {
+		[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
+		[Enum.KeyCode.Five] = 5, [Enum.KeyCode.Six] = 6, [Enum.KeyCode.Seven] = 7, [Enum.KeyCode.Eight] = 8,
+		[Enum.KeyCode.Nine] = 9, [Enum.KeyCode.Zero] = 10,
+	}
+	-- Не по gameProcessed, а по фокусу: штатный скрипт рюкзака и выключенный
+	-- может пометить цифру «обработанной», а нам важно одно — не ловить
+	-- цифры, которые игрок печатает в поле кода.
+	UserInputService.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		if UserInputService:GetFocusedTextBox() then return end
+		local i = NUM[input.KeyCode]
+		if i then toggleSlot(i); return end
+		if input.KeyCode == Enum.KeyCode.Backquote then setPanel(not panel.Visible) end
+	end)
+
+	----------------------------------------------------------------
+	-- Подписки
+	----------------------------------------------------------------
+	local function watchHolder(holder: Instance)
+		holder.ChildAdded:Connect(function(c) if c:IsA("Tool") then task.defer(refresh) end end)
+		holder.ChildRemoved:Connect(function(c) if c:IsA("Tool") then task.defer(refresh) end end)
+	end
+	local function hookBag()
+		local bag = player:FindFirstChildOfClass("Backpack")
+		if bag then watchHolder(bag) end
+	end
+	hookBag()
+	player.ChildAdded:Connect(function(c) if c:IsA("Backpack") then watchHolder(c); task.defer(refresh) end end)
+	local function hookChar(ch: Model)
+		watchHolder(ch)
+		task.defer(refresh)
+	end
+	if player.Character then hookChar(player.Character) end
+	player.CharacterAdded:Connect(hookChar)
+
+	refresh()
+	RunService.Heartbeat:Connect(function()
+		local ok, err = pcall(tick)
+		if not ok then warn("[Hotbar] " .. tostring(err)) end
+	end)
+	-- Страховка: раз в полсекунды сверяемся со списком Tool-ов — атрибуты
+	-- (Uid, Gear) могут прийти на кадр позже ChildAdded.
+	task.spawn(function()
+		while gui.Parent do
+			pcall(refresh)
+			task.wait(0.5)
+		end
+	end)
+
+	Hotbar.toggle = function() setPanel(not panel.Visible) end
+	return dock
+end
+
+----------------------------------------------------------------
+-- Превью в Edit: screen_capture работает только там, а хотбар живёт
+-- в игре. Строит каркас в StarterGui с образцами: гир из шаблонов места
+-- через GearModels, семечки и растения из реестра. Убирать за собой
+-- в том же заходе — StarterGui уезжает в игру и в место.
+--   local H = require(game.StarterPlayer.StarterPlayerScripts.Client.UI.Hotbar); H.preview()
+--   … снимок …  game.StarterGui.HotbarPreview:Destroy()
+----------------------------------------------------------------
+function Hotbar.preview(): ScreenGui
+	local old = StarterGui:FindFirstChild("HotbarPreview")
+	if old then old:Destroy() end
+	local gui = create("ScreenGui", { Name = "HotbarPreview", IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = StarterGui })
+	local ui = buildDock(gui)
+	local GearModels = require(ReplicatedStorage.Shared.GearModels)
+	local sample = {
+		{ gear = "bat", level = 3 }, { gear = "ray" }, { gear = "taser" }, { gear = "grapple" }, { gear = "trap" },
+		{ item = { biome = 1, slot = 1, kind = "seed" } }, { item = { biome = 5, slot = 8, kind = "plant" } },
+		{ item = { biome = 3, slot = 4, kind = "seed" } }, { item = { biome = 7, slot = 7, kind = "plant" } },
+	}
+	for i, sp in ipairs(sample) do
+		local slot = ui.slots[i]
+		slot.root.BackgroundColor3 = Theme.color.panelLight
+		if sp.gear then
+			local tool = Instance.new("Tool")
+			local build = GearModels[sp.gear]
+			if build then build(tool, sp.level) end
+			gearThumb(slot.well, tool)
+			tool:Destroy()
+			if sp.gear == "trap" then slot.badge.Visible = true; slot.badge.Text = "x3" end
+			if sp.gear == "bat" then slot.badge.Visible = true; slot.badge.Text = "+3" end
+			if sp.gear == "taser" then
+				slot.veil.Visible = true; slot.veil.Size = UDim2.fromScale(1, 0.6)
+				slot.cool.Visible = true; slot.cool.Text = "12s"
+			end
+		else
+			Thumb.make(slot.well, sp.item.biome, sp.item.slot, sp.item.kind, { small = true })
+		end
+	end
+	ui.slots[10].well.BackgroundTransparency = 0.35
+	-- взятое в руки: второй слот приподнят и в золоте
+	local s2 = ui.slots[2]
+	s2.root.Position = UDim2.fromOffset(s2.x, 0)
+	local stroke = s2.root:FindFirstChildOfClass("UIStroke")
+	if stroke then stroke.Color = GOLD; stroke.Thickness = 3.5 end
+	-- сетка с образцами
+	ui.panel.Visible = true
+	ui.counter.Text = "9 / 10"
+	ui.hint.Text = 'Sunflower  <font color="#2c303c">Shadow</font>'
+	ui.emptyLabel.Visible = false
+	local muts = { "none", "golden", "diamond", "plasma", "molten", "radioactive", "shadow" }
+	for i = 1, 23 do
+		local biome = ((i - 1) % 8) + 1
+		local slotN = ((i * 3) % 8) + 1
+		makeCell(ui.grid, i, { uid = i, biome = biome, slot = slotN, kind = (i % 3 == 0) and "plant" or "seed", mutation = muts[(i % 7) + 1] })
+	end
+	return gui
+end
+
+return Hotbar

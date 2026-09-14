@@ -221,6 +221,38 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	return vp
 end
 
+-- Миниатюра ПРОИЗВОЛЬНОЙ модели, уже готовой (гир в хотбаре: дюжина
+-- деталей вещи из руки). Модель забирается внутрь вьюпорта как есть,
+-- кадр и камера те же, что у растений.
+function Thumb.fromModel(parent: Instance, model: Model, opts: any?): ViewportFrame?
+	opts = opts or {}
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Thumb"
+	vp.Size = UDim2.fromScale(1, 1)
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(200, 205, 220)
+	vp.LightColor = Color3.fromRGB(255, 252, 244)
+	vp.LightDirection = Vector3.new(-0.5, -1, -0.4)
+	vp.ZIndex = opts.zIndex or 2
+	vp.Parent = parent
+
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+	model.Parent = world
+
+	local cf, size = frame(model)
+	local big = math.max(size.X, size.Y, size.Z, 0.5)
+	local dist = (big * 0.5) / math.tan(math.rad(FOV / 2)) * FIT
+
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = FOV
+	cam.CFrame = CFrame.lookAt(cf.Position + EYE * dist, cf.Position)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	live[vp] = { cam = cam, at = cf.Position, dist = dist, spin = opts.spin == true }
+	return vp
+end
+
 -- Сколько шаблонов сейчас в памяти. Нужно отладке, чтобы видеть,
 -- не растёт ли кеш вопреки потолку.
 function Thumb.cached(): number

@@ -16,6 +16,7 @@ local Widgets = require(script.Parent.Widgets)
 local Panels = require(script.Parent.Panels)
 local Responsive = require(script.Parent.Responsive)
 local State = require(script.Parent.State)
+local Hotbar = require(script.Parent.Hotbar)
 local create = Widgets.create
 
 local Hud = {}
@@ -649,6 +650,10 @@ function Hud.start()
 	Responsive.attach(leftMenu)
 	Responsive.attach(rightMenu)
 	Responsive.attach(statsBox)
+	-- Свой хотбар с быстрым рюкзаком вместо штатной нижней панели; сам
+	-- вешает себе UIScale, поэтому до Responsive.start.
+	local ok, err = pcall(Hotbar.start, gui)
+	if not ok then warn("[Hud] хотбар: " .. tostring(err)) end
 	Responsive.start(gui)
 
 	----------------------------------------------------------------
