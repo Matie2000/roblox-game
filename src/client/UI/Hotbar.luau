@@ -39,6 +39,7 @@ local TweenService = game:GetService("TweenService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local GearModels = require(ReplicatedStorage.Shared.GearModels)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local Theme = require(script.Parent.Theme)
@@ -59,6 +60,15 @@ local GOLD = Color3.fromRGB(255, 208, 72)
 local DRAG_START = 10                -- пикселей до начала переноса
 local GRID_COLS, GRID_ROWS = 10, 5
 local CELL, CELL_GAP = 56, 6
+local TABS_W = 52                   -- колонка закладок слева от сетки
+-- Закладки сетки: только семечки, только растения, только гир. Владелец:
+-- «слева иконки, где переключиться между семечками, растениями и гирами,
+-- и чтобы отображало только эти варианты».
+local TABS = {
+	{ id = "seed", glyph = "seed", label = "Seeds", accent = Theme.color.growing },
+	{ id = "plant", glyph = "leaf", label = "Plants", accent = Theme.color.money },
+	{ id = "gear", glyph = "bat", accent = Theme.color.danger, label = "Gear" },
+}
 
 -- Ключ слота: гир по имени вещи, предмет по номеру. Один и тот же ключ
 -- у Tool-а до смерти и после — порядок переживает респавн.
@@ -206,7 +216,7 @@ local function buildDock(gui: ScreenGui)
 	})
 
 	-- Сетка рюкзака над хотбаром
-	local gridW = GRID_COLS * (CELL + CELL_GAP) - CELL_GAP + 24
+	local gridW = GRID_COLS * (CELL + CELL_GAP) - CELL_GAP + 24 + TABS_W
 	local gridH = GRID_ROWS * (CELL + CELL_GAP) - CELL_GAP + 24 + 40
 	local panel = Widgets.card({
 		Name = "Quick", Size = UDim2.fromOffset(gridW, gridH),
@@ -219,8 +229,8 @@ local function buildDock(gui: ScreenGui)
 		BorderSizePixel = 0, ZIndex = 10, Parent = panel,
 	}, { Widgets.edge(2), Widgets.sheen(0.4), Widgets.bevel(5) })
 	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 6), ZIndex = 11, Parent = header })
-	Widgets.label({
-		Name = "Title", Text = "BACKPACK", Size = UDim2.fromOffset(170, 40), Position = UDim2.fromOffset(44, 0),
+	local title = Widgets.label({
+		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(170, 40), Position = UDim2.fromOffset(44, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20, ZIndex = 11, Parent = header,
 	})
 	local hint = Widgets.label({
@@ -237,8 +247,22 @@ local function buildDock(gui: ScreenGui)
 		Position = UDim2.new(1, -134, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 13,
 		Accent = Theme.color.danger, ZIndex = 11, Parent = header,
 	})
+	-- Закладки: столбик кнопок слева, активная — цветом своей закладки
+	local tabs = {}
+	for i, t in ipairs(TABS) do
+		local b = Widgets.card({
+			Name = "Tab_" .. t.id, Size = UDim2.fromOffset(TABS_W - 12, TABS_W - 12),
+			Position = UDim2.fromOffset(10, 46 + (i - 1) * (TABS_W - 4)),
+			BackgroundColor3 = Theme.color.panelDeep, Outline = 2.5, ZIndex = 10, Parent = panel,
+		}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(4) })
+		Widgets.inset({ Glyph = t.glyph, Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), ZIndex = 10, Parent = b })
+		local hit = create("TextButton", {
+			Name = "Hit", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 13, Parent = b,
+		})
+		tabs[i] = { root = b, hit = hit, spec = t }
+	end
 	local grid = create("ScrollingFrame", {
-		Name = "Grid", Size = UDim2.new(1, -24, 1, -52), Position = UDim2.fromOffset(12, 46),
+		Name = "Grid", Size = UDim2.new(1, -(24 + TABS_W), 1, -52), Position = UDim2.fromOffset(12 + TABS_W, 46),
 		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6,
 		ScrollBarImageColor3 = Theme.color.studLine, CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 10, Parent = panel,
@@ -249,25 +273,51 @@ local function buildDock(gui: ScreenGui)
 		}),
 	})
 	local emptyLabel = Widgets.label({
-		Name = "Empty", Text = "Nothing put away.\nDig seeds in the corridor, harvest plants in your garden.",
-		Size = UDim2.new(1, -40, 0, 60), Position = UDim2.fromOffset(20, 90),
+		Name = "Empty", Text = "",
+		Size = UDim2.new(1, -(40 + TABS_W), 0, 60), Position = UDim2.fromOffset(20 + TABS_W, 90),
 		TextScaled = true, MaxTextSize = 16, TextColor3 = Theme.color.textDim, ZIndex = 10, Parent = panel,
 	})
 	return {
-		dock = dock, slots = slots, bagBtn = bagBtn, bagHit = bagHit, panel = panel, header = header,
-		hint = hint, counter = counter, clearBtn = clearBtn, grid = grid, emptyLabel = emptyLabel,
+		dock = dock, slots = slots, bagBtn = bagBtn, bagHit = bagHit, panel = panel, header = header, title = title,
+		hint = hint, counter = counter, clearBtn = clearBtn, grid = grid, emptyLabel = emptyLabel, tabs = tabs,
 	}
 end
 
 -- Карточка сетки: гнездо с моделью и точка мутации. Возвращает ячейку и её кнопку.
+-- Гир, убранный в рюкзак, Tool-а не имеет: модель для миниатюры строится
+-- на месте тем же GearModels по шаблону из ReplicatedStorage.GearMeshes.
+local function stowedGearThumb(parent: Instance, id: string, level: number?): boolean
+	local build = GearModels[id]
+	if not build then return false end
+	local tool = Instance.new("Tool")
+	local ok = pcall(build, tool, level)
+	local vp = ok and gearThumb(parent, tool) or nil
+	tool:Destroy()
+	return vp ~= nil
+end
+
 local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
 	local cell = Widgets.card({
 		Name = "Cell", LayoutOrder = i, BackgroundColor3 = Theme.color.panelDeep, Outline = 2.5, ZIndex = 10, Parent = grid,
 	}, { Widgets.edge(2), Widgets.sheen(0.3) })
 	local well = Widgets.inset({ Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 10, Parent = cell })
 	well.ClipsDescendants = true
-	if not Thumb.make(well, s.biome, s.slot, s.kind or "seed", { small = true }) then
-		Widgets.label({ Text = s.kind == "plant" and "🌿" or "🌱", Size = UDim2.fromScale(1, 1),
+	local drawn
+	if s.gear then
+		drawn = stowedGearThumb(well, s.gear, s.level)
+		if not drawn then
+			local icon = Icons.get(s.gear)
+			if icon then
+				create("ImageLabel", { Name = "Glyph", Image = icon.id, ImageColor3 = icon.color, BackgroundTransparency = 1,
+					ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 11, Parent = well })
+				drawn = true
+			end
+		end
+	else
+		drawn = Thumb.make(well, s.biome, s.slot, s.kind or "seed", { small = true }) ~= nil
+	end
+	if not drawn then
+		Widgets.label({ Text = s.gear and "⚔" or (s.kind == "plant" and "🌿" or "🌱"), Size = UDim2.fromScale(1, 1),
 			Font = Theme.fontIcon, TextScaled = true, MaxTextSize = 28, Shadow = false, ZIndex = 11, Parent = well })
 	end
 	local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
@@ -283,6 +333,7 @@ local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
 	})
 	cell:SetAttribute("Uid", s.uid)
 	cell:SetAttribute("Kind", s.kind)
+	cell:SetAttribute("Gear", s.gear)
 	return cell, hit
 end
 
@@ -300,12 +351,18 @@ function Hotbar.start(gui: ScreenGui)
 	local ui = buildDock(gui)
 	local dock, slots, bagHit, panel = ui.dock, ui.slots, ui.bagHit, ui.panel
 	local hint, counter, clearBtn, grid, emptyLabel = ui.hint, ui.counter, ui.clearBtn, ui.grid, ui.emptyLabel
+	local tabs, title = ui.tabs, ui.title
+	local tab = "seed"       -- активная закладка сетки
 	clearBtn.Activated:Connect(function()
 		task.spawn(function() pcall(function() Net.fn("StowItem"):InvokeServer("all") end) end)
 	end)
 
 	local beginDrag   -- объявлен ниже, сетка зовёт его из своих ячеек
 	local function describe(s): string
+		if s.gear then
+			local spec = ShopList.gearSpec(s.gear)
+			return spec and spec.name or (s.gear == "bat" and ("Bat +" .. tostring(s.level or 0)) or s.gear)
+		end
 		local open = s.kind ~= "seed"
 		local name = open and s.label or "???"
 		local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
@@ -313,6 +370,11 @@ function Hotbar.start(gui: ScreenGui)
 		if mut then text = text .. ('  <font color="#%s">%s</font>'):format(mut.color:ToHex(), mut.label) end
 		return text
 	end
+	local EMPTY = {
+		seed = "No seeds put away.\nDig one up in the corridor.",
+		plant = "No plants put away.\nHarvest something in your garden.",
+		gear = "All your gear is in your slots.\nDrag a slot here to put a thing away.",
+	}
 
 	local cells: { Frame } = {}
 	local gridDirty = true
@@ -321,17 +383,33 @@ function Hotbar.start(gui: ScreenGui)
 		table.clear(cells)
 		local snap = State.get()
 		local list = {}
-		for _, s in ipairs(snap.backpack or {}) do if s.stored ~= false then table.insert(list, s) end end
-		for _, s in ipairs(snap.storage or {}) do if s.stored ~= false then table.insert(list, s) end end
+		if tab == "seed" then
+			for _, s in ipairs(snap.backpack or {}) do if s.stored ~= false then table.insert(list, s) end end
+		elseif tab == "plant" then
+			for _, s in ipairs(snap.storage or {}) do if s.stored ~= false then table.insert(list, s) end end
+		else
+			local ids = {}
+			for id in pairs(snap.gearStowed or {}) do table.insert(ids, id) end
+			table.sort(ids, function(a, b) return rankOf("g:" .. a) < rankOf("g:" .. b) or (rankOf("g:" .. a) == rankOf("g:" .. b) and a < b) end)
+			for _, id in ipairs(ids) do table.insert(list, { gear = id, level = snap.batLevel }) end
+		end
+		for _, t in ipairs(tabs) do
+			local on = t.spec.id == tab
+			t.root.BackgroundColor3 = on and t.spec.accent or Theme.color.panelDeep
+			local stroke = t.root:FindFirstChildOfClass("UIStroke")
+			if stroke then stroke.Color = on and Theme.color.text or Theme.color.ink end
+			if on then title.Text = t.spec.label:upper() end
+		end
 		counter.Text = ("%d / %d"):format(snap.hotbarUsed or 0, snap.hotbarMax or N)
 		emptyLabel.Visible = #list == 0
+		emptyLabel.Text = EMPTY[tab] or ""
 		for i, s in ipairs(list) do
 			local cell, hit = makeCell(grid, i, s)
 			hit.MouseEnter:Connect(function() hint.Text = describe(s) end)
 			hit.MouseLeave:Connect(function() if hint.Text == describe(s) then hint.Text = "" end end)
 			hit.InputBegan:Connect(function(input)
 				if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-				beginDrag({ from = "grid", uid = s.uid, kind = s.kind }, cell, Vector2.new(input.Position.X, input.Position.Y))
+				beginDrag({ from = "grid", uid = s.uid, kind = s.kind, gear = s.gear }, cell, Vector2.new(input.Position.X, input.Position.Y))
 			end)
 			table.insert(cells, cell)
 		end
@@ -349,6 +427,15 @@ function Hotbar.start(gui: ScreenGui)
 		gridDirty = true
 		if panel.Visible then rebuildGrid() end
 	end)
+	for _, t in ipairs(tabs) do
+		t.hit.Activated:Connect(function()
+			if tab ~= t.spec.id then
+				tab = t.spec.id
+				Audio.play("ui_click")
+				rebuildGrid()
+			end
+		end)
+	end
 
 	----------------------------------------------------------------
 	-- Порядок и отрисовка слотов
@@ -510,11 +597,11 @@ function Hotbar.start(gui: ScreenGui)
 		Audio.play("ui_click")
 	end
 	local busy = false
-	local function ask(remote: string, arg)
+	local function ask(remote: string, arg, extra)
 		if busy then return end
 		busy = true
 		task.spawn(function()
-			pcall(function() Net.fn(remote):InvokeServer(arg) end)
+			pcall(function() Net.fn(remote):InvokeServer(arg, extra) end)
 			task.wait(0.15)
 			busy = false
 		end)
@@ -571,6 +658,9 @@ function Hotbar.start(gui: ScreenGui)
 		if not d.ghost then
 			-- тап без переноса
 			if d.from == "slot" then toggleSlot(d.index)
+			elseif d.from == "grid" and d.gear then
+				pending["g:" .. d.gear] = firstFree()
+				ask("StowGear", d.gear, false)
 			elseif d.from == "grid" then
 				pending["i:" .. tostring(d.uid)] = firstFree()
 				ask("EquipItem", d.uid)
@@ -587,13 +677,17 @@ function Hotbar.start(gui: ScreenGui)
 			elseif not target and panel.Visible and inside(panel, p) then
 				if d.key and d.key:sub(1, 2) == "i:" then
 					ask("StowItem", tonumber(d.key:sub(3)))
-				else
-					-- Гир из слотов не убирается: бита всегда при себе.
-					Audio.play("bad")
+				elseif d.key and d.key:sub(1, 2) == "g:" then
+					-- Гир тоже убирается в рюкзак (владелец: «перетягивать
+					-- биты и лазеры точно так же, как растения»).
+					ask("StowGear", d.key:sub(3), true)
 				end
 			end
 		elseif d.from == "grid" then
-			if target then
+			if target and d.gear then
+				pending["g:" .. d.gear] = target
+				ask("StowGear", d.gear, false)
+			elseif target then
 				pending["i:" .. tostring(d.uid)] = target
 				ask("EquipItem", d.uid)
 			end
@@ -726,6 +820,7 @@ function Hotbar.preview(): ScreenGui
 	if stroke then stroke.Color = GOLD; stroke.Thickness = 3.5 end
 	-- сетка с образцами
 	ui.panel.Visible = true
+	ui.tabs[1].root.BackgroundColor3 = TABS[1].accent
 	ui.counter.Text = "9 / 10"
 	ui.hint.Text = 'Sunflower  <font color="#2c303c">Shadow</font>'
 	ui.emptyLabel.Visible = false

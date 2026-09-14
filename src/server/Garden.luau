@@ -430,7 +430,12 @@ end
 -- вулканический слот 8 в любую точку карты.
 --
 -- Растение сажается уже взрослым: так работает пересадка.
-function Garden.plant(player: Player, uid: number?): (boolean, string)
+-- `at` — точка, выбранная игроком мышью или пальцем (Placer на клиенте):
+-- сажаем туда, а не под ноги. Границу держит тот же `Plots.tierAt`, что
+-- и для ног: точка обязана лежать в ярусе СВОЕГО огорода, иначе отказ.
+-- Подделать можно только место внутри собственной грядки — то есть ровно
+-- то, что и так разрешено.
+function Garden.plant(player: Player, uid: number?, at: Vector3?): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
 	-- Оплетённый не сажает. Стоять у грядки он физически не может, но ремоут
@@ -451,8 +456,9 @@ function Garden.plant(player: Player, uid: number?): (boolean, string)
 	if not hrp then return false, "Loading" end
 
 	local x, z = hrp.Position.X, hrp.Position.Z
+	if typeof(at) == "Vector3" then x, z = at.X, at.Z end
 	local tier = Plots.tierAt(plot, x, z)
-	if not tier then return false, "Go stand on your own plot first" end
+	if not tier then return false, at and "Only inside your own garden" or "Go stand on your own plot first" end
 
 	-- Запретный круг ничем не нарисован, поэтому в отказе говорим, на сколько
 	-- отойти: иначе игрок делает шаг и получает тот же отказ.
@@ -858,12 +864,13 @@ function Garden.start()
 	-- Кулдаун на игрока: и клавиша, и кнопка на карточке зовут один ремоут,
 	-- а двойное нажатие в один кадр посадило бы два растения в одну точку.
 	local lastPlant: { [number]: number } = {}
-	Net.fn("PlantSeed").OnServerInvoke = function(player, uid)
+	Net.fn("PlantSeed").OnServerInvoke = function(player, uid, at)
 		if uid ~= nil and type(uid) ~= "number" then return false, "bad request" end
+		if at ~= nil and typeof(at) ~= "Vector3" then return false, "bad request" end
 		local now = os.clock()
 		if now - (lastPlant[player.UserId] or 0) < 0.35 then return false, "Too fast" end
 		lastPlant[player.UserId] = now
-		local ok, msg = Garden.plant(player, uid)
+		local ok, msg = Garden.plant(player, uid, at)
 		notify(player, msg, ok and "good" or "bad")
 		return ok, msg
 	end

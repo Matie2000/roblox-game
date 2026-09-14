@@ -72,6 +72,9 @@ local function defaults()
 		-- остальное — словарь «куплено», по id из Shops.gear.
 		batLevel = 0,
 		gear = {},
+		-- Гир, убранный из слотов в быстрый рюкзак: {[id] = true}. Куплен
+		-- по-прежнему (gear), Tool не выдаётся, слот не занят.
+		gearStowed = {},
 		-- Одна куча предметов вместо двух списков: и семечко, и собранное
 		-- растение это Tool в инвентаре, различаются только полем kind.
 		items = {},
@@ -267,8 +270,11 @@ function Profile.snapshot(data)
 	-- в нижних слотах — по этому числу панель гасит кнопку EQUIP.
 	local bag, store = {}, {}
 	-- Бита и купленный гир сидят в тех же слотах, что семечки.
-	local hotbarUsed = 1
-	for _ in pairs(data.gear or {}) do hotbarUsed += 1 end
+	local stowed = data.gearStowed or {}
+	local hotbarUsed = stowed.bat and 0 or 1
+	for id in pairs(data.gear or {}) do
+		if not stowed[id] then hotbarUsed += 1 end
+	end
 	for _, s in ipairs(data.items) do
 		local info = Seeds.info(s.biome, s.slot, s.mutation)
 		if info then
@@ -323,6 +329,7 @@ function Profile.snapshot(data)
 		trail = data.trail,
 		batLevel = data.batLevel or 0,
 		gear = data.gear or {},
+		gearStowed = data.gearStowed or {},
 		backpack = bag,
 		storage = store,
 		storageWorth = worth,

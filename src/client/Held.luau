@@ -65,14 +65,18 @@ local function carrySize(index: number?): number
 	local s = Config.spotSizes[math.clamp(tonumber(index) or 1, 1, #Config.spotSizes)]
 	return s and s.carry or 2.4
 end
-local DETAIL = 0.35
--- Ноша Held в физическую сборку персонажа НЕ входит: детали заякорены,
--- лежат в workspace и живут только на своём клиенте. Старое правило
--- «дюжина деталей» написано про серверную приварку к торсу, той эпохи
--- больше нет. Потолок теперь рендерный, и у растения он выше: силуэт
--- дерева на двадцати восьми деталях не собирается.
-local MAX_PARTS = 14
-local MAX_PARTS_PLANT = 60
+-- Плотность ТА ЖЕ, что на грядке, и никакого среза деталей: растение
+-- в руках обязано быть тем самым растением, что стояло на огороде
+-- (владелец: «в руках теряет большинство деталей и не выглядит так же,
+-- как на огороде; флексишь перед другими — оно должно быть идентично»).
+-- Прежде было 0.35 и срез до шестидесяти самых крупных: сакура в руках
+-- выходила тремя шарами на палке. Ноша Held в физическую сборку персонажа
+-- НЕ входит — детали заякорены, лежат в workspace и живут только на своём
+-- клиенте, — поэтому цена её только рендерная: один PivotTo на модель
+-- в кадр, у колоссального дерева это семь сотен деталей, и это терпимо
+-- (ноша одна на игрока, а не сад из сорока восьми растений).
+local DETAIL_PLANT = 0.5     -- как Garden.PLANT_DETAIL
+local DETAIL_SEED = 1        -- как семечко в земле
 -- Ноша лежит НА ПОДНЯТОЙ ЛАДОНИ над плечом, а не перед грудью. Так носят
 -- в тех играх, на которые смотрим: предмет над головой, вторая рука
 -- свободна, корпус прямой.
@@ -143,31 +147,16 @@ local function speciesEntry(biome: number, slot: number)
 	return nil
 end
 
--- Оставляем самые крупные детали: силуэт держится на них, а мелочь в трёх
--- студах не читается и стоит кадра на каждой.
-local function trim(model: Model, maxParts: number)
-	local parts = {}
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") then table.insert(parts, d) end
-	end
-	if #parts <= maxParts then return end
-	table.sort(parts, function(a, b)
-		return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
-	end)
-	for i = maxParts + 1, #parts do parts[i]:Destroy() end
-end
-
 local function build(kind: string, biome: number, slot: number, size: number, mutation: string?, index: number?): Model?
 	local spec = speciesEntry(biome, slot)
 	if not spec then return nil end
 	local prev = Plants.Common.detail
-	Plants.Common.detail = DETAIL
+	Plants.Common.detail = (kind == "plant") and DETAIL_PLANT or DETAIL_SEED
 	local ok, model = pcall(Plants.build, biome,
 		kind == "plant" and "plants" or "seeds",
 		kind == "plant" and spec.plant or spec.seed)
 	Plants.Common.detail = prev
 	if not ok or not model then return nil end
-	trim(model, kind == "plant" and MAX_PARTS_PLANT or MAX_PARTS)
 	-- Мутация на ноше — ТА ЖЕ, что на грядке: искры, контур, лампа, у тени
 	-- столб света над головой бегуна (владелец: «на семечке тоже будет
 	-- отображаться, точно так же, как на деревьях, — несёшь и понимаешь,
@@ -593,8 +582,9 @@ end
 
 local function step()
 	local now = workspace:GetServerTimeNow()
-	-- LOW DETAIL: чужую ношу не строим. Растение в руках это до шестидесяти
-	-- деталей, и на шестерых с добычей набегает три с половиной сотни.
+	-- LOW DETAIL: чужую ношу не строим. Растение в руках теперь в грядочной
+	-- плотности — до семи сотен деталей у колоссального, и на шестерых
+	-- с добычей это тысячи деталей, которые едут каждый кадр.
 	local lean = Options.detail() < 0.5
 	local me = Players.LocalPlayer
 	for _, player in ipairs(Players:GetPlayers()) do

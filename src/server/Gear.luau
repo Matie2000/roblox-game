@@ -23,6 +23,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Debris = game:GetService("Debris")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
@@ -34,6 +35,7 @@ local Profile = require(script.Parent.Profile)
 local Carry = require(script.Parent.Carry)
 local Plots = require(script.Parent.Plots)
 local Defense = require(script.Parent.Defense)
+local Items = require(script.Parent.Items)
 
 local Gear = {}
 
@@ -561,9 +563,12 @@ function Gear.give(player: Player)
 	local data = Profile.get(player)
 	local bag = player:FindFirstChildOfClass("Backpack")
 	if not data or not bag then return end
-	local want = { bat = true }
+	-- Убранное в быстрый рюкзак (gearStowed) Tool-ом не выдаётся: слот
+	-- свободен, вещь лежит в сетке рюкзака и вернётся переносом обратно.
+	local stowed = data.gearStowed or {}
+	local want = { bat = not stowed.bat }
 	for _, g in ipairs(ShopList.gear) do
-		if data.gear and data.gear[g.id] then want[g.id] = true end
+		if data.gear and data.gear[g.id] and not stowed[g.id] then want[g.id] = true end
 	end
 	local have = {}
 	for _, holder in ipairs({ bag, player.Character }) do
@@ -581,13 +586,45 @@ function Gear.give(player: Player)
 			end
 		end
 	end
-	if not have.bat then makeTool(player, "bat", data).Parent = bag end
+	if want.bat and not have.bat then makeTool(player, "bat", data).Parent = bag end
 	for _, g in ipairs(ShopList.gear) do
 		if want[g.id] and not have[g.id] then
 			makeTool(player, g.id, data).Parent = bag
 		end
 	end
 	paintTrapTool(player)
+end
+
+-- Убрать вещь из слотов в быстрый рюкзак и вернуть обратно. Владелец:
+-- «чтобы верхние слоты можно было перетягивать — гиры, биты, лазеры —
+-- точно так же, как и растения». Бита тоже убирается: правило «бита
+-- всегда при себе» держалось только тем, что у неё не было куда уйти.
+function Gear.stow(player: Player, id: string, on: boolean): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	local owned = id == "bat" or (data.gear and data.gear[id])
+	if not owned then return false, "You don't own that" end
+	data.gearStowed = data.gearStowed or {}
+	if on then
+		if data.gearStowed[id] then return false, "Already put away" end
+		data.gearStowed[id] = true
+	else
+		if not data.gearStowed[id] then return false, "Already in your slots" end
+		if Items.equippedCount(player) >= Items.hotbar then
+			return false, ("Slots are full — %d/%d"):format(Items.hotbar, Items.hotbar)
+		end
+		data.gearStowed[id] = nil
+	end
+	-- Из руки снимаем сами: Gear.give уничтожит Tool, но гуманоид ещё кадр
+	-- считает, что держит вещь.
+	local character = player.Character
+	local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+	if on and hum then hum:UnequipTools() end
+	Gear.give(player)
+	Profile.push(player)
+	local spec = ShopList.gearSpec(id)
+	local name = spec and spec.name or (id == "bat" and "Bat" or id)
+	return true, on and (name .. " is in your backpack") or (name .. " is in your slots")
 end
 
 ----------------------------------------------------------------
@@ -637,6 +674,19 @@ end
 
 ----------------------------------------------------------------
 function Gear.start()
+	-- Шаблоны гира клиенту тоже нужны — для миниатюр убранного в рюкзак:
+	-- Tool-а у такой вещи нет, а рисовать её надо той же моделью.
+	local store = ServerStorage:FindFirstChild("GearMeshes")
+	if store and not ReplicatedStorage:FindFirstChild("GearMeshes") then
+		local copy = store:Clone()
+		copy.Parent = ReplicatedStorage
+	end
+	Net.fn("StowGear").OnServerInvoke = function(player, id, on)
+		if type(id) ~= "string" or type(on) ~= "boolean" then return false, "bad request" end
+		local ok, msg = Gear.stow(player, id, on)
+		notify(player, msg, ok and "good" or "bad")
+		return ok, msg
+	end
 	Net.fn("GearUse").OnServerInvoke = function(player, id)
 		local ok, res, msg = pcall(Gear.use, player, id)
 		if not ok then

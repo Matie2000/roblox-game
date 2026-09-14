@@ -200,8 +200,11 @@ end
 -- Гир занимает те же десять слотов: бита всегда, купленное — по штуке.
 -- Не считать его значило бы экипировать одиннадцатый предмет в никуда.
 function Items.gearCount(data): number
-	local n = 1
-	for _ in pairs(data.gear or {}) do n += 1 end
+	local stowed = data.gearStowed or {}
+	local n = stowed.bat and 0 or 1
+	for id in pairs(data.gear or {}) do
+		if not stowed[id] then n += 1 end
+	end
 	return n
 end
 

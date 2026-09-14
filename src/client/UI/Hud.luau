@@ -547,8 +547,8 @@ function Hud.start()
 	local gardenBook = makeBook(gui, {
 		title = "GARDEN", glyph = "plot", accent = Theme.color.growing, side = 1, tabs = {
 			{ glyph = "seed", label = "Growing", sub = "0 / 3", panel = Panels.growing },
-			{ glyph = "bag", label = "Backpack", sub = "0 / 5", panel = Panels.backpack },
-			{ glyph = "store", label = "Storage", sub = "$ 0", panel = Panels.storage },
+			{ glyph = "bag", label = "Seeds", sub = "0 / 5", panel = Panels.backpack },
+			{ glyph = "store", label = "Plants", sub = "$ 0", panel = Panels.storage },
 			{ glyph = "plot", label = "Garden", panel = Panels.garden },
 		},
 	})

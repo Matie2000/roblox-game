@@ -32,9 +32,16 @@ local TEMPLATES = {
 	bat = { "bat0", "bat1", "bat2", "bat3", "bat4", "bat4" },
 }
 
+-- Сервер берёт шаблон из ServerStorage, клиент — из копии, которую
+-- Gear.start кладёт в ReplicatedStorage (миниатюры убранного гира
+-- в хотбаре: Tool-а у него нет, а модель нужна та же).
 local function template(key: string): Model?
-	if not RunService:IsServer() then return nil end
-	local store = ServerStorage:FindFirstChild("GearMeshes")
+	local store
+	if RunService:IsServer() then
+		store = ServerStorage:FindFirstChild("GearMeshes")
+	else
+		store = game:GetService("ReplicatedStorage"):FindFirstChild("GearMeshes")
+	end
 	local m = store and store:FindFirstChild(key)
 	return m and m:IsA("Model") and m or nil
 end

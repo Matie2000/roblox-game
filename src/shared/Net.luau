@@ -33,6 +33,7 @@ local FUNCTIONS = {
 	"RedeemCode",       -- client -> server: строка кода, ответ (ok, причина)
 	"SetOption",        -- client -> server: одна настройка, имя из белого списка
 	"GearUse",          -- client -> server: применить вещь по имени; цель и место сервер берёт сам
+	"StowGear",         -- client -> server: (id, on) — убрать вещь гира в рюкзак / вернуть в слоты
 }
 
 local Net = {}

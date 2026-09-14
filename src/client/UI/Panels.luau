@@ -996,11 +996,11 @@ end
 -- они читались бы кашей, и непонятно, что из этого несёшь в лавку.
 function Panels.backpack(): Frame
 	return itemPanel({
-		title = "BACKPACK", glyph = "bag", accent = Theme.color.storage,
+		title = "SEEDS", glyph = "bag", accent = Theme.color.storage,
 		badgeWidth = 90,
 		badge = function(snap) return ("%d / %d"):format(snap.bagUsed or 0, snap.bagSize or 0) end,
 		list = function(snap) return snap.backpack end,
-		empty = "Backpack is empty.\nGo dig up a seed in the corridor.",
+		empty = "No seeds yet.\nGo dig one up in the corridor.",
 	})
 end
 
@@ -1008,7 +1008,7 @@ end
 -- Отсюда растение можно и взять в слоты, и пересадить обратно на грядку.
 function Panels.storage(): Frame
 	return itemPanel({
-		title = "STORAGE", glyph = "store", accent = Theme.color.money,
+		title = "PLANTS", glyph = "store", accent = Theme.color.money,
 		badgeWidth = 200, badgeColor = Theme.color.money,
 		-- У склада своего счётчика заполнения не было вовсе: игрок узнавал
 		-- о потолке только отказом при сборе урожая. Теперь оба числа рядом,
