@@ -514,6 +514,15 @@ function COMMANDS.stun(player, seconds)
 	return "оглушён"
 end
 
+-- Настройки профиля как есть: громкость, тени, флаг обучения.
+function COMMANDS.options(player)
+	local data = Profile.get(player)
+	local out = {}
+	for k, v in pairs(data.options or {}) do table.insert(out, k .. "=" .. tostring(v)) end
+	table.sort(out)
+	return table.concat(out, " ")
+end
+
 function COMMANDS.state(player)
 	local data = Profile.get(player)
 	local seeds, plants = 0, 0

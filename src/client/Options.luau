@@ -21,7 +21,9 @@ local Net = require(ReplicatedStorage.Shared.Net)
 
 local Options = {}
 
-local DEFAULTS = { sfx = 1, shadows = true, detail = 1, names = true }
+-- tutorialDone — «обучение показано»: не настройка, а флаг, но едет тем же
+-- путём, потому что путь в профиль у клиента ровно один.
+local DEFAULTS = { sfx = 1, shadows = true, detail = 1, names = true, tutorialDone = false }
 local live = table.clone(DEFAULTS)
 
 -- Кто читает detail: Vines, Held и Harvest спрашивают через Options.detail().

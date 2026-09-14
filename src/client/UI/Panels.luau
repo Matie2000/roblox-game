@@ -18,6 +18,7 @@ local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
 local Thumb = require(script.Parent.Thumb)
 local ClientOptions = require(script.Parent.Parent.Options)
+local Tutorial = require(script.Parent.Tutorial)
 local create = Widgets.create
 
 local Panels = {}
@@ -654,6 +655,15 @@ function Panels.settings(): Frame
 			paint()
 		end)
 	end
+
+	-- Обучение открывается снова отсюда: семь слайдов первого входа.
+	local how = row(0, "HOW TO PLAY", "The seven slides from your first visit")
+	local howBtn = Widgets.button({
+		Name = "Open", Text = "OPEN", Size = UDim2.fromOffset(110, 42),
+		Position = UDim2.new(1, -124, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		MaxTextSize = 18, Accent = Theme.color.index, Parent = how,
+	})
+	howBtn.Activated:Connect(function() Tutorial.show(1) end)
 
 	steps(row(1, "SOUND", "Everything the game plays"), "sfx", STEPS, Theme.color.shop)
 	steps(row(2, "DETAIL", "Draw other players' vines and load"), "detail",

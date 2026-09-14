@@ -18,6 +18,7 @@ local Panels = require(script.Parent.Panels)
 local Responsive = require(script.Parent.Responsive)
 local State = require(script.Parent.State)
 local Hotbar = require(script.Parent.Hotbar)
+local Tutorial = require(script.Parent.Tutorial)
 local create = Widgets.create
 
 local Hud = {}
@@ -633,6 +634,12 @@ function Hud.start()
 	-- Живые данные
 	----------------------------------------------------------------
 	State.start()
+	-- Обучение на первом входе: ждёт первый слепок профиля и показывает
+	-- семь слайдов, если флага tutorialDone ещё нет. Поверх всего (ZIndex 30).
+	do
+		local ok2, err2 = pcall(Tutorial.start, gui)
+		if not ok2 then warn("[Hud] обучение: " .. tostring(err2)) end
+	end
 	Net.event("Notify").OnClientEvent:Connect(function(text, tone)
 		-- Тон уведомления и есть звук. Десять строк озвучивают всю обратную
 		-- связь игры разом: отказы, покупки, доставку, потерю ноши.
