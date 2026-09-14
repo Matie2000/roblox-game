@@ -413,6 +413,10 @@ end
 -- вариантов, деньги точно так же, и что ещё можно закинуть». Всё —
 -- Developer Products (одноразовые), кроме ступеней ходьбы x2…x32,
 -- которые живут в Panels.speed и множат очки внутри кривой.
+-- БУСТА «2x СКОРОСТИ» НЕТ: владелец следом — «его не будет, потому что
+-- есть молния, которую покупаешь отдельно» — та самая ступень x2…x32
+-- на кнопке «+» у счётчика и на вкладке Speed. Два товара на одно
+-- и то же путали бы, что из них что.
 --
 -- ID ТОВАРОВ ЗАВОДИТ ВЛАДЕЛЕЦ в Creator Dashboard → Monetization →
 -- Developer Products и вписывает в `Shops.robux.products` (id товара
@@ -429,8 +433,6 @@ Shops.robux = {
 	boosts = {
 		{ id = "money2x", name = "2x MONEY",     price =  79, minutes = 30, glyph = "money", accent = Color3.fromRGB( 95, 216, 106),
 		  gain = "garden income ×2 · 30 min", blurb = "Every ripe plant pays double while the timer runs." },
-		{ id = "train2x", name = "2x TRAINING",  price =  79, minutes = 30, glyph = "speed", accent = Color3.fromRGB(127, 212, 255),
-		  gain = "bike & deliveries ×2 · 30 min", blurb = "Speed points from the bike and from every delivered seed are doubled." },
 		{ id = "grow2x",  name = "2x GROWTH",    price =  59, minutes = 30, glyph = "seed", accent = Color3.fromRGB(143, 224, 112),
 		  gain = "seeds grow twice as fast · 30 min", blurb = "Everything in the garden ages at double speed." },
 		{ id = "growall", name = "GROW ALL",     price =  99, glyph = "seed", accent = Color3.fromRGB(168, 232,  92),
@@ -456,7 +458,7 @@ Shops.robux = {
 	},
 	-- id товара → ProductId из Creator Dashboard. Ноль — ещё не заведён.
 	products = {
-		money2x = 0, train2x = 0, grow2x = 0, growall = 0, lucky = 0, slot = 0,
+		money2x = 0, grow2x = 0, growall = 0, lucky = 0, slot = 0,
 		speed1 = 0, speed2 = 0, speed3 = 0, speed4 = 0, speed5 = 0,
 		money1 = 0, money2 = 0, money3 = 0, money4 = 0, money5 = 0,
 	},

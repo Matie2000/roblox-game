@@ -48,7 +48,7 @@ local function boost(player: Player, data, item)
 	data.boosts[item.id] = from + item.minutes * 60
 	notify(player, ("%s for %d minutes"):format(item.name, item.minutes))
 end
-GRANT.money2x, GRANT.train2x, GRANT.grow2x = boost, boost, boost
+GRANT.money2x, GRANT.grow2x = boost, boost
 
 function GRANT.growall(player: Player, data)
 	local now = os.time()

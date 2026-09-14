@@ -571,8 +571,7 @@ local function tick(dt: number)
 				pushedAt[player.UserId] = nil
 			end
 		else
-			-- буст 2x TRAINING множит и начисление, и число над головой
-			local gain = ShopList.gainPerSecond(data.bike, data.trail) * ShopList.boostMult(data, "train2x")
+			local gain = ShopList.gainPerSecond(data.bike, data.trail)
 			local was = ShopList.walkSpeed(data.speedPoints, ShopList.tierMult(data.speedTier))
 			if not riding[player.UserId] then
 				riding[player.UserId] = true
