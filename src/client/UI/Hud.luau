@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local ClientOptions = require(script.Parent.Parent.Options)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Theme = require(script.Parent.Theme)
@@ -64,11 +65,8 @@ local function makeTimer(parent: Instance): (TextLabel, Frame)
 		Size = UDim2.fromOffset(214, 52),
 		Position = UDim2.new(0.5, 0, 0, 12),
 		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = Theme.color.panelDeep,
+		BackgroundColor3 = Theme.color.panel, Radius = Widgets.PILL,
 		Parent = parent,
-	}, {
-		Widgets.edge(2),
-		Widgets.bevel(6),
 	})
 	-- Гаснет ПЛИТА со всей огранкой, а содержимое остаётся сплошным: гнездо
 	-- с иконкой и строка отсчёта. Так было и до кирпичей — прозрачность
@@ -119,12 +117,9 @@ local function makeLockBar(parent: Instance): (TextLabel, Frame, Frame)
 		Size = UDim2.fromOffset(148, 44),
 		Position = UDim2.new(1, -12, 1, touch and -132 or -12),
 		AnchorPoint = Vector2.new(1, 1),
-		BackgroundColor3 = Theme.color.panelDeep,
+		BackgroundColor3 = Theme.color.panel, Radius = Widgets.PILL,
 		Visible = false,
 		Parent = parent,
-	}, {
-		Widgets.edge(2),
-		Widgets.bevel(6),
 	})
 	ghost(bar, TIMER_GHOST)
 	for _, d in ipairs(bar:GetChildren()) do ghost(d, TIMER_GHOST) end
@@ -172,7 +167,7 @@ end
 type Tab = { glyph: string, label: string, sub: string?, panel: () -> Frame }
 type Book = { title: string, glyph: string, accent: Color3, side: number, tabs: { Tab } }
 
-local TAB_H = 46
+local TAB_H = 58          -- пузырь закладки; активный на восемь крупнее
 
 local books: { any } = {}
 
@@ -180,7 +175,7 @@ local function closeBooks()
 	for _, b in ipairs(books) do b.close() end
 end
 
-local TAB_W = 64
+local TAB_W = 58
 
 local function makeBook(parent: Instance, book: Book)
 	local left = book.side < 0
@@ -190,18 +185,26 @@ local function makeBook(parent: Instance, book: Book)
 	-- 2026: «слева просто иконку книжечки, справа иконку огорода, без
 	-- надписи меню и без надписи»). Слева — книга (та же, что у индекса),
 	-- справа — грядка.
+	-- Мармелад: кружок цвета книги в белом кольце, иконка белая.
 	local spine = create("TextButton", {
-		Name = book.title .. "Spine", Size = UDim2.fromOffset(66, 66),
+		Name = book.title .. "Spine", Size = UDim2.fromOffset(72, 72),
 		Position = left and UDim2.new(0, 10, 0.5, 0) or UDim2.new(1, -10, 0.5, 0),
 		AnchorPoint = Vector2.new(left and 0 or 1, 0.5),
-		BackgroundColor3 = accent, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
+		BackgroundColor3 = Theme.color.panel, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
 		Parent = parent,
-	}, { Widgets.edge(2), Widgets.sheen(), Widgets.bevel(6), Widgets.outline(4) })
-	Widgets.rounded(spine)
-	Widgets.inset({
-		Name = "Well", Glyph = book.glyph, MaxTextSize = 30, Size = UDim2.fromOffset(50, 50),
-		Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = spine,
-	})
+	}, { Widgets.outline(4) })
+	Widgets.rounded(spine, Widgets.PILL)
+	local spineFace = create("Frame", {
+		Name = "Face", Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = accent, BorderSizePixel = 0, Parent = spine,
+	}, { Widgets.corner(Widgets.PILL), Widgets.gradient(0.16), Widgets.sheen(0.4) })
+	local spineIcon = Icons.get(book.glyph)
+	if spineIcon then
+		create("ImageLabel", {
+			Name = "Glyph", Image = spineIcon.id, ImageColor3 = Theme.color.onColor, BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -20, 1, -20), Position = UDim2.fromOffset(10, 10), Parent = spineFace,
+		})
+	end
 
 	-- книга: обложка по центру, закладки над ней
 	local root = create("Frame", {
@@ -216,28 +219,44 @@ local function makeBook(parent: Instance, book: Book)
 		create("UISizeConstraint", { MinSize = Vector2.new(640, 400), MaxSize = Vector2.new(940, 580) }),
 	})
 	local cover = Widgets.card({
-		Name = "Cover", Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, Outline = 4, ZIndex = 6, Parent = root,
-	}, { Widgets.edge(2), Widgets.bevel(8) })
+		Name = "Cover", Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, Outline = 4,
+		Radius = Theme.corner + 6, ZIndex = 6, Parent = root,
+	}, { Widgets.gradient(0.12) })
+	-- пузыри и звёздочки по углам обложки — мармелад
+	for _, b in ipairs({ { 1, -60, 0, 32, 44 }, { 1, -28, 0, 68, 22 }, { 1, -92, 0, 12, 16 }, { 0, 40, 1, -30, 38 }, { 0, 74, 1, -14, 18 } }) do
+		create("Frame", {
+			Name = "Bubble", Size = UDim2.fromOffset(b[5], b[5]), Position = UDim2.new(b[1], b[2], b[3], b[4]),
+			AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Theme.color.onColor, BackgroundTransparency = 0.8,
+			BorderSizePixel = 0, ZIndex = 6, Parent = cover,
+		}, { Widgets.corner(Widgets.PILL) })
+	end
+	for _, st in ipairs({ { 0, 118, 0, 18, 18 }, { 1, -140, 1, -24, 16 } }) do
+		Widgets.label({
+			Name = "Star", Text = "★", Font = Theme.fontIcon, Size = UDim2.fromOffset(st[5], st[5]),
+			Position = UDim2.new(st[1], st[2], st[3], st[4]), AnchorPoint = Vector2.new(0.5, 0.5),
+			TextScaled = true, TextColor3 = Theme.color.onColor, TextTransparency = 0.3, Shadow = false, ZIndex = 6, Parent = cover,
+		})
+	end
 	Widgets.label({
-		Name = "Title", Text = book.title, Size = UDim2.fromOffset(200, 30), Position = UDim2.new(1, -66, 0, 8),
+		Name = "Title", Text = book.title, Size = UDim2.fromOffset(200, 32), Position = UDim2.new(1, -70, 0, 8),
 		AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right,
-		TextScaled = true, MaxTextSize = 24, ZIndex = 7, Parent = cover,
+		TextScaled = true, MaxTextSize = 28, TextColor3 = Theme.color.onColor, ZIndex = 7, Parent = cover,
 	})
 	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32), Position = UDim2.new(1, -10, 0, 8),
-		AnchorPoint = Vector2.new(1, 0), MaxTextSize = 22, Accent = Theme.color.danger, ZIndex = 7, Parent = cover,
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(44, 36), Position = UDim2.new(1, -10, 0, 6),
+		AnchorPoint = Vector2.new(1, 0), MaxTextSize = 24, Accent = Theme.color.danger, ZIndex = 7, Parent = cover,
 	})
 	local pages = create("Frame", {
-		Name = "Pages", Size = UDim2.new(1, -24, 1, -58), Position = UDim2.fromOffset(12, 46),
+		Name = "Pages", Size = UDim2.new(1, -24, 1, -60), Position = UDim2.fromOffset(12, 48),
 		BackgroundTransparency = 1, ZIndex = 7, Parent = cover,
 	})
 	-- закладки: одна форма, активная — цвет книги и чуть выше
 	local tabs = create("Frame", {
-		Name = "Tabs", Size = UDim2.new(1, -30, 0, TAB_H + 12), Position = UDim2.new(0, 14, 0, -(TAB_H + 4)),
+		Name = "Tabs", Size = UDim2.new(1, -30, 0, TAB_H + 16), Position = UDim2.new(0, 14, 0, -(TAB_H + 4)),
 		BackgroundTransparency = 1, ZIndex = 5, Parent = root,
 	}, {
 		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10),
 			HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Bottom,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -252,11 +271,16 @@ local function makeBook(parent: Instance, book: Book)
 		for k, panel in ipairs(panels) do panel.Visible = (k == i) end
 		for k, btn in ipairs(buttons) do
 			local on = k == i
-			btn.BackgroundColor3 = on and accent or Theme.color.panelDeep
-			btn.Size = UDim2.fromOffset(TAB_W, on and TAB_H + 10 or TAB_H)
+			-- активный пузырь — цвет книги в белом кольце, крупнее и выше;
+			-- неактивный — белый, иконка в своём тоне
+			local face = btn:FindFirstChild("Face") :: Frame?
+			if face then face.BackgroundColor3 = on and accent or Theme.color.panel end
+			local glyph = face and face:FindFirstChild("Glyph")
+			if glyph and glyph:IsA("ImageLabel") then
+				glyph.ImageColor3 = on and Theme.color.onColor or (Theme.tone[book.tabs[k].glyph] or Theme.color.textDim)
+			end
+			btn.Size = UDim2.fromOffset(on and TAB_W + 8 or TAB_W, on and TAB_H + 8 or TAB_H)
 			btn.ZIndex = on and 7 or 5
-			local lbl = btn:FindFirstChild("Label") :: TextLabel?
-			if lbl then lbl.TextColor3 = on and Theme.color.text or Theme.color.textDim end
 		end
 	end
 
@@ -297,16 +321,31 @@ local function makeBook(parent: Instance, book: Book)
 		-- просто иконки, текст уберём»). Подпись и подстрочник остаются
 		-- в дереве невидимыми: по ним paint() обновляет счётчики, а имя
 		-- страницы и так стоит в её шапке.
+		-- Закладка-пузырь: белое кольцо (сама кнопка), внутри кружок —
+		-- белый у неактивной, цвета книги у активной; иконка без гнезда.
 		local btn = create("TextButton", {
 			Name = "Tab" .. i, LayoutOrder = i, Size = UDim2.fromOffset(TAB_W, TAB_H),
-			BackgroundColor3 = Theme.color.panelDeep, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
+			BackgroundColor3 = Theme.color.panel, AutoButtonColor = false, Text = "", BorderSizePixel = 0,
 			ZIndex = 5, Parent = tabs,
-		}, { Widgets.edge(2), Widgets.sheen(0.3), Widgets.bevel(5), Widgets.outline(4) })
-		Widgets.rounded(btn)
-		Widgets.inset({
-			Name = "Well", Glyph = tab.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(38, 38),
-			Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = btn,
-		})
+		}, { Widgets.outline(4) })
+		Widgets.rounded(btn, Widgets.PILL)
+		local face = create("Frame", {
+			Name = "Face", Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4),
+			BackgroundColor3 = Theme.color.panel, BorderSizePixel = 0, Parent = btn,
+		}, { Widgets.corner(Widgets.PILL), Widgets.gradient(0.1), Widgets.sheen(0.4) })
+		local icon = Icons.get(tab.glyph)
+		if icon then
+			create("ImageLabel", {
+				Name = "Glyph", Image = icon.id, ImageColor3 = Theme.tone[tab.glyph] or Theme.color.textDim,
+				BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+				Size = UDim2.new(1, -18, 1, -18), Position = UDim2.fromOffset(9, 9), Parent = face,
+			})
+		else
+			Widgets.inset({
+				Name = "Well", Glyph = tab.glyph, MaxTextSize = 26, Size = UDim2.fromOffset(38, 38),
+				Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face,
+			})
+		end
 		Widgets.label({
 			Name = "Label", Text = tab.label, Size = UDim2.new(1, 0, 0, 20), Visible = false, Parent = btn,
 		})
@@ -346,7 +385,8 @@ end
 -- Всплывающая строка обратной связи: выкопал, посадил, не влезло.
 -- Стопка под таймером, каждая гаснет сама.
 ----------------------------------------------------------------
-local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110), legendary = Color3.fromRGB(255, 200, 70) }
+-- тона на белой плашке: темнее прежних, бледные на белом не читались
+local TONE = { good = Color3.fromRGB(40, 170, 80), bad = Color3.fromRGB(222, 64, 64), legendary = Color3.fromRGB(222, 150, 20) }
 
 local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
 	-- Выше рамки панелей (ZIndex 5): иначе объяснение отказа уезжает ПОД
@@ -366,8 +406,8 @@ local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
 		order += 1
 		local card = Widgets.card({
 			LayoutOrder = order, Size = UDim2.fromOffset(300, 34),
-			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = stack,
-		}, { Widgets.edge(2), Widgets.bevel(4) })
+			BackgroundColor3 = Theme.color.panel, Outline = 3, Radius = Widgets.PILL, Parent = stack,
+		})
 		Widgets.label({
 			Text = text, Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 19,
 			TextColor3 = TONE[tone or ""] or Theme.color.text, Parent = card,
@@ -401,8 +441,8 @@ local function makeBanner(parent: Instance): (text: string, seconds: number, ton
 		if current then current:Destroy(); current = nil end
 		local accent = TONE[tone or ""] or Theme.color.text
 		local card = Widgets.card({
-			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.color.panelDeep, Outline = 4, Parent = slot,
-		}, { Widgets.edge(2), Widgets.bevel(6), Widgets.sheen(0.25) })
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.color.panel, Outline = 4, Parent = slot,
+		})
 		current = card
 		create("Frame", {
 			Name = "Stripe", Size = UDim2.new(0, 8, 1, 0), BackgroundColor3 = accent, BorderSizePixel = 0, Parent = card,
@@ -446,8 +486,6 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		Parent = parent,
 	})
 	Widgets.outline(4).Parent = box
-	Widgets.edge(2).Parent = box
-	Widgets.bevel(6).Parent = box
 
 	local list = create("Frame", {
 		Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = box,
@@ -462,10 +500,7 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	local function row(order: number, glyph: string, text: string, accent: Color3, plus: boolean?): TextLabel
 		local card = Widgets.card({
 			LayoutOrder = order, Size = UDim2.fromOffset(STAT_W - 14, STAT_H),
-			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = list,
-		}, {
-			Widgets.edge(2),
-			Widgets.bevel(4),
+			BackgroundColor3 = Theme.color.panel, Outline = 3, Radius = Widgets.PILL, Parent = list,
 		})
 		Widgets.inset({
 			Name = "Well", Glyph = glyph, MaxTextSize = 22,
@@ -496,11 +531,11 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		Name = "Slow", Visible = false, ZIndex = 3,
 		Size = UDim2.new(1, -90, 0, 26), Position = UDim2.new(0, 42, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Theme.color.danger, Outline = 3, Parent = speed.Parent,
-	}, { Widgets.edge(2), Widgets.bevel(3) })
+		BackgroundColor3 = Theme.color.danger, Outline = 3, Radius = Widgets.PILL, Parent = speed.Parent,
+	}, { Widgets.gradient(0.14) })
 	Widgets.label({
 		Text = "STOLEN PLANT · SLOWED", Size = UDim2.fromScale(1, 1), ZIndex = 4,
-		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.text, Parent = slow,
+		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.onColor, Parent = slow,
 	})
 	local money = row(2, "money", "$ 0", Theme.color.money, true)
 	-- Третья строка — ради чего всё: сколько сад приносит в секунду. Без неё
@@ -534,7 +569,7 @@ function Hud.start()
 	local nextTier = Theme.speedTiers[ownedTier + 1]
 
 	local menuBook = makeBook(gui, {
-		title = "MENU", glyph = "index", accent = Theme.color.index, side = -1, tabs = {
+		title = "MENU", glyph = "index", accent = Theme.book.menu.accent, side = -1, tabs = {
 			{ glyph = "shop", label = "Shop", panel = Panels.shop },
 			{ glyph = "index", label = "Index", panel = Panels.index },
 			{ glyph = "speedup", label = nextTier and string.format("x%d Speed", nextTier.mult) or "Max Speed",
@@ -544,7 +579,7 @@ function Hud.start()
 		},
 	})
 	local gardenBook = makeBook(gui, {
-		title = "GARDEN", glyph = "plot", accent = Theme.color.growing, side = 1, tabs = {
+		title = "GARDEN", glyph = "plot", accent = Theme.book.garden.accent, side = 1, tabs = {
 			{ glyph = "seed", label = "Growing", sub = "0 / 3", panel = Panels.growing },
 			{ glyph = "bag", label = "Seeds", sub = "0 / 5", panel = Panels.backpack },
 			{ glyph = "store", label = "Plants", sub = "$ 0", panel = Panels.storage },
@@ -875,21 +910,21 @@ function Hud.start()
 			if mine then
 				lockBar.Visible = true
 				local on, held = mine:GetAttribute("LockOn"), mine:GetAttribute("LockHeld")
-				local glyph = lockWell:FindFirstChild("Glyph")
+				-- красится КРУЖОК гнезда, иконка на нём всегда белая
 				if on and held then
 					lockValue.Text = "HELD"
-					lockValue.TextColor3 = Color3.fromRGB(255, 176, 60)
-					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Color3.fromRGB(255, 176, 60) end
+					lockValue.TextColor3 = Color3.fromRGB(222, 150, 20)
+					lockWell.BackgroundColor3 = Color3.fromRGB(255, 176, 60)
 				elseif on then
 					local rest = math.max(0, (mine:GetAttribute("LockUntil") or 0) - workspace:GetServerTimeNow())
 					lockValue.Text = ("%d:%02d"):format(math.ceil(rest) // 60, math.ceil(rest) % 60)
 					-- Тот же порог, что у таймера перераскладки наверху.
 					lockValue.TextColor3 = rest <= 15 and Theme.color.danger or Theme.color.text
-					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Theme.color.text end
+					lockWell.BackgroundColor3 = Theme.tone.lock
 				else
 					lockValue.Text = "OPEN"
 					lockValue.TextColor3 = Theme.color.danger
-					if glyph and glyph:IsA("ImageLabel") then glyph.ImageColor3 = Theme.color.danger end
+					lockWell.BackgroundColor3 = Theme.color.danger
 				end
 			else
 				lockBar.Visible = false

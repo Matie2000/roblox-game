@@ -28,12 +28,14 @@ local Panels = {}
 -- пустой. Проверять любой новый эмодзи надо глазами, а не по таблице
 -- Unicode: наличие символа в стандарте ничего не обещает про шрифт.
 local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🌊", "🌸", "🍄", "💎", "🌋" }
+-- Редкость на белой карточке: тона темнее прежних (те были под тёмную
+-- плиту, на белом бледная зелень и лазурь пропадали).
 local RARITY_COLOR = {
 	Common = Theme.color.textDim,
-	Uncommon = Color3.fromRGB(126, 220, 128),
-	Rare = Color3.fromRGB(104, 186, 250),
-	Epic = Color3.fromRGB(206, 132, 250),
-	Legendary = Color3.fromRGB(250, 196, 72),
+	Uncommon = Color3.fromRGB(60, 170, 80),
+	Rare = Color3.fromRGB(52, 140, 230),
+	Epic = Color3.fromRGB(160, 90, 230),
+	Legendary = Color3.fromRGB(220, 160, 30),
 }
 
 -- Названо ли то, что лежит перед игроком. Семечко — НИКОГДА, растение —
@@ -73,31 +75,33 @@ local MAX_PANEL = Vector2.new(820, 520)
 local ITEM_PANEL = Vector2.new(420, 320)
 
 local function shell(title: string, glyph: string, accent: Color3, wide: boolean?, min: Vector2?): (Frame, Frame, Frame)
-	local root = Widgets.card({
+	-- Панель живёт на развороте книги: своей плиты у неё нет, шапка
+	-- и тело лежат прямо на обложке с зазором между ними (мармелад).
+	local root = create("Frame", {
 		Name = "Panel",
 		Size = UDim2.fromScale(wide and 0.78 or 0.66, 0.66),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Theme.color.panelDeep,
-		Outline = 4,
+		BackgroundTransparency = 1,
 		Visible = false,
 	}, {
 		create("UISizeConstraint", { MinSize = min or MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL }),
 	})
 
 	local header = Widgets.card({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
+		Name = "Header", Size = UDim2.new(1, 0, 0, 54),
 		BackgroundColor3 = accent, Outline = 4, Parent = root,
-	}, { Widgets.edge(2), Widgets.sheen() })
-	-- иконка шапки в таком же гнезде, как на кнопках меню: иначе она одна
-	-- во всём интерфейсе лежит наклейкой прямо на заливке
+	}, Widgets.facets())
+	-- иконка шапки в белом кружке на цветной шапке (мармелад): сама
+	-- тёмная, кружок и есть гнездо
 	Widgets.inset({
-		Name = "Well", Glyph = glyph, MaxTextSize = 28,
+		Name = "Well", Glyph = glyph, MaxTextSize = 28, BackgroundColor3 = Theme.color.panel,
 		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	Widgets.label({
 		Text = title, Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local close = Widgets.button({
 		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
@@ -105,17 +109,12 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
 	})
 	close.Activated:Connect(function() root.Visible = false end)
-	create("Frame", {
-		Name = "Rule", Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 1, 0),
-		AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Theme.color.ink,
-		BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = header,
-	})
 
-	-- тело лежит на студовой плите, как в референсе
+	-- тело — кремовая страница под шапкой
 	local plate = Widgets.studs({
-		Name = "Body", Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = root,
+		Name = "Body", Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 62), Parent = root,
 	})
-	Widgets.outline(3).Parent = plate
+	Widgets.outline(4).Parent = plate
 	local body = create("Frame", {
 		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
 	}, { Widgets.padding(10) })
@@ -203,8 +202,10 @@ function Panels.shop(): Frame
 		local cell = Widgets.card({
 			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = parent,
 		}, { Widgets.edge(2), Widgets.sheen(0.26) })
+		-- кружок с иконкой по центру карточки (мармелад), не полоса
 		Widgets.inset({
-			Glyph = glyph, MaxTextSize = 36, Size = UDim2.new(1, -20, 0, 54), Position = UDim2.fromOffset(10, 8), Parent = cell,
+			Glyph = glyph, MaxTextSize = 36, Size = UDim2.fromOffset(54, 54),
+			Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
 		})
 		create("Frame", {
 			Size = UDim2.new(1, -20, 0, 4), Position = UDim2.fromOffset(10, 64),
@@ -338,7 +339,7 @@ function Panels.index(): Frame
 		local on = tabBtns[biome]
 		if on then
 			on.BackgroundColor3 = Theme.color.index
-			on.TextColor3 = Theme.color.text
+			on.TextColor3 = Theme.color.onColor
 		end
 
 		for slot = 1, 8 do
@@ -516,7 +517,7 @@ function Panels.speed(): Frame
 		}, {
 			Widgets.label({
 				Text = "x" .. tier.mult, Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 15,
-				TextColor3 = bought and Theme.color.ink or Theme.color.locked, Shadow = not bought,
+				TextColor3 = bought and Theme.color.onColor or Theme.color.locked,
 			}),
 		})
 	end
@@ -606,7 +607,7 @@ function Panels.settings(): Frame
 				-- наоборот: активной выглядела бы любая, кроме нынешней.
 				if on then
 					btn.BackgroundColor3 = accent
-					btn.TextColor3 = Theme.color.text
+					btn.TextColor3 = Theme.color.onColor
 				else
 					btn.BackgroundColor3 = Theme.color.panelDeep
 					btn.TextColor3 = Theme.color.textDim
@@ -681,7 +682,7 @@ function Panels.settings(): Frame
 	-- под всеми настройками».
 	create("Frame", {
 		Name = "Rule", LayoutOrder = 90, Size = UDim2.new(1, -10, 0, 4),
-		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.45,
+		BackgroundColor3 = Theme.color.textDim, BackgroundTransparency = 0.5,
 		BorderSizePixel = 0, Parent = list,
 	})
 	Widgets.label({
@@ -767,7 +768,7 @@ function Panels.growing(): Frame
 	local count = Widgets.label({
 		Name = "Count", Text = "0 / 3", Size = UDim2.fromOffset(80, 24),
 		Position = UDim2.new(1, -284, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		TextScaled = true, MaxTextSize = 18, Parent = header,
+		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.onColor, Parent = header,
 	})
 
 	local list = scroller(body)
@@ -858,8 +859,8 @@ function Panels.growing(): Frame
 				-- Созрело: справа доход в секунду (владелец: «если это цена
 				-- продажи — поменяй на то, что приносит в секунду»).
 				r.clock.Text = "+$" .. Seeds.rate(r.entry.income or 0) .. "/s"
-				r.clock.TextColor3 = Color3.fromRGB(140, 240, 130)
-				r.bar.Fill.BackgroundColor3 = Color3.fromRGB(140, 240, 130)
+				r.clock.TextColor3 = Theme.color.money
+				r.bar.Fill.BackgroundColor3 = Theme.color.money
 				r.take.Visible = true
 			else
 				local s = math.floor(left)
@@ -903,7 +904,7 @@ local function itemPanel(cfg: { [string]: any }): Frame
 	local badge = Widgets.label({
 		Name = "Count", Text = "", Size = UDim2.fromOffset(cfg.badgeWidth, 26),
 		Position = UDim2.new(1, -(cfg.badgeWidth + 62), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		TextScaled = true, MaxTextSize = 20, TextColor3 = cfg.badgeColor or Theme.color.text,
+		TextScaled = true, MaxTextSize = 20, TextColor3 = cfg.badgeColor or Theme.color.onColor,
 		Parent = header,
 	})
 
@@ -1162,7 +1163,7 @@ function Panels.garden(): Frame
 	local slotsLabel = Widgets.label({
 		Name = "Slots", Text = "0 / 3 ACTIVE", Size = UDim2.fromOffset(150, 28),
 		Position = UDim2.new(1, -320, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		TextScaled = true, MaxTextSize = 19, Parent = header,
+		TextScaled = true, MaxTextSize = 19, TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local addSlot = Widgets.button({
 		Name = "AddSlot", Text = ("+1 SLOT  R$ %d"):format(ShopList.robuxItem("slot").price), Size = UDim2.fromOffset(158, 32),
@@ -1581,14 +1582,15 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 	local header = Widgets.card({
 		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
 		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
-	}, { Widgets.edge(2), Widgets.sheen() })
+	}, Widgets.facets())
 	local well = Widgets.inset({
-		Name = "Well", Glyph = "bag", MaxTextSize = 28,
+		Name = "Well", Glyph = "bag", MaxTextSize = 28, BackgroundColor3 = Theme.color.panel,
 		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	local title = Widgets.label({
 		Text = "", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local close = Widgets.button({
 		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
@@ -1669,8 +1671,12 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 				-- тогда значок у всех был один и цвет был единственным
 				-- отличием. Теперь цвет несёт сама иконка, а подкрашенное
 				-- гнездо её бы топило: жёлтая молния в жёлтом гнезде.
-				BackgroundColor3 = dead and Theme.color.well:Lerp(Theme.color.ink, 0.35) or Theme.color.well,
-				Size = UDim2.new(1, -34, 0, wellH), Position = UDim2.fromOffset(17, 12), Parent = cell,
+				-- Мармелад: гнездо иконки — кружок своего тона (Widgets.inset),
+				-- картинке — светлое гнездо, погашенной карточке — серое.
+				BackgroundColor3 = (dead and Theme.color.panelDeep) or (pic and Theme.color.well) or nil,
+				Size = pic and UDim2.new(1, -34, 0, wellH) or UDim2.fromOffset(wellH, wellH),
+				Position = pic and UDim2.fromOffset(17, 12) or UDim2.new(0.5, 0, 0, 12),
+				AnchorPoint = pic and Vector2.new(0, 0) or Vector2.new(0.5, 0), Parent = cell,
 			})
 			if pic then
 				local vp = Thumb.fromModel(well, pic, { spin = true, zIndex = 3 })
@@ -1877,7 +1883,7 @@ function Panels.daily(): Frame
 			Widgets.inset({
 				Glyph = info.glyph, MaxTextSize = 24,
 				-- Нейтральное гнездо: цвет несёт иконка, см. витрину прилавка.
-				BackgroundColor3 = dim and Theme.color.well:Lerp(Theme.color.ink, 0.35) or Theme.color.well,
+				BackgroundColor3 = dim and Theme.color.panelDeep or nil,
 				Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0.5, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
 			})
 			Widgets.label({
@@ -1972,14 +1978,15 @@ function Panels.market(): (Frame, () -> (), () -> ())
 	local header = Widgets.card({
 		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
 		BackgroundColor3 = Theme.color.danger, Outline = 4, Parent = root,
-	}, { Widgets.edge(2), Widgets.sheen() })
+	}, Widgets.facets())
 	Widgets.inset({
-		Name = "Well", Glyph = "money", MaxTextSize = 28,
+		Name = "Well", Glyph = "money", MaxTextSize = 28, BackgroundColor3 = Theme.color.panel,
 		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
 	})
 	Widgets.label({
 		Text = "SELL", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26, Parent = header,
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local close = Widgets.button({
 		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
@@ -2156,11 +2163,18 @@ function Panels.market(): (Frame, () -> (), () -> ())
 			if i > 48 then break end     -- дальше сетка не читается, а стоит дорого
 			local on = picked[s.uid] == true
 			if on then total += s.sell end
+			-- Выбранная — белая с зелёной обводкой и лёгким зелёным тоном,
+			-- не зелёная целиком: на зелёной заливке тёмный текст карточки
+			-- не читался бы.
 			local cell = Widgets.card({
 				LayoutOrder = i,
-				BackgroundColor3 = on and Theme.color.growing or Theme.color.panel,
-				Outline = on and 4 or 3, Parent = list,
-			}, { Widgets.edge(2), Widgets.sheen(0.3) })
+				BackgroundColor3 = on and Color3.fromRGB(228, 250, 226) or Theme.color.panel,
+				Outline = on and 5 or 3, Parent = list,
+			})
+			if on then
+				local rim = cell:FindFirstChildOfClass("UIStroke")
+				if rim then rim.Color = Theme.color.growing end
+			end
 			-- Вес: у нас это размер норы, из которой семечко выкопали.
 			-- Честнее выдуманных килограммов и уже влияет на скорость бега.
 			local spec = SpotSizes[math.clamp(s.size or 1, 1, #SpotSizes)]

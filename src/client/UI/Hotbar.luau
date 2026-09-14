@@ -175,7 +175,7 @@ local function makeSlot(parent: Instance, index: number)
 	})
 	Widgets.label({
 		Name = "Num", Text = index == 10 and "0" or tostring(index), Size = UDim2.fromScale(1, 1),
-		TextScaled = true, MaxTextSize = 12, Shadow = false, TextColor3 = Theme.color.textDim,
+		TextScaled = true, MaxTextSize = 12, Shadow = false, TextColor3 = Theme.color.onColor,
 		ZIndex = 4, Parent = chip,
 	})
 	-- Тень отката: тёмная плёнка снизу вверх и секунды.
@@ -186,7 +186,7 @@ local function makeSlot(parent: Instance, index: number)
 	})
 	local cool = Widgets.label({
 		Name = "Cool", Text = "", Size = UDim2.new(1, -4, 0, 18), Position = UDim2.new(0, 2, 1, -19),
-		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.text, Visible = false,
+		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.onColor, Visible = false,
 		ZIndex = 5, Parent = root,
 	})
 	local badge = Widgets.label({
@@ -247,16 +247,17 @@ local function buildDock(gui: ScreenGui)
 	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 6), ZIndex = 11, Parent = header })
 	local title = Widgets.label({
 		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(170, 40), Position = UDim2.fromOffset(44, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20, ZIndex = 11, Parent = header,
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
+		TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local hint = Widgets.label({
 		Name = "Hint", Text = "", Size = UDim2.new(1, -420, 0, 40), Position = UDim2.fromOffset(214, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14, RichText = true,
-		TextColor3 = Theme.color.text, ZIndex = 11, Parent = header,
+		TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local counter = Widgets.label({
 		Name = "Count", Text = "", Size = UDim2.fromOffset(120, 40), Position = UDim2.new(1, -262, 0, 0),
-		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.text, ZIndex = 11, Parent = header,
+		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local clearBtn = Widgets.button({
 		Name = "Clear", Text = "CLEAR SLOTS", Size = UDim2.fromOffset(124, 26),
@@ -328,7 +329,7 @@ local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
 		if not drawn then
 			local icon = Icons.get(s.gear)
 			if icon then
-				create("ImageLabel", { Name = "Glyph", Image = icon.id, ImageColor3 = icon.color, BackgroundTransparency = 1,
+				create("ImageLabel", { Name = "Glyph", Image = icon.id, ImageColor3 = Theme.color.text, BackgroundTransparency = 1,
 					ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 11, Parent = well })
 				drawn = true
 			end
@@ -417,7 +418,7 @@ function Hotbar.start(gui: ScreenGui)
 			local on = t.spec.id == tab
 			t.root.BackgroundColor3 = on and t.spec.accent or Theme.color.panelDeep
 			local stroke = t.root:FindFirstChildOfClass("UIStroke")
-			if stroke then stroke.Color = on and Theme.color.text or Theme.color.ink end
+			if stroke then stroke.Color = on and Theme.color.onColor or Theme.color.ink end
 			if on then title.Text = t.spec.label:upper() end
 		end
 		counter.Text = ("%d / %d"):format(snap.hotbarUsed or 0, snap.hotbarMax or N)
@@ -501,7 +502,7 @@ function Hotbar.start(gui: ScreenGui)
 				if not ok then
 					local icon = Icons.get(tool:GetAttribute("Gear"))
 					if icon then
-						create("ImageLabel", { Name = "Glyph", Image = icon.id, ImageColor3 = icon.color,
+						create("ImageLabel", { Name = "Glyph", Image = icon.id, ImageColor3 = Theme.color.text,
 							BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
 							Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 2, Parent = s.well })
 					else
