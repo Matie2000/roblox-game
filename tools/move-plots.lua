@@ -1,22 +1,32 @@
 --!nocheck
--- ОГОРОДЫ ЧУТЬ БЛИЖЕ (сентябрь 2026). Владелец после базы ×2: «чуть-чуть
--- уменьшить расстояние между огородами». Переезд, не пересборка: каждый
--- огород едет целиком со всеми атрибутами (Center, Lock.Spot, границы
--- ярусов), геометрия не меняется. X ±185 → ±170 (аллея между крыльцами
--- 160 → 130), ряды Z 105 / 323 / 541 → 105 / 300 / 495 (зазор между
--- рядами 102 → 79). База, площадь и порог стоят где стояли: последний
--- ряд кончается на ~553, площадь начинается с 610.
+-- ОГОРОДЫ ЧУТЬ БЛИЖЕ. Переезд, не пересборка: каждый огород едет целиком
+-- со всеми атрибутами (Center, Lock.Spot, границы ярусов), геометрия
+-- не меняется. Велосипеды и доски считаются кодом от Center и порога —
+-- не трогаются. База, площадь и порог стоят где стояли.
 --
--- Велосипеды и доски считаются кодом от Center и порога — не трогаются.
+-- Шаги (сентябрь 2026), каждый — по слову владельца «чуть-чуть ближе»:
+--   1. после базы ×2: X ±185 → ±170, ряды Z 105 / 323 / 541 →
+--      105 / 300 / 495 (аллея между крыльцами 160 → 130, зазор между
+--      рядами 102 → 79);
+--   2. «чуть-чуть ещё ближе»: X ±170 → ±160, ряды 105 / 300 / 495 →
+--      105 / 288 / 471 (аллея 130 → 110, зазор между рядами 80 → 68;
+--      первый ряд остаётся на месте — его убранство и так стоит у задней
+--      стены на Z 47, последний ряд теперь кончается на ~529 при площади
+--      с 610).
 --
--- ЗАПУСК: вставить целиком в консоль Studio (Edit) и вызвать; откат —
--- Ctrl+Z, пока Studio открыта (ChangeHistoryService:SetWaypoint до и после).
-return function()
+-- ЗАПУСК: вставить целиком в консоль Studio (Edit) и вызвать с шагом:
+-- `f(2)`; без аргумента — последний шаг. Откат — Ctrl+Z, пока Studio
+-- открыта (ChangeHistoryService:SetWaypoint до и после).
+local STEPS = {
+	{ old = { plotX = 185, rows = { 105, 323, 541 } }, new = { plotX = 170, rows = { 105, 300, 495 } } },
+	{ old = { plotX = 170, rows = { 105, 300, 495 } }, new = { plotX = 160, rows = { 105, 288, 471 } } },
+}
+return function(step)
 	local CHS = game:GetService("ChangeHistoryService")
+	local S = STEPS[step or #STEPS]
+	local OLD, NEW = S.old, S.new
 	CHS:SetWaypoint("plots closer: before")
 	local map = workspace.Map
-	local OLD = { plotX = 185, rows = { 105, 323, 541 } }
-	local NEW = { plotX = 170, rows = { 105, 300, 495 } }
 	local moved = 0
 	for _, p in ipairs(map.Plots:GetChildren()) do
 		local c = p:GetAttribute("Center")
@@ -24,6 +34,7 @@ return function()
 			local row
 			for i, rz in ipairs(OLD.rows) do if math.abs(c.Z - rz) < 1 then row = i end end
 			if not row then return "row not found for " .. p.Name .. " at " .. tostring(c) end
+			if math.abs(math.abs(c.X) - OLD.plotX) > 1 then return "unexpected X for " .. p.Name .. " at " .. tostring(c) end
 			local sgn = c.X > 0 and 1 or -1
 			local nc = Vector3.new(sgn * NEW.plotX, c.Y, NEW.rows[row])
 			local d = nc - c
