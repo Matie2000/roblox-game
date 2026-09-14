@@ -11,8 +11,10 @@ Config.zoneCycle = 300
 Config.zoneCloseSeconds = 5
 
 -- Порог базы: всё, что ближе этого Z, уже дом. Пересёк его с семечком
--- в руках — оно спасено и само уходит в инвентарь.
-Config.threshold = 510
+-- в руках — оно спасено и само уходит в инвентарь. База выросла вдвое
+-- (сентябрь 2026, tools/build-base.lua): порог и весь коридор уехали
+-- с 510 на 720, длины локаций те же.
+Config.threshold = 720
 
 -- Сколько времени даётся на дорогу с семечком в руках.
 --
@@ -118,7 +120,8 @@ Config.daily = {
 -- with depth: the first three zones stay sparse so the early run is short.
 -- style — ключ венца из BurrowStyles. Базовая форма норы везде одна,
 -- меняется только обод и то, что насыпано вокруг.
--- КОРИДОР РАСТЯНУТ ВТОРОЙ РАЗ, теперь в 1.5 от порога: 510 + (z − 510)·1.5.
+-- КОРИДОР РАСТЯНУТ ВТОРОЙ РАЗ, в 1.5 от порога: 510 + (z − 510)·1.5,
+-- а потом ЦЕЛИКОМ сдвинут на +210 вместе с порогом (база вдвое больше).
 -- Первый раз был 1.25, итого от исходной длины ×1.875. Дорога за семечком
 -- должна быть длинной — это единственное, что делает скорость воротами
 -- и оправдывает цену велосипеда. Границы ниже — результат ремапа, не круглые
@@ -127,14 +130,14 @@ Config.zones = {
 	-- Лунок вдвое больше прежнего (было 5–7 и 8–10): владелец — «очень мало
 	-- сейчас спавнится». Всего около 125 на раскладку вместо 62.
 	-- title — имя локации в объявлениях игрокам (интерфейс английский)
-	{ id = 1, theme = "meadow",   title = "Meadow",        z0 = 510,    z1 = 885,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  title = "Desert",        z0 = 885,    z1 = 1306.5, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   title = "Jungle",        z0 = 1306.5, z1 = 1785,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    title = "Ocean",         z0 = 1785,   z1 = 2329.5, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   title = "Sakura Garden", z0 = 2329.5, z1 = 2938.5, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", title = "Mushroom Grove",z0 = 2938.5, z1 = 3631.5, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  title = "Crystal Cave",  z0 = 3631.5, z1 = 4419,   spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  title = "Volcano",       z0 = 4419,   z1 = 5301,   spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
+	{ id = 1, theme = "meadow",   title = "Meadow",        z0 = 720,    z1 = 1095,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  title = "Desert",        z0 = 1095,    z1 = 1516.5, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   title = "Jungle",        z0 = 1516.5, z1 = 1995,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    title = "Ocean",         z0 = 1995,   z1 = 2539.5, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   title = "Sakura Garden", z0 = 2539.5, z1 = 3148.5, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", title = "Mushroom Grove",z0 = 3148.5, z1 = 3841.5, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  title = "Crystal Cave",  z0 = 3841.5, z1 = 4629,   spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  title = "Volcano",       z0 = 4629,   z1 = 5511,   spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------

@@ -284,7 +284,7 @@ local function meadow()
 	clear(folder, "meadow")
 	local decor = Instance.new("Model"); decor.Name = "meadow_decor"
 	local rng = Random.new(1001)
-	local Z0, Z1 = 510, 885
+	local Z0, Z1 = 720, 1095
 	local greens = { C(96,176,80), C(120,196,96), C(80,150,70) }
 	local petals = { C(255,120,140), C(255,200,70), C(240,240,255), C(200,120,255), C(255,150,60) }
 	along(rng, Z0, Z1, 4.5, 8, function(side, z)
@@ -350,7 +350,7 @@ local function tropics()
 	clear(folder, "tropics")
 	local decor = Instance.new("Model"); decor.Name = "tropics_decor"
 	local rng = Random.new(2001)
-	local Z0, Z1 = 885, 1306.5
+	local Z0, Z1 = 1095, 1516.5
 	local SAND, SAND_D, STONE_D, STONE_L = C(232,208,160), C(206,178,132), C(190,160,112), C(240,222,184)
 	local CACTUS = { C(84,146,76), C(70,128,66), C(98,160,84) }
 	local CLAY, CLAY_D = C(190,110,70), C(150,84,54)
@@ -509,7 +509,7 @@ local function jungle()
 	clear(folder, "jungle")
 	local decor = Instance.new("Model"); decor.Name = "jungle_decor"
 	local rng = Random.new(3001)
-	local Z0, Z1 = 1306.5, 1785
+	local Z0, Z1 = 1516.5, 1995
 	local greens = { C(40,120,60), C(60,150,70), C(30,100,50), C(90,180,90) }
 	along(rng, Z0, Z1, 4.5, 8, function(side, z)
 		local r = rng:NextNumber()
@@ -565,7 +565,7 @@ local function ocean()
 	clear(folder, "ocean")
 	local decor = Instance.new("Model"); decor.Name = "ocean_decor"
 	local rng = Random.new(4001)
-	local Z0, Z1 = 1785, 2329.5
+	local Z0, Z1 = 1995, 2539.5
 	local corals = { "coral_red", "coral_p1", "coral_p2", "coral_p3", "coral_p4", "coral_p5" }
 	local tints = { C(255,110,120), C(255,170,60), C(200,120,255), C(80,220,200), C(255,220,90), C(120,180,255) }
 	along(rng, Z0, Z1, 4.5, 8, function(side, z)
@@ -647,7 +647,7 @@ local function sakura()
 	clear(folder, "sakura")
 	local decor = Instance.new("Model"); decor.Name = "sakura_decor"
 	local rng = Random.new(5001)
-	local Z0, Z1 = 2329.5, 2938.5
+	local Z0, Z1 = 2539.5, 3148.5
 	local pinks = { C(255,190,210), C(255,160,190), C(250,220,230) }
 	along(rng, Z0, Z1, 4.5, 8, function(side, z)
 		local r = rng:NextNumber()
@@ -718,7 +718,7 @@ local function mushroom()
 	clear(folder, "mushroom", true)
 	local decor = Instance.new("Model"); decor.Name = "mushroom_decor"
 	local rng = Random.new(6001)
-	local Z0, Z1 = 2938.5, 3631.5
+	local Z0, Z1 = 3148.5, 3841.5
 	local shelfTones = { C(214,168,96), C(196,140,76), C(232,206,150), C(176,120,64), C(224,184,120), C(160,104,60) }
 	local mossTones = { C(70,140,96), C(96,168,110), C(60,120,92), C(120,190,140) }
 	local glow = C(120,240,220)
@@ -891,7 +891,7 @@ local function crystal()
 	clear(folder, "crystal", true)
 	local decor = Instance.new("Model"); decor.Name = "crystal_decor"
 	local rng = Random.new(7001)
-	local Z0, Z1 = 3631.5, 4419
+	local Z0, Z1 = 3841.5, 4629
 	local tints = { C(120,230,255), C(96,170,255), C(178,120,255), C(240,140,220), C(150,255,240), C(200,220,255) }
 	local function tint() return tints[rng:NextInteger(1, #tints)] end
 	local function shard(cf, size, color, neonish)
@@ -1104,7 +1104,7 @@ local function volcano()
 	clear(folder, "volcano", true)
 	local decor = Instance.new("Model"); decor.Name = "volcano_decor"
 	local rng = Random.new(8001)
-	local Z0, Z1 = 4419, 5301
+	local Z0, Z1 = 4629, 5511
 	local LAVA, LAVA_H, CRUST, CRUST_D = C(255,120,30), C(255,196,60), C(52,40,40), C(34,26,26)
 	local lights = 0
 	local function pool(x, z, r, withLight)
@@ -1346,12 +1346,12 @@ local function paths()
 	local rng = Random.new(9001)
 	local n = 0
 	local function zoneOf(z)
-		if z < 885 then return "meadow" elseif z < 1306.5 then return "tropics" elseif z < 1785 then return "jungle"
-		elseif z < 2329.5 then return "ocean" elseif z < 2938.5 then return "sakura" elseif z < 3631.5 then return "mushroom"
-		elseif z < 4419 then return "crystal" else return "volcano" end
+		if z < 1095 then return "meadow" elseif z < 1516.5 then return "tropics" elseif z < 1995 then return "jungle"
+		elseif z < 2539.5 then return "ocean" elseif z < 3148.5 then return "sakura" elseif z < 3841.5 then return "mushroom"
+		elseif z < 4629 then return "crystal" else return "volcano" end
 	end
 	for _, p in ipairs(Path:GetChildren()) do
-		if p:IsA("BasePart") and p.Position.Z >= 510 then
+		if p:IsA("BasePart") and p.Position.Z >= 720 then
 			local zone = zoneOf(p.Position.Z)
 			local cf, size = p.CFrame, p.Size
 			n += 1

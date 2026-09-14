@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 
@@ -46,10 +47,11 @@ local DIM = Color3.fromRGB(126, 138, 158)
 local MONEY = Color3.fromRGB(120, 232, 120)
 local SPEED = Color3.fromRGB(250, 196, 72)
 
--- Доски стоят на плитке площади перед проёмом. Z=496 — перед самым порогом
--- (Config.threshold = 510), лицом на минус Z, то есть на площадь.
+-- Доски стоят на плитке площади перед проёмом: за четырнадцать студов
+-- до порога (Config.threshold), лицом на минус Z, то есть на площадь.
+-- От порога, а не числом: база выросла, и порог переехал с 510 на 720.
 local BOARD_X = 92
-local BOARD_Z = 496
+local BOARD_Z = Config.threshold - 14
 local BOARD_W, BOARD_H = 38, 28
 -- Верх не выше g+34 намеренно: стена коридора 45 студов, и доска повыше
 -- превратилась бы в ступеньку, по которой игрок выпрыгивает за карту.

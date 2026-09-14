@@ -377,8 +377,12 @@ local function stand(plot: Instance): CFrame
 	local c = Plots.center(plot)
 	local side = plot:GetAttribute("Side") or 1
 	local width = plot:GetAttribute("Width") or 150
-	local x = c.X + side * (width * 0.5 + 12)
-	local z = c.Z + 16
+	-- Шестнадцать наружу и двадцать четыре вбок: крыльцо калитки теперь
+	-- в 34 ширины и 10 глубины, с колпаком-фонарём на углу, и прежняя точка
+	-- (12, 16) стояла бы на нижней ступени. Ферма у калитки считает от этой
+	-- точки семь студов запаса (tools/decor-variant-2.lua).
+	local x = c.X + side * (width * 0.5 + 16)
+	local z = c.Z + 24
 	-- Луч вниз надёжнее записанной константы: уровень правится руками.
 	local ignore = {}
 	local f = yard()
