@@ -138,6 +138,16 @@ local function shell(m, at, rx, ry, n, size, cols, seed, mat, alpha)
 	end
 end
 
+-- Высота насыпи Common.mound(rx) в точке (x, z): главный эллипсоид
+-- (полуоси rx, 0.35rx, 0.925rx, центр на 0.22rx), за его краем — земля.
+-- Мелочь у подножия кладётся по нему, иначе она то тонет в склоне, то
+-- висит над ним.
+local function domeY(rx, x, z)
+	local q = (x / rx) ^ 2 + (z / (rx * 0.925)) ^ 2
+	if q >= 1 then return 0.6 end
+	return rx * 0.22 + rx * 0.35 * math.sqrt(1 - q)
+end
+
 ----------------------------------------------------------------
 -- 3 · ДЖУНГЛИ — Идол джунглей
 ----------------------------------------------------------------
@@ -158,8 +168,8 @@ local function IdolTree(m)
 	local WATER = C(40, 90, 110)
 
 	-- СТУПЕНИ ХРАМА: три яруса каменных плит с мхом и барельефами
-	mound(m, 16, C(92, 76, 52), C(112, 92, 62), Enum.Material.Ground)
-	for i, w in ipairs({ 30, 24, 18 }) do
+	mound(m, 12, C(92, 76, 52), C(112, 92, 62), Enum.Material.Ground)
+	for i, w in ipairs({ 26, 21, 16 }) do
 		local y = 1 + (i - 1) * 2.4
 		part(m, BLOCK, V3(w, 2.4, w * 0.9), CFrame.new(0, y + 1.2, 1), (i % 2 == 0) and STONE_L or STONE, SLATE)
 		part(m, BALL, V3(w + 1.5, 2.6, w * 0.9 + 1.5), CFrame.new(0, y + 1.2, 1), STONE_D, SLATE)
@@ -243,10 +253,27 @@ local function IdolTree(m)
 		part(m, BLOCK, V3(2.6, 2.0, 1.6), head * CFrame.new(k * 3.0, 7.6, 9.2 - math.abs(k) * 0.5) * CFrame.Angles(0, rad(k * 8), 0), (k % 2 == 0) and STONE_L or STONE_D, SLATE)
 		if k % 2 == 0 then part(m, BALL, V3(1.4, 1.4, 0.8), head * CFrame.new(k * 3.0, 7.6, 10.1 - math.abs(k) * 0.5), JADE, NEON) end
 	end
-	for k = -2, 2 do
-		local h = 4 + (2 - math.abs(k)) * 1.6
-		part(m, BLOCK, V3(2.2, h, 1.4), head * CFrame.new(k * 3.2, 10 + h / 2, 5.5), (k % 2 == 0) and GOLD or GOLD_D, METAL)
-		part(m, BALL, V3(1.6, 1.6, 1.6), head * CFrame.new(k * 3.2, 10 + h + 0.4, 5.5), GOLD_L, METAL)
+	-- КОРОНА (второй заход по слову владельца): не частокол золотых брусков,
+	-- а головной убор — золотой обруч по лбу, солнечный диск с нефритом
+	-- по центру и веер перьев кетцаля вверх, изумрудных с золотыми кончиками.
+	part(m, BALL, V3(20, 3.0, 5), head * CFrame.new(0, 9.8, 6.4), GOLD_D, METAL)
+	part(m, BALL, V3(20.6, 1.2, 5.4), head * CFrame.new(0, 10.6, 6.4), GOLD_L, METAL)
+	local sun = head * CFrame.new(0, 12.6, 6.6)
+	part(m, CYL, V3(1.0, 6.4, 6.4), sun * CFrame.Angles(0, rad(90), 0), GOLD, METAL)
+	part(m, CYL, V3(1.2, 4.2, 4.2), sun * CFrame.Angles(0, rad(90), 0), GOLD_L, METAL)
+	part(m, BALL, V3(2.6, 2.6, 1.6), sun * CFrame.new(0, 0, 0.5), JADE, NEON)
+	for k = 0, many(12, 6) - 1 do
+		local a = k / 12 * math.pi * 2
+		part(m, BALL, V3(0.9, 2.2, 0.6), sun * CFrame.new(math.cos(a) * 3.8, math.sin(a) * 3.8, 0) * CFrame.Angles(0, 0, a - rad(90)), (k % 2 == 0) and GOLD_L or GOLD, METAL)
+	end
+	for k = -4, 4 do
+		local a = rad(k * 13)
+		local len = 11 - math.abs(k) * 1.2
+		local base = (head * CFrame.new(k * 1.6, 11.2, 5.4)).Position
+		local dir = (head.Rotation * CFrame.Angles(0, 0, -a)):VectorToWorldSpace(V3(0, 1, -0.25)).Unit
+		local plume = part(m, BALL, V3(2.2, len, 0.9), CFrame.lookAt(base + dir * len * 0.5, base + dir * len) * CFrame.Angles(rad(90), 0, 0), (k % 2 == 0) and C(40, 170, 120) or C(70, 200, 150), FABRIC)
+		part(m, BALL, V3(1.4, 2.2, 0.7), CFrame.lookAt(base + dir * (len - 0.4), base + dir * (len + 1)) * CFrame.Angles(rad(90), 0, 0), GOLD_L, METAL)
+		local v = rib(m, base + dir * 1, base + dir * (len - 1.5), 0.35, C(20, 120, 80), FABRIC)
 	end
 	for i = 1, many(9, 4) do
 		local r = Random.new(310 + i)
@@ -351,7 +378,7 @@ local function AuroraJelly(m)
 	local CORAL, CORAL2, CORAL3 = C(255, 130, 140), C(255, 190, 90), C(180, 90, 220)
 	local WHITE = C(255, 255, 255)
 
-	mound(m, 14, C(196, 184, 150), C(214, 202, 168), SAND)
+	mound(m, 11, C(196, 184, 150), C(214, 202, 168), SAND)
 	stone(m, CFrame.new(0, 4.5, 0) * CFrame.Angles(0, rad(20), 0), V3(16, 9, 14), ROCK, SLATE)
 	stone(m, CFrame.new(5, 10, -2) * CFrame.Angles(rad(8), rad(-15), 0), V3(10, 7, 9), ROCK_L, SLATE)
 	stone(m, CFrame.new(-6, 9, 4) * CFrame.Angles(0, rad(40), rad(-6)), V3(9, 6, 8), ROCK_D, SLATE)
@@ -429,22 +456,23 @@ local function AuroraJelly(m)
 		if k % 2 == 0 then part(m, BALL, V3(0.9, 0.9, 0.9), CFrame.new(p - V3(0, 3.2, 0)), WHITE, NEON) end
 	end
 	hoop(m, bc + V3(0, -10.2, 0), 15.6, 1.1, RIM, TENT_L, NEON, nil, 40)
-	-- КОРОНА: двенадцать шипов с бусами, самоцвет на макушке в оправе
-	for k = 0, many(12, 6) - 1 do
-		local a = (k / 12) * math.pi * 2
-		local h = 7 + ((k % 3 == 0) and 4 or 0)
-		local base = bc + V3(math.cos(a) * 6, 11.4, math.sin(a) * 6)
-		local tip = base + V3(math.cos(a) * 3.6, h, math.sin(a) * 3.6)
-		tube(m, { base, tip }, 2.2, 0.6, RIM, TENT_L, NEON)
-		part(m, BALL, V3(1.4, 1.4, 1.4), CFrame.new(tip), WHITE, NEON)
-		for j = 1, 2 do
-			part(m, BALL, V3(1.0, 1.0, 1.0), CFrame.new(base:Lerp(tip, j / 3)), (j == 1) and TENT or WHITE, NEON)
-		end
+	-- КОРОНА — как у настоящей корончатой медузы: венец мягких бугров
+	-- по макушке, а не частокол шипов (владелец: «сверху не нравится»).
+	-- Восемь светящихся бугров кольцом, между ними бусины, в центре купол
+	-- с тёмным пятном и небольшим самоцветом.
+	for k = 0, many(8, 4) - 1 do
+		local a = (k / 8) * math.pi * 2
+		local p = bc + V3(math.cos(a) * 7.5, 10.4, math.sin(a) * 7.5)
+		local knob = part(m, BALL, V3(4.6, 3.6, 4.6), CFrame.new(p), (k % 2 == 0) and RIM or TENT, NEON)
+		knob.Transparency = 0.15
+		part(m, BALL, V3(2.6, 2.0, 2.6), CFrame.new(p + V3(0, 0.6, 0)), WHITE, NEON).Transparency = 0.2
+		local b = (k / 8 + 1 / 16) * math.pi * 2
+		part(m, BALL, V3(1.6, 1.6, 1.6), CFrame.new(bc + V3(math.cos(b) * 8.2, 9.6, math.sin(b) * 8.2)), WHITE, NEON)
 	end
-	hoop(m, bc + V3(0, 11.2, 0), 6.4, 1.0, TENT, RIM, NEON, nil, 20)
-	part(m, BALL, V3(6, 4, 6), CFrame.new(bc + V3(0, 12.4, 0)), BELL_IN, NEON)
-	local gem = part(m, BALL, V3(3.6, 4.6, 3.6), CFrame.new(bc + V3(0, 15.2, 0)), WHITE, NEON)
-	hoop(m, bc + V3(0, 15.2, 0), 2.6, 0.7, RIM, TENT, NEON, CFrame.Angles(rad(90), 0, 0), 12)
+	hoop(m, bc + V3(0, 9.4, 0), 9.4, 0.8, TENT, RIM, NEON, nil, 28)
+	part(m, BALL, V3(9, 5, 9), CFrame.new(bc + V3(0, 11.6, 0)), BELL_IN, NEON).Transparency = 0.25
+	part(m, BALL, V3(5.4, 3.0, 5.4), CFrame.new(bc + V3(0, 13.2, 0)), C(120, 40, 160), NEON).Transparency = 0.2
+	local gem = part(m, BALL, V3(2.4, 2.4, 2.4), CFrame.new(bc + V3(0, 14.6, 0)), WHITE, NEON)
 	-- ЩУПАЛЬЦА до дна с бусинами, ротовые лопасти
 	for k = 0, many(12, 6) - 1 do
 		local a = (k / 12) * math.pi * 2 + 0.15
@@ -506,43 +534,52 @@ Secrets.list[4] = {
 -- прям было видно, что это секретка».
 local function GoldenDragon(m)
 	local GOLD, GOLD_D, GOLD_L = C(240, 186, 70), C(184, 128, 40), C(255, 232, 150)
-	local BELLY = C(250, 226, 170)
+	local BELLY, BELLY_D = C(250, 226, 170), C(222, 190, 124)
 	local BARK, BARK_D = C(76, 56, 48), C(52, 38, 32)
 	local PINK, PINK_D, PINK_L = C(255, 170, 200), C(232, 120, 168), C(255, 214, 230)
 	local RED, RED_D = C(224, 60, 60), C(160, 30, 30)
 	local EYE = C(255, 60, 60)
+	local IVORY, IVORY_D = C(248, 246, 238), C(214, 206, 186)
+	local MOUTH = C(112, 26, 34)
 	local ROCK, ROCK_D = C(150, 146, 140), C(108, 104, 100)
 	local WATER = C(60, 130, 170)
 	local KOI, KOI2 = C(255, 130, 40), C(250, 240, 230)
+	local SP = Enum.Material.SmoothPlastic
+	local UP = V3(0, 1, 0)
 
-	-- САД КАМНЕЙ: гравий кольцами, камни, пруд с карпами и кувшинками
-	mound(m, 15, C(196, 176, 150), C(214, 196, 168), SAND)
+	-- САД КАМНЕЙ. Насыпь 10 (была 15), гравий кольцами до 13. Камни
+	-- и пруд лежат в секторе −X…+X через −Z: там нижний виток тела уже
+	-- поднялся над ними; сектор +X/−Z у земли занимает хвост.
+	mound(m, 10, C(196, 176, 150), C(214, 196, 168), SAND)
 	for i = 0, 4 do
-		part(m, CYL, V3(0.14, 32 - i * 5, 32 - i * 5), CFrame.new(0, 0.9 + i * 0.05, 0) * CFrame.Angles(0, 0, rad(90)), (i % 2 == 0) and C(214, 206, 190) or C(198, 190, 172), SAND)
+		part(m, CYL, V3(0.14, 26 - i * 4, 26 - i * 4), CFrame.new(0, 0.9 + i * 0.05, 0) * CFrame.Angles(0, 0, rad(90)), (i % 2 == 0) and C(214, 206, 190) or C(198, 190, 172), SAND)
 	end
-	stone(m, CFrame.new(13, 3.2, 6) * CFrame.Angles(0, rad(30), rad(-8)), V3(6, 4.6, 5), ROCK, SLATE)
-	stone(m, CFrame.new(-13, 2.6, 4) * CFrame.Angles(0, rad(-20), 0), V3(4.6, 3.4, 4), ROCK_D, SLATE)
-	stone(m, CFrame.new(-8, 2.4, -12) * CFrame.Angles(0, rad(50), 0), V3(5, 3, 4), ROCK, SLATE)
-	local pond = part(m, CYL, V3(0.5, 15, 15), CFrame.new(8, 1.1, 14) * CFrame.Angles(0, 0, rad(90)), WATER, GLASS)
+	stone(m, CFrame.new(14, 3.1, -4) * CFrame.Angles(0, rad(30), rad(-8)), V3(6, 4.4, 5), ROCK, SLATE)
+	stone(m, CFrame.new(-3, 2.4, 16) * CFrame.Angles(0, rad(-20), 0), V3(4.6, 3.0, 4), ROCK_D, SLATE)
+	stone(m, CFrame.new(2, 2.4, -15) * CFrame.Angles(0, rad(50), 0), V3(5, 3, 4), ROCK, SLATE)
+	local PX, PZ = -12.5, 2
+	local pond = part(m, CYL, V3(0.5, 14, 14), CFrame.new(PX, 1.1, PZ) * CFrame.Angles(0, 0, rad(90)), WATER, GLASS)
 	pond.Transparency = 0.3
 	pond.Reflectance = 0.15
-	ring(m, V3(8, 1.5, 14), 7.8, 12, 2.0, { ROCK, ROCK_D }, 500, PEBBLE, 0.4, 0.5)
+	ring(m, V3(PX, 1.5, PZ), 7.3, 12, 2.0, { ROCK, ROCK_D }, 500, PEBBLE, 0.4, 0.5)
 	for k = 0, 2 do
 		local a = k * 2.1 + 0.5
-		local p = V3(8 + math.cos(a) * 3.5, 1.5, 14 + math.sin(a) * 3.5)
+		local p = V3(PX + math.cos(a) * 3.2, 1.5, PZ + math.sin(a) * 3.2)
 		local cf = CFrame.new(p) * CFrame.Angles(0, a, 0)
-		part(m, BALL, V3(1.4, 0.7, 3.2), cf, (k == 1) and KOI2 or KOI, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(0.8, 0.4, 1.4), cf * CFrame.new(0, 0, 2.0), KOI, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(0.7, 0.5, 0.7), cf * CFrame.new(0, 0.2, -0.4), (k == 1) and KOI or KOI2, Enum.Material.SmoothPlastic)
+		part(m, BALL, V3(1.4, 0.7, 3.2), cf, (k == 1) and KOI2 or KOI, SP)
+		part(m, BALL, V3(0.8, 0.4, 1.4), cf * CFrame.new(0, 0, 2.0), KOI, SP)
+		part(m, BALL, V3(0.7, 0.5, 0.7), cf * CFrame.new(0, 0.2, -0.4), (k == 1) and KOI or KOI2, SP)
 	end
 	for k = 1, many(4, 2) do
 		local a = k * 1.4
-		part(m, CYL, V3(0.3, 2.8, 2.8), CFrame.new(8 + math.cos(a) * 5, 1.4, 14 + math.sin(a) * 5) * CFrame.Angles(0, 0, rad(90)), C(60, 120, 60), GRASS)
+		part(m, CYL, V3(0.3, 2.8, 2.8), CFrame.new(PX + math.cos(a) * 4.6, 1.4, PZ + math.sin(a) * 4.6) * CFrame.Angles(0, 0, rad(90)), C(60, 120, 60), GRASS)
 	end
-	for i = 1, many(16, 6) do
+	-- опавшие лепестки лежат НА насыпи, а не под ней
+	for i = 1, many(18, 6) do
 		local r = Random.new(540 + i)
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(4, 15)
-		part(m, BALL, V3(1.6, 0.3, 1.1), CFrame.new(math.cos(a) * d, 1.35, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0), PINK, FABRIC)
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(3, 13)
+		local x, z = math.cos(a) * d, math.sin(a) * d
+		part(m, BALL, V3(1.6, 0.3, 1.1), CFrame.new(x, domeY(10, x, z) + 0.15, z) * CFrame.Angles(0, r:NextNumber(0, 3), 0), PINK, FABRIC)
 	end
 
 	-- САКУРА в центре: ствол, крона, ветви
@@ -557,117 +594,305 @@ local function GoldenDragon(m)
 		tube(m, { from, from:Lerp(tip, 0.5) + V3(0, 2, 0), tip }, 2.4, 1.0, BARK_D, BARK, WOOD)
 		foliage(m, tip, 4.5, 3.2, { PINK, PINK_L, PINK_D }, 4, 10, 2.6, 1.9, 560 + k)
 	end
-
-	-- ТЕЛО ДРАКОНА: спираль вокруг ствола СНАРУЖИ кроны, два оборота,
-	-- поднимается выше кроны — голова над макушкой сакуры
-	local body = {}
-	local turns, n = 2.0, 32
-	for i = 0, n do
-		local t = i / n
-		local a = t * turns * math.pi * 2 + 0.8
-		local rr = 12.5 - t * 2.0
-		body[#body + 1] = V3(math.cos(a) * rr, 3 + t * 43, math.sin(a) * rr)
+	-- точка ствола и его радиус на высоте y — за них хватаются передние лапы
+	local function trunkAt(y)
+		for i = 1, #tp - 1 do
+			if y <= tp[i + 1].Y then
+				local t = (y - tp[i].Y) / (tp[i + 1].Y - tp[i].Y)
+				return tp[i]:Lerp(tp[i + 1], t), (6.4 - 3.4 * (y - 2) / 34) / 2
+			end
+		end
+		return tp[#tp], 1.5
 	end
-	tube(m, body, 7.6, 3.8, GOLD, GOLD_D, METAL)
-	for i = 1, #body - 1 do
-		local t = (i - 1) / (n - 1)
-		local d = 7.6 - t * 3.8
-		local p = body[i]:Lerp(body[i + 1], 0.5)
-		local dir = (body[i + 1] - body[i]).Unit
-		local inw = V3(-p.X, 0, -p.Z).Unit     -- к стволу: брюхо внутрь, хребет наружу
-		part(m, BALL, V3(d * 0.7, d * 0.28, (body[i + 1] - body[i]).Magnitude * 1.1), CFrame.lookAt(p + inw * d * 0.36, p + inw * d * 0.36 + dir), BELLY, METAL)
-		-- чешуя: три ряда полукруглых пластин по наружной стороне
-		for k = -1, 1 do
-			local sp = p - inw * d * 0.42 + V3(0, d * 0.12 * k, 0) + dir * (k * (body[i + 1] - body[i]).Magnitude * 0.3)
-			local sc = part(m, BALL, V3(d * 0.36, d * 0.36, d * 0.16), CFrame.lookAt(sp, sp - inw) * CFrame.Angles(0, 0, rad(20)), (k == 0) and GOLD_L or GOLD, METAL)
+
+	-- ПОЗВОНОЧНИК: хвост лежит по земле (+X/−Z), кончик поднимается над
+	-- камнем; дальше два витка вокруг ствола снаружи кроны и шея над
+	-- макушкой. Толщина: кончик 0.9 → начало витков 4.4 → треть пути 7.4
+	-- → шея 5.4 — прежний хвост был самым толстым местом тела.
+	local tail = { V3(4, 10.5, -20.5), V3(5, 7.5, -21.5), V3(7, 4.8, -20.5), V3(11.5, 2.4, -19.5), V3(16, 1.6, -16.5), V3(19, 1.5, -11.5), V3(19.5, 1.6, -5.5), V3(17.5, 2.0, 0.5), V3(13.5, 2.6, 5.5) }
+	local spine = {}
+	for _, p in ipairs(tail) do spine[#spine + 1] = p end
+	local T0, TURNS, NH = #spine, 2.0, 32
+	for i = 0, NH do
+		local t = i / NH
+		local a = t * TURNS * math.pi * 2 + 0.8
+		local rr = 12.5 - t * 2.0
+		spine[#spine + 1] = V3(math.cos(a) * rr, 3 + t * 43, math.sin(a) * rr)
+	end
+	local N = #spine
+	local MID = T0 + 12
+	local function dia(i)
+		if i <= T0 + 1 then return 0.9 + 3.5 * (i - 1) / T0 end
+		if i <= MID then return 4.4 + 3.0 * (i - T0 - 1) / (MID - T0 - 1) end
+		return 7.4 - 2.0 * (i - MID) / (N - MID)
+	end
+	local function slice(a, b)
+		local o = {}
+		for i = a, b do o[#o + 1] = spine[i] end
+		return o
+	end
+	tube(m, slice(1, T0 + 1), dia(1), dia(T0 + 1), GOLD, GOLD_D, METAL)
+	tube(m, slice(T0 + 1, MID), dia(T0 + 1), dia(MID), GOLD, GOLD_D, METAL)
+	tube(m, slice(MID, N), dia(MID), dia(N), GOLD, GOLD_D, METAL)
+	local hx = function(i) return T0 + 1 + i end   -- индекс витка i (0…32) в позвоночнике
+
+	-- Рама сегмента: dir — вдоль тела, crest — куда торчит гребень (на
+	-- витках наружу-вверх, на хвосте вверх), side — правый бок; брюхо
+	-- напротив гребня. Рама собирается fromMatrix, а не lookAt: вдоль
+	-- хвоста гребень смотрит ровно вверх, и lookAt там вырождается.
+	local function frame(i)
+		local a, b = spine[i], spine[i + 1]
+		local p = a:Lerp(b, 0.5)
+		local dir = (b - a).Unit
+		local crest = (i > T0) and (V3(p.X, 0, p.Z).Unit * 0.55 + UP * 0.85) or UP
+		crest = (crest - crest:Dot(dir) * dir).Unit
+		local side = dir:Cross(crest).Unit
+		return p, dir, crest, side, (b - a).Magnitude
+	end
+	local function seg(q, dir, crest, side)
+		return CFrame.fromMatrix(q, side, crest)   -- локальный −Z = dir
+	end
+	for i = 1, N - 1 do
+		local p, dir, crest, side, len = frame(i)
+		local d = (dia(i) + dia(i + 1)) / 2
+		-- брюхо: два щитка внахлёст на сегмент, светлее тела и чуть шире
+		for k = 0, 1 do
+			local q = p + dir * ((k - 0.5) * len * 0.5) - crest * (d * 0.37)
+			part(m, BALL, V3(d * 0.8, d * 0.25, len * 0.68), seg(q, dir, crest, side), (k == 0) and BELLY or BELLY_D, METAL)
+		end
+		-- чешуя: шесть рядов пластин от гребня к брюху, пластины касаются
+		-- соседних, соседние ряды сдвинуты по ходу тела, тон темнеет книзу.
+		-- Редкие мелкие пластины читались леопардовыми пятнами, не чешуёй.
+		for r = 1, many(6, 4) do
+			local ang = ({ -0.78, -0.5, -0.22, 0.22, 0.5, 0.78 })[r] * math.pi
+			local radial = crest * math.cos(ang) + side * math.sin(ang)
+			local sp = p + radial * (d * 0.46) + dir * (len * ((r % 2 == 0) and 0.25 or -0.25))
+			local tone = (math.abs(ang) < 1) and GOLD_L or ((math.abs(ang) < 2) and GOLD or GOLD_D)
+			local sc = part(m, BALL, V3(d * 0.44, d * 0.4, d * 0.12), CFrame.lookAt(sp, sp + radial) * CFrame.Angles(rad(-25), 0, 0), tone, METAL)
 			sc.Reflectance = 0.2
 		end
-		-- гребень: цветущие кисти торчат из хребта
-		if i % 3 == 0 and i > 2 and i < #body - 3 then
-			local top = p - inw * (d * 0.5) + V3(0, d * 0.35, 0)
-			foliage(m, top - inw * 1.5, 2.8 + d * 0.15, 2.2 + d * 0.1, { PINK, PINK_D, PINK_L }, 3, 7, 2.2, 1.6, 570 + i)
-		end
-		-- плавники-лопасти по бокам через оборот
-		if i % 8 == 4 then
-			local side = dir:Cross(inw).Unit
-			for _, sd in ipairs({ -1, 1 }) do
-				for j = 0, 2 do
-					leaf(m, p + side * sd * d * 0.4, side * sd + V3(0, 0.6 - j * 0.4, 0), 5 - j, 1.6, (j == 1) and RED or GOLD_D, METAL)
+		-- гребень: клин на каждом сегменте, высокая грань назад — плавник
+		-- зачёсан к хвосту; на хвосте мельче, к середине тела крупнее
+		local fh = (i > T0) and (d * 0.5 + 0.8) or (d * 0.55 + 0.5)
+		wedge(m, V3(0.45, fh, len * 0.88), seg(p + crest * (d * 0.42 + fh * 0.5), dir, crest, side), (i % 2 == 0) and RED_D or RED, SP)
+		if i > T0 then
+			local k = i - T0 - 1
+			-- цветущие кисти на хребте через пять сегментов
+			if k % 5 == 2 and k < NH - 2 then
+				foliage(m, p + crest * (d * 0.55), 2.6 + d * 0.15, 2.0 + d * 0.1, { PINK, PINK_D, PINK_L }, 3, 7, 2.2, 1.6, 570 + i)
+			end
+			-- плавники-лопасти по бокам через оборот
+			if k % 8 == 5 then
+				for _, sd in ipairs({ -1, 1 }) do
+					for j = 0, 2 do
+						leaf(m, p + side * sd * d * 0.4, side * sd + crest * (0.6 - j * 0.4), 5 - j, 1.6, (j == 1) and RED or GOLD_D, METAL)
+					end
 				end
 			end
 		end
 	end
-	-- ЛАПЫ: две у земли, две на середине, золотые с когтями
-	for k, seg in ipairs({ 4, 7, 15, 18 }) do
-		local p = body[seg]
-		local side = (k % 2 == 0) and 1 or -1
-		local out = V3(p.X, 0, p.Z).Unit
-		local root = p + out * 2.4 + V3(0, -1, 0)
-		local elbow = root + out * 4.4 + V3(0, -1.5, 0) + V3(-out.Z, 0, out.X) * side * 2.4
-		local paw = elbow + out * 3 + V3(0, -4, 0)
-		if seg <= 7 then paw = V3(paw.X, 2.6, paw.Z) end
-		tube(m, { root, elbow, paw }, 3.4, 2.2, GOLD_D, GOLD, METAL)
-		part(m, BALL, V3(3.4, 2.2, 3.6), CFrame.new(paw), GOLD, METAL)
-		for c = -1, 1 do
-			local claw = paw + out * 2.0 + V3(-out.Z, 0, out.X) * c * 1.3
-			tube(m, { paw, claw + V3(0, -0.8, 0) }, 1.1, 0.3, C(240, 240, 250), C(220, 220, 230), METAL)
+	-- красные ленты-обручи по телу
+	for _, k in ipairs({ 10, 16, 25, 31 }) do
+		local s = hx(k)
+		local dir = (spine[s + 1] - spine[s - 1]).Unit
+		hoop(m, spine[s], dia(s) * 0.56, 0.9, RED, RED_D, FABRIC, CFrame.lookAt(V3(), dir) * CFrame.Angles(rad(90), 0, 0), 16)
+	end
+	-- ХВОСТ: кончик поднят над камнем, на нём веер из семи перьев
+	-- (золото и красное), красный бант чуть ниже
+	local tip = spine[1]
+	local tdir = (spine[1] - spine[2]).Unit
+	local tside = tdir:Cross(UP).Unit
+	for j = -3, 3 do
+		local f = (tdir + UP * (0.25 + math.abs(j) * 0.05) + tside * (j * 0.28)).Unit
+		leaf(m, tip - tdir * 0.3, f, 5.2 - math.abs(j) * 0.7, 1.5 - math.abs(j) * 0.12, (j % 2 == 0) and GOLD_L or RED, (j % 2 == 0) and METAL or FABRIC)
+	end
+	hoop(m, spine[3], dia(3) * 0.5 + 0.25, 0.5, RED, RED_D, FABRIC, CFrame.lookAt(V3(), (spine[4] - spine[2]).Unit) * CFrame.Angles(rad(90), 0, 0), 12)
+
+	-- ЛАПЫ. Задние стоят на земле у нижнего витка, передние держат ствол.
+	-- Четыре пальца с суставами и загнутыми когтями, языки пламени
+	-- на локтях — как у китайского дракона.
+	local function paw(at, fwd, up, spread)
+		local lat = fwd:Cross(up).Unit
+		part(m, BALL, V3(3.6, 2.2, 3.8), CFrame.fromMatrix(at, lat, up), GOLD, METAL)
+		part(m, BALL, V3(2.8, 1.6, 2.6), CFrame.fromMatrix(at + up * 0.9 - fwd * 0.6, lat, up), GOLD_D, METAL)
+		for k = -1.5, 1.5 do
+			local f = (fwd * math.cos(k * spread) + lat * math.sin(k * spread)).Unit
+			local kn = at + f * 1.7 - up * 0.3
+			local tp2 = kn + f * 1.6 - up * 0.6
+			tube(m, { at + f * 0.6, kn, tp2 }, 1.3, 0.95, GOLD, GOLD_D, METAL)
+			part(m, BALL, V3(1.3, 1.3, 1.3), CFrame.new(kn), GOLD_L, METAL)
+			tube(m, { tp2, tp2 + f * 0.8 - up * 0.5, tp2 + f * 1.1 - up * 1.4 }, 0.8, 0.22, IVORY_D, IVORY, SP)
 		end
 	end
-	-- ГОЛОВА над макушкой сакуры, смотрит вперёд-вниз (+Z)
-	local neck = body[#body]
+	local function elbowFire(at, back, up)
+		for j = 0, 2 do
+			leaf(m, at, (back + up * (0.4 + j * 0.35) + back:Cross(up) * ((j - 1) * 0.3)).Unit, 3.4 - j * 0.4, 1.1, (j == 1) and GOLD_L or RED, (j == 1) and NEON or FABRIC)
+		end
+	end
+	local function leg(s, sd, pawAt, fwd, up, elbowPush)
+		local p, dir, crest, side, _ = frame(s)
+		local d = dia(s)
+		local shoulder = p - crest * (d * 0.3) + side * (sd * d * 0.36)
+		local elbow = shoulder:Lerp(pawAt, 0.45) + elbowPush
+		part(m, BALL, V3(d * 0.62, d * 0.5, d * 0.62), CFrame.new(shoulder), GOLD_D, METAL)
+		tube(m, { shoulder, elbow }, 3.4, 2.8, GOLD_D, GOLD, METAL)
+		tube(m, { elbow, elbow:Lerp(pawAt, 0.55), pawAt + up * 0.6 }, 2.8, 2.0, GOLD, GOLD_D, METAL)
+		hoop(m, elbow:Lerp(pawAt, 0.72), 1.35, 0.45, RED, RED_D, FABRIC, CFrame.lookAt(V3(), (pawAt - elbow).Unit) * CFrame.Angles(rad(90), 0, 0), 12)
+		elbowFire(elbow, -(dir), UP)
+		paw(pawAt, fwd, up, 0.42)
+	end
+	-- задние: обе с наружного нижнего бока, стопы разведены наружу
+	for _, k in ipairs({ 4, 8 }) do
+		local s = hx(k)
+		local p = spine[s]
+		local out = V3(p.X, 0, p.Z).Unit
+		local tang = V3(-out.Z, 0, out.X)
+		local pawAt = V3(p.X, 2.5, p.Z) + out * 3.6 + tang * ((k == 4) and 2.5 or -1.5)
+		leg(s, -1, pawAt, (out * 0.8 + tang * ((k == 4) and 0.5 or -0.3)).Unit, UP, -UP * 1.6 + out * 2.2)
+	end
+	-- передние: с внутреннего бока, ладонь на стволе, пальцы обхватывают
+	for _, k in ipairs({ 19, 23 }) do
+		local s = hx(k)
+		local p = spine[s]
+		local out = V3(p.X, 0, p.Z).Unit
+		local tang = V3(-out.Z, 0, out.X)
+		local tc, tr = trunkAt(p.Y - 5)
+		local pawAt = tc + out * (tr + 1.4)
+		leg(s, 1, pawAt, tang * ((k == 19) and 1 or -1), out, -UP * 2.4 + tang * ((k == 19) and 2.2 or -2.2))
+	end
+
+	-- ШЕЯ И ГОЛОВА над макушкой сакуры, морда к зрителю (+Z), чуть вниз
+	local neck = spine[N]
 	local hp = neck + V3(-neck.X * 0.35, 5, 6)
-	tube(m, { neck, neck:Lerp(hp, 0.5) + V3(0, 1, 0), hp - V3(0, 0, 3) }, 5.2, 4.6, GOLD, GOLD_D, METAL)
-	local head = CFrame.new(hp) * CFrame.Angles(rad(-16), 0, 0)
-	part(m, BALL, V3(9.6, 8, 12.5), head, GOLD, METAL)
-	part(m, BALL, V3(6.8, 4.6, 9.4), head * CFrame.new(0, -1.2, 5.2), GOLD_L, METAL)
-	part(m, BALL, V3(7.0, 2.4, 8.4), head * CFrame.new(0, -3.4, 4.8), BELLY, METAL)
-	part(m, BALL, V3(4.4, 1.8, 4.4), head * CFrame.new(0, -2.2, 8.0), RED_D, Enum.Material.SmoothPlastic)
-	-- жемчужина в пасти
-	local pearl = part(m, BALL, V3(3.2, 3.2, 3.2), head * CFrame.new(0, -1.4, 10.4), C(250, 240, 255), NEON)
-	pearl.Transparency = 0.1
-	-- клыки
+	tube(m, { neck, neck:Lerp(hp, 0.5) + V3(0, 1.5, 0), hp - V3(0, 0, 4) }, 5.4, 4.8, GOLD, GOLD_D, METAL)
+	do
+		local nd = (hp - neck).Unit
+		local ncrest = (UP - UP:Dot(nd) * nd).Unit
+		local nside = nd:Cross(ncrest).Unit
+		for j = 0, 2 do
+			local q = neck:Lerp(hp - V3(0, 0, 4), 0.2 + j * 0.28)
+			part(m, BALL, V3(4.2, 1.3, 3.4), CFrame.fromMatrix(q - ncrest * 2.0, nside, ncrest), (j % 2 == 0) and BELLY or BELLY_D, METAL)
+			wedge(m, V3(0.45, 3.2, 3.0), CFrame.fromMatrix(q + ncrest * 3.9, nside, ncrest), (j % 2 == 0) and RED or RED_D, SP)
+		end
+	end
+	local H = CFrame.new(hp) * CFrame.Angles(rad(12), 0, 0)
+	local function at(cf, x, y, z) return cf * CFrame.new(x, y, z) end
+	-- череп, затылок, лоб
+	part(m, BALL, V3(9.2, 7.4, 9.6), H, GOLD, METAL)
+	part(m, BALL, V3(8.2, 6.6, 5.4), at(H, 0, 0.3, -4.2), GOLD_D, METAL)
+	part(m, BALL, V3(7.6, 3.2, 5.8), at(H, 0, 3.0, 1.8), GOLD, METAL)
+	-- морда: верхняя челюсть, переносица с тремя валиками, нос, ноздри, губа
+	part(m, BALL, V3(6.6, 4.4, 9.4), at(H, 0, -0.8, 6.0), GOLD, METAL)
+	part(m, BALL, V3(2.4, 1.6, 7.6), at(H, 0, 1.4, 6.2), GOLD_D, METAL)
+	for j = 0, 2 do
+		part(m, BALL, V3(4.6 - j * 0.5, 0.8, 1.0), at(H, 0, 1.55 - j * 0.1, 4.4 + j * 2.0), GOLD_D, METAL)
+	end
+	part(m, BALL, V3(5.0, 3.4, 3.8), at(H, 0, -0.4, 10.4), GOLD_L, METAL)
+	part(m, BALL, V3(6.2, 1.3, 8.8), at(H, 0, -2.9, 6.4), BELLY_D, METAL)
 	for _, sd in ipairs({ -1, 1 }) do
-		part(m, BALL, V3(0.8, 2.4, 0.8), head * CFrame.new(sd * 2.6, -2.6, 8.2) * CFrame.Angles(rad(10), 0, 0), C(240, 240, 250), METAL)
-		part(m, BALL, V3(2.4, 2.2, 1.5), head * CFrame.new(sd * 3.0, 1.6, 4.8), EYE, NEON)
-		part(m, BALL, V3(1.1, 1.3, 0.8), head * CFrame.new(sd * 3.0, 1.6, 5.5), C(20, 10, 10), Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(3.0, 1.6, 2.4), head * CFrame.new(sd * 3.2, 3.0, 4.2) * CFrame.Angles(0, 0, rad(-sd * 20)), GOLD_D, METAL) -- брови
-		part(m, BALL, V3(1.3, 1.3, 1.3), head * CFrame.new(sd * 2.2, -1.0, 9.8), GOLD_D, METAL)
-		-- рога ветвистые назад-вверх
-		local h0 = (head * CFrame.new(sd * 3.2, 3.4, -1)).Position
+		part(m, BALL, V3(1.9, 1.4, 1.3), at(H, sd * 1.5, 0.35, 11.3), GOLD_D, METAL)
+		part(m, BALL, V3(1.1, 0.8, 0.9), at(H, sd * 1.55, 0.4, 11.8), C(40, 24, 16), SP)
+		-- щёки и жевательные мышцы
+		part(m, BALL, V3(3.8, 3.4, 4.8), at(H, sd * 3.6, -0.8, 2.0), GOLD, METAL)
+		part(m, BALL, V3(3.0, 3.0, 3.4), at(H, sd * 3.9, -2.2, -0.4), GOLD_D, METAL)
+	end
+	-- нёбо тёмное — раскрытая пасть читается глубиной, а не щелью
+	part(m, BALL, V3(4.8, 1.2, 7.2), at(H, 0, -2.7, 5.6), MOUTH, SP)
+	-- нижняя челюсть раскрыта на 16°: ось у затылка, подбородок ниже
+	local J = H * CFrame.new(0, -2.6, 0.2) * CFrame.Angles(rad(16), 0, 0)
+	part(m, BALL, V3(5.6, 2.6, 9.0), at(J, 0, -0.8, 4.6), GOLD, METAL)
+	part(m, BALL, V3(3.6, 2.2, 3.2), at(J, 0, -1.0, 8.6), GOLD_D, METAL)
+	part(m, BALL, V3(4.4, 1.0, 7.4), at(J, 0, 0.3, 4.8), MOUTH, SP)
+	part(m, BALL, V3(2.2, 0.8, 5.6), at(J, 0, 0.75, 5.0), RED_D, SP)
+	part(m, BALL, V3(1.6, 0.7, 1.8), at(J, 0, 1.15, 8.0), RED, SP)
+	part(m, BALL, V3(5.0, 3.6, 4.2), at(H, 0, -3.4, -1.6), BELLY, METAL)   -- горло
+	-- зубы: верхний ряд висит с губы, нижний растёт из челюсти, клыки крупнее
+	for _, sd in ipairs({ -1, 1 }) do
+		for j = 0, 4 do
+			local z = 3.6 + j * 1.4
+			part(m, BALL, V3(0.5, 1.3, 0.5), at(H, sd * (2.5 - j * 0.14), -3.3, z), IVORY, SP)
+		end
+		part(m, BALL, V3(0.85, 2.6, 0.85), at(H, sd * 2.15, -3.9, 8.6) * CFrame.Angles(rad(8), 0, 0), IVORY, SP)
+		for j = 0, 3 do
+			local z = 4.0 + j * 1.4
+			part(m, BALL, V3(0.45, 1.1, 0.45), at(J, sd * (2.3 - j * 0.12), -0.1, z), IVORY, SP)
+		end
+		part(m, BALL, V3(0.8, 2.2, 0.8), at(J, sd * 1.95, 0.2, 7.6), IVORY, SP)
+	end
+	-- глаза: глазница, светящееся яблоко, щель зрачка, веко, бровь с шипом
+	for _, sd in ipairs({ -1, 1 }) do
+		part(m, BALL, V3(3.0, 2.8, 2.6), at(H, sd * 3.5, 1.5, 3.6), GOLD_D, METAL)
+		part(m, BALL, V3(2.3, 2.3, 2.3), at(H, sd * 3.5, 1.5, 3.9), EYE, NEON)
+		part(m, BALL, V3(0.55, 1.5, 0.6), at(H, sd * 3.6, 1.5, 4.85), C(20, 10, 10), SP)
+		part(m, BALL, V3(2.8, 1.2, 2.8), at(H, sd * 3.5, 2.5, 3.9), GOLD, METAL)
+		part(m, BALL, V3(3.6, 1.6, 2.6), at(H, sd * 3.3, 3.3, 3.6) * CFrame.Angles(0, 0, rad(-sd * 22)), GOLD_D, METAL)
+		local be = at(H, sd * 4.6, 3.6, 3.2).Position
+		leaf(m, be, H:VectorToWorldSpace(V3(sd * 0.6, 0.8, -0.4)), 2.6, 0.9, GOLD_D, METAL)
+		-- щёчные плавники: веер из пяти перьев назад-вбок, красное с золотом
+		local fr = at(H, sd * 4.4, -0.6, -0.6).Position
+		for j = 0, 4 do
+			local dirF = H:VectorToWorldSpace(V3(sd * 1.0, -0.35 + j * 0.32, -0.55))
+			leaf(m, fr, dirF, 4.8 - j * 0.25, 1.5, (j % 2 == 0) and RED or GOLD_D, (j % 2 == 0) and FABRIC or METAL)
+		end
+		-- уши
+		local er = at(H, sd * 3.8, 2.4, -2.6).Position
+		leaf(m, er, H:VectorToWorldSpace(V3(sd * 0.7, 0.75, -0.6)), 3.6, 1.6, GOLD_D, METAL)
+		leaf(m, er + H:VectorToWorldSpace(V3(0, 0.18, 0)), H:VectorToWorldSpace(V3(sd * 0.7, 0.75, -0.6)), 2.6, 0.9, PINK_D, FABRIC)
+	end
+	-- пластины чешуи на темени и самоцвет во лбу в золотой оправе
+	for j = 0, 4 do
+		local x = (j - 2) * 1.5
+		local sc = part(m, BALL, V3(1.7, 0.5, 1.6), at(H, x, 3.55 - math.abs(x) * 0.12, -0.4) * CFrame.Angles(rad(-10), 0, rad(-x * 8)), GOLD_L, METAL)
+		sc.Reflectance = 0.2
+	end
+	part(m, CYL, V3(0.5, 2.3, 2.3), at(H, 0, 4.4, 2.6) * CFrame.Angles(rad(20), 0, rad(90)), GOLD_D, METAL)
+	part(m, BALL, V3(1.5, 1.5, 1.5), at(H, 0, 4.6, 2.6), RED, NEON)
+	-- жемчужина перед пастью, с язычком пламени, — её дракон и ловит
+	local pearl = part(m, BALL, V3(2.8, 2.8, 2.8), at(H, 0, -6.0, 13.0), C(250, 240, 255), NEON)
+	pearl.Transparency = 0.1
+	flame(m, pearl.Position + V3(0, 1.2, 0), 3.4, 1.4, GOLD_L, RED, 533)
+	for _, sd in ipairs({ -1, 1 }) do
+		-- рога ветвистые назад-вверх, с валиками у основания
+		local h0 = at(H, sd * 3.2, 3.4, -1).Position
 		local h1 = h0 + V3(sd * 2.5, 5.5, -4)
 		local h2 = h1 + V3(sd * 1.5, 6, -2.5)
-		tube(m, { h0, h1, h2 }, 2.2, 0.8, GOLD_D, GOLD, METAL)
+		tube(m, { h0, h1, h2 }, 2.4, 0.8, GOLD_D, GOLD, METAL)
 		tube(m, { h1, h1 + V3(sd * 3.8, 2.8, 1.8) }, 1.3, 0.5, GOLD_D, GOLD, METAL)
 		tube(m, { h2 - V3(0, 2, 0), h2 + V3(-sd * 2.4, 2.6, 1.4) }, 1.0, 0.4, GOLD_D, GOLD, METAL)
+		local hd = (h1 - h0).Unit
+		for j = 1, many(4, 2) do
+			local q = h0 + hd * (j * 1.3)
+			part(m, CYL, V3(0.4, 2.9 - j * 0.3, 2.9 - j * 0.3), CFrame.lookAt(q, q + hd) * CFrame.Angles(0, rad(90), 0), GOLD_L, METAL)
+		end
 		-- фонарик на кончике рога
 		local lp = h2 + V3(0, -3.2, 0)
 		limb(m, h2, lp + V3(0, 0.6, 0), 0.3, GOLD_D, METAL)
 		part(m, BALL, V3(2.8, 3.6, 2.8), CFrame.new(lp - V3(0, 1.4, 0)), RED, NEON)
 		part(m, CYL, V3(0.5, 2.2, 2.2), CFrame.new(lp + V3(0, 0.6, 0)) * CFrame.Angles(0, 0, rad(90)), GOLD, METAL)
 		part(m, CYL, V3(0.5, 2.2, 2.2), CFrame.new(lp - V3(0, 3.4, 0)) * CFrame.Angles(0, 0, rad(90)), GOLD, METAL)
-		-- усы волной вперёд
-		local w0 = (head * CFrame.new(sd * 2.8, -1.4, 8.4)).Position
-		tube(m, { w0, w0 + V3(sd * 4, -1, 4), w0 + V3(sd * 9, 1, 6), w0 + V3(sd * 14, -2, 5) }, 0.7, 0.3, GOLD_L, GOLD, METAL)
+		-- усы волной вперёд, кончик завит
+		local w0 = at(H, sd * 2.4, -1.0, 10.2).Position
+		tube(m, { w0, w0 + V3(sd * 3.5, -0.8, 3.5), w0 + V3(sd * 8, 1.2, 5.5), w0 + V3(sd * 13, -1.5, 4.5), w0 + V3(sd * 15.5, 1.0, 3.0) }, 0.55, 0.22, GOLD_L, GOLD, METAL)
 		-- красные ленты от рогов вниз
 		local rb = { h1, h1 + V3(sd * 4, -3, 3), h1 + V3(sd * 6, -9, 1), h1 + V3(sd * 5, -15, 4) }
 		for j = 1, #rb - 1 do
 			part(m, BLOCK, V3(1.4, 0.15, (rb[j + 1] - rb[j]).Magnitude), CFrame.lookAt(rb[j]:Lerp(rb[j + 1], 0.5), rb[j + 1]) * CFrame.Angles(0, 0, rad(sd * 30)), (j % 2 == 0) and RED or RED_D, FABRIC)
 		end
 	end
-	-- ГРИВА из цветов от затылка, воротник золотых шипов
-	foliage(m, neck + V3(0, 3.5, -2), 8.5, 6, { PINK, PINK_L, PINK_D }, 8, 22, 3.0, 2.2, 580)
+	-- борода под подбородком: пять золотых прядей и красная бусина
+	do
+		local br = at(J, 0, -2.0, 7.6).Position
+		part(m, BALL, V3(1.0, 1.0, 1.0), CFrame.new(br), RED, SP)
+		for j = -2, 2 do
+			leaf(m, br, H:VectorToWorldSpace(V3(j * 0.3, -1, 0.35 - math.abs(j) * 0.1)), 3.6 - math.abs(j) * 0.4, 0.8, (j % 2 == 0) and GOLD_L or GOLD, METAL)
+		end
+	end
+	-- ГРИВА из цветов за затылком, воротник золотых шипов
+	foliage(m, at(H, 0, 2.2, -7.5).Position, 6.5, 4.8, { PINK, PINK_L, PINK_D }, 6, 18, 3.0, 2.2, 580)
 	for k = 0, many(7, 4) - 1 do
 		local a = k * 0.9 - 2.7
-		local base = (head * CFrame.new(math.cos(a) * 4.4, math.sin(a) * 3.8 + 0.5, -4)).Position
+		local base = at(H, math.cos(a) * 4.4, math.sin(a) * 3.8 + 0.5, -4).Position
 		tube(m, { base, base + V3(math.cos(a) * 3, math.sin(a) * 2.6, -3) }, 1.4, 0.4, GOLD_D, GOLD_L, METAL)
-	end
-	-- хвост: кисточка из цветов и золотые кольца по телу
-	foliage(m, body[1] + V3(0, 1, 0), 4, 3, { PINK_D, PINK, PINK_L }, 3, 9, 2.4, 1.8, 590)
-	for _, seg in ipairs({ 6, 12, 18, 24 }) do
-		local p = body[seg]
-		local dir = (body[seg + 1] - body[seg - 1]).Unit
-		local d = 7.6 - (seg - 1) / (n - 1) * 3.8
-		hoop(m, p, d * 0.56, 0.9, RED, RED_D, FABRIC, CFrame.lookAt(V3(), dir) * CFrame.Angles(rad(90), 0, 0), 16)
 	end
 	speck(m, V3(0, 28, 4), 24, 16, 32, 0.9, { PINK, PINK_L }, 531, FABRIC)
 	speck(m, hp, 10, 6, 12, 0.6, { GOLD_L, C(255, 255, 255) }, 532, NEON)
@@ -686,195 +911,225 @@ Secrets.list[5] = {
 -- в него, по земле к вратам бегут светящиеся нити мицелия.
 local function SporeGate(m)
 	local CAP, CAP_D, CAP_L = C(120, 60, 180), C(84, 40, 130), C(170, 110, 230)
-	local STEM, STEM_D = C(230, 220, 236), C(190, 176, 200)
+	local STEM, STEM_D, STEM_L = C(230, 220, 236), C(190, 176, 200), C(246, 240, 250)
 	local PORTAL, PORTAL_D, PORTAL_C = C(180, 120, 255), C(90, 40, 160), C(255, 240, 255)
 	local MYC, MYC_L = C(120, 240, 200), C(220, 255, 240)
-	local SOIL, MOSS = C(64, 48, 70), C(110, 90, 140)
+	local SOIL, MOSS, MOSS_L = C(64, 48, 70), C(110, 90, 140), C(150, 132, 184)
 	local SPOT = C(240, 230, 250)
+	local STONE, STONE_D = C(96, 78, 112), C(66, 52, 80)
+	local SP = Enum.Material.SmoothPlastic
 
-	mound(m, 15, SOIL, C(80, 60, 88), Enum.Material.Ground)
-	ring(m, V3(0, 2, 0), 12, 16, 2.4, { MOSS, C(90, 70, 110), SOIL }, 700, GRASS, 0.5, 0.5)
-	-- НИТИ МИЦЕЛИЯ по земле к вратам, ветвятся
+	-- Насыпь 10 (была 15): врата стоят на пятачке, а не на кургане; всё
+	-- у земли стянуто к новому радиусу, нити мицелия и грибки лежат
+	-- НА склоне по domeY, а не на одной высоте.
+	mound(m, 10, SOIL, C(80, 60, 88), Enum.Material.Ground)
+	ring(m, V3(0, 0.8, 0), 11.5, 16, 2.2, { MOSS, C(90, 70, 110), SOIL }, 700, GRASS, 0.5, 0.5)
+	local function gy(x, z) return domeY(10, x, z) end
+	-- дорожка шаговых камней к вратам со стороны зрителя, мох по кромке
+	for j = 0, 3 do
+		local z = 15 - j * 3.6
+		local x = ((j % 2 == 0) and 0.8 or -0.8)
+		part(m, CYL, V3(0.5, 3.6 - j * 0.2, 3.6 - j * 0.2), CFrame.new(x, gy(x, z) + 0.15, z) * CFrame.Angles(0, 0, rad(90)), STONE, SLATE)
+		part(m, BALL, V3(1.2, 0.5, 1.0), CFrame.new(x + 1.4, gy(x, z) + 0.3, z + 0.6), MOSS_L, GRASS)
+	end
+	-- НИТИ МИЦЕЛИЯ по земле к вратам, ветвятся, с узелками света
 	for k = 0, many(9, 5) - 1 do
 		local a = k * 0.7 + 0.2
-		local pts = { V3(math.cos(a) * 17, 2.5, math.sin(a) * 17) }
-		for j = 1, 4 do
+		local pts = {}
+		for j = 0, 4 do
 			local aa = a + ((j % 2 == 0) and 0.12 or -0.1)
-			pts[#pts + 1] = V3(math.cos(aa) * (17 - j * 3.6), 2.5, math.sin(aa) * (17 - j * 3.6))
+			local rr = 13 - j * 2.6
+			local x, z = math.cos(aa) * rr, math.sin(aa) * rr
+			pts[#pts + 1] = V3(x, gy(x, z) + 0.3, z)
 		end
 		for j = 1, #pts - 1 do
 			local v = vein(m, pts[j], pts[j + 1], 0.8 - j * 0.1, (j > 2) and MYC_L or MYC, NEON)
 			if v then v.Transparency = 0.2 end
+			part(m, BALL, V3(0.9, 0.5, 0.9), CFrame.new(pts[j + 1]), MYC_L, NEON)
 		end
 		part(m, BALL, V3(1.4, 0.8, 1.4), CFrame.new(pts[1]), MYC, NEON)
 	end
-	-- мелкие грибы вдоль нитей
-	for k = 0, many(12, 6) - 1 do
+	-- мелкие грибы вдоль нитей: ножка, шляпка, светящаяся юбочка, пятна
+	for k = 0, many(14, 6) - 1 do
 		local r = Random.new(710 + k)
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(8, 16)
-		local base = V3(math.cos(a) * d, 2.4, math.sin(a) * d)
+		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(6, 12.5)
+		local x, z = math.cos(a) * d, math.sin(a) * d
+		local base = V3(x, gy(x, z), z)
 		local h = r:NextNumber(1.6, 3.4)
-		tube(m, { base, base + V3(0, h, 0) }, 0.9, 0.7, STEM, STEM_D, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(h * 1.1, h * 0.55, h * 1.1), CFrame.new(base + V3(0, h + 0.2, 0)), (k % 2 == 0) and CAP or CAP_L, Enum.Material.SmoothPlastic)
+		tube(m, { base, base + V3(r:NextNumber(-0.3, 0.3), h, r:NextNumber(-0.3, 0.3)) }, 0.9, 0.7, STEM, STEM_D, SP)
+		part(m, BALL, V3(h * 1.1, h * 0.55, h * 1.1), CFrame.new(base + V3(0, h + 0.2, 0)), (k % 2 == 0) and CAP or CAP_L, SP)
 		part(m, BALL, V3(h * 0.8, 0.3, h * 0.8), CFrame.new(base + V3(0, h - 0.1, 0)), MYC_L, NEON)
+		for s = 1, 3 do
+			local sa = s * 2.1 + k
+			part(m, BALL, V3(0.5, 0.2, 0.5), CFrame.new(base + V3(math.cos(sa) * h * 0.35, h + 0.45, math.sin(sa) * h * 0.35)), SPOT, SP)
+		end
 	end
+	-- светлячки-споры над землёй
+	speck(m, V3(0, 6, 0), 12, 4, 18, 0.35, { MYC_L, PORTAL_C }, 731, NEON)
 
-	-- ДВА ГИГАНТА: ножки изгибаются навстречу, шляпки смыкаются сверху
+	-- ДВА ГИГАНТА: ножки изгибаются навстречу, шляпки смыкаются сверху.
+	-- Основания на 12 (были 14): проём уже, портал в нём плотнее.
 	local function giant(sd, seed)
-		local base = V3(sd * 14, 2, 0)
-		local pts = { base, base + V3(-sd * 1, 10, 0), base + V3(-sd * 4, 20, 0), base + V3(-sd * 8, 28, 0), base + V3(-sd * 10, 32, 0) }
-		tube(m, pts, 9.5, 6.5, STEM, STEM_D, Enum.Material.SmoothPlastic)
-		-- кольцо-юбка на ножке, чешуйки
+		local r = Random.new(seed)
+		local base = V3(sd * 12, 1.5, 0)
+		local pts = { base, base + V3(-sd * 0.8, 9, 0), base + V3(-sd * 3.5, 18, 0), base + V3(-sd * 7, 26, 0), base + V3(-sd * 8.6, 30, 0) }
+		tube(m, pts, 9.5, 6.5, STEM, STEM_D, SP)
+		-- корни-волокна веером от основания, вросли в землю
+		for k = 0, many(7, 4) - 1 do
+			local a = k / 7 * math.pi * 2 + 0.3
+			local dirR = V3(math.cos(a), 0, math.sin(a))
+			local p0 = base + dirR * 3.2 + V3(0, 1.6, 0)
+			local p1 = base + dirR * 6.4 + V3(0, 0.2, 0)
+			local p2 = base + dirR * 8.2 + V3(0, -0.6, 0)
+			tube(m, { p0, p1, p2 }, 1.7, 0.6, STEM_D, STEM, SP)
+		end
+		-- волокна ножки: продольные жилы по всей высоте, чуть темнее
+		for k = 0, many(10, 5) - 1 do
+			local a = k / 10 * math.pi * 2
+			for j = 1, #pts - 1 do
+				local t0, t1 = (j - 1) / (#pts - 1), j / (#pts - 1)
+				local d0, d1 = (9.5 - 3.0 * t0) * 0.5, (9.5 - 3.0 * t1) * 0.5
+				local q0 = pts[j] + V3(math.cos(a) * d0, 0, math.sin(a) * d0)
+				local q1 = pts[j + 1] + V3(math.cos(a) * d1, 0, math.sin(a) * d1)
+				rib(m, q0, q1, 0.55, (k % 2 == 0) and STEM_D or STEM_L, SP)
+			end
+		end
+		-- кольцо-юбка на ножке, чешуйки по ней, бахрома снизу
 		part(m, CYL, V3(1.4, 11, 11), CFrame.new(pts[2] + V3(0, 3, 0)) * CFrame.Angles(0, 0, rad(90)), STEM_D, FABRIC)
 		for k = 0, many(8, 4) - 1 do
 			local a = k / 8 * math.pi * 2
 			part(m, BALL, V3(2.6, 1.4, 2.8), CFrame.new(pts[2] + V3(math.cos(a) * 5.4, 2.4, math.sin(a) * 5.4)) * CFrame.Angles(0, -a, rad(-25)), STEM_D, FABRIC)
 		end
-		-- шляпка: половина купола, наклонена к середине
-		local capAt = pts[5] + V3(-sd * 3, 4, 0)
+		for k = 0, many(14, 6) - 1 do
+			local a = k / 14 * math.pi * 2 + 0.2
+			local q = pts[2] + V3(math.cos(a) * 5.3, 2.3, math.sin(a) * 5.3)
+			limb(m, q, q + V3(0, -1.6 - (k % 3) * 0.5, 0), 0.35, STEM_L, FABRIC)
+		end
+		-- трутовики-полки на ножке с наружной стороны, светятся снизу
+		for j = 0, many(3, 2) - 1 do
+			local t = 0.32 + j * 0.2
+			local seg = 1 + math.floor(t * (#pts - 1))
+			local q = pts[seg]:Lerp(pts[seg + 1], t * (#pts - 1) - (seg - 1))
+			local w = 5.2 - j * 0.8
+			local sc = CFrame.new(q + V3(sd * 3.6, 0, (j - 1) * 2.4)) * CFrame.Angles(0, 0, rad(-sd * 12))
+			part(m, BALL, V3(w, w * 0.32, w * 0.9), sc, CAP_D, SP)
+			part(m, BALL, V3(w * 0.8, w * 0.12, w * 0.7), sc * CFrame.new(sd * 0.3, -w * 0.12, 0), MYC_L, NEON)
+			part(m, BALL, V3(w * 0.9, w * 0.14, w * 0.8), sc * CFrame.new(sd * 0.2, w * 0.12, 0), CAP_L, SP)
+		end
+		-- лоза мицелия ползёт по ножке спиралью и цветёт узелками
+		do
+			local vp = {}
+			for i = 0, many(16, 8) do
+				local t = i / 16
+				local seg = 1 + math.floor(math.min(t, 0.999) * (#pts - 1))
+				local q = pts[seg]:Lerp(pts[seg + 1], t * (#pts - 1) - (seg - 1))
+				local a = t * 5.0 + sd
+				local d = (9.5 - 3.0 * t) * 0.5 + 0.2
+				vp[#vp + 1] = q + V3(math.cos(a) * d, 0, math.sin(a) * d)
+			end
+			tube(m, vp, 0.8, 0.5, MYC, MYC_L, NEON)
+			for i = 2, #vp, 3 do
+				part(m, BALL, V3(1.1, 1.1, 1.1), CFrame.new(vp[i]), MYC_L, NEON)
+			end
+		end
+		-- грибок-детёныш растёт из ножки наружу, шляпка чуть светится
+		do
+			local q = pts[3]:Lerp(pts[4], 0.35) + V3(sd * 3.2, 0, -3.0)
+			local top = q + V3(sd * 3.8, 3.0, -1.4)
+			tube(m, { q, top }, 2.6, 2.0, STEM, STEM_D, SP)
+			part(m, BALL, V3(7.4, 3.6, 7.4), CFrame.new(top + V3(0, 1.2, 0)) * CFrame.Angles(0, 0, rad(sd * 18)), CAP, SP)
+			part(m, BALL, V3(6.4, 1.0, 6.4), CFrame.new(top + V3(0, 0.2, 0)) * CFrame.Angles(0, 0, rad(sd * 18)), MYC_L, NEON)
+			for s = 1, 4 do
+				local sa = s * 1.6
+				part(m, BALL, V3(1.3, 0.4, 1.3), CFrame.new(top + V3(math.cos(sa) * 2.2, 2.4, math.sin(sa) * 2.2)), SPOT, SP)
+			end
+		end
+		-- шляпка: половина купола, наклонена к середине; кромка обручем
+		local capAt = pts[5] + V3(-sd * 2.5, 3.6, 0)
 		local capCF = CFrame.new(capAt) * CFrame.Angles(0, 0, rad(sd * 35))
-		part(m, BALL, V3(26, 13, 26), capCF, CAP, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(23, 7, 23), capCF * CFrame.new(0, -3, 0), CAP_D, Enum.Material.SmoothPlastic)
-		hoop(m, (capCF * CFrame.new(0, -1.5, 0)).Position, 12.6, 1.4, CAP_L, PORTAL, NEON, capCF.Rotation, 32)
-		-- пятна и светящиеся пластинки
-		ring(m, capAt, 7, 8, 3.2, { SPOT }, seed, Enum.Material.SmoothPlastic, 3.6, 0.35)
-		for k = 0, many(20, 8) - 1 do
-			local a = k / 20 * math.pi * 2
+		part(m, BALL, V3(25, 12.5, 25), capCF, CAP, SP)
+		part(m, BALL, V3(22, 6.8, 22), capCF * CFrame.new(0, -3, 0), CAP_D, SP)
+		hoop(m, (capCF * CFrame.new(0, -1.5, 0)).Position, 12.1, 1.4, CAP_L, PORTAL, NEON, capCF.Rotation, 32)
+		-- пятна, бородавки и светящаяся макушка
+		ring(m, capAt, 6.8, 8, 3.2, { SPOT }, seed, SP, 3.5, 0.35)
+		for k = 0, many(10, 5) - 1 do
+			local a = k / 10 * math.pi * 2 + 0.4
+			local e = 0.35 + (k % 3) * 0.25
+			local q = capCF * CFrame.new(math.cos(a) * math.cos(e) * 11.2, math.sin(e) * 5.4 + 0.4, math.sin(a) * math.cos(e) * 11.2)
+			part(m, BALL, V3(1.7, 1.0, 1.7), q, SPOT, SP)
+			part(m, BALL, V3(1.0, 0.7, 1.0), q * CFrame.new(0, 0.5, 0), (k % 2 == 0) and CAP_L or MYC_L, (k % 2 == 0) and SP or NEON)
+		end
+		part(m, BALL, V3(4.6, 2.6, 4.6), capCF * CFrame.new(0, 5.6, 0), CAP_L, NEON).Transparency = 0.2
+		-- пластинки под шляпкой и капли слизи с кромки
+		for k = 0, many(24, 10) - 1 do
+			local a = k / 24 * math.pi * 2
 			local g = part(m, BLOCK, V3(0.4, 3.2, 10), capCF * CFrame.new(math.cos(a) * 6.4, -4.8, math.sin(a) * 6.4) * CFrame.Angles(0, -a + rad(90), 0), (k % 2 == 0) and PORTAL or CAP_L, NEON)
 			g.Transparency = 0.3
+		end
+		for k = 0, many(9, 4) - 1 do
+			local a = k / 9 * math.pi * 2 + 0.15
+			local rim = (capCF * CFrame.new(math.cos(a) * 11.8, -1.6, math.sin(a) * 11.8)).Position
+			local len = 1.6 + (k % 3) * 1.0
+			limb(m, rim, rim + V3(0, -len, 0), 0.4, MYC_L, NEON)
+			part(m, BALL, V3(0.9, 1.3, 0.9), CFrame.new(rim + V3(0, -len - 0.5, 0)), MYC_L, NEON)
 		end
 		return capAt
 	end
 	local cL, cR = giant(-1, 720), giant(1, 721)
 	-- ПОРТАЛ в проёме: стоячий диск света, кольцо, спираль спор внутрь
-	local pc = V3(0, 20, 0)
-	local disk = part(m, CYL, V3(0.6, 22, 22), CFrame.new(pc) * CFrame.Angles(0, rad(90), 0), PORTAL, NEON)
+	local pc = V3(0, 19, 0)
+	local disk = part(m, CYL, V3(0.6, 21, 21), CFrame.new(pc) * CFrame.Angles(0, rad(90), 0), PORTAL, NEON)
 	disk.Transparency = 0.35
-	local disk2 = part(m, CYL, V3(0.8, 15, 15), CFrame.new(pc) * CFrame.Angles(0, rad(90), 0), PORTAL_C, NEON)
+	local disk2 = part(m, CYL, V3(0.8, 14, 14), CFrame.new(pc) * CFrame.Angles(0, rad(90), 0), PORTAL_C, NEON)
 	disk2.Transparency = 0.5
 	part(m, CYL, V3(1.0, 6, 6), CFrame.new(pc) * CFrame.Angles(0, rad(90), 0), C(255, 255, 255), NEON).Transparency = 0.2
-	hoop(m, pc, 11.6, 1.6, PORTAL_D, PORTAL, NEON, CFrame.Angles(rad(90), 0, 0), 36)
-	hoop(m, pc, 13.2, 0.7, MYC_L, MYC, NEON, CFrame.Angles(rad(90), 0, 0), 36)
-	-- руны-камни по кольцу портала
+	hoop(m, pc, 11.0, 1.6, PORTAL_D, PORTAL, NEON, CFrame.Angles(rad(90), 0, 0), 36)
+	hoop(m, pc, 12.5, 0.7, MYC_L, MYC, NEON, CFrame.Angles(rad(90), 0, 0), 36)
+	-- руны-камни по кольцу портала, каждая на своём светящемся шве
 	for k = 0, many(8, 4) - 1 do
 		local a = k / 8 * math.pi * 2
-		local p = pc + V3(0, math.sin(a) * 12.4, math.cos(a) * 12.4)
-		part(m, BLOCK, V3(1.6, 2.6, 2.0), CFrame.new(p) * CFrame.Angles(a, 0, 0), C(90, 70, 110), SLATE)
+		local p = pc + V3(0, math.sin(a) * 11.8, math.cos(a) * 11.8)
+		part(m, BLOCK, V3(1.6, 2.6, 2.0), CFrame.new(p) * CFrame.Angles(a, 0, 0), STONE, SLATE)
 		part(m, BALL, V3(0.9, 0.9, 0.9), CFrame.new(p + V3(0.9, 0, 0)), MYC_L, NEON)
+		part(m, BLOCK, V3(0.3, 1.4, 0.3), CFrame.new(p + V3(-0.9, 0, 0)) * CFrame.Angles(a, 0, 0), PORTAL_C, NEON)
+	end
+	-- ПОРОГ: полукруг стоячих камней под порталом, мох и свет в швах
+	for k = 0, many(7, 4) - 1 do
+		local a = math.pi * 0.15 + (k / 6) * math.pi * 0.7
+		local x, z = math.cos(a) * 7.2, math.sin(a) * 7.2 + 1.5
+		local h = 2.2 + (k % 2) * 1.2
+		local sc = CFrame.new(x, gy(x, z) + h * 0.45, z) * CFrame.Angles(0, -a, rad((k % 2 == 0) and 6 or -5))
+		part(m, BALL, V3(2.2, h, 1.6), sc, STONE, SLATE)
+		part(m, BLOCK, V3(1.7, h * 0.8, 1.2), sc, STONE_D, SLATE)
+		part(m, BALL, V3(1.4, 0.5, 1.0), sc * CFrame.new(0, h * 0.5, 0), MOSS_L, GRASS)
+		part(m, BLOCK, V3(0.25, h * 0.6, 0.25), sc * CFrame.new(0, 0, 0.85), MYC_L, NEON)
 	end
 	-- спираль спор с обеих сторон, втягивается в центр
 	for _, sd in ipairs({ -1, 1 }) do
 		for i = 0, many(30, 12) do
 			local t = i / 30
 			local a = t * 4.5 + sd
-			local d = 2 + t * 12
-			local p = pc + V3(sd * (2 + t * 10), math.sin(a) * d, math.cos(a) * d)
+			local d = 2 + t * 11
+			local p = pc + V3(sd * (2 + t * 9), math.sin(a) * d, math.cos(a) * d)
 			local sz = 0.6 + t * 1.0
 			part(m, BALL, V3(sz, sz, sz), CFrame.new(p), (i % 2 == 0) and PORTAL_C or MYC_L, NEON)
 		end
 	end
-	speck(m, pc, 16, 12, 24, 0.5, { PORTAL_C, MYC_L, CAP_L }, 730, NEON)
-	-- фонарики-споры на ножках подвешены
+	speck(m, pc, 15, 12, 28, 0.5, { PORTAL_C, MYC_L, CAP_L }, 730, NEON)
+	-- фонарики-споры подвешены к ножкам на нитях
 	for _, sd in ipairs({ -1, 1 }) do
 		for j = 1, 3 do
-			local at = V3(sd * (12 - j * 1.5), 8 + j * 5, sd * 4)
-			limb(m, at + V3(0, 3, 0), at, 0.3, STEM_D, Enum.Material.SmoothPlastic)
+			local at = V3(sd * (10.5 - j * 1.4), 8 + j * 5, sd * 4)
+			limb(m, at + V3(0, 3, 0), at, 0.3, STEM_D, SP)
 			part(m, BALL, V3(1.8, 2.4, 1.8), CFrame.new(at - V3(0, 1.2, 0)), MYC_L, NEON).Transparency = 0.15
+			part(m, CYL, V3(0.4, 1.4, 1.4), CFrame.new(at) * CFrame.Angles(0, 0, rad(90)), STEM_D, SP)
 		end
 	end
 	glow(disk2, C(200, 150, 255), 36, 1.7)
 end
 
--- B. Светопад: ярусный гриб-башня, с верхней шляпки по кромкам ярусов
--- льётся светящаяся слизь в сияющий пруд, брызги и пена, светлячки.
-local function Glowfall(m)
-	-- Шляпки тёмные, сине-зелёные, чтобы светящиеся потоки на них читались;
-	-- первый заход с бирюзовыми шляпками выглядел свадебным тортом.
-	local CAP, CAP_D, CAP_L = C(34, 84, 104), C(22, 56, 72), C(60, 120, 140)
-	local STEM, STEM_D = C(236, 226, 210), C(196, 184, 166)
-	local GLOW, GLOW_L, GLOW_D = C(120, 255, 200), C(230, 255, 245), C(60, 200, 150)
-	local SOIL, MOSS = C(56, 52, 66), C(96, 150, 110)
-	local SPOT = C(200, 230, 236)
-
-	mound(m, 15, SOIL, C(72, 66, 84), Enum.Material.Ground)
-	-- ПРУД у подножия с пенным кольцом и камнями
-	local pool = part(m, CYL, V3(0.6, 30, 30), CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, rad(90)), GLOW, NEON)
-	pool.Transparency = 0.35
-	part(m, CYL, V3(0.7, 22, 22), CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, rad(90)), GLOW_L, NEON).Transparency = 0.55
-	ring(m, V3(0, 1.8, 0), 15.6, 24, 2.4, { C(110, 108, 120), C(140, 138, 150), MOSS }, 750, PEBBLE, 0.5, 0.5)
-	ring(m, V3(0, 1.9, 0), 11, 22, 1.8, { GLOW_L }, 751, NEON, 0.3, 0.3)
-	-- мелкие грибы «пьют» у пруда, мох
-	for k = 0, many(10, 5) - 1 do
-		local r = Random.new(760 + k)
-		local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(14, 18)
-		local base = V3(math.cos(a) * d, 2.4, math.sin(a) * d)
-		local h = r:NextNumber(1.6, 3.6)
-		local lean = V3(-math.cos(a) * 0.4, 1, -math.sin(a) * 0.4).Unit
-		tube(m, { base, base + lean * h }, 0.9, 0.7, STEM, STEM_D, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(h * 1.2, h * 0.6, h * 1.2), CFrame.new(base + lean * (h + 0.2)), (k % 2 == 0) and CAP or CAP_L, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(h * 0.9, 0.3, h * 0.9), CFrame.new(base + lean * (h - 0.2)), GLOW_L, NEON)
-	end
-	-- БАШНЯ: ножка и четыре яруса шляпок, каждая меньше предыдущей
-	local tiers = { { y = 13, r = 18 }, { y = 26, r = 12.5 }, { y = 37, r = 8 } }
-	tube(m, { V3(0, 1, 0), V3(0.5, 14, 0.3), V3(-0.4, 28, -0.3), V3(0, 42, 0) }, 8.5, 4.5, STEM, STEM_D, Enum.Material.SmoothPlastic)
-	for i, t in ipairs(tiers) do
-		part(m, BALL, V3(t.r * 2, t.r * 1.0, t.r * 2), CFrame.new(0, t.y + t.r * 0.1, 0), (i % 2 == 0) and CAP_L or CAP, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(t.r * 1.8, t.r * 0.35, t.r * 1.8), CFrame.new(0, t.y - t.r * 0.18, 0), CAP_D, Enum.Material.SmoothPlastic)
-		ring(m, V3(0, t.y + t.r * 0.42, 0), t.r * 0.55, 8, t.r * 0.22, { SPOT }, 790 + i, Enum.Material.SmoothPlastic, t.r * 0.12, 0.35)
-		-- светящиеся пластинки снизу
-		for k = 0, many(16, 8) - 1 do
-			local a = k / 16 * math.pi * 2
-			local g = part(m, BLOCK, V3(0.35, 1.6, t.r * 0.8), CFrame.new(math.cos(a) * t.r * 0.55, t.y - t.r * 0.3, math.sin(a) * t.r * 0.55) * CFrame.Angles(0, -a + rad(90), 0), GLOW, NEON)
-			g.Transparency = 0.3
-		end
-		-- лужа слизи на шляпке и ПОТОКИ через кромку: лист + пена
-		part(m, BALL, V3(t.r * 1.5, 1.0, t.r * 1.5), CFrame.new(0, t.y + t.r * 0.3, 0), GLOW_L, NEON).Transparency = 0.3
-		local falls = (i == 1) and 5 or 3
-		for k = 0, many(falls, 2) - 1 do
-			local a = k / falls * math.pi * 2 + i * 0.5
-			local lipAt = V3(math.cos(a) * t.r * 0.92, t.y + t.r * 0.12, math.sin(a) * t.r * 0.92)
-			local lower = tiers[i - 1]
-			local floorY = lower and (lower.y + lower.r * 0.3) or 1.8
-			local h = lipAt.Y - floorY
-			-- губа, через которую переливается
-			part(m, BALL, V3(3.4, 1.2, 2.2), CFrame.new(lipAt) * CFrame.Angles(0, -a, 0), GLOW_L, NEON)
-			-- лист воды: два слоя разной ширины и прозрачности, слегка наружу
-			local out = V3(math.cos(a), 0, math.sin(a))
-			local mid = lipAt + out * 1.6 + V3(0, -h / 2, 0)
-			local sheet = part(m, BLOCK, V3(2.8, h, 0.5), CFrame.lookAt(mid, mid + out) * CFrame.Angles(0, 0, 0), GLOW, NEON)
-			sheet.Transparency = 0.35
-			local sheet2 = part(m, BLOCK, V3(1.6, h * 0.9, 0.7), CFrame.lookAt(mid + out * 0.2, mid + out), GLOW_L, NEON)
-			sheet2.Transparency = 0.2
-			for j = 1, many(3, 2) do
-				part(m, BALL, V3(1.0, h * 0.25, 0.6), CFrame.new(mid + out * 0.5 + V3(0, (j - 2) * h * 0.3, 0)), GLOW_L, NEON).Transparency = 0.1
-			end
-			-- всплеск внизу
-			part(m, BALL, V3(4, 1.0, 3), CFrame.new(lipAt.X + out.X * 2.2, floorY + 0.4, lipAt.Z + out.Z * 2.2), GLOW_L, NEON).Transparency = 0.2
-			for j = 0, many(4, 2) - 1 do
-				local b = a + (j - 1.5) * 0.4
-				part(m, BALL, V3(0.7, 0.7, 0.7), CFrame.new(lipAt.X + math.cos(b) * 3.2, floorY + 1.2 + (j % 2), lipAt.Z + math.sin(b) * 3.2), GLOW_L, NEON)
-			end
-		end
-	end
-	-- макушка: маленький купол, из которого всё течёт, с сияющим родником
-	part(m, BALL, V3(7, 4.4, 7), CFrame.new(0, 43, 0), CAP_D, Enum.Material.SmoothPlastic)
-	local spring = part(m, BALL, V3(4.4, 3.2, 4.4), CFrame.new(0, 44.6, 0), GLOW_L, NEON)
-	for k = 0, 5 do
-		local a = k * 1.05
-		part(m, BALL, V3(1.2, 0.9, 1.2), CFrame.new(math.cos(a) * 2.8, 45.4, math.sin(a) * 2.8), GLOW, NEON)
-	end
-	-- мох по ножке, лианы слизи, светлячки
-	for i = 0, 6 do
-		local a = i * 0.9
-		part(m, BALL, V3(3.6, 2.0, 3.0), CFrame.new(math.cos(a) * 4.4, 3 + i * 5.2, math.sin(a) * 4.4) * CFrame.Angles(0, -a, 0), (i % 2 == 0) and MOSS or C(70, 120, 90), GRASS)
-	end
-	speck(m, V3(0, 20, 0), 22, 18, 30, 0.5, { GLOW_L, GLOW, C(255, 255, 220) }, 780, NEON)
-	glow(spring, C(140, 255, 210), 34, 1.6)
-end
-
 Secrets.list[6] = {
 	{ id = "SporeGate", name = "Spore Gate", ru = "Врата спор", build = SporeGate },
-	{ id = "Glowfall", name = "Glowfall", ru = "Светопад", build = Glowfall },
 }
 
 ----------------------------------------------------------------
@@ -1008,8 +1263,8 @@ local function AuroraTree(m)
 	local ROCK, ROCK_D = C(80, 80, 96), C(54, 54, 66)
 	local GRADE = { C(80, 250, 160), C(80, 240, 230), C(90, 190, 255), C(160, 120, 255), C(240, 120, 230) }
 
-	mound(m, 15, ROCK_D, ROCK, SLATE)
-	ring(m, V3(0, 2, 0), 12, 14, 3.0, { ROCK, ROCK_D, OBS_L }, 850, PEBBLE, 0.6, 0.6)
+	mound(m, 12, ROCK_D, ROCK, SLATE)
+	ring(m, V3(0, 2, 0), 10.5, 14, 2.6, { ROCK, ROCK_D, OBS_L }, 850, PEBBLE, 0.6, 0.6)
 	-- КОРНИ: шесть обсидиановых, расползаются по земле с жилами света
 	for k = 0, 5 do
 		local a = k * 1.05 + 0.2
@@ -1019,11 +1274,13 @@ local function AuroraTree(m)
 			local v = vein(m, pts[j] + V3(0, 1.4 - j * 0.3, 0), pts[j + 1] + V3(0, 1.2 - j * 0.3, 0), 0.5, GRADE[(k % 3) + 1], NEON)
 			if v then v.Transparency = 0.15 end
 		end
-		crystal(m, pts[4], V3(math.cos(a) * 0.3, 1, math.sin(a) * 0.3), 4 + (k % 2) * 2, 1.4, GRADE[(k % #GRADE) + 1], GLASS)
+		-- кристаллы у корней помельче (владелец: «которые вокруг — чуть
+		-- меньше, но не сильно»)
+		crystal(m, pts[4], V3(math.cos(a) * 0.3, 1, math.sin(a) * 0.3), 3 + (k % 2) * 1.4, 1.1, GRADE[(k % #GRADE) + 1], GLASS)
 	end
 	for k = 0, many(10, 5) - 1 do
 		local a = k * 0.63 + 0.5
-		crystal(m, V3(math.cos(a) * 10, 2, math.sin(a) * 10), V3(math.cos(a) * 0.3, 1, math.sin(a) * 0.3), 3 + (k % 3) * 1.5, 1.2, GRADE[(k % #GRADE) + 1], GLASS)
+		crystal(m, V3(math.cos(a) * 9, 2, math.sin(a) * 9), V3(math.cos(a) * 0.3, 1, math.sin(a) * 0.3), 2.2 + (k % 3) * 1.1, 0.95, GRADE[(k % #GRADE) + 1], GLASS)
 	end
 	-- СТВОЛ: стопка обсидиановых призм, жилы света
 	local trunk = { V3(0, 2, 0), V3(1.2, 10, 0.4), V3(-0.6, 19, -0.6), V3(0.8, 28, 0.4), V3(0, 35, 0) }
@@ -1147,14 +1404,15 @@ local function SolarBloom(m)
 	local SUN, SUN_L, SUN_C = C(255, 200, 60), C(255, 250, 220), C(255, 140, 40)
 	local STEM_, STEM_D = C(50, 42, 40), C(32, 26, 26)
 	local GOLDL, GOLDD = C(240, 190, 80), C(184, 130, 40)
-	local PLANET = { C(90, 150, 255), C(200, 90, 60), C(120, 200, 120), C(220, 200, 150), C(180, 120, 255), C(240, 240, 250) }
 	local ICE = C(200, 240, 255)
+	local SP = Enum.Material.SmoothPlastic
 
-	ashFloor(m, 14, 1300)
+	-- Пепельный пятачок 10 (был 14): солнце над ним, а не курган под ним.
+	ashFloor(m, 10, 1300)
 	for k = 0, many(8, 4) - 1 do
 		local a = k * 0.8 + 0.3
-		stone(m, CFrame.new(math.cos(a) * 12, 3.2, math.sin(a) * 12) * CFrame.Angles(0, a, rad(10)), V3(4.5, 3.2, 3.8), (k % 2 == 0) and STONE or STONE_D, Enum.Material.Basalt)
-		part(m, BALL, V3(1.2, 0.8, 1.2), CFrame.new(math.cos(a) * 12, 4.6, math.sin(a) * 12), LAVA, NEON)
+		stone(m, CFrame.new(math.cos(a) * 9.5, 3.0, math.sin(a) * 9.5) * CFrame.Angles(0, a, rad(10)), V3(4.0, 3.0, 3.4), (k % 2 == 0) and STONE or STONE_D, Enum.Material.Basalt)
+		part(m, BALL, V3(1.2, 0.8, 1.2), CFrame.new(math.cos(a) * 9.5, 4.3, math.sin(a) * 9.5), LAVA, NEON)
 	end
 	-- СТЕБЕЛЬ с золотыми обручами и шипами, листья с жилками
 	local sp = { V3(0, 3, 0), V3(0, 12, 0.5), V3(0, 22, 1.5), V3(0, 30, 3) }
@@ -1219,22 +1477,111 @@ local function SolarBloom(m)
 		local b = part(m, BLOCK, V3(0.25, 0.25, 12 + (k % 3) * 4), CFrame.lookAt(sc + dir * 20, sc + dir * 30), SUN_L, NEON)
 		b.Transparency = 0.55
 	end
-	-- ПЛАНЕТЫ: три орбиты с лунами и кольцами, пояс астероидов, кометы
+	-- ПЛАНЕТЫ — второе, на что смотрят после солнца (владелец: «больше
+	-- внимания планетам»). Восемь планет на трёх орбитах, каждая своего
+	-- рода: каменная в кратерах, газовый гигант с полосами и пятном,
+	-- ледяная с шапками и трещинами, лавовая со светящимися разломами,
+	-- живая с материками и облаками, окольцованная — три диска колец
+	-- разного тона; у всех освещённая сторона к солнцу, у половины луны,
+	-- у двух — своя орбита луны. Плюс пояс астероидов и две кометы.
+	local ICE_D, LAND, CLOUD = C(120, 190, 230), C(90, 170, 90), C(255, 255, 255)
+	local ROCKP, ROCKP_D = C(196, 100, 64), C(120, 60, 40)
+	local GASP, GASP_B, GASP_S = C(226, 196, 140), C(196, 150, 96), C(214, 96, 60)
+	local LAVAP = C(48, 40, 40)
+	local EARTHP = C(70, 130, 230)
+	local VIOLET, VIOLET_B = C(170, 110, 240), C(130, 80, 200)
+	local function surf(p, sz, r)
+		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-1.1, 1.1)
+		local n = V3(math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e))
+		return p + n * (sz * 0.5), n
+	end
+	local function bands(p, sz, tilt, cols, spot)
+		for j, lat in ipairs({ -0.45, -0.15, 0.15, 0.45 }) do
+			local w = sz * math.cos(lat) + sz * 0.05
+			part(m, CYL, V3(sz * 0.08, w, w), CFrame.new(p) * tilt * CFrame.new(0, sz * 0.5 * math.sin(lat), 0) * CFrame.Angles(0, 0, rad(90)), cols[(j % #cols) + 1], SP)
+		end
+		if spot then
+			part(m, BALL, V3(sz * 0.36, sz * 0.22, sz * 0.14), CFrame.new(p) * tilt * CFrame.new(sz * 0.22, -sz * 0.12, sz * 0.42) * CFrame.Angles(0, rad(30), 0), spot, SP)
+		end
+	end
+	local function rings(p, sz, tilt)
+		local cf = CFrame.new(p) * tilt * CFrame.Angles(0, 0, rad(90))
+		part(m, CYL, V3(0.22, sz * 2.7, sz * 2.7), cf, GOLDD, METAL)
+		part(m, CYL, V3(0.26, sz * 2.25, sz * 2.25), cf, C(240, 220, 170), METAL)
+		part(m, CYL, V3(0.3, sz * 1.75, sz * 1.75), cf, GOLDL, METAL)
+		part(m, CYL, V3(0.34, sz * 1.3, sz * 1.3), cf, C(120, 96, 60), METAL)
+	end
+	local function moon(p, sz, dist, a, col, withOrbit)
+		local q = p + V3(math.cos(a) * dist, math.sin(a * 1.7) * sz * 0.3, math.sin(a) * dist)
+		part(m, BALL, V3(sz * 0.3, sz * 0.3, sz * 0.3), CFrame.new(q), col, SP)
+		part(m, BALL, V3(sz * 0.1, sz * 0.06, sz * 0.1), CFrame.new(q + V3(0, sz * 0.13, 0)), col:Lerp(C(0, 0, 0), 0.3), SP)
+		if withOrbit then
+			hoop(m, p, dist, 0.12, GOLDD, GOLDL, METAL, CFrame.Angles(rad(12), 0, 0), 14)
+		end
+	end
+	local function planet(p, sz, kind, seed)
+		local r = Random.new(seed)
+		local tilt = CFrame.Angles(rad(r:NextNumber(-30, 30)), rad(r:NextNumber(0, 180)), rad(r:NextNumber(-20, 20)))
+		local base = ({ ROCKP, GASP, ICE, LAVAP, EARTHP, VIOLET })[kind]
+		part(m, BALL, V3(sz, sz, sz), CFrame.new(p), base, SP)
+		-- освещённая сторона — линза к солнцу
+		local toSun = (sc - p).Unit
+		part(m, BALL, V3(sz * 0.86, sz * 0.86, sz * 0.4), CFrame.lookAt(p + toSun * sz * 0.34, sc), base:Lerp(SUN_L, 0.32), SP)
+		if kind == 1 then
+			for _ = 1, many(6, 3) do
+				local q, n = surf(p, sz, r)
+				local cs = sz * r:NextNumber(0.16, 0.3)
+				part(m, BALL, V3(cs, cs, cs * 0.35), CFrame.lookAt(q, q + n), ROCKP_D, SP)
+				part(m, BALL, V3(cs * 0.6, cs * 0.6, cs * 0.3), CFrame.lookAt(q + n * cs * 0.06, q + n), base:Lerp(C(0, 0, 0), 0.15), SP)
+			end
+			moon(p, sz, sz * 0.95, seed, C(180, 176, 170), true)
+		elseif kind == 2 then
+			bands(p, sz, tilt, { GASP_B, GASP, C(236, 214, 170) }, GASP_S)
+			rings(p, sz, tilt)
+			moon(p, sz, sz * 1.65, seed + 1, C(200, 190, 180), false)
+			moon(p, sz, sz * 1.9, seed + 2, ICE, false)
+		elseif kind == 3 then
+			for _, sd in ipairs({ -1, 1 }) do
+				part(m, BALL, V3(sz * 0.62, sz * 0.2, sz * 0.62), CFrame.new(p) * tilt * CFrame.new(0, sd * sz * 0.45, 0), CLOUD, SP)
+			end
+			for _ = 1, many(4, 2) do
+				local q, n = surf(p, sz, r)
+				local dirC = n:Cross(V3(r:NextNumber(-1, 1), r:NextNumber(-1, 1), r:NextNumber(-1, 1))).Unit
+				rib(m, q - dirC * sz * 0.22 + n * 0.03, q + dirC * sz * 0.22 + n * 0.03, sz * 0.05, ICE_D, SP)
+			end
+			moon(p, sz, sz * 0.9, seed, ICE_D, false)
+		elseif kind == 4 then
+			for _ = 1, many(6, 3) do
+				local q, n = surf(p, sz, r)
+				local dirC = n:Cross(V3(r:NextNumber(-1, 1), r:NextNumber(-1, 1), r:NextNumber(-1, 1))).Unit
+				rib(m, q - dirC * sz * 0.24 + n * 0.04, q + dirC * sz * 0.24 + n * 0.04, sz * 0.06, LAVA_H, NEON)
+				part(m, BALL, V3(sz * 0.12, sz * 0.12, sz * 0.08), CFrame.lookAt(q + n * 0.05, q + n), LAVA, NEON)
+			end
+		elseif kind == 5 then
+			for _ = 1, many(4, 2) do
+				local q, n = surf(p, sz, r)
+				local cs = sz * r:NextNumber(0.3, 0.5)
+				part(m, BALL, V3(cs, cs * 0.7, cs * 0.16), CFrame.lookAt(q + n * sz * 0.02, q + n) * CFrame.Angles(0, 0, r:NextNumber(0, 3)), LAND, GRASS)
+			end
+			for _ = 1, many(4, 2) do
+				local q, n = surf(p, sz, r)
+				local cs = sz * r:NextNumber(0.28, 0.42)
+				part(m, BALL, V3(cs, cs * 0.35, cs * 0.12), CFrame.lookAt(q + n * sz * 0.08, q + n) * CFrame.Angles(0, 0, r:NextNumber(0, 3)), CLOUD, SP).Transparency = 0.15
+			end
+			moon(p, sz, sz * 0.95, seed, C(210, 210, 200), true)
+		else
+			bands(p, sz, tilt, { VIOLET_B, VIOLET, C(210, 170, 250) }, nil)
+			rings(p, sz, tilt)
+			moon(p, sz, sz * 1.7, seed + 1, C(230, 220, 240), false)
+		end
+	end
+	local KINDS = { { 1, 5 }, { 3, 2, 4 }, { 6, 1, 5 } }
 	for i, orb in ipairs({ { r = 18, tilt = CFrame.Angles(rad(20), 0, 0) }, { r = 25, tilt = CFrame.Angles(rad(-25), rad(30), 0) }, { r = 32, tilt = CFrame.Angles(rad(8), rad(-40), rad(15)) } }) do
 		hoop(m, sc, orb.r, 0.35, GOLDD, GOLDL, METAL, orb.tilt, 44)
-		orbit(m, sc, orb.r, 2 + i, 1330 + i, orb.tilt, function(p, a, j)
-			local sz = 2.4 + (j % 3) * 0.9 + i * 0.4
-			local col = PLANET[((i * 2 + j) % #PLANET) + 1]
-			part(m, BALL, V3(sz, sz, sz), CFrame.new(p), col, Enum.Material.SmoothPlastic)
-			part(m, BALL, V3(sz * 0.6, sz * 0.5, sz * 0.6), CFrame.new(p + V3(sz * 0.2, sz * 0.25, sz * 0.2)), col:Lerp(C(255, 255, 255), 0.35), Enum.Material.SmoothPlastic)
-			part(m, BALL, V3(sz * 0.7, sz * 0.3, sz * 0.5), CFrame.new(p + V3(-sz * 0.15, -sz * 0.2, sz * 0.3)), col:Lerp(C(0, 0, 0), 0.25), Enum.Material.SmoothPlastic)
-			if j == 2 then
-				part(m, CYL, V3(0.25, sz * 2.4, sz * 2.4), CFrame.new(p) * CFrame.Angles(rad(70), rad(20), rad(90)), GOLDL, METAL)
-				part(m, CYL, V3(0.2, sz * 1.9, sz * 1.9), CFrame.new(p) * CFrame.Angles(rad(70), rad(20), rad(90)), C(240, 220, 170), METAL)
-			end
-			if j % 2 == 1 then
-				part(m, BALL, V3(sz * 0.4, sz * 0.4, sz * 0.4), CFrame.new(p + V3(sz * 0.9, sz * 0.3, 0)), ICE, Enum.Material.SmoothPlastic)
-			end
+		orbit(m, sc, orb.r, #KINDS[i], 1330 + i, orb.tilt, function(p, a, j)
+			local kind = KINDS[i][((j - 1) % #KINDS[i]) + 1]   -- при срезе детализации orbit может дать больше точек
+			local sz = ({ 3.4, 5.6, 3.6, 3.8, 4.2, 5.0 })[kind] + i * 0.3
+			planet(p, sz, kind, 1360 + i * 10 + j)
 		end)
 	end
 	local ab = Random.new(1350)
@@ -1268,8 +1615,10 @@ local function DragonSkull(m)
 	local BONE, BONE_D, BONE_L = C(214, 202, 176), C(160, 148, 124), C(236, 228, 206)
 	local BARK, BARK_D = C(40, 32, 34), C(24, 20, 22)
 	local FIRE, FIRE_L = C(255, 120, 40), C(255, 220, 110)
+	local SP = Enum.Material.SmoothPlastic
 
-	ashFloor(m, 17, 1000)
+	-- Пепельный пятачок 12 (был 17): череп занимает его целиком.
+	ashFloor(m, 12, 1000)
 	-- ЧЕРЕП
 	local sk = CFrame.new(0, 12, -2) * CFrame.Angles(rad(-6), 0, 0)
 	part(m, BALL, V3(20, 15, 18), sk, BONE, Enum.Material.SmoothPlastic)
@@ -1295,19 +1644,71 @@ local function DragonSkull(m)
 		for j = 0, 2 do
 			tube(m, { (sk * CFrame.new(sd * 9.5, 0, 1 - j * 3)).Position, (sk * CFrame.new(sd * 13, 1.5, 0 - j * 3.4)).Position }, 1.6, 0.4, BONE_D, BONE, Enum.Material.SmoothPlastic)
 		end
-		-- РОГА: назад и вверх, кольчатые, с трещинами
+		-- РОГА: назад и вверх. Третий проход («больше деталей к рогам»):
+		-- воротник костяных бугров у основания, годовые валики разной
+		-- толщины (чаще к кончику), спиральная борозда, два отростка,
+		-- ветвящиеся лавовые трещины, сколы у острия.
 		local h0 = (sk * CFrame.new(sd * 8, 5, -3)).Position
 		local h1 = h0 + V3(sd * 5, 6, -6)
 		local h2 = h1 + V3(sd * 3, 9, -3)
 		local h3 = h2 + V3(-sd * 1, 7, 2)
-		tube(m, { h0, h1, h2, h3 }, 4.4, 1.2, BONE_D, BONE, Enum.Material.SmoothPlastic)
-		for j = 1, many(8, 4) do
-			local p = h0:Lerp(h2, j / 9)
-			local dd = (j <= 4) and (h1 - h0) or (h2 - h1)
-			hoop(m, p, 2.5 - j * 0.15, 0.6, BONE_L, BONE_L, Enum.Material.SmoothPlastic, CFrame.lookAt(V3(), dd) * CFrame.Angles(rad(90), 0, 0), 12)
+		local hp = { h0, h1, h2, h3 }
+		tube(m, hp, 4.4, 1.2, BONE_D, BONE, SP)
+		local function along(t)
+			local seg = math.min(3, math.floor(t * 3) + 1)
+			local u = t * 3 - (seg - 1)
+			local dd = (hp[seg + 1] - hp[seg]).Unit
+			local side = dd:Cross(V3(0, 1, 0)).Unit
+			return hp[seg]:Lerp(hp[seg + 1], u), dd, side, side:Cross(dd).Unit, (4.4 - 3.2 * t) * 0.5
 		end
-		local v = vein(m, h1 + V3(sd * 1.5, 0, 0), h2 + V3(sd * 0.6, -2, 0), 0.5, LAVA, NEON)
-		if v then v.Transparency = 0.2 end
+		for j = 0, many(8, 4) - 1 do
+			local a = j / 8 * math.pi * 2
+			local q, _, side, upv, rr = along(0.06)
+			local n = side * math.cos(a) + upv * math.sin(a)
+			part(m, BALL, V3(1.5, 1.5, 2.0), CFrame.lookAt(q + n * (rr + 0.3), q + n * (rr + 3)), BONE_L, SP)
+		end
+		for j = 1, many(11, 5) do
+			local t = 0.12 + (j / 12) ^ 1.15 * 0.76
+			local q, dd, _, _, rr = along(t)
+			local thick = (j % 2 == 0) and 0.7 or 0.45
+			part(m, CYL, V3(thick, rr * 2 + 0.5, rr * 2 + 0.5), CFrame.lookAt(q, q + dd) * CFrame.Angles(0, rad(90), 0), (j % 2 == 0) and BONE_L or BONE, SP)
+		end
+		do
+			local gp = {}
+			for j = 0, many(14, 7) do
+				local t = 0.14 + j / 14 * 0.72
+				local q, _, side, upv, rr = along(t)
+				local a = t * math.pi * 4 + sd
+				gp[#gp + 1] = q + (side * math.cos(a) + upv * math.sin(a)) * (rr + 0.05)
+			end
+			tube(m, gp, 0.4, 0.3, BONE_D, BARK, SP)
+		end
+		for _, tine in ipairs({ { t = 0.42, a = sd * 1.2, len = 4.6, w = 1.7 }, { t = 0.74, a = -sd * 0.7, len = 3.2, w = 1.2 } }) do
+			local q, dd, side, upv, rr = along(tine.t)
+			local n = side * math.cos(tine.a) + upv * math.sin(tine.a)
+			tube(m, { q + n * rr * 0.5, q + n * (rr + tine.len * 0.55) + dd * (tine.len * 0.3), q + n * (rr + tine.len) + dd * (tine.len * 0.7) }, tine.w, 0.35, BONE_D, BONE, SP)
+			part(m, CYL, V3(0.4, tine.w + 0.4, tine.w + 0.4), CFrame.lookAt(q + n * (rr + 0.9), q + n * (rr + 3)) * CFrame.Angles(0, rad(90), 0), BONE_L, SP)
+		end
+		for _, crack in ipairs({ { 0.28, 0.6, 0.4 }, { 0.5, 0.74, -1.1 } }) do
+			local t0, t1, a = crack[1], crack[2], crack[3]
+			local q0, _, s0, u0, r0 = along(t0)
+			local q1, _, s1, u1, r1 = along(t1)
+			local n0, n1 = s0 * math.cos(a) + u0 * math.sin(a), s1 * math.cos(a) + u1 * math.sin(a)
+			local pa, pb = q0 + n0 * r0, q1 + n1 * r1
+			local mid = pa:Lerp(pb, 0.5) + (n0 + n1).Unit * 0.2 + s0 * 0.6
+			for _, e in ipairs({ { pa, mid }, { mid, pb } }) do
+				local v = vein(m, e[1], e[2], 0.45, LAVA, NEON)
+				if v then v.Transparency = 0.2 end
+			end
+			local qb, _, sb, ub, rb = along((t0 + t1) * 0.5 + 0.06)
+			local v2 = vein(m, mid, qb + (sb * math.cos(a + 0.9) + ub * math.sin(a + 0.9)) * rb, 0.3, LAVA_H, NEON)
+			if v2 then v2.Transparency = 0.25 end
+		end
+		for j = 0, 1 do
+			local q, _, side, upv, rr = along(0.9 + j * 0.05)
+			local n = side * math.cos(j * 2.4 + sd) + upv * math.sin(j * 2.4 + sd)
+			part(m, BALL, V3(0.9, 0.7, 1.3), CFrame.lookAt(q + n * (rr + 0.1), q + n * 3), BARK_D, SP)
+		end
 		-- ЗУБЫ верхней челюсти: клыки крупнее у передних
 		for j = 0, many(7, 4) - 1 do
 			local big = (j == 1) and 1.6 or 1
@@ -1406,15 +1807,17 @@ local function DragonSkull(m)
 	-- обломки костей по пеплу
 	for k = 0, many(6, 3) - 1 do
 		local a = k * 1.05 + 1.2
-		part(m, BALL, V3(3.2, 1.2, 1.4), CFrame.new(math.cos(a) * 14, 2.6, math.sin(a) * 13) * CFrame.Angles(0, a, 0), BONE_D, Enum.Material.SmoothPlastic)
-		part(m, BALL, V3(1.6, 1.6, 1.6), CFrame.new(math.cos(a) * 14 + 1.4, 2.7, math.sin(a) * 13), BONE, Enum.Material.SmoothPlastic)
+		part(m, BALL, V3(3.2, 1.2, 1.4), CFrame.new(math.cos(a) * 11, 2.6, math.sin(a) * 10.5) * CFrame.Angles(0, a, 0), BONE_D, SP)
+		part(m, BALL, V3(1.6, 1.6, 1.6), CFrame.new(math.cos(a) * 11 + 1.4, 2.7, math.sin(a) * 10.5), BONE, SP)
 	end
 	glow(pool, C(255, 150, 60), 36, 1.7)
 end
 
+-- Череп первым, солнце вторым: второй слот — реже (владелец: «череп
+-- дракона должен поменяться местами с маленьким солнцем»).
 Secrets.list[8] = {
-	{ id = "SolarBloom", name = "Little Sun", ru = "Маленькое солнце", build = SolarBloom },
 	{ id = "DragonSkull", name = "Wyrm Skull", ru = "Череп дракона", build = DragonSkull },
+	{ id = "SolarBloom", name = "Little Sun", ru = "Маленькое солнце", build = SolarBloom },
 }
 
 return Secrets
