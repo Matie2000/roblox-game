@@ -50,6 +50,13 @@ function Dig.start()
 	-- Своя ли грядка — по атрибуту Owner на папке огорода, в которой лежит
 	-- маркер растения.
 	ProximityPromptService.PromptShown:Connect(function(prompt)
+		-- Чужой велосипед: подсказка «Ride» не для меня — прячется у себя
+		-- (правка Enabled на клиенте остаётся клиенту). Сервер и так
+		-- отвечает чужому тостом, но и видеть её ему незачем.
+		if prompt.Name == "Ride" then
+			prompt.Enabled = prompt:GetAttribute("Owner") == Players.LocalPlayer.UserId
+			return
+		end
 		if prompt.Name ~= "Harvest" then return end
 		local plot = prompt:FindFirstAncestor("Plots") and prompt.Parent
 		while plot and plot.Parent and plot.Parent.Name ~= "Plots" do plot = plot.Parent end

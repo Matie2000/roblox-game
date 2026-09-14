@@ -98,8 +98,15 @@ local function mesh(parent, key, x, z, yaw, size, color, y)
 	if not tpl then return nil end
 	local m = tpl:Clone()
 	m:ScaleTo(m:GetScale() * size / 10)
-	if color then
-		for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.Color = color end end
+	-- Декор проходим насквозь, как и всё, что строится здесь деталями:
+	-- игрок бежит через кораллы и грибы, не спотыкаясь (владелец:
+	-- «декорации все должны быть прозрачными, чтобы игрок мог пробегать
+	-- сквозь них»). Шаблон из Store мог прийти твёрдым — снимаем явно.
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide, d.CanTouch = false, false
+			if color then d.Color = color end
+		end
 	end
 	m.Parent = parent
 	seat(m, x, y or 0, z, yaw)
@@ -905,6 +912,7 @@ local function crystal()
 				d.Material = neonish and NEON or GLASS
 				d.Transparency = neonish and 0.15 or 0.05
 				d.Reflectance = 0.15
+				d.CanCollide, d.CanTouch = false, false
 			end
 		end
 		m:PivotTo(cf)

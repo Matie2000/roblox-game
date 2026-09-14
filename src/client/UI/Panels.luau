@@ -1314,7 +1314,7 @@ local function boardSpec(id: string, snap)
 			elseif b.id > owned + 1 then state = "locked"
 			else state = cash >= b.cost and "buy" or "poor" end
 			table.insert(cards, {
-				what = "", glyph = "bike", accent = b.color,
+				what = "", glyph = "bike", accent = b.color, model = "bike" .. tostring(b.id),
 				name = b.name:upper(), gain = ("+%s speed / s"):format(Seeds.count(b.rate)),
 				note = ("%s pts/s with your trail"):format(Seeds.count(b.rate * mult)),
 				cost = b.cost, state = state,
@@ -1396,6 +1396,24 @@ end
 local VERB = { buy = "BUY", poor = "NOT ENOUGH", owned = "OWNED", locked = "LOCKED", maxed = "MAXED" }
 
 -- Возвращает окно и две ручки: показать по имени прилавка и убрать.
+-- Клон шаблона для картинки в лавке: скрипты и подсказки вон, всё
+-- заякорено. Шаблоны кладёт сервер в ReplicatedStorage.BikeMeshes
+-- (Bikes.start); нет папки — карточка остаётся с иконкой.
+local function pictureOf(name: string): Model?
+	local folder = ReplicatedStorage:FindFirstChild("BikeMeshes")
+	local tpl = folder and folder:FindFirstChild(name)
+	if not tpl then return nil end
+	local m = tpl:Clone()
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide = true, false
+		elseif d:IsA("LuaSourceContainer") or d:IsA("ProximityPrompt") or d:IsA("Sound") then
+			d:Destroy()
+		end
+	end
+	return m
+end
+
 function Panels.board(): (Frame, (string) -> (), () -> ())
 	local root = Widgets.card({
 		Name = "Board",
@@ -1489,42 +1507,54 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 				BackgroundColor3 = dead and Theme.color.panelDeep or Theme.color.panel,
 				Outline = card.state == "buy" and 4 or 3, Parent = row,
 			}, { Widgets.edge(2), Widgets.sheen(dead and 0.6 or 0.3) })
-			Widgets.inset({
-				Glyph = card.glyph, MaxTextSize = 36,
+			-- КАРТИНКА ТОВАРА, если у него есть модель (велосипеды: владелец —
+			-- «в магазин картинки, как выглядит велик, без них некрасиво»):
+			-- гнездо выше, в нём настоящий шаблон из ReplicatedStorage.BikeMeshes
+			-- через Thumb.fromModel, крутится. Без модели — иконка, как было.
+			local pic = card.model and pictureOf(card.model)
+			local wellH = pic and 96 or 56
+			local well = Widgets.inset({
+				Glyph = pic and "" or card.glyph, MaxTextSize = 36,
 				-- Гнездо НЕЙТРАЛЬНОЕ. Раньше оно красилось в цвет товара —
 				-- тогда значок у всех был один и цвет был единственным
 				-- отличием. Теперь цвет несёт сама иконка, а подкрашенное
 				-- гнездо её бы топило: жёлтая молния в жёлтом гнезде.
 				BackgroundColor3 = dead and Theme.color.well:Lerp(Theme.color.ink, 0.35) or Theme.color.well,
-				Size = UDim2.new(1, -34, 0, 56), Position = UDim2.fromOffset(17, 12), Parent = cell,
+				Size = UDim2.new(1, -34, 0, wellH), Position = UDim2.fromOffset(17, 12), Parent = cell,
 			})
+			if pic then
+				local vp = Thumb.fromModel(well, pic, { spin = true, zIndex = 3 })
+				if vp and dead then vp.ImageTransparency = 0.45 end
+			end
+			local y0 = 16 + wellH
 			-- Полоска в тон товара: по ней ряд читается как ряд, а не как
 			-- пять одинаковых серых плиток.
 			create("Frame", {
-				Size = UDim2.new(1, -34, 0, 5), Position = UDim2.fromOffset(17, 72),
+				Size = UDim2.new(1, -34, 0, 5), Position = UDim2.fromOffset(17, y0),
 				BackgroundColor3 = card.accent, BackgroundTransparency = dead and 0.55 or 0,
 				BorderSizePixel = 0, Parent = cell,
 			})
 			Widgets.label({
-				Text = card.name, Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 84),
+				Text = card.name, Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, y0 + 12),
 				TextScaled = true, MaxTextSize = 18,
 				TextColor3 = dead and Theme.color.textDim or Theme.color.text, Parent = cell,
 			})
 			Widgets.label({
-				Text = card.gain, Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, 110),
+				Text = card.gain, Size = UDim2.new(1, -12, 0, 20), Position = UDim2.fromOffset(6, y0 + 38),
 				TextScaled = true, MaxTextSize = 16, TextColor3 = card.accent, Parent = cell,
 			})
 			Widgets.label({
-				Text = card.note, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 132),
+				Text = card.note, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, y0 + 60),
 				TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.textDim, Parent = cell,
 			})
 			-- Между подписью и ценой оставалась дыра во всю свободную высоту.
 			-- Занимает её не распорка, а то, чего в интерфейсе не хватало:
-			-- зачем эта покупка вообще нужна.
-			if card.blurb then
+			-- зачем эта покупка вообще нужна. У карточки с картинкой дыры
+			-- нет — её заняла картинка.
+			if card.blurb and not pic then
 				Widgets.label({
-					Text = card.blurb, Size = UDim2.new(1, -20, 1, -252),
-					Position = UDim2.fromOffset(10, 156),
+					Text = card.blurb, Size = UDim2.new(1, -20, 1, -(y0 + 180)),
+					Position = UDim2.fromOffset(10, y0 + 84),
 					TextWrapped = true, TextSize = 14, TextScaled = false,
 					TextYAlignment = Enum.TextYAlignment.Top,
 					TextColor3 = Theme.color.textDim, Parent = cell,

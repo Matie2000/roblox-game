@@ -93,9 +93,23 @@ end
 ----------------------------------------------------------------
 -- Всё выводится из биома и слота, потому что руками выставленные 64 числа
 -- разъезжаются при первой же правке баланса.
-Seeds.growBase = 40        -- секунд у самого первого вида
-Seeds.growPerBiome = 18
-Seeds.growPerSlot = 22
+-- СРОК РОСТА — ПО РЕДКОСТИ, а не формулой от биома и слота. Владелец
+-- (сентябрь 2026): «чем реже семечко, тем дольше рост: секретка до двух
+-- часов, легендарка до часа, эпик тридцать минут, и так далее до самого
+-- плохого за минуту». У тира две границы в секундах: нижняя — луг и
+-- первый слот тира, верхняя — вулкан и второй слот; между ними линейно,
+-- глубина весит 70 %, слот внутри тира 30 %. Тиры из одного слота (Epic,
+-- Legendary) стоят посередине по слоту. Secret — задел под секретки:
+-- их семечек пока нет. Прежняя формула `40 + биом·18 + слот·22` давала
+-- 80…360 секунд и не различала редкость почти никак.
+Seeds.growTiers = {
+	Common    = { 60, 120 },
+	Uncommon  = { 180, 300 },
+	Rare      = { 480, 900 },
+	Epic      = { 1200, 1800 },
+	Legendary = { 2400, 3600 },
+	Secret    = { 5400, 7200 },
+}
 
 ----------------------------------------------------------------
 -- Доход: ГЕОМЕТРИЯ, а не степень от номера
@@ -147,7 +161,12 @@ Seeds.incomeSlot = 1.38    -- и каждый следующий слот вну
 Seeds.sellSeconds = 300
 
 function Seeds.growSeconds(biome: number, slot: number): number
-	return math.floor(Seeds.growBase + biome * Seeds.growPerBiome + slot * Seeds.growPerSlot)
+	local rarity = Seeds.rarity[slot] or "Common"
+	local tier = Seeds.growTiers[rarity] or Seeds.growTiers.Common
+	-- второй слот тира (2, 4, 6) — верх по слоту; одиночные тиры — середина
+	local inTier = (slot == 7 or slot == 8) and 0.5 or ((slot % 2 == 0) and 1 or 0)
+	local u = 0.7 * (math.clamp(biome, 1, 8) - 1) / 7 + 0.3 * inTier
+	return math.floor(tier[1] + (tier[2] - tier[1]) * u)
 end
 
 function Seeds.income(biome: number, slot: number): number

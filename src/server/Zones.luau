@@ -73,14 +73,17 @@ end
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 
--- The sea and the bridge are skipped on purpose: in the ocean zone a burrow
--- belongs on the seabed, under the water and under the planks, not floating
--- on the surface where the ray would otherwise stop.
+-- Декор и тропа для луча невидимы: нора ложится на ЗЕМЛЮ, а не на камень,
+-- крышу грибного домика или плиту тропы (владелец: «лунки спавнились
+-- на декорациях»). Море с мостом — тоже декор: в океане нора лежит на дне,
+-- под водой и под досками. А чтобы нора не легла ВНУТРЬ декорации, стоящей
+-- на земле, кандидат ещё проверяется на пересечение с декором — ниже.
 local function ignoreList(): { Instance }
 	local list: { Instance } = { spotsRoot(), barrierRoot() }
 	local scenery = map:FindFirstChild("Scenery")
-	local sea = scenery and scenery:FindFirstChild("Sea")
-	if sea then table.insert(list, sea) end
+	if scenery then table.insert(list, scenery) end
+	local path = map:FindFirstChild("Path")
+	if path then table.insert(list, path) end
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player.Character then table.insert(list, player.Character) end
 	end
@@ -91,6 +94,30 @@ local function groundY(x: number, z: number): number?
 	groundParams.FilterDescendantsInstances = ignoreList()
 	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -220, 0), groundParams)
 	return hit and hit.Position.Y or nil
+end
+
+-- Есть ли декор в коробке норы: пол-высоты в 12 студов от земли, ширина
+-- в диаметр норы с запасом. Море исключено (иначе в океане не легла бы
+-- ни одна), а значит и мост — норы под мостом задуманы. Стенной декор
+-- выше двенадцати студов коробкой не задевается: нора у стены разрешена,
+-- она и так держит от неё wallMargin.
+local clutterParams = OverlapParams.new()
+clutterParams.FilterType = Enum.RaycastFilterType.Include
+local function clutterList(): { Instance }
+	local list: { Instance } = {}
+	local scenery = map:FindFirstChild("Scenery")
+	for _, ch in ipairs(scenery and scenery:GetChildren() or {}) do
+		if ch.Name ~= "Sea" then table.insert(list, ch) end
+	end
+	local path = map:FindFirstChild("Path")
+	if path then table.insert(list, path) end
+	return list
+end
+local function clutterAt(x: number, y: number, z: number, R: number): boolean
+	if #clutterParams.FilterDescendantsInstances == 0 then return false end
+	local w = R * 2 + 6
+	local hits = workspace:GetPartBoundsInBox(CFrame.new(x, y + 6, z), Vector3.new(w, 12, w), clutterParams)
+	return #hits > 0
 end
 
 ----------------------------------------------------------------
@@ -112,6 +139,7 @@ local function scatter(zone, legendary: boolean?)
 	local sc = Config.scatter
 	local soil = Config.themeSoil[zone.theme]
 	local placed: { { x: number, z: number, r: number } } = {}
+	clutterParams.FilterDescendantsInstances = clutterList()
 
 	for i = 1, want do
 		local pick, sizeIndex = Config.rollSpot(rng)
@@ -131,7 +159,12 @@ local function scatter(zone, legendary: boolean?)
 					local need = sc.minGap + R + o.r
 					if (Vector2.new(tx - o.x, tz - o.z)).Magnitude < need then okHere = false break end
 				end
-				if okHere then x, z = tx, tz break end
+				-- земля под кандидатом и декор в его коробке — здесь же,
+				-- иначе нора на камне бралась бы с первой попытки
+				if okHere then
+					local gy = groundY(tx, tz)
+					if gy and not clutterAt(tx, gy, tz, R) then x, z = tx, tz break end
+				end
 			end
 		end
 		if x then

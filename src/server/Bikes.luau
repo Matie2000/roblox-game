@@ -26,8 +26,10 @@ local CHROME = Color3.fromRGB(196, 202, 214)
 
 local seats: { [number]: Seat } = {}
 
--- Насколько шаблон растянут вдоль носа: «чуть длиннее, но не больше».
-local STRETCH = 1.18
+-- Насколько шаблон растянут вдоль носа. Сначала «чуть длиннее, но не
+-- больше» — 1.18; потом владелец: «слишком коротенькие, чуть-чуть
+-- длиннее» — 1.32.
+local STRETCH = 1.32
 
 -- Педали для позы седока: два аттачмента на оси каретки, которую крутит
 -- клиент (`Pedals.luau`), поэтому у каждого клиента стопы едут по кругу
@@ -471,9 +473,40 @@ function Bikes.give(player: Player)
 	m.Parent = yard()
 	local seat = m.PrimaryPart :: Seat
 	seats[player.UserId] = seat
-	-- ТРЕНАЖЁР ИМЕННОЙ: чужого ссаживаем сразу. Раньше он мог сесть, очки
-	-- ему не капали, зато хозяин на свой велосипед сесть не мог — место
-	-- занято. Сиденье в Roblox по игрокам не разводится, поэтому по событию.
+	-- ТРЕНАЖЁР ИМЕННОЙ: садится только хозяин, и не наступив, а подсказкой.
+	-- Сиденье в Roblox по игрокам не разводится, поэтому само оно выключено
+	-- (`Disabled`: наступивший не садится вовсе), а хозяина сажает сервер
+	-- по `ProximityPrompt` «Ride» через `Seat:Sit`. Чужому подсказка
+	-- отвечает тостом; клиент (Dig.luau, PromptShown) её у чужих ещё
+	-- и прячет по атрибуту Owner. Владелец: «чтобы нельзя было сесть
+	-- на чужой велик, только на свой». Заодно ушло случайное усаживание:
+	-- велосипед стоит у калитки, и на него наступали, проходя мимо.
+	seat.Disabled = true
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Ride"
+	prompt.ActionText = "Ride"
+	prompt.ObjectText = ("%s's bike"):format(player.DisplayName)
+	prompt.MaxActivationDistance = 9
+	prompt.HoldDuration = 0
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt:SetAttribute("Owner", player.UserId)
+	prompt.Parent = seat
+	prompt.Triggered:Connect(function(who: Player)
+		if who ~= player then
+			Net.event("Notify"):FireClient(who, ("That's %s's bike"):format(player.DisplayName), "bad")
+			return
+		end
+		local ch = who.Character
+		local hum = ch and ch:FindFirstChildWhichIsA("Humanoid")
+		if not hum or hum.Health <= 0 or hum.SeatPart or ch:GetAttribute("Rooted") then return end
+		if Carry.incapacitated(ch) then return end
+		-- Sit сажает и на выключенное сиденье: Disabled запрещает только
+		-- усаживание касанием.
+		seat:Sit(hum)
+	end)
+	-- Страховка на случай, если чужой всё же оказался в седле (ssit из
+	-- консоли, старый клиент): ссаживаем, как раньше.
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local hum = seat.Occupant
 		local rider = hum and hum.Parent and Players:GetPlayerFromCharacter(hum.Parent)
@@ -572,6 +605,14 @@ local function tick(dt: number)
 end
 
 function Bikes.start()
+	-- Шаблоны нужны и клиенту: картинки велосипедов в лавке (Panels,
+	-- Thumb.fromModel) строятся из них же. Копия в ReplicatedStorage,
+	-- как у гира (Gear.start и GearMeshes).
+	local store = ServerStorage:FindFirstChild("BikeMeshes")
+	if store and not ReplicatedStorage:FindFirstChild("BikeMeshes") then
+		local copy = store:Clone()
+		copy.Parent = ReplicatedStorage
+	end
 	local function hook(player: Player)
 		task.spawn(function()
 			Profile.wait(player, 12)

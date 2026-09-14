@@ -512,6 +512,52 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	return box, speed, money, income, slow
 end
 
+-- ПРАВЫЙ ВЕРХНИЙ УГОЛ: доход сада в секунду и скорость, второй раз
+-- (владелец, сентябрь 2026: «справа сверху, возле менюшки, показывать
+-- получаемые деньги в секунду и скорость; деньги там не отображаются —
+-- только получаемые, суммарно за все растения»). Кошелёк остаётся
+-- в левом нижнем углу. Два кирпича поменьше, друг под другом.
+local TOP_W, TOP_H = 196, 34
+
+local function makeTopStats(parent: Instance): (Frame, TextLabel, TextLabel)
+	local box = Widgets.studs({
+		Name = "TopStats", Size = UDim2.fromOffset(TOP_W, TOP_H * 2 + 18),
+		Position = UDim2.new(1, -12, 0, 12), AnchorPoint = Vector2.new(1, 0),
+		Parent = parent,
+	})
+	Widgets.outline(4).Parent = box
+	Widgets.edge(2).Parent = box
+	Widgets.bevel(6).Parent = box
+	local list = create("Frame", {
+		Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = box,
+	}, {
+		create("UIListLayout", {
+			Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	local function row(order: number, glyph: string, text: string, accent: Color3): TextLabel
+		local card = Widgets.card({
+			LayoutOrder = order, Size = UDim2.fromOffset(TOP_W - 12, TOP_H),
+			BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = list,
+		}, { Widgets.edge(2), Widgets.bevel(4) })
+		Widgets.inset({
+			Name = "Well", Glyph = glyph, MaxTextSize = 18,
+			Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(4, 4), Parent = card,
+		})
+		return Widgets.label({
+			Name = "Value", Text = text,
+			Size = UDim2.new(1, -42, 1, 0), Position = UDim2.fromOffset(36, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 17,
+			TextColor3 = accent, Parent = card,
+		})
+	end
+	local income = row(1, "income", "+$ 0 /s", Theme.color.growing)
+	local speed = row(2, "speed", "0", Theme.color.speed)
+	return box, income, speed
+end
+
 ----------------------------------------------------------------
 function Hud.start()
 	local player = Players.LocalPlayer
@@ -570,6 +616,7 @@ function Hud.start()
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
 	local statsBox, speedValue, moneyValue, incomeValue, slowStrip = makeStats(gui, "0")
+	local topBox, topIncome, topSpeed = makeTopStats(gui)
 	local toast = makeToasts(gui)
 	local banner = makeBanner(gui)
 
@@ -652,6 +699,7 @@ function Hud.start()
 	Responsive.attach(leftMenu)
 	Responsive.attach(rightMenu)
 	Responsive.attach(statsBox)
+	Responsive.attach(topBox)
 	-- Свой хотбар с быстрым рюкзаком вместо штатной нижней панели; сам
 	-- вешает себе UIScale, поэтому до Responsive.start.
 	local ok, err = pcall(Hotbar.start, gui)
@@ -707,6 +755,7 @@ function Hud.start()
 		-- «27.7» рядом с миллионами очков выдавала бы, что скорости на самом
 		-- деле немного. Пусть игрок видит только, как растёт число.
 		speedValue.Text = Panels.count(livePoints())
+		topSpeed.Text = speedValue.Text
 		-- С краденым растением в руках счётчик гаснет, поверх — лента.
 		local ch = player.Character
 		local stealing = (ch and ch:GetAttribute("CarryKind") == "plant") == true
@@ -722,6 +771,7 @@ function Hud.start()
 		-- значащих цифры, а Panels.money округлил бы первое выращенное
 		-- растение до честного нуля.
 		incomeValue.Text = "+$ " .. Seeds.rate(snap.income or 0) .. " /s"
+		topIncome.Text = incomeValue.Text
 		paintSpeed()
 		-- Кнопка награды говорит, есть ли что забрать. Левая колонка задвинута
 		-- по умолчанию, поэтому одной подписи мало — при входе сервер шлёт
