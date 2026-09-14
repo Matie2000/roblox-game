@@ -28,14 +28,14 @@ local Panels = {}
 -- пустой. Проверять любой новый эмодзи надо глазами, а не по таблице
 -- Unicode: наличие символа в стандарте ничего не обещает про шрифт.
 local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🌊", "🌸", "🍄", "💎", "🌋" }
--- Редкость на белой карточке: тона темнее прежних (те были под тёмную
--- плиту, на белом бледная зелень и лазурь пропадали).
+-- Редкость: и цвет подписи, и цвет плитки в индексе (референс красит
+-- клетку питомца по редкости: серая, зелёная, синяя, лиловая, жёлтая).
 local RARITY_COLOR = {
-	Common = Theme.color.textDim,
-	Uncommon = Color3.fromRGB(60, 170, 80),
-	Rare = Color3.fromRGB(52, 140, 230),
-	Epic = Color3.fromRGB(160, 90, 230),
-	Legendary = Color3.fromRGB(220, 160, 30),
+	Common = Color3.fromRGB(136, 142, 156),
+	Uncommon = Color3.fromRGB(78, 204, 60),
+	Rare = Color3.fromRGB(52, 122, 240),
+	Epic = Color3.fromRGB(178, 62, 224),
+	Legendary = Color3.fromRGB(240, 194, 30),
 }
 
 -- Названо ли то, что лежит перед игроком. Семечко — НИКОГДА, растение —
@@ -75,49 +75,43 @@ local MAX_PANEL = Vector2.new(820, 520)
 local ITEM_PANEL = Vector2.new(420, 320)
 
 local function shell(title: string, glyph: string, accent: Color3, wide: boolean?, min: Vector2?): (Frame, Frame, Frame)
-	-- Панель живёт на развороте книги: своей плиты у неё нет, шапка
-	-- и тело лежат прямо на обложке с зазором между ними (мармелад).
-	local root = create("Frame", {
+	-- Окно референса: тёмная плита в студах с чёрной обводкой, сверху
+	-- цветная глянцевая шапка с крупным белым заголовком и красным
+	-- крестиком, тело — прямо на плите.
+	local root = Widgets.studs({
 		Name = "Panel",
 		Size = UDim2.fromScale(wide and 0.78 or 0.66, 0.66),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
 		Visible = false,
-	}, {
-		create("UISizeConstraint", { MinSize = min or MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL }),
 	})
+	Widgets.outline(3).Parent = root
+	create("UISizeConstraint", { MinSize = min or MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL, Parent = root })
 
-	local header = Widgets.card({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 54),
-		BackgroundColor3 = accent, Outline = 4, Parent = root,
-	}, Widgets.facets())
-	-- иконка шапки в белом кружке на цветной шапке (мармелад): сама
-	-- тёмная, кружок и есть гнездо
+	local header = Widgets.header({
+		Name = "Header", Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = accent, Parent = root,
+	})
 	Widgets.inset({
-		Name = "Well", Glyph = glyph, MaxTextSize = 28, BackgroundColor3 = Theme.color.panel,
-		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
+		Name = "Well", Glyph = glyph, MaxTextSize = 30, IconColor = Theme.color.onColor,
+		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
 	})
 	Widgets.label({
-		Text = title, Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		Text = title, Size = UDim2.new(1, -130, 1, -6), Position = UDim2.fromOffset(62, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
 		TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
-		Position = UDim2.new(1, -50, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(48, 42),
+		Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
+		MaxTextSize = 28, Accent = Theme.color.danger, Parent = header,
 	})
 	close.Activated:Connect(function() root.Visible = false end)
 
-	-- тело — кремовая страница под шапкой
-	local plate = Widgets.studs({
-		Name = "Body", Size = UDim2.new(1, 0, 1, -62), Position = UDim2.fromOffset(0, 62), Parent = root,
-	})
-	Widgets.outline(4).Parent = plate
 	local body = create("Frame", {
-		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
-	}, { Widgets.padding(10) })
+		Name = "Inner", Size = UDim2.new(1, -16, 1, -70), Position = UDim2.fromOffset(8, 64),
+		BackgroundTransparency = 1, Parent = root,
+	}, { Widgets.padding(6) })
 
 	return root, body, header
 end
@@ -176,15 +170,16 @@ function Panels.shop(): Frame
 	local root, body = shell("SHOP", "shop", Theme.color.shop)
 	local list = scroller(body)
 	create("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
-	local ROBUX = Color3.fromRGB(120, 210, 90)
+	local ROBUX = Theme.color.robux
 
 	local order = 0
 	local function shelf(title: string, perRow: number, cellH: number)
 		order += 1
+		-- заголовок полки как «SPEED» на референсе: голубой, по центру
 		Widgets.label({
-			Text = title, LayoutOrder = order, Size = UDim2.new(1, -10, 0, 26),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
-			TextColor3 = Theme.color.textDim, Parent = list,
+			Text = title, LayoutOrder = order, Size = UDim2.new(1, -10, 0, 30),
+			TextScaled = true, MaxTextSize = 26,
+			TextColor3 = Theme.color.index, Parent = list,
 		})
 		order += 1
 		local rows = create("Frame", {
@@ -199,36 +194,32 @@ function Panels.shop(): Frame
 	end
 
 	local function card(parent, i, spec, glyph, accent, name, gain, priceText, blurb)
-		local cell = Widgets.card({
-			LayoutOrder = i, BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = parent,
-		}, { Widgets.edge(2), Widgets.sheen(0.26) })
-		-- кружок с иконкой по центру карточки (мармелад), не полоса
+		-- Карточка товара референса: синяя плитка с лучами и студами,
+		-- картинка по центру, подпись, зелёная объёмная кнопка со значком
+		-- Robux и ценой.
+		local cell = Widgets.tile({ LayoutOrder = i, Outline = 3, Parent = parent })
 		Widgets.inset({
-			Glyph = glyph, MaxTextSize = 36, Size = UDim2.fromOffset(54, 54),
-			Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
-		})
-		create("Frame", {
-			Size = UDim2.new(1, -20, 0, 4), Position = UDim2.fromOffset(10, 64),
-			BackgroundColor3 = accent, BorderSizePixel = 0, Parent = cell,
+			Glyph = glyph, MaxTextSize = 40, IconColor = Theme.color.onColor,
+			Size = UDim2.fromOffset(62, 62), Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
 		})
 		Widgets.label({
-			Text = name, Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 72),
-			TextScaled = true, MaxTextSize = 17, Parent = cell,
+			Text = name, Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, 72),
+			TextScaled = true, MaxTextSize = 19, Parent = cell,
 		})
 		Widgets.label({
-			Text = gain, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 95),
+			Text = gain, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 97),
 			TextScaled = true, MaxTextSize = 14, TextColor3 = accent, Parent = cell,
 		})
 		if blurb then
 			Widgets.label({
-				Text = blurb, Size = UDim2.new(1, -16, 1, -166), Position = UDim2.fromOffset(8, 116),
+				Text = blurb, Size = UDim2.new(1, -16, 1, -166), Position = UDim2.fromOffset(8, 118),
 				TextWrapped = true, TextSize = 13, TextScaled = false, TextYAlignment = Enum.TextYAlignment.Top,
-				TextColor3 = Theme.color.textDim, Parent = cell,
+				TextColor3 = Theme.color.text, Parent = cell,
 			})
 		end
 		local btn = Widgets.button({
-			Text = priceText, Size = UDim2.new(1, -20, 0, 38), Position = UDim2.new(0, 10, 1, -46),
-			MaxTextSize = 18, Accent = ROBUX, Parent = cell,
+			Text = priceText, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 1, -48),
+			MaxTextSize = 20, Accent = ROBUX, Icon = Widgets.ROBUX_ICON, Parent = cell,
 		})
 		btn.Activated:Connect(function() Panels.robuxBuy(spec.id, btn) end)
 		return cell, btn
@@ -237,16 +228,16 @@ function Panels.shop(): Frame
 	local boostBtns = {}
 	local rows = shelf("BOOSTS", 3, 206)
 	for i, b in ipairs(ShopList.robux.boosts) do
-		local _, btn = card(rows, i, b, b.glyph, b.accent, b.name, b.gain, ("R$ %d"):format(b.price), b.blurb)
+		local _, btn = card(rows, i, b, b.glyph, b.accent, b.name, b.gain, ("%d"):format(b.price), b.blurb)
 		if b.minutes then boostBtns[#boostBtns + 1] = { id = b.id, btn = btn, price = b.price } end
 	end
 	rows = shelf("SPEED POINTS", 5, 150)
 	for i, p in ipairs(ShopList.robux.speed) do
-		card(rows, i, p, "speed", Theme.color.speed, ("+%s"):format(Seeds.count(p.points)), "speed points", ("R$ %d"):format(p.price))
+		card(rows, i, p, "speed", Theme.color.speed, ("+%s"):format(Seeds.count(p.points)), "speed points", ("%d"):format(p.price))
 	end
 	rows = shelf("MONEY", 5, 150)
 	for i, p in ipairs(ShopList.robux.money) do
-		card(rows, i, p, "money", Theme.color.money, ("$ %s"):format(Seeds.cash(p.cash)), "to your wallet", ("R$ %d"):format(p.price))
+		card(rows, i, p, "money", Theme.color.money, ("$ %s"):format(Seeds.cash(p.cash)), "to your wallet", ("%d"):format(p.price))
 	end
 	order += 1
 	Widgets.label({
@@ -259,7 +250,7 @@ function Panels.shop(): Frame
 	local function paint()
 		for _, b in ipairs(boostBtns) do
 			local left = boostLeft(b.id)
-			b.btn.Text = left and ("ACTIVE %dm"):format(left) or ("R$ %d"):format(b.price)
+			b.btn.Text = left and ("ACTIVE %dm"):format(left) or ("%d"):format(b.price)
 		end
 	end
 	paint()
@@ -348,14 +339,17 @@ function Panels.index(): Frame
 			local have = owned[("%d:%d"):format(biome, slot)] == true
 			local rare = RARITY_COLOR[info.rarity] or Theme.color.textDim
 
-			local cell = Widgets.card({
+			-- Клетка — цветная плитка редкости с лучами и студами (референс:
+			-- клетка питомца), имя сверху, модель по центру, снизу тёмная
+			-- полоска с доходом и шансом. Закрытая — серая.
+			local cell = Widgets.tile({
 				LayoutOrder = slot,
-				BackgroundColor3 = have and Theme.color.panel or Theme.color.panelDeep,
-				Outline = have and 4 or 3, Parent = grid,
-			}, { Widgets.edge(2), Widgets.sheen(have and 0.3 or 0.55) })
+				BackgroundColor3 = have and rare or Theme.color.panelLight,
+				Outline = 3, Parent = grid,
+			})
 
 			local well = Widgets.inset({
-				Size = UDim2.new(1, -16, 0, 104), Position = UDim2.fromOffset(8, 8), Parent = cell,
+				Size = UDim2.new(1, -16, 0, 96), Position = UDim2.fromOffset(8, 30), Parent = cell,
 			})
 			-- Неоткрытое НЕ РИСУЕТСЯ ВОВСЕ. Тёмный силуэт был ошибкой:
 			-- порода узнаётся по одной форме — сакура не спутается
@@ -385,17 +379,16 @@ function Panels.index(): Frame
 
 			Widgets.label({
 				Text = have and info.label or "???",
-				Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 116),
-				TextScaled = true, MaxTextSize = 16,
-				TextColor3 = have and Theme.color.text or Theme.color.textDim, Parent = cell,
+				Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 6),
+				TextScaled = true, MaxTextSize = 17, Parent = cell,
 			})
 			Widgets.label({
-				Text = info.rarity, Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 138),
-				TextScaled = true, MaxTextSize = 12, TextColor3 = rare, Parent = cell,
+				Text = info.rarity, Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 130),
+				TextScaled = true, MaxTextSize = 13, TextColor3 = have and Theme.color.text or rare, Parent = cell,
 			})
 			local plate = Widgets.card({
-				Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 156),
-				BackgroundColor3 = Theme.color.well, Outline = 2, Parent = cell,
+				Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 152),
+				BackgroundColor3 = Theme.color.panelDeep, Outline = 2, Parent = cell,
 			})
 			Widgets.label({
 				Text = ("$%s/s"):format(Seeds.rate(info.income)),
@@ -557,7 +550,7 @@ function Panels.settings(): Frame
 	local function row(order: number, title: string, note: string?): Frame
 		local card = Widgets.card({
 			LayoutOrder = order, Size = UDim2.new(1, -10, 0, ROW_H),
-			BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+			BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = list,
 		}, { Widgets.edge(2) })
 		Widgets.label({
 			Text = title, Size = UDim2.new(0.44, -14, 0, 26), Position = UDim2.fromOffset(14, 8),
@@ -696,7 +689,7 @@ function Panels.settings(): Frame
 		BackgroundTransparency = 1, Parent = list,
 	})
 	local well = Widgets.inset({
-		Name = "Field", Size = UDim2.new(1, -124, 1, 0), Parent = codeRow,
+		Name = "Field", Size = UDim2.new(1, -124, 1, 0), BackgroundColor3 = Theme.color.well, Parent = codeRow,
 	})
 	local box = create("TextBox", {
 		Name = "Box", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
@@ -760,14 +753,14 @@ function Panels.growing(): Frame
 
 	-- вырастить всё разом: покупка за Robux, поэтому кнопка живёт в шапке
 	local growAll = Widgets.button({
-		Name = "GrowAll", Text = ("GROW ALL  R$ %d"):format(ShopList.robuxItem("growall").price), Size = UDim2.fromOffset(150, 32),
-		Position = UDim2.new(1, -196, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		Name = "GrowAll", Text = ("GROW ALL  R$ %d"):format(ShopList.robuxItem("growall").price), Size = UDim2.fromOffset(150, 34),
+		Position = UDim2.new(1, -216, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		MaxTextSize = 17, Accent = Theme.color.storage, Parent = header,
 	})
 	growAll.Activated:Connect(function() Panels.robuxBuy("growall", growAll) end)
 	local count = Widgets.label({
-		Name = "Count", Text = "0 / 3", Size = UDim2.fromOffset(80, 24),
-		Position = UDim2.new(1, -284, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		Name = "Count", Text = "0 / 3", Size = UDim2.fromOffset(80, 26),
+		Position = UDim2.new(1, -304, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.onColor, Parent = header,
 	})
 
@@ -796,7 +789,7 @@ function Panels.growing(): Frame
 		for i, g in ipairs(snap.garden) do
 			local row = Widgets.card({
 				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 84),
-				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+				BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = list,
 			}, { Widgets.edge(2), Widgets.sheen(0.3) })
 			-- Пока растёт — показываем СЕМЕЧКО, после созревания растение:
 			-- ровно то, что стоит на грядке в эту секунду.
@@ -903,7 +896,7 @@ local function itemPanel(cfg: { [string]: any }): Frame
 	local root, body, header = shell(cfg.title, cfg.glyph, cfg.accent, false, ITEM_PANEL)
 	local badge = Widgets.label({
 		Name = "Count", Text = "", Size = UDim2.fromOffset(cfg.badgeWidth, 26),
-		Position = UDim2.new(1, -(cfg.badgeWidth + 62), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, -(cfg.badgeWidth + 72), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		TextScaled = true, MaxTextSize = 20, TextColor3 = cfg.badgeColor or Theme.color.onColor,
 		Parent = header,
 	})
@@ -913,7 +906,7 @@ local function itemPanel(cfg: { [string]: any }): Frame
 	-- на заголовок.
 	local strip = Widgets.card({
 		Name = "Hotbar", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34),
-		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
 	local stripText = Widgets.label({
 		Text = "", Size = UDim2.new(1, -420, 1, 0), Position = UDim2.fromOffset(10, 0),
@@ -1162,12 +1155,12 @@ function Panels.garden(): Frame
 	-- витрина того, что будет; всё остальное в панели настоящее.
 	local slotsLabel = Widgets.label({
 		Name = "Slots", Text = "0 / 3 ACTIVE", Size = UDim2.fromOffset(150, 28),
-		Position = UDim2.new(1, -320, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, -384, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		TextScaled = true, MaxTextSize = 19, TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local addSlot = Widgets.button({
-		Name = "AddSlot", Text = ("+1 SLOT  R$ %d"):format(ShopList.robuxItem("slot").price), Size = UDim2.fromOffset(158, 32),
-		Position = UDim2.new(1, -160, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+		Name = "AddSlot", Text = ("+1 SLOT  R$ %d"):format(ShopList.robuxItem("slot").price), Size = UDim2.fromOffset(158, 34),
+		Position = UDim2.new(1, -224, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 		MaxTextSize = 16, Accent = Theme.color.storage, Parent = header,
 	})
 	addSlot.Activated:Connect(function() Panels.robuxBuy("slot", addSlot) end)
@@ -1229,7 +1222,7 @@ function Panels.garden(): Frame
 			-- (владелец: «в Garden поменять цвета мутаций, увеличить картинки»).
 			local row = Widgets.card({
 				LayoutOrder = i, Size = UDim2.new(1, -10, 0, 70),
-				BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = list,
+				BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = list,
 			}, { Widgets.sheen(0.3) })
 			-- Та же модель, что стоит на грядке: пока растёт — семечко,
 			-- созрело — растение.
@@ -1566,45 +1559,39 @@ local function pictureOf(name: string): Model?
 end
 
 function Panels.board(): (Frame, (string) -> (), () -> ())
-	local root = Widgets.card({
+	local root = Widgets.studs({
 		Name = "Board",
 		Size = UDim2.fromScale(0.82, 0.62),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Theme.color.panelDeep,
-		Outline = 4,
 		Visible = false,
-	}, {
-		Widgets.edge(2), Widgets.bevel(6),
-		create("UISizeConstraint", { MinSize = BOARD_MIN, MaxSize = BOARD_MAX }),
 	})
+	Widgets.outline(3).Parent = root
+	create("UISizeConstraint", { MinSize = BOARD_MIN, MaxSize = BOARD_MAX, Parent = root })
 
-	local header = Widgets.card({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = Theme.color.shop, Outline = 4, Parent = root,
-	}, Widgets.facets())
+	local header = Widgets.header({
+		Name = "Header", Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = Theme.color.shop, Parent = root,
+	})
 	local well = Widgets.inset({
-		Name = "Well", Glyph = "bag", MaxTextSize = 28, BackgroundColor3 = Theme.color.panel,
-		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
+		Name = "Well", Glyph = "bag", MaxTextSize = 30, IconColor = Theme.color.onColor,
+		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
 	})
 	local title = Widgets.label({
-		Text = "", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		Text = "", Size = UDim2.new(1, -130, 1, -6), Position = UDim2.fromOffset(62, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
 		TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
-		Position = UDim2.new(1, -50, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(48, 42),
+		Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
+		MaxTextSize = 28, Accent = Theme.color.danger, Parent = header,
 	})
 
-	local plate = Widgets.studs({
-		Name = "Body", Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = root,
-	})
-	Widgets.outline(3).Parent = plate
 	local body = create("Frame", {
-		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
-	}, { Widgets.padding(10) })
+		Name = "Inner", Size = UDim2.new(1, -16, 1, -70), Position = UDim2.fromOffset(8, 64),
+		BackgroundTransparency = 1, Parent = root,
+	}, { Widgets.padding(6) })
 
 	local row = create("Frame", {
 		Name = "Row", Size = UDim2.new(1, 0, 1, -BOARD_FOOT - 6),
@@ -1618,7 +1605,7 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 	})
 	local foot = Widgets.card({
 		Name = "Foot", Size = UDim2.new(1, 0, 0, BOARD_FOOT), Position = UDim2.new(0, 0, 1, -BOARD_FOOT),
-		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
 	local footLbl = Widgets.label({
 		Text = "", Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0),
@@ -1653,12 +1640,13 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		local n = math.max(1, #spec.cards)
 		for i, card in ipairs(spec.cards) do
 			local dead = card.state == "locked" or card.state == "owned" or card.state == "maxed"
-			local cell = Widgets.card({
+			-- плитка референса: синяя с лучами и студами, погашенная — серая
+			local cell = Widgets.tile({
 				LayoutOrder = i,
 				Size = UDim2.new(1 / n, -8, 1, 0),
-				BackgroundColor3 = dead and Theme.color.panelDeep or Theme.color.panel,
+				BackgroundColor3 = dead and Theme.color.panelLight or Theme.color.tile,
 				Outline = card.state == "buy" and 4 or 3, Parent = row,
-			}, { Widgets.edge(2), Widgets.sheen(dead and 0.6 or 0.3) })
+			})
 			-- КАРТИНКА ТОВАРА, если у него есть модель (велосипеды: владелец —
 			-- «в магазин картинки, как выглядит велик, без них некрасиво»):
 			-- гнездо выше, в нём настоящий шаблон из ReplicatedStorage.BikeMeshes
@@ -1671,9 +1659,8 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 				-- тогда значок у всех был один и цвет был единственным
 				-- отличием. Теперь цвет несёт сама иконка, а подкрашенное
 				-- гнездо её бы топило: жёлтая молния в жёлтом гнезде.
-				-- Мармелад: гнездо иконки — кружок своего тона (Widgets.inset),
-				-- картинке — светлое гнездо, погашенной карточке — серое.
-				BackgroundColor3 = (dead and Theme.color.panelDeep) or (pic and Theme.color.well) or nil,
+				-- Студы: иконка белая прямо на плитке, без гнезда
+				IconColor = Theme.color.onColor,
 				Size = pic and UDim2.new(1, -34, 0, wellH) or UDim2.fromOffset(wellH, wellH),
 				Position = pic and UDim2.fromOffset(17, 12) or UDim2.new(0.5, 0, 0, 12),
 				AnchorPoint = pic and Vector2.new(0, 0) or Vector2.new(0.5, 0), Parent = cell,
@@ -1836,7 +1823,7 @@ function Panels.daily(): Frame
 	})
 	local foot = Widgets.card({
 		Name = "Foot", Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 1, -52),
-		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
 	local streakLbl = Widgets.label({
 		Text = "", Size = UDim2.new(1, -180, 1, 0), Position = UDim2.fromOffset(12, 0),
@@ -1869,22 +1856,20 @@ function Panels.daily(): Frame
 				or (day < today and "done" or "soon")
 			local dim = state ~= "ready"
 			local info = dailyCard(day, snap)
-			local cell = Widgets.card({
+			-- сегодняшний день — золотая плитка с лучами, остальные тёмные
+			local cell = Widgets.tile({
 				LayoutOrder = day, Size = UDim2.new(1 / 7, -8, 1, 0),
-				BackgroundColor3 = dim and Theme.color.panelDeep or Theme.color.panel,
+				BackgroundColor3 = dim and Theme.color.panelLight or Theme.color.speed,
 				Outline = state == "ready" and 4 or 3, Parent = row,
-			}, { Widgets.edge(2), Widgets.sheen(dim and 0.6 or 0.3),
-				create("UISizeConstraint", { MaxSize = Vector2.new(112, 196), MinSize = Vector2.new(64, 150) }) })
+			}, { create("UISizeConstraint", { MaxSize = Vector2.new(112, 196), MinSize = Vector2.new(64, 150) }) })
 			Widgets.label({
 				Text = "DAY " .. day, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 6),
 				TextScaled = true, MaxTextSize = 13,
 				TextColor3 = dim and Theme.color.textDim or Theme.color.text, Parent = cell,
 			})
 			Widgets.inset({
-				Glyph = info.glyph, MaxTextSize = 24,
-				-- Нейтральное гнездо: цвет несёт иконка, см. витрину прилавка.
-				BackgroundColor3 = dim and Theme.color.panelDeep or nil,
-				Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0.5, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
+				Glyph = info.glyph, MaxTextSize = 24, IconColor = dim and nil or Theme.color.onColor,
+				Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0.5, 0, 0, 26), AnchorPoint = Vector2.new(0.5, 0), Parent = cell,
 			})
 			Widgets.label({
 				Text = info.gain, Size = UDim2.new(1, -6, 0, 30), Position = UDim2.fromOffset(3, 70),
@@ -1960,47 +1945,41 @@ local FOOT_H = 56           -- подвал с итогом
 local SCELL = UDim2.new(0.235, 0, 0, 168)
 
 function Panels.market(): (Frame, () -> (), () -> ())
-	local root = Widgets.card({
+	local root = Widgets.studs({
 		Name = "Market",
 		Size = UDim2.fromScale(0.86, 0.80),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Theme.color.panelDeep,
-		Outline = 4,
 		Visible = false,
-	}, {
-		Widgets.edge(2), Widgets.bevel(6),
-		create("UISizeConstraint", { MinSize = SELL_MIN, MaxSize = SELL_MAX }),
 	})
+	Widgets.outline(3).Parent = root
+	create("UISizeConstraint", { MinSize = SELL_MIN, MaxSize = SELL_MAX, Parent = root })
 
 	-- Рынок зовётся SELL и красный (владелец: «маркет переименуем как sell
 	-- и сделаем более красным, что там продаёшь растения»).
-	local header = Widgets.card({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = Theme.color.danger, Outline = 4, Parent = root,
-	}, Widgets.facets())
+	local header = Widgets.header({
+		Name = "Header", Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = Theme.color.danger, Parent = root,
+	})
 	Widgets.inset({
-		Name = "Well", Glyph = "money", MaxTextSize = 28, BackgroundColor3 = Theme.color.panel,
-		Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(9, 7), Parent = header,
+		Name = "Well", Glyph = "money", MaxTextSize = 30, IconColor = Theme.color.onColor,
+		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
 	})
 	Widgets.label({
-		Text = "SELL", Size = UDim2.new(1, -116, 1, 0), Position = UDim2.fromOffset(56, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 26,
+		Text = "SELL", Size = UDim2.new(1, -130, 1, -6), Position = UDim2.fromOffset(62, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
 		TextColor3 = Theme.color.onColor, Parent = header,
 	})
 	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(40, 32),
-		Position = UDim2.new(1, -50, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-		MaxTextSize = 22, Accent = Theme.color.danger, Parent = header,
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(48, 42),
+		Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
+		MaxTextSize = 28, Accent = Theme.color.danger, Parent = header,
 	})
 
-	local plate = Widgets.studs({
-		Name = "Body", Size = UDim2.new(1, -16, 1, -64), Position = UDim2.fromOffset(8, 56), Parent = root,
-	})
-	Widgets.outline(3).Parent = plate
 	local body = create("Frame", {
-		Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = plate,
-	}, { Widgets.padding(10) })
+		Name = "Inner", Size = UDim2.new(1, -16, 1, -70), Position = UDim2.fromOffset(8, 64),
+		BackgroundTransparency = 1, Parent = root,
+	}, { Widgets.padding(6) })
 
 	----------------------------------------------------------------
 	-- Состояние
@@ -2105,7 +2084,7 @@ function Panels.market(): (Frame, () -> (), () -> ())
 	----------------------------------------------------------------
 	local foot = Widgets.card({
 		Name = "Foot", Size = UDim2.new(1, 0, 0, FOOT_H), Position = UDim2.new(0, 0, 1, -FOOT_H),
-		BackgroundColor3 = Theme.color.panel, Outline = 3, Parent = body,
+		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
 	Widgets.label({
 		Text = "Total Value:", Size = UDim2.fromOffset(150, FOOT_H), Position = UDim2.fromOffset(12, 0),
@@ -2168,8 +2147,8 @@ function Panels.market(): (Frame, () -> (), () -> ())
 			-- не читался бы.
 			local cell = Widgets.card({
 				LayoutOrder = i,
-				BackgroundColor3 = on and Color3.fromRGB(228, 250, 226) or Theme.color.panel,
-				Outline = on and 5 or 3, Parent = list,
+				BackgroundColor3 = on and Theme.color.growing:Lerp(Theme.color.panel, 0.55) or Theme.color.panelLight,
+				Outline = on and 4 or 3, Parent = list,
 			})
 			if on then
 				local rim = cell:FindFirstChildOfClass("UIStroke")

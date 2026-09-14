@@ -1,8 +1,8 @@
 --!strict
--- Кирпичики HUD в стиле «мармелад»: белые карточки на кремовой странице,
--- цветные блоки с вертикальным градиентом и глянцевой таблеткой сверху,
--- чернильно-синяя обводка, тёмный текст на светлом и белый с обводкой
--- на цветном. Ничего игрового здесь нет.
+-- Кирпичики HUD в стиле «студы»: тёмные плиты в студах с чёрной обводкой,
+-- цветные глянцевые шапки, объёмные кнопки с тёмной полосой понизу,
+-- цветные плитки товара с лучами, белый текст с чёрной обводкой.
+-- Ничего игрового здесь нет.
 
 local TweenService = game:GetService("TweenService")
 local Audio = require(game:GetService("ReplicatedStorage").Shared.Audio)
@@ -11,11 +11,18 @@ local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
 
--- Радиус «таблетки»: любой блок с ним скругляется до полукругов по бокам.
 local PILL = 999
 Widgets.PILL = PILL
 
 local WHITE = Color3.new(1, 1, 1)
+
+-- Текстуры свои, залиты в это место: бесшовный тайл студов (четыре
+-- по стороне, прозрачный фон, блик сверху и фаска снизу каждого студа)
+-- и лучи-солнце для плитки товара (белые сектора с затуханием к краю).
+local STUD_TEXTURE = "rbxassetid://112813519628253"
+local STUD_TILE = 34
+local RAYS_TEXTURE = "rbxassetid://136343927628080"
+Widgets.ROBUX_ICON = "rbxasset://textures/ui/common/robux.png"
 
 -- Short form for building instances: create("Frame", { ... }, { children })
 function Widgets.create(className: string, props: { [string]: any }?, children: { Instance }?): any
@@ -39,10 +46,6 @@ end
 
 local create = Widgets.create
 
--- Воспринимаемая яркость: по ней текст и иконка решают, тёмными им быть
--- или белыми. Светлое — всё выше 0.8: белая карточка, кремовая страница,
--- голубоватое гнездо; цветные блоки (синий, зелёный, оранжевый, красный)
--- лежат ниже.
 local function bright(c: Color3): number
 	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
 end
@@ -55,9 +58,7 @@ function Widgets.corner(radius: number?): UICorner
 	return create("UICorner", { CornerRadius = UDim.new(0, radius or Theme.corner) })
 end
 
--- Вертикальный градиент: умножает цвет заливки, сверху как есть, снизу
--- темнее на depth. Множитель, а не свои цвета: заливку кнопки меняют
--- на лету (погасить, подсветить), и градиент обязан пережить это.
+-- Вертикальный градиент-множитель: сверху как есть, снизу темнее на depth.
 function Widgets.gradient(depth: number?): UIGradient
 	local d = 1 - (depth or 0.14)
 	return create("UIGradient", {
@@ -65,9 +66,24 @@ function Widgets.gradient(depth: number?): UIGradient
 	})
 end
 
--- Обводка текста по буквам (Contextual): Border обводит прямоугольник
--- самой надписи. Две обводки на одном объекте живут вместе — проверено:
--- у кнопки Border по краю и Contextual по буквам рисуются обе.
+-- Объём кнопки: жёсткая ступень в градиенте — верх как есть, нижняя
+-- пятая часть темнее. Множитель, поэтому переживает перекраску кнопки.
+function Widgets.band(): UIGradient
+	local d = 0.6
+	local edge = 1 - Theme.band
+	return create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, WHITE),
+			ColorSequenceKeypoint.new(edge, WHITE),
+			ColorSequenceKeypoint.new(edge + 0.004, Color3.new(d, d, d)),
+			ColorSequenceKeypoint.new(1, Color3.new(d, d, d)),
+		}),
+		Rotation = 90,
+	})
+end
+
+-- Обводка текста по буквам. На одном объекте живёт вместе с обводкой
+-- по краю (Border) — проверено.
 function Widgets.textStroke(thickness: number?): UIStroke
 	return create("UIStroke", {
 		Color = Theme.color.ink, Thickness = thickness or Theme.textStroke,
@@ -75,12 +91,8 @@ function Widgets.textStroke(thickness: number?): UIStroke
 	})
 end
 
--- Что скругляется вместе с блоком: накладки во всю площадь. У блика свой
--- радиус, он не трогается.
-local FACET = { Fill = true, Shade = true, Lip = true, Studs = true, Bevel = true, Edge = true }
+local FACET = { Fill = true, Shade = true, Lip = true, Studs = true, Rays = true, Gloss = true, Bevel = true, Edge = true }
 
--- Скруглить готовый блок и его накладки. Радиус общий (Theme.corner);
--- нулевой радиус вернёт прямые углы, и все места вызова это переживут.
 local function rounded(frame: GuiObject, radius: number?)
 	local r = radius or Theme.corner
 	if r <= 0 then return frame end
@@ -94,18 +106,35 @@ local function rounded(frame: GuiObject, radius: number?)
 end
 Widgets.rounded = rounded
 
--- Плита под панелью: кремовая страница с обводкой. Имя осталось от прежней
--- студовой плиты: студов на ней больше нет, текстура снята вместе с тёмным
--- стилем, а вызовы по всему HUD те же.
+-- Слой студов поверх любой заливки
+function Widgets.studLayer(alpha: number?): ImageLabel
+	return create("ImageLabel", {
+		Name = "Studs", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		Image = STUD_TEXTURE, ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(STUD_TILE, STUD_TILE),
+		ImageTransparency = alpha or Theme.studAlpha, ZIndex = 0,
+	})
+end
+
+-- Слой лучей (солнце из центра) поверх цветной плитки
+function Widgets.rays(alpha: number?): ImageLabel
+	return create("ImageLabel", {
+		Name = "Rays", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		Image = RAYS_TEXTURE, ScaleType = Enum.ScaleType.Stretch,
+		ImageTransparency = alpha or Theme.raysAlpha, ZIndex = 0,
+	})
+end
+
+-- Плита в студах: тёмная заливка, студы поверх, скругление
 function Widgets.studs(props: { [string]: any }): Frame
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.stud
 	props.BorderSizePixel = 0
 	props.ClipsDescendants = true
-	return rounded(create("Frame", props))
+	local frame = create("Frame", props)
+	Widgets.studLayer().Parent = frame
+	return rounded(frame)
 end
 
--- Фаска и кромка прежней огранки — пустышки ради старых вызовов: на белой
--- карточке тёмная полоса снизу читалась бы грязью, светлая сверху невидима.
 function Widgets.bevel(_height: number?): Frame
 	return create("Frame", {
 		Name = "Bevel", Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0,
@@ -118,24 +147,65 @@ function Widgets.edge(_height: number?): Frame
 	})
 end
 
--- Глянец: белая таблетка в верхней части блока, с полями, чтобы не касаться
--- обводки. Аргумент — доля высоты, как у прежнего блика.
+-- Лёгкий блик по верху: чуть светлее верхняя половина
 function Widgets.sheen(height: number?): Frame
 	return create("Frame", {
-		Name = "Sheen", Size = UDim2.new(1, -14, height or Theme.sheen.height, 0),
-		Position = UDim2.fromOffset(7, 4), BackgroundColor3 = WHITE,
-		BackgroundTransparency = Theme.sheen.alpha, BorderSizePixel = 0, ZIndex = 0,
-	}, { Widgets.corner(12) })
+		Name = "Sheen", Size = UDim2.new(1, 0, height or Theme.sheen.height, 0),
+		BackgroundColor3 = WHITE, BackgroundTransparency = Theme.sheen.alpha,
+		BorderSizePixel = 0, ZIndex = 0,
+	})
 end
 
--- Огранка целиком: теперь это глянец и градиент. Одним вызовом, чтобы
--- цветной блок не собирал их вручную.
+-- Глянец шапки: две косые светлые полосы. Не повёрнутые кадры —
+-- ClipsDescendants повёрнутое НЕ режет, и полосы торчали за шапку, —
+-- а одна белая накладка с косым градиентом прозрачности: полосы
+-- перпендикулярны оси градиента и обрезаются краями самой накладки.
+function Widgets.gloss(): { Instance }
+	return {
+		create("Frame", {
+			Name = "Gloss", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE,
+			BorderSizePixel = 0, ZIndex = 0,
+		}, {
+			create("UIGradient", {
+				Rotation = 24,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.56, 1),
+					NumberSequenceKeypoint.new(0.565, 0.7), NumberSequenceKeypoint.new(0.62, 0.7),
+					NumberSequenceKeypoint.new(0.625, 1), NumberSequenceKeypoint.new(0.68, 1),
+					NumberSequenceKeypoint.new(0.685, 0.76), NumberSequenceKeypoint.new(0.8, 0.76),
+					NumberSequenceKeypoint.new(0.805, 1), NumberSequenceKeypoint.new(1, 1),
+				}),
+			}),
+		}),
+	}
+end
+
+-- Огранка целиком: у цветного блока — градиент и блик
 function Widgets.facets(): { Instance }
-	return { Widgets.sheen(), Widgets.gradient() }
+	return { Widgets.gradient(0.16), Widgets.sheen(0.5) }
 end
 
--- Обводка блока. Толщина в пикселях намеренно: ScaledSize вместе с UIScale
--- на том же поддереве раздувает обводку в кляксы.
+-- Цветная шапка окна: градиент, косой глянец, обводка, скругление
+function Widgets.header(props: { [string]: any }): Frame
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.shop
+	props.BorderSizePixel = 0
+	local kids = { Widgets.gradient(0.2), Widgets.outline(props.Outline or Theme.outline) }
+	props.Outline = nil
+	for _, g in ipairs(Widgets.gloss()) do table.insert(kids, g) end
+	return rounded(create("Frame", props, kids))
+end
+
+-- Цветная плитка товара: заливка, лучи из центра, студы, обводка
+function Widgets.tile(props: { [string]: any }, children: { Instance }?): Frame
+	local kids = { Widgets.outline(props.Outline or 2.5), Widgets.rays(), Widgets.studLayer(0.6) }
+	props.Outline = nil
+	for _, c in ipairs(children or {}) do table.insert(kids, c) end
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.tile
+	props.BorderSizePixel = 0
+	props.ClipsDescendants = true
+	return rounded(create("Frame", props, kids))
+end
+
 function Widgets.outline(thickness: number?, color: Color3?): UIStroke
 	return create("UIStroke", {
 		Color = color or Theme.color.ink,
@@ -151,57 +221,42 @@ function Widgets.padding(all: number): UIPadding
 	})
 end
 
--- Гнездо под иконку: цветной кружок своего тона (Theme.tone) с белой
--- иконкой. Без иконки — светлый скруглённый квадрат под миниатюру модели.
--- Своя заливка (BackgroundColor3) уважается: на светлой иконка тёмная,
--- на тёмной белая.
+-- Гнездо под иконку: на референсе иконки лежат прямо на цвете, без
+-- гнёзд, поэтому по умолчанию гнездо ПРОЗРАЧНОЕ — только картинка
+-- (иконка в своём цвете, на тёмном и цветном она читается). Своя
+-- заливка (BackgroundColor3) даёт тёмный ящик с обводкой — под поле
+-- ввода.
 function Widgets.inset(props: { [string]: any }): Frame
 	local glyph = props.Glyph
 	if glyph == "" then glyph = nil end
 	local maxSize = props.MaxTextSize or 26
 	props.Glyph, props.MaxTextSize = nil, nil
 	local icon = Icons.get(glyph)
-	local tone = icon and Theme.tone[glyph] or nil
-	local custom = props.BackgroundColor3 ~= nil
-	local fill = props.BackgroundColor3 or tone or Theme.color.well
-	props.BackgroundColor3 = fill
+	local iconColor = props.IconColor
+	props.IconColor = nil
+	local boxed = props.BackgroundColor3 ~= nil
+	props.BackgroundTransparency = boxed and 0 or 1
+	-- цвет стоит и у прозрачного гнезда: хотбар приоткрывает его сам
+	props.BackgroundColor3 = props.BackgroundColor3 or Theme.color.well
 	props.BorderSizePixel = 0
-	local frame = create("Frame", props, {
-		Widgets.corner(glyph and PILL or math.max(6, Theme.corner - 6)),
-		Widgets.outline(2.5),
-	})
-	if not isLight(fill) then Widgets.gradient(0.16).Parent = frame end
+	local frame = create("Frame", props, boxed and { Widgets.corner(), Widgets.outline(2.5) } or {})
 	if icon then
 		create("ImageLabel", {
-			Name = "Glyph", Image = icon.id,
-			ImageColor3 = isLight(fill) and Theme.color.text or Theme.color.onColor,
+			Name = "Glyph", Image = icon.id, ImageColor3 = iconColor or icon.color,
 			BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), Parent = frame,
+			Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), Parent = frame,
 		})
 	elseif glyph then
-		-- эмодзи (биомы, подарок) — там, где у иконки ещё нет картинки
 		Widgets.label({
 			Name = "Glyph", Text = glyph, Font = Theme.fontIcon,
 			Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = maxSize,
-			TextColor3 = isLight(fill) and Theme.color.text or Theme.color.onColor,
 			Shadow = false, Parent = frame,
 		})
-	end
-	if custom then
-		-- гнездо перекрашивают на лету (погасить, подсветить): иконка следует
-		frame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
-			local g = frame:FindFirstChild("Glyph")
-			local light = isLight(frame.BackgroundColor3)
-			if g and g:IsA("ImageLabel") then g.ImageColor3 = light and Theme.color.text or Theme.color.onColor end
-			if g and g:IsA("TextLabel") then g.TextColor3 = light and Theme.color.text or Theme.color.onColor end
-		end)
 	end
 	return frame
 end
 
--- Текст. По умолчанию тёмный без обводки — он лежит на светлой странице.
--- Белый (onColor) или с явным Shadow = true — с чернильной обводкой по
--- буквам: так текст держится на цветном блоке.
+-- Текст: белый с чёрной обводкой по буквам. Shadow = false снимает обводку.
 function Widgets.label(props: { [string]: any }): TextLabel
 	local maxSize = props.MaxTextSize
 	local shadow = props.Shadow
@@ -211,7 +266,7 @@ function Widgets.label(props: { [string]: any }): TextLabel
 	props.Font = props.Font or Theme.font
 	props.TextColor3 = props.TextColor3 or Theme.color.text
 	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Center
-	if shadow == nil then shadow = props.TextColor3 == Theme.color.onColor end
+	if shadow == nil then shadow = true end
 
 	local lbl = create("TextLabel", props)
 	if shadow then
@@ -223,7 +278,7 @@ function Widgets.label(props: { [string]: any }): TextLabel
 	return lbl
 end
 
--- Карточка: белая, с обводкой, скруглённая
+-- Тёмная карточка с обводкой
 function Widgets.card(props: { [string]: any }, children: { Instance }?): Frame
 	local kids = { Widgets.outline(props.Outline) }
 	for _, c in ipairs(children or {}) do table.insert(kids, c) end
@@ -241,8 +296,6 @@ local function pressable(button: GuiButton, fill: Frame)
 	local function to(alpha: number, time: number)
 		TweenService:Create(fill, TweenInfo.new(time, Enum.EasingStyle.Quad), { BackgroundTransparency = alpha }):Play()
 	end
-	-- Один хук на все кнопки проекта: pressable вешается и в menuButton,
-	-- и в Widgets.button, других кнопок в интерфейсе нет.
 	button.Activated:Connect(function() Audio.play("ui_click") end)
 	button.MouseEnter:Connect(function() to(base + 0.12, 0.1) end)
 	button.MouseLeave:Connect(function() to(base, 0.1) end)
@@ -250,18 +303,7 @@ local function pressable(button: GuiButton, fill: Frame)
 	button.MouseButton1Up:Connect(function() to(base + 0.12, 0.08) end)
 end
 
--- Обводка букв на кнопке живёт, пока текст белый: погашенная кнопка
--- (серый текст на светлой заливке) обводки не носит. Кнопки гасят и
--- зажигают на лету прямой записью TextColor3, поэтому — слушатель.
-local function followText(btn: TextButton, stroke: UIStroke)
-	local function apply()
-		stroke.Transparency = (btn.TextColor3 == Theme.color.onColor) and 0 or 1
-	end
-	apply()
-	btn:GetPropertyChangedSignal("TextColor3"):Connect(apply)
-end
-
--- Кнопка меню: цветной блок, иконка в гнезде слева, подпись рядом.
+-- Кнопка меню: цветной блок, иконка слева, подпись
 function Widgets.menuButton(props: { [string]: any }): TextButton
 	local accent = props.Accent or Theme.color.shop
 	local glyph = props.Glyph or "?"
@@ -274,30 +316,28 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 	props.Text = ""
 	props.BorderSizePixel = 0
 
-	local kids = Widgets.facets()
-	table.insert(kids, Widgets.outline())
+	local kids = { Widgets.band(), Widgets.outline() }
 	table.insert(kids, create("UISizeConstraint", { MinSize = Vector2.new(44, 44) }))
 	table.insert(kids, create("Frame", {
 		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE,
 		BackgroundTransparency = 1, BorderSizePixel = 0,
 	}))
-	local button = rounded(create("TextButton", props, kids), PILL)
+	local button = rounded(create("TextButton", props, kids))
 
 	Widgets.inset({
-		Name = "Well", Glyph = glyph, MaxTextSize = 30,
-		Size = UDim2.new(0, 42, 1, -16), Position = UDim2.fromOffset(8, 8), Parent = button,
+		Name = "Well", Glyph = glyph, MaxTextSize = 30, IconColor = WHITE,
+		Size = UDim2.new(0, 42, 1, -16), Position = UDim2.fromOffset(8, 6), Parent = button,
 	})
 	Widgets.label({
 		Name = "Label", Text = text,
-		Size = UDim2.new(1, -62, sub and 0.52 or 1, 0),
+		Size = UDim2.new(1, -62, sub and 0.52 or 0.8, 0),
 		Position = UDim2.new(0, 56, 0, sub and 6 or 0),
-		TextScaled = true, MaxTextSize = 24, TextColor3 = Theme.color.onColor, Parent = button,
+		TextScaled = true, MaxTextSize = 24, Parent = button,
 	})
 	if sub then
 		Widgets.label({
 			Name = "Sub", Text = sub,
 			Size = UDim2.new(1, -62, 0.32, 0), Position = UDim2.new(0, 56, 0.56, 0),
-			TextColor3 = Theme.color.onColor,
 			TextScaled = true, MaxTextSize = 17, Parent = button,
 		})
 	end
@@ -306,38 +346,50 @@ function Widgets.menuButton(props: { [string]: any }): TextButton
 	return button
 end
 
--- Кнопка: таблетка цвета Accent с градиентом, глянцем и белым текстом
--- в обводке. Погашенная — светло-серая с серым текстом, размер тот же:
--- кнопка, которая растёт или сжимается, уезжает из-под курсора в раскладке.
+-- Объёмная кнопка: цвет Accent, тёмная полоса понизу (band), чёрная
+-- обводка, белый текст с обводкой; текст не заходит на полосу
+-- (UIPadding снизу). Icon — картинка слева от текста (значок Robux).
+-- Погашенная — серая, размер тот же: кнопка, которая растёт или
+-- сжимается, уезжает из-под курсора в раскладке.
 function Widgets.button(props: { [string]: any }): TextButton
 	local accent = props.Accent or Theme.color.shop
 	local maxSize = props.MaxTextSize or 20
 	local enabled = props.Enabled ~= false
-	props.Accent, props.MaxTextSize, props.Enabled = nil, nil, nil
-	props.BackgroundColor3 = enabled and accent or Theme.color.panelDeep
+	local icon = props.Icon
+	props.Accent, props.MaxTextSize, props.Enabled, props.Icon = nil, nil, nil, nil
+	props.BackgroundColor3 = enabled and accent or Theme.color.locked
 	props.AutoButtonColor = false
 	props.Font = Theme.font
-	props.TextColor3 = enabled and Theme.color.onColor or Theme.color.locked
+	props.TextColor3 = enabled and Theme.color.text or Theme.color.textDim
 	props.Active = enabled
 	props.BorderSizePixel = 0
 	props.TextScaled = props.TextScaled ~= false
 
-	local stroke = Widgets.textStroke(Theme.textStroke * 0.85)
-	local kids = { Widgets.sheen(0.40), Widgets.gradient(0.16), Widgets.outline(3), stroke }
+	local kids = { Widgets.band(), Widgets.outline(2.5), Widgets.textStroke(Theme.textStroke * 0.85) }
 	table.insert(kids, create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }))
+	table.insert(kids, create("UIPadding", {
+		PaddingBottom = UDim.new(Theme.band, 0), PaddingTop = UDim.new(0, 2),
+		PaddingLeft = UDim.new(0, icon and 26 or 4), PaddingRight = UDim.new(0, 4),
+	}))
 	table.insert(kids, create("Frame", {
 		Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE,
 		BackgroundTransparency = 1, BorderSizePixel = 0,
 	}))
-	local btn = rounded(create("TextButton", props, kids), PILL)
-	followText(btn, stroke)
+	local btn = rounded(create("TextButton", props, kids))
+	if icon then
+		create("ImageLabel", {
+			Name = "Icon", Image = icon, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.new(0, 20, 0.6, 0), Position = UDim2.new(0, -20, 0.4, 0), AnchorPoint = Vector2.new(0, 0.5),
+			Parent = btn,
+		})
+	end
 	-- Погашенной отклик не нужен: подсветка под курсором обещает нажатие,
 	-- которого не будет.
 	if enabled then pressable(btn, btn:FindFirstChild("Fill") :: Frame) end
 	return btn
 end
 
--- Полоса: светлая дорожка, цветная заливка, обе таблеткой
+-- Полоса: тёмная дорожка, цветная заливка
 function Widgets.bar(props: { [string]: any }): Frame
 	local fill = props.Fill or 0.5
 	local accent = props.Accent or Theme.color.growing
@@ -350,7 +402,7 @@ function Widgets.bar(props: { [string]: any }): Frame
 			Name = "Fill", Size = UDim2.fromScale(math.clamp(fill, 0, 1), 1),
 			BackgroundColor3 = accent, BorderSizePixel = 0,
 		}),
-	}), PILL)
+	}), 4)
 end
 
 return Widgets
