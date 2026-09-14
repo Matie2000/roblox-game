@@ -803,12 +803,23 @@ function Hotbar.start(gui: ScreenGui)
 	-- Не по gameProcessed, а по фокусу: штатный скрипт рюкзака и выключенный
 	-- может пометить цифру «обработанной», а нам важно одно — не ловить
 	-- цифры, которые игрок печатает в поле кода.
+	-- «`» — и «ё»: та же клавиша на русской раскладке Windows, а на Mac
+	-- в раскладке «Русская» ё сидит на другой физической клавише, и KeyCode
+	-- там не Backquote. Поэтому смотрим не только код, но и символ клавиши
+	-- в текущей раскладке (GetStringForKeyCode). Открывает и закрывает,
+	-- как штатный рюкзак.
+	local TILDE = { ["`"] = true, ["~"] = true, ["ё"] = true, ["Ё"] = true, ["§"] = true, ["±"] = true }
+	local function isBackquote(key: Enum.KeyCode): boolean
+		if key == Enum.KeyCode.Backquote then return true end
+		local ok, str = pcall(function() return UserInputService:GetStringForKeyCode(key) end)
+		return ok and type(str) == "string" and TILDE[str] == true
+	end
 	UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 		if UserInputService:GetFocusedTextBox() then return end
 		local i = NUM[input.KeyCode]
 		if i then toggleSlot(i); return end
-		if input.KeyCode == Enum.KeyCode.Backquote then setPanel(not panel.Visible) end
+		if isBackquote(input.KeyCode) then setPanel(not panel.Visible) end
 	end)
 
 	----------------------------------------------------------------

@@ -71,6 +71,57 @@ function Audio.setVolume(v: number)
 end
 
 ----------------------------------------------------------------
+-- Музыка
+----------------------------------------------------------------
+-- Фоновый трек — один на игру, петлёй, только у себя (это личное, как
+-- и громкость). Своя группа «Music», чтобы регулятор MUSIC в настройках
+-- не трогал звуки, и наоборот. Группу строит клиент: серверу музыка
+-- не нужна, и ни один серверный звук в неё не попадает. Трек — «Relaxed
+-- Scene» (APM Music, Themes International, 97 с, «gentle, melodic theme
+-- with relaxed movement»), выбран владельцем в Creator Store.
+local MUSIC_GROUP = "Music"
+local musicGroup: SoundGroup? = nil
+local musicSound: Sound? = nil
+
+Audio.music = { id = "rbxassetid://1848354536", volume = 0.28 }   -- Relaxed Scene, 97 с
+
+function Audio.musicInit(): SoundGroup?
+	if RunService:IsServer() then return nil end
+	if musicGroup and musicGroup.Parent then return musicGroup end
+	local made = SoundService:FindFirstChild(MUSIC_GROUP)
+	if not made then
+		made = Instance.new("SoundGroup")
+		made.Name = MUSIC_GROUP
+		made.Volume = 1
+		made.Parent = SoundService
+	end
+	musicGroup = made :: SoundGroup
+	return musicGroup
+end
+
+function Audio.setMusicVolume(v: number)
+	local g = Audio.musicInit()
+	if g then g.Volume = math.clamp(v, 0, 1) end
+end
+
+-- Завести фон. Зовётся после предзагрузки: Sound с незагруженным SoundId
+-- при первом Play молчит, и петля не завелась бы вовсе.
+function Audio.startMusic(): Sound?
+	if RunService:IsServer() then return nil end
+	if musicSound and musicSound.Parent then return musicSound end
+	local sound = Instance.new("Sound")
+	sound.Name = "MusicTrack"   -- не "Music": так зовётся группа рядом
+	sound.SoundId = Audio.music.id
+	sound.Volume = Audio.music.volume
+	sound.Looped = true
+	sound.SoundGroup = Audio.musicInit()
+	sound.Parent = SoundService
+	sound:Play()
+	musicSound = sound
+	return sound
+end
+
+----------------------------------------------------------------
 -- Таблица звуков
 ----------------------------------------------------------------
 -- volume — на месте вызова его нет намеренно: библиотечные записи разной
@@ -276,6 +327,13 @@ end
 -- модерацией ассет выдаст здесь ошибку в консоли, а не тишину в бою.
 function Audio.preload()
 	local list, seen = {}, {}
+	for _, spec in pairs({ Audio.music }) do
+		seen[spec.id] = true
+		local probe = Instance.new("Sound")
+		probe.SoundId = spec.id
+		probe.Parent = SoundService
+		table.insert(list, probe)
+	end
 	for _, spec in pairs(Audio.ids) do
 		if not seen[spec.id] then
 			seen[spec.id] = true

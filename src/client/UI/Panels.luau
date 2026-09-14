@@ -142,6 +142,11 @@ end
 function Panels.robuxBuy(id: string, button: TextButton?)
 	local item = ShopList.robuxItem(id)
 	local productId = ShopList.robux.products[id] or 0
+	-- купленное навсегда второй раз не продаётся
+	if item and item.forever and ShopList.boostForever(State.get(), id) then
+		Audio.play("bad")
+		return
+	end
 	if not item or productId == 0 then
 		Audio.play("bad")
 		if button then
@@ -157,10 +162,11 @@ function Panels.robuxBuy(id: string, button: TextButton?)
 	if not ok then warn("[Panels] Robux: " .. tostring(err)) end
 end
 
--- Сколько минут буста осталось, или nil.
-local function boostLeft(id: string): number?
+-- Сколько минут буста осталось, или nil; для купленного навсегда — "forever".
+local function boostLeft(id: string): (number | string)?
 	local snap = State.get()
 	local until_ = snap.boosts and snap.boosts[id]
+	if until_ == ShopList.FOREVER then return "forever" end
 	if type(until_) ~= "number" or until_ <= os.time() then return nil end
 	return math.ceil((until_ - os.time()) / 60)
 end
@@ -232,7 +238,7 @@ function Panels.shop(): Frame
 	local rows = shelf("BOOSTS", 3, 206)
 	for i, b in ipairs(ShopList.robux.boosts) do
 		local _, btn = card(rows, i, b, b.glyph, b.accent, b.name, b.gain, ("%d"):format(b.price), b.blurb)
-		if b.minutes then boostBtns[#boostBtns + 1] = { id = b.id, btn = btn, price = b.price } end
+		if b.minutes or b.forever then boostBtns[#boostBtns + 1] = { id = b.id, btn = btn, price = b.price } end
 	end
 	rows = shelf("SPEED POINTS", 5, 150)
 	for i, p in ipairs(ShopList.robux.speed) do
@@ -244,7 +250,7 @@ function Panels.shop(): Frame
 	end
 	order += 1
 	Widgets.label({
-		Text = "Boosts run 30 minutes from purchase and stack in time. Bought money does not count on the TOP EARNED board.",
+		Text = "2x MONEY runs 30 minutes from purchase and stacks in time; 2x GROWTH is a one-time purchase, forever. Bought money does not count on the TOP EARNED board.",
 		LayoutOrder = order, Size = UDim2.new(1, -10, 0, 34), TextWrapped = true, TextScaled = true, MaxTextSize = 13,
 		TextColor3 = Theme.color.textDim, Parent = list,
 	})
@@ -253,7 +259,15 @@ function Panels.shop(): Frame
 	local function paint()
 		for _, b in ipairs(boostBtns) do
 			local left = boostLeft(b.id)
-			b.btn.Text = left and ("ACTIVE %dm"):format(left) or ("%d"):format(b.price)
+			if left == "forever" then
+				b.btn.Text = "OWNED"
+				b.btn.Active = false
+				b.btn.BackgroundColor3 = Theme.color.locked
+			elseif left then
+				b.btn.Text = ("ACTIVE %dm"):format(left)
+			else
+				b.btn.Text = ("%d"):format(b.price)
+			end
 		end
 	end
 	paint()
@@ -533,7 +547,7 @@ end
 -- Ни одного обработчика, ни одного живого значения.
 --
 -- Из тех пяти строк выжили не все, и это честнее, чем оставить нарисованное:
---   Music        снят — в игре ноль музыкальных треков, он крутил бы тишину
+--   Music        вернулся, когда появился трек (сентябрь 2026): ступени громкости
 --   Low graphics стал LOW DETAIL — настоящее качество рендера нам не
 --                принадлежит, `Lighting.Technology` и `SavedQualityLevel`
 --                закрыты от игровых скриптов; зато наша косметика — наша
@@ -666,21 +680,13 @@ function Panels.settings(): Frame
 	howBtn.Activated:Connect(function() Tutorial.show(1) end)
 
 	steps(row(1, "SOUND", "Everything the game plays"), "sfx", STEPS, Theme.color.shop)
-	steps(row(2, "DETAIL", "Draw other players' vines and load"), "detail",
+	-- Музыка настоящая с сентября 2026: «Relaxed Scene» (APM) фоном,
+	-- своя группа громкости — те же четыре ступени.
+	steps(row(2, "MUSIC", "Background track"), "music", STEPS, Theme.color.storage)
+	steps(row(3, "DETAIL", "Draw other players' vines and load"), "detail",
 		{ { "LOW", 0 }, { "FULL", 1 } }, Theme.color.index)
-	toggle(row(3, "SHADOWS"), "shadows", Theme.color.speed)
-	toggle(row(4, "PLAYER NAMES"), "names", Theme.color.garden)
-
-	-- Мёртвая строка оставлена ВИДИМОЙ и честно подписанной. Убрать её
-	-- совсем — значит однажды забыть, что музыки нет; нарисовать рабочей —
-	-- соврать. Погашена в locked, как заблокированный товар на витрине.
-	local dead = row(5, "MUSIC", "No music in the game yet")
-	dead.BackgroundColor3 = Theme.color.panelDeep
-	Widgets.label({
-		Text = "—", Size = UDim2.fromOffset(86, 36), Position = UDim2.new(1, -100, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5), TextScaled = true, MaxTextSize = 22,
-		TextColor3 = Theme.color.locked, Parent = dead,
-	})
+	toggle(row(4, "SHADOWS"), "shadows", Theme.color.speed)
+	toggle(row(5, "PLAYER NAMES"), "names", Theme.color.garden)
 
 	----------------------------------------------------------------
 	-- Коды: секция ВНИЗУ того же списка, а не вкладка

@@ -123,8 +123,13 @@ end
 ----------------------------------------------------------------
 -- Scatter
 ----------------------------------------------------------------
--- legendary — положить первой нору колоссального размера: событие
--- раскладки (Config.legendary), в обычный бросок она не входит.
+-- legendary — положить первой нору с ЛЕГЕНДАРНЫМ семечком: событие
+-- раскладки (Config.legendary), в обычный бросок она не входит. Размер
+-- у неё СЛУЧАЙНЫЙ, все пять поровну (владелец: «не должна спауниться
+-- колоссальной сразу, с таким же шансом большой и небольшой»): после
+-- объявления её надо искать, а колоссальная читалась бы с другого конца
+-- локации. Начинка — Seeds.rollTop: секрет или легендарка, от размера
+-- не зависит; сама колоссальная нора теперь — один случай из пяти.
 local function scatter(zone, legendary: boolean?)
 	local root = spotsRoot()
 	local old = root:FindFirstChild(zone.id .. "_" .. zone.theme)
@@ -141,14 +146,9 @@ local function scatter(zone, legendary: boolean?)
 	local placed: { { x: number, z: number, r: number } } = {}
 	clutterParams.FilterDescendantsInstances = clutterList()
 
-	for i = 1, want do
-		local pick, sizeIndex = Config.rollSpot(rng)
-		if legendary and i == 1 then
-			sizeIndex = #Config.spotSizes
-			pick = Config.spotSizes[sizeIndex]
-		end
-		local R = pick.r
-		local x, z
+	-- Место под нору радиуса R: sc.tries попыток, каждая проверяет стену,
+	-- соседей, землю и декор в коробке. nil — не нашлось.
+	local function findSpot(R: number): (number?, number?)
 		for _ = 1, sc.tries do
 			local tz = rng:NextNumber(zone.z0 + sc.edgeMargin, zone.z1 - sc.edgeMargin)
 			local limit = halfWidth(tz) - sc.wallMargin - R
@@ -163,10 +163,32 @@ local function scatter(zone, legendary: boolean?)
 				-- иначе нора на камне бралась бы с первой попытки
 				if okHere then
 					local gy = groundY(tx, tz)
-					if gy and not clutterAt(tx, gy, tz, R) then x, z = tx, tz break end
+					if gy and not clutterAt(tx, gy, tz, R) then return tx, tz end
 				end
 			end
 		end
+		return nil, nil
+	end
+
+	for i = 1, want do
+		local pick, sizeIndex = Config.rollSpot(rng)
+		local top = legendary and i == 1
+		local x, z
+		if top then
+			-- Легендарная нора обязана лечь: размер бросается поровну,
+			-- а не нашлось места под крупную — пробуем на размер меньше,
+			-- до крошечной. Раньше колоссальная, не найдя места (сакура
+			-- с её камнями), тихо пропадала — объявление врало.
+			sizeIndex = rng:NextInteger(1, #Config.spotSizes)
+			for si = sizeIndex, 1, -1 do
+				pick = Config.spotSizes[si]
+				x, z = findSpot(pick.r)
+				if x then sizeIndex = si; break end
+			end
+		else
+			x, z = findSpot(pick.r)
+		end
+		local R = pick.r
 		if x then
 			local gy = groundY(x, z)
 			if gy then
@@ -181,6 +203,7 @@ local function scatter(zone, legendary: boolean?)
 				-- сервер должен знать, что лежит в норе, до того как к ней подойдут.
 				m:SetAttribute("Size", sizeIndex)
 				local seed = Seeds.roll(zone.id, sizeIndex, rng)
+				if top then seed.slot = Seeds.rollTop(zone.id, rng) end
 				m:SetAttribute("Slot", seed.slot)
 				m:SetAttribute("Mutation", seed.mutation)
 				m.Parent = bin

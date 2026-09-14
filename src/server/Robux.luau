@@ -43,8 +43,17 @@ local GRANT = {}
 
 local function boost(player: Player, data, item)
 	data.boosts = data.boosts or {}
+	-- Навсегда: одна отметка Shops.FOREVER, повторная покупка ничего не ломает
+	-- (витрина гасит кнопку в OWNED, но квитанция может прийти и дважды).
+	if item.forever then
+		data.boosts[item.id] = Shops.FOREVER
+		notify(player, ("%s — forever"):format(item.name))
+		return
+	end
 	local now = os.time()
-	local from = math.max(now, data.boosts[item.id] or 0)
+	local was = data.boosts[item.id]
+	if was == Shops.FOREVER then return end
+	local from = math.max(now, was or 0)
 	data.boosts[item.id] = from + item.minutes * 60
 	notify(player, ("%s for %d minutes"):format(item.name, item.minutes))
 end

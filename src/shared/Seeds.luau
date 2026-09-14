@@ -441,6 +441,30 @@ end
 
 -- Начинка норы целиком: вид и мутация решаются при раскладке, а не при
 -- выкапывании, чтобы сервер оставался единственным источником правды.
+-- Начинка ЛЕГЕНДАРНОЙ норы события: секрет (по secretShare) или легендарка
+-- (слот 8) — независимо от размера норы. Владелец, сентябрь 2026:
+-- «легендарная семечка не должна спауниться колоссальной сразу, с таким же
+-- шансом большой и небольшой» — размер норы у события теперь случайный,
+-- а редкость семечка внутри держится этим броском, а не размером.
+function Seeds.rollTop(biome: number, rng: Random): number
+	local secrets = secretsOf(biome)
+	if #secrets > 0 and rng:NextNumber() < Seeds.secretShare then
+		local total = 0
+		for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
+		local pick = rng:NextNumber() * total
+		for i, slot in ipairs(secrets) do
+			pick -= Seeds.secretWeights[i] or 1
+			if pick <= 0 then return slot end
+		end
+		return secrets[#secrets]
+	end
+	local best = 1
+	for _, slot in ipairs(slotsOf[biome] or {}) do
+		if slot <= 8 then best = math.max(best, slot) end
+	end
+	return best
+end
+
 function Seeds.roll(biome: number, sizeIndex: number, rng: Random)
 	local slot = Seeds.rollSlot(biome, sizeIndex, rng)
 	return {

@@ -273,24 +273,20 @@ local function stow(player: Player, slot)
 		kind = "seed", biome = slot.biome, slot = slot.slot, mutation = slot.mutation,
 		size = slot.size, stored = true,
 	})
-	-- Очки за ДОСТАВКУ, и только здесь. Не при выкапывании: иначе выгодно
-	-- было бы копать и бросать. Это главный источник скорости — игра платит
-	-- за дорогу с добычей, а велосипед остаётся полом для отошедших.
+	-- ОЧКОВ СКОРОСТИ ЗА ДОСТАВКУ БОЛЬШЕ НЕТ (владелец, сентябрь 2026:
+	-- «не нравится, что получаешь скорость, когда доносишь семечку —
+	-- убери»). Скорость теперь только с велосипеда (ставки ×1.5), трейлов
+	-- и ступеней за Robux; доставка платит семечком и глубиной для дейлика.
 	local data = Profile.get(player)
 	if ok and data then
-		local gain = Shops.deliverPoints(slot.biome, slot.size)
-		data.speedPoints = (data.speedPoints or 0) + gain
 		-- Глубина, из которой игрок УЖЕ доносил. По ней ежедневная награда
 		-- решает, из какого биома дарить семечко: подарок никогда не должен
-		-- перепрыгивать локацию. Пишется здесь, а не при выкапывании, ровно
-		-- по тому же правилу, что и очки.
+		-- перепрыгивать локацию. Пишется здесь, а не при выкапывании.
 		data.deepest = math.max(data.deepest or 1, slot.biome)
-		notify(player, ("+%s SPEED"):format(Seeds.count(gain)), "good")
-		-- Три ступени по величине награды: мелкое луговое и колоссальное
-		-- вулканическое не имеют права звучать одинаково.
-		Net.event("Sound"):FireClient(player,
-			gain >= 100000 and "deliver_big" or "deliver",
-			gain >= 5000 and 1.0 or 1.12)
+		-- Колоссальное звучит иначе, чем мелкое: та же лестница, что была
+		-- у очков, только по размеру норы.
+		local big = (slot.size or 1) >= 4
+		Net.event("Sound"):FireClient(player, big and "deliver_big" or "deliver", big and 1.0 or 1.12)
 	end
 	Carry.refresh(player)
 	-- Доставил — калитка, которую держала ноша, отпускается сразу.

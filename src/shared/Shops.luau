@@ -117,9 +117,12 @@ function Shops.stealSpeed(own: number, size: number?): number
 	return Shops.speedBase + Shops.stealKeep * (own - Shops.speedBase) - Shops.stealWeight * steps
 end
 
--- Очки за ДОНЕСЁННОЕ семечко. Главный источник: игра должна награждать бег
--- за добычей, а не сидение на месте. Велосипед остаётся полом для тех,
--- кто отошёл от клавиатуры.
+-- Очки «за доставку» — ТЕПЕРЬ ТОЛЬКО МЕРИЛО ДЛЯ ЕЖЕДНЕВНОЙ НАГРАДЫ
+-- (Daily считает подарок очков от глубины через эту функцию). Сама
+-- доставка очков не даёт с сентября 2026 (владелец: «получаешь скорость,
+-- когда доносишь семечку — так не должно быть, убери»): скорость идёт
+-- с велосипеда, трейлов и ступеней за Robux. Формула оставлена, чтобы
+-- дейлик не обнулился.
 Shops.deliverSize = { 1, 1.4, 2.2, 3.5, 6 }
 
 function Shops.deliverPoints(biome: number, size: number?): number
@@ -183,14 +186,14 @@ Shops.bikes = {
 	-- до ×35 и крупные норы вдвое чаще подняли деньги примерно вдвое, а цены
 	-- стояли. Велосипеды и трейлы дорожают мягче мест в саду (×2.5): они
 	-- дают скорость, а её владелец просил давать чуть щедрее.
-	{ id = 0, name = "Gym Trainer",    cost =          0, rate =   1000, color = Color3.fromRGB(150, 154, 162) },
-	{ id = 1, name = "Samurai Bike",   cost =      13500, rate =   2000, color = Color3.fromRGB(222,  52,  44) },
-	{ id = 2, name = "Jellyfish Bike", cost =     750000, rate =   6000, color = Color3.fromRGB(110, 200, 232) },
+	{ id = 0, name = "Gym Trainer",    cost =          0, rate =   1500, color = Color3.fromRGB(150, 154, 162) },
+	{ id = 1, name = "Samurai Bike",   cost =      13500, rate =   3000, color = Color3.fromRGB(222,  52,  44) },
+	{ id = 2, name = "Jellyfish Bike", cost =     750000, rate =   9000, color = Color3.fromRGB(110, 200, 232) },
 	-- Осьминог и скорпион поменяны местами (владелец: «скорпион — самый
 	-- редкий байк»); шаблоны в месте переименованы следом (bike3 ↔ bike5).
-	{ id = 3, name = "Octopus Bike",   cost =   12750000, rate =  20000, color = Color3.fromRGB(140,  84, 200) },
-	{ id = 4, name = "Valkyrie Bike",  cost =  217500000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
-	{ id = 5, name = "Scorpion Bike",  cost = 3750000000, rate = 180000, color = Color3.fromRGB( 70,  58,  76) },
+	{ id = 3, name = "Octopus Bike",   cost =   12750000, rate =  30000, color = Color3.fromRGB(140,  84, 200) },
+	{ id = 4, name = "Valkyrie Bike",  cost =  217500000, rate =  90000, color = Color3.fromRGB(236, 196,  96) },
+	{ id = 5, name = "Scorpion Bike",  cost = 3750000000, rate = 270000, color = Color3.fromRGB( 70,  58,  76) },
 }
 
 function Shops.bike(id: number?)
@@ -431,13 +434,16 @@ end
 -- устроено везде. Бусты по 30 минут — один заход в игру.
 Shops.robux = {
 	boosts = {
-		{ id = "money2x", name = "2x MONEY",     price =  79, minutes = 30, glyph = "money", accent = Color3.fromRGB( 95, 216, 106),
+		-- Цены владельца (сентябрь 2026): 2x MONEY 399, 2x GROWTH — НАВСЕГДА
+		-- за 299 (forever = true: покупается один раз, data.boosts.grow2x
+		-- = Shops.FOREVER), LUCKY SEED 399; GROW ALL и +1 SLOT как были.
+		{ id = "money2x", name = "2x MONEY",     price = 399, minutes = 30, glyph = "money", accent = Color3.fromRGB( 95, 216, 106),
 		  gain = "garden income ×2 · 30 min", blurb = "Every ripe plant pays double while the timer runs." },
-		{ id = "grow2x",  name = "2x GROWTH",    price =  59, minutes = 30, glyph = "seed", accent = Color3.fromRGB(143, 224, 112),
-		  gain = "seeds grow twice as fast · 30 min", blurb = "Everything in the garden ages at double speed." },
+		{ id = "grow2x",  name = "2x GROWTH",    price = 299, forever = true, glyph = "seed", accent = Color3.fromRGB(143, 224, 112),
+		  gain = "seeds grow twice as fast · forever", blurb = "Everything in your garden ages at double speed. One purchase, yours for good." },
 		{ id = "growall", name = "GROW ALL",     price =  99, glyph = "seed", accent = Color3.fromRGB(168, 232,  92),
 		  gain = "everything ripens now", blurb = "Every seed in your garden becomes a grown plant this second." },
-		{ id = "lucky",   name = "LUCKY SEED",   price = 149, glyph = "bag", accent = Color3.fromRGB(255, 195,  61),
+		{ id = "lucky",   name = "LUCKY SEED",   price = 399, glyph = "bag", accent = Color3.fromRGB(255, 195,  61),
 		  gain = "a Legendary seed, colossal size", blurb = "One colossal-burrow seed from the deepest zone you have delivered from." },
 		{ id = "slot",    name = "+1 GARDEN SLOT", price = 199, glyph = "plot", accent = Color3.fromRGB(232, 192,  90),
 		  gain = "one more plant, forever", blurb = "A ninth and a tenth place in the garden that money cannot buy." },
@@ -465,11 +471,18 @@ Shops.robux = {
 	slotCap = 10,   -- мест в саду с учётом купленных за Robux (деньгами — slotMax)
 }
 
--- Буст жив? data.boosts[id] — unix-время конца (пишет Robux.luau).
--- Одна функция и серверу (доход, очки, рост), и клиенту (таймер в витрине).
+-- Буст жив? data.boosts[id] — unix-время конца (пишет Robux.luau) или
+-- Shops.FOREVER для купленного навсегда (2x GROWTH). Одна функция
+-- и серверу (доход, рост), и клиенту (таймер и OWNED в витрине).
+Shops.FOREVER = -1
+
+function Shops.boostForever(data, id: string): boolean
+	return data ~= nil and data.boosts ~= nil and data.boosts[id] == Shops.FOREVER
+end
+
 function Shops.boostActive(data, id: string): boolean
 	local until_ = data and data.boosts and data.boosts[id]
-	return type(until_) == "number" and until_ > os.time()
+	return type(until_) == "number" and (until_ == Shops.FOREVER or until_ > os.time())
 end
 
 function Shops.boostMult(data, id: string): number

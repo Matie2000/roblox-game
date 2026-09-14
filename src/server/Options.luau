@@ -32,6 +32,7 @@ local last: { [number]: number } = {}
 --   flag   — строго булево
 local KIND = {
 	sfx = "number",      -- громкость звуков
+	music = "number",    -- громкость фоновой музыки
 	detail = "number",   -- 1 полная детализация, 0 облегчённая
 	shadows = "flag",
 	names = "flag",

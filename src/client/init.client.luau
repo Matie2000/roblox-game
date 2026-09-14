@@ -23,7 +23,11 @@ Harvest.start()
 
 -- Предзагрузка звука после HUD, а не до: без неё первое выкапывание проходит
 -- молча — Sound с незагруженным SoundId при первом Play не звучит.
-task.spawn(Audio.preload)
+task.spawn(function()
+	Audio.preload()
+	-- фон заводится после предзагрузки: петля с незагруженным SoundId молчит
+	Audio.startMusic()
+end)
 
 local map = workspace:WaitForChild("Map", 30)
 if map then

@@ -369,9 +369,13 @@ local function makeBanner(parent: Instance): (text: string, seconds: number, ton
 	return function(text: string, seconds: number, tone: string?)
 		if current then current:Destroy(); current = nil end
 		local accent = TONE[tone or ""] or Theme.color.text
+		-- Полупрозрачная плита (владелец: «полупрозрачным, но не сильно»):
+		-- объявление лежит поверх мира и не должно закрывать его целиком.
 		local card = Widgets.studs({
-			Size = UDim2.fromScale(1, 1), Parent = slot,
+			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.42, Parent = slot,
 		})
+		local studsLayer = card:FindFirstChild("Studs")
+		if studsLayer and studsLayer:IsA("ImageLabel") then studsLayer.ImageTransparency = 0.75 end
 		Widgets.outline(4).Parent = card
 		current = card
 		create("Frame", {

@@ -5,8 +5,8 @@
 -- и ничего, что переживает перезаход, кроме DataStore, нет. Действуют они
 -- ровно здесь, у себя, и до соседей не доезжают.
 --
--- ЧЕГО ЗДЕСЬ НЕТ И ПОЧЕМУ. Тумблера «Music» нет, потому что в игре ноль
--- музыкальных треков: он управлял бы тишиной. Строка «Low graphics»
+-- MUSIC — громкость фонового трека (Audio.startMusic, своя группа «Music»),
+-- ступени те же, что у звуков. Строка «Low graphics»
 -- переименована в LOW DETAIL, потому что настоящее качество рендера нам
 -- не принадлежит — `Lighting.Technology` и `SavedQualityLevel` закрыты
 -- от игровых скриптов, доступ у них RobloxScriptSecurity. Зато нам
@@ -23,7 +23,7 @@ local Options = {}
 
 -- tutorialDone — «обучение показано»: не настройка, а флаг, но едет тем же
 -- путём, потому что путь в профиль у клиента ровно один.
-local DEFAULTS = { sfx = 1, shadows = true, detail = 1, names = true, tutorialDone = false }
+local DEFAULTS = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, tutorialDone = false }
 local live = table.clone(DEFAULTS)
 
 -- Кто читает detail: Vines, Held и Harvest спрашивают через Options.detail().
@@ -62,6 +62,8 @@ end
 local function apply(name: string)
 	if name == "sfx" then
 		Audio.setVolume(live.sfx)
+	elseif name == "music" then
+		Audio.setMusicVolume(live.music)
 	elseif name == "shadows" then
 		if shadowsWere == nil then shadowsWere = Lighting.GlobalShadows end
 		-- Правка Lighting из клиентского скрипта не реплицируется: она

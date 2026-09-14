@@ -473,40 +473,15 @@ function Bikes.give(player: Player)
 	m.Parent = yard()
 	local seat = m.PrimaryPart :: Seat
 	seats[player.UserId] = seat
-	-- ТРЕНАЖЁР ИМЕННОЙ: садится только хозяин, и не наступив, а подсказкой.
-	-- Сиденье в Roblox по игрокам не разводится, поэтому само оно выключено
-	-- (`Disabled`: наступивший не садится вовсе), а хозяина сажает сервер
-	-- по `ProximityPrompt` «Ride» через `Seat:Sit`. Чужому подсказка
-	-- отвечает тостом; клиент (Dig.luau, PromptShown) её у чужих ещё
-	-- и прячет по атрибуту Owner. Владелец: «чтобы нельзя было сесть
-	-- на чужой велик, только на свой». Заодно ушло случайное усаживание:
-	-- велосипед стоит у калитки, и на него наступали, проходя мимо.
-	seat.Disabled = true
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "Ride"
-	prompt.ActionText = "Ride"
-	prompt.ObjectText = ("%s's bike"):format(player.DisplayName)
-	prompt.MaxActivationDistance = 9
-	prompt.HoldDuration = 0
-	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt:SetAttribute("Owner", player.UserId)
-	prompt.Parent = seat
-	prompt.Triggered:Connect(function(who: Player)
-		if who ~= player then
-			Net.event("Notify"):FireClient(who, ("That's %s's bike"):format(player.DisplayName), "bad")
-			return
-		end
-		local ch = who.Character
-		local hum = ch and ch:FindFirstChildWhichIsA("Humanoid")
-		if not hum or hum.Health <= 0 or hum.SeatPart or ch:GetAttribute("Rooted") then return end
-		if Carry.incapacitated(ch) then return end
-		-- Sit сажает и на выключенное сиденье: Disabled запрещает только
-		-- усаживание касанием.
-		seat:Sit(hum)
-	end)
-	-- Страховка на случай, если чужой всё же оказался в седле (ssit из
-	-- консоли, старый клиент): ссаживаем, как раньше.
+	-- ТРЕНАЖЁР ИМЕННОЙ, САДЯТСЯ ПРЫЖКОМ. Сиденье включено, как штатное:
+	-- подошёл, прыгнул на седло — сел (владелец, сентябрь 2026: «на E
+	-- неудобно, хочу прыгать на него»). Прежде оно было выключено,
+	-- а хозяина сажала подсказка «Ride» по E. Сиденье по игрокам не
+	-- разводится, поэтому чужого, севшего касанием, ссаживает тот же
+	-- обработчик Occupant с тостом «That's X's bike» — правило «только
+	-- на свой» держится им. Случайное усаживание мимоходом принято:
+	-- велосипед стоит у калитки, и на него надо именно прыгнуть.
+	seat.Disabled = false
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local hum = seat.Occupant
 		local rider = hum and hum.Parent and Players:GetPlayerFromCharacter(hum.Parent)

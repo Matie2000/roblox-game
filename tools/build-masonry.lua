@@ -53,7 +53,7 @@ local ZONES = {
 	  back = C(40,46,72), cornice = C(136,150,190), strip = C(190,230,255), chips = C(200,240,255) },
 	{ n = 8, theme = "volcano",  z0 = 4629,   z1 = 5511,   h = 6.6, len = { 22, 32 }, gap = 2.0, mat = Enum.Material.Basalt,
 	  tones = { C(66,54,54), C(58,46,46), C(76,62,60), C(50,40,40), C(70,58,56) },
-	  back = C(24,16,16), cornice = C(72,58,56), strip = C(255,110,40), chips = C(255,140,50) },
+	  back = C(24,16,16), cornice = C(72,58,56), strip = C(255,110,40), chips = C(255,140,50), endWall = true },
 }
 
 local function part(parent, size, cf, color, mat)
@@ -87,6 +87,65 @@ local function faceAt(segs, z)
 		if z >= s.z0 - 0.01 and z <= s.z1 + 0.01 then return s.face end
 	end
 	return segs[#segs] and segs[#segs].face or 0
+end
+
+-- ТОРЦЕВАЯ СТЕНА последней локации (владелец, сентябрь 2026: «самая
+-- последняя стена в локации с лавой не покрашена»). Строитель одевал
+-- только боковые стены — segments() берёт детали с длиной по Z, а торец
+-- лежит поперёк (Size.X 256). Здесь та же кладка по X между внутренними
+-- гранями боковых стен: подложка, шесть рядов, карниз, лента и крошки —
+-- всё в палитре локации, лицом в −Z.
+local function endWall(zone, model, rng)
+	local wall
+	for _, p in ipairs(Walls:GetChildren()) do
+		if p:IsA("BasePart") and p.Size.Y > 40 and p.Size.X > 150 and math.abs(p.Position.Z - zone.z1) < 30 then wall = p end
+	end
+	if not wall then return 0 end
+	local face = wall.Position.Z - wall.Size.Z / 2
+	local x1 = faceAt(segments(zone, 1), zone.z1 - 1)
+	local x0 = faceAt(segments(zone, -1), zone.z1 - 1)
+	if x1 <= x0 then return 0 end
+	local len, xc = x1 - x0, (x0 + x1) / 2
+	local count = 0
+	part(model, Vector3.new(len, 45, 0.6), CFrame.new(xc, 22.5, face - 0.3), zone.back, Enum.Material.Slate)
+	count += 1
+	if zone.cornice then
+		part(model, Vector3.new(len + 4, 1.8, 4), CFrame.new(xc, 44.6, face - 1.8), zone.cornice, zone.mat)
+		count += 1
+	end
+	if zone.strip then
+		local n = part(model, Vector3.new(len, 1.3, 1.3), CFrame.new(xc, 42.9, face - 3.5), zone.strip, Enum.Material.Neon)
+		n.Transparency = 0.05
+		count += 1
+	end
+	for row = 0, ROWS - 1 do
+		local y = ROW0 + row * STEP
+		local x = x0 + 0.6
+		local first = (row % 2 == 1) and rng:NextNumber(zone.len[1] * 0.35, zone.len[1] * 0.7) or nil
+		while x < x1 - 3 do
+			local bl = first or rng:NextNumber(zone.len[1], zone.len[2])
+			first = nil
+			local e = math.min(x + bl, x1 - 0.6)
+			if e - x >= 3 then
+				local tone = zone.tones[rng:NextInteger(1, #zone.tones)]
+				part(model, Vector3.new(e - x, zone.h, 2), CFrame.new((x + e) / 2, y, face - 1.6), tone, zone.mat)
+				count += 1
+			end
+			x = e + zone.gap
+		end
+	end
+	if zone.chips then
+		local x = x0 + 10
+		while x < x1 - 10 do
+			local row = rng:NextInteger(0, ROWS - 2)
+			local y = ROW0 + row * STEP + STEP / 2
+			local n = part(model, Vector3.new(rng:NextNumber(2, 5), STEP - zone.h + 0.2, 0.5), CFrame.new(x, y, face - 1.6), zone.chips, Enum.Material.Neon)
+			n.Transparency = 0.1
+			count += 1
+			x += rng:NextNumber(24, 44)
+		end
+	end
+	return count
 end
 
 local function build(zone)
@@ -165,16 +224,20 @@ local function build(zone)
 			end
 		end
 	end
+	if zone.endWall then count += endWall(zone, model, rng) end
 	model.Parent = folder
 	return count
 end
 
-return function()
+-- Без аргумента — все восемь локаций; с номером — только одна (`f(8)`).
+return function(only)
 	CHS:SetWaypoint("masonry before")
 	local report = {}
 	for _, zone in ipairs(ZONES) do
-		local ok, res = pcall(build, zone)
-		table.insert(report, ("%s: %s"):format(zone.theme, ok and tostring(res) or ("FAIL " .. tostring(res))))
+		if only == nil or zone.n == only then
+			local ok, res = pcall(build, zone)
+			table.insert(report, ("%s: %s"):format(zone.theme, ok and tostring(res) or ("FAIL " .. tostring(res))))
+		end
 	end
 	CHS:SetWaypoint("masonry after")
 	print(table.concat(report, "  "))
