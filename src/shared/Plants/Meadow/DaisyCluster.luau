@@ -180,7 +180,8 @@ return function(m)
 				face * CFrame.new(math.cos(a) * 2.75 * s, 0.85 * s, math.sin(a) * 2.75 * s), CORE_L, FABRIC)
 		end
 		if hi == 4 then
-			butterflyAt = top + nrm * 5.5 + side * 3.5
+			-- над самым цветком, а не рядом: в стороне она читалась чужой
+			butterflyAt = top + nrm * 3.4 + side * 0.8
 		end
 	end
 
@@ -238,15 +239,15 @@ return function(m)
 	-- Крылья наклонены вверх на 38° — сложенные плашмя они видны ребром
 	if butterflyAt then
 		local bf = CFrame.new(butterflyAt) * CFrame.Angles(0, math.rad(35), math.rad(-8))
-		part(m, BALL, Vector3.new(0.8, 0.8, 3.0), bf, INK, FABRIC)
-		part(m, BALL, Vector3.new(0.9, 0.9, 0.9), bf * CFrame.new(0, 0.1, -1.7), INK, FABRIC)
+		part(m, BALL, Vector3.new(0.9, 0.9, 3.6), bf, INK, FABRIC)
+		part(m, BALL, Vector3.new(1.0, 1.0, 1.0), bf * CFrame.new(0, 0.1, -2.0), INK, FABRIC)
 		for s = -1, 1, 2 do
 			local wing = bf * CFrame.Angles(0, 0, s * math.rad(38))
-			part(m, BALL, Vector3.new(3.8, 0.28, 3.0), wing * CFrame.new(s * 2.0, 0.1, -0.5), WING, FABRIC)
-			part(m, BALL, Vector3.new(2.8, 0.28, 2.4), wing * CFrame.new(s * 1.5, 0.05, 1.5), WING, FABRIC)
-			part(m, BALL, Vector3.new(1.2, 0.34, 1.0), wing * CFrame.new(s * 2.7, 0.14, -0.8), WING_D, FABRIC)
-			part(m, BALL, Vector3.new(0.8, 0.34, 0.7), wing * CFrame.new(s * 1.9, 0.14, 1.8), WING_D, FABRIC)
-			limb(m, (bf * CFrame.new(0, 0.3, -1.9)).Position, (bf * CFrame.new(s * 0.9, 1.4, -3.0)).Position, 0.16, INK, FABRIC)
+			part(m, BALL, Vector3.new(4.6, 0.28, 3.6), wing * CFrame.new(s * 2.4, 0.1, -0.6), WING, FABRIC)
+			part(m, BALL, Vector3.new(3.4, 0.28, 2.9), wing * CFrame.new(s * 1.8, 0.05, 1.8), WING, FABRIC)
+			part(m, BALL, Vector3.new(1.4, 0.34, 1.2), wing * CFrame.new(s * 3.3, 0.14, -1.0), WING_D, FABRIC)
+			part(m, BALL, Vector3.new(1.0, 0.34, 0.8), wing * CFrame.new(s * 2.3, 0.14, 2.2), WING_D, FABRIC)
+			limb(m, (bf * CFrame.new(0, 0.3, -2.2)).Position, (bf * CFrame.new(s * 1.0, 1.6, -3.5)).Position, 0.16, INK, FABRIC)
 		end
 	end
 end
