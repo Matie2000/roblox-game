@@ -172,13 +172,20 @@ Seeds.incomeSlot = 1.38    -- и каждый следующий слот вну
 -- и это ровно та роль, которая ей отведена.
 Seeds.sellSeconds = 300
 
+Seeds.meadowGrowMult = 0.5   -- луг: срок роста вдвое короче
+
 function Seeds.growSeconds(biome: number, slot: number): number
 	local rarity = Seeds.rarity[slot] or "Common"
 	local tier = Seeds.growTiers[rarity] or Seeds.growTiers.Common
 	-- второй слот тира (2, 4, 6) — верх по слоту; одиночные тиры — середина
 	local inTier = (slot == 7 or slot == 8) and 0.5 or ((slot % 2 == 0) and 1 or 0)
 	local u = 0.7 * (math.clamp(biome, 1, 8) - 1) / 7 + 0.3 * inTier
-	return math.floor(tier[1] + (tier[2] - tier[1]) * u)
+	local seconds = tier[1] + (tier[2] - tier[1]) * u
+	-- ЛУГ РАСТЁТ ВДВОЕ БЫСТРЕЕ (15 сентября 2026; владелец: «с первой
+	-- локации семечки в два раза быстрее, чтобы игрок без растений долго
+	-- не сидел — завлечение»): яблоня 60 → 30 с, подсолнух 40 → 20 мин.
+	if biome == 1 then seconds *= Seeds.meadowGrowMult end
+	return math.floor(seconds)
 end
 
 function Seeds.income(biome: number, slot: number): number
