@@ -266,8 +266,11 @@ local function build(folder: Folder, spec)
 	anchor.CanCollide = false
 	anchor.CanQuery = false
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(300, 104)
-	gui.MaxDistance = 190
+	-- Мельче и ближе (владелец: «текст огромный и видно очень далеко»):
+	-- билборд в пикселях с расстоянием не мельчает, поэтому дальность
+	-- короткая — с площади у киосков его не видно, у сундука читается.
+	gui.Size = UDim2.fromOffset(210, 74)
+	gui.MaxDistance = 55
 	gui.AlwaysOnTop = false
 	gui.Parent = anchor
 	local function row(text, yOff, h, size, color)
@@ -283,9 +286,9 @@ local function build(folder: Folder, spec)
 		local cap = Instance.new("UITextSizeConstraint"); cap.MaxTextSize = size; cap.Parent = lbl
 		local stroke = Instance.new("UIStroke"); stroke.Thickness = 3; stroke.Color = Color3.fromRGB(8, 12, 18); stroke.Parent = lbl
 	end
-	row(spec.title, 0, 40, 32, spec.color)
-	row(spec.sub, 40, 30, 20, Color3.fromRGB(230, 234, 240))
-	row(("$%s  +  %s SPEED"):format(Seeds.cash(spec.money), Seeds.count(spec.points)), 70, 30, 22, GOLD)
+	row(spec.title, 0, 28, 22, spec.color)
+	row(spec.sub, 28, 22, 14, Color3.fromRGB(230, 234, 240))
+	row(("$%s  +  %s SPEED"):format(Seeds.cash(spec.money), Seeds.count(spec.points)), 50, 22, 15, GOLD)
 
 	-- круг перед сундуком, тот же, что у прилавков
 	local ringZ = z - (D / 2 + 2.5 + 8.5 + 4)

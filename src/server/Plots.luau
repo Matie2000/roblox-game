@@ -108,10 +108,11 @@ end
 -- сентябрь 2026: «текст над базой, а не на входе; далеко — не показывать,
 -- примерно с расстояния одного огорода; и настройка выключить»). Якорь —
 -- своя невидимая деталь над стеклом по центру грядки (`PlotTagAnchor`),
--- дальность MaxDistance — ширина огорода с четвертью. Ряд Lock (Defense)
+-- дальность MaxDistance — была ширина огорода с четвертью (150), потом
+-- владелец попросил вдвое дальше (300, 15 сентября 2026). Ряд Lock (Defense)
 -- едет вместе с ней: срок читается с соседнего огорода, не со всей базы.
 -- Клиент гасит все PlotTag у себя, если выключено в настройках (plotTags).
-local TAG_DISTANCE = 150
+local TAG_DISTANCE = 300
 function Plots.tag(plot: Instance): BillboardGui?
 	local anchor = plot:FindFirstChild("PlotTagAnchor")
 	return anchor and anchor:FindFirstChild("PlotTag") :: BillboardGui?
