@@ -11,6 +11,8 @@ local Audio = require(ReplicatedStorage.Shared.Audio)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Burrow = require(ReplicatedStorage.Shared.Burrow)
 local SpotSizes = require(ReplicatedStorage.Shared.Config).spotSizes
 local DailyPlan = require(ReplicatedStorage.Shared.Config).daily
 local Theme = require(script.Parent.Theme)
@@ -307,7 +309,8 @@ function Panels.index(): Frame
 	local tabs = create("Frame", {
 		Name = "Biomes", Size = UDim2.new(0, IDX_TABS, 1, 0), BackgroundTransparency = 1, Parent = body,
 	}, {
-		create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+		-- десять закладок (восемь локаций + SIZES + MUTATIONS) в 400 по высоте
+		create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
 	local gridHost = create("Frame", {
@@ -321,9 +324,88 @@ function Panels.index(): Frame
 	})
 
 	local biome = 1
+	-- Что показывает сетка: локация (biome) или справочник —
+	-- "sizes" (норы) / "mutations" (мутации). Владелец, 15 сентября 2026:
+	-- «вкладка с размерами и вкладка с мутациями: какой x и как редко,
+	-- без нашёл/не нашёл — чтобы игрок знал».
+	local mode = "biome"
 	local cells: { Instance } = {}
-	local tabBtns: { TextButton } = {}
+	local tabBtns: { [any]: TextButton } = {}
 	local rebuild
+
+	local SIZE_RARITY = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+
+	-- Справочная плитка: цветная, заголовок, гнездо с моделью или знаком,
+	-- две строки чисел и подпись шанса внизу.
+	local function infoTile(order: number, color: Color3, name: string, big: string, line2: string, chance: string): Frame
+		local cell = Widgets.tile({ LayoutOrder = order, BackgroundColor3 = color, Outline = 3, Parent = grid })
+		Widgets.label({
+			Text = name, Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 6),
+			TextScaled = true, MaxTextSize = 17, Parent = cell,
+		})
+		local well = Widgets.inset({ Size = UDim2.new(1, -16, 0, 96), Position = UDim2.fromOffset(8, 30), Parent = cell })
+		Widgets.label({
+			Text = big, Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 130),
+			TextScaled = true, MaxTextSize = 14, Parent = cell,
+		})
+		local plate = Widgets.card({
+			Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 152),
+			BackgroundColor3 = Theme.color.panelDeep, Outline = 2, Parent = cell,
+		})
+		Widgets.label({
+			Text = line2, Size = UDim2.new(0.55, 0, 1, 0), Position = UDim2.fromOffset(4, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
+			TextColor3 = Theme.color.money, Parent = plate,
+		})
+		Widgets.label({
+			Text = chance, Size = UDim2.new(0.45, -6, 1, 0), Position = UDim2.new(0.55, 0, 0, 0),
+			TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true, MaxTextSize = 12,
+			TextColor3 = Theme.color.textDim, Parent = plate,
+		})
+		table.insert(cells, cell)
+		return well
+	end
+
+	local function pct(x: number): string
+		if x >= 0.1 then return ("%.0f%%"):format(x * 100)
+		elseif x >= 0.01 then return ("%.1f%%"):format(x * 100)
+		else return ("%.2f%%"):format(x * 100) end
+	end
+
+	-- РАЗМЕРЫ НОР: пять плиток цвета редкости, в гнезде настоящая нора
+	-- того размера (Burrow.build, венец луга), под ней — во сколько раз
+	-- растение выше и какая редкость семечка, справа шанс норы.
+	local function buildSizes()
+		local totalW = 0
+		for _, sp in ipairs(Config.spotSizes) do totalW += sp.weight end
+		for i, sp in ipairs(Config.spotSizes) do
+			local rarity = SIZE_RARITY[i] or "Legendary"
+			local grow = Config.plantGrow[i] or 1
+			local well = infoTile(i, RARITY_COLOR[rarity] or Theme.color.tile,
+				sp.label:sub(1, 1):upper() .. sp.label:sub(2), ("seeds: %s"):format(rarity),
+				("plant x%.2f"):format(grow), sp.pct or pct(sp.weight / totalW))
+			local ok, model = pcall(Burrow.build, sp.r, 7, Config.themeSoil.meadow, true, "meadow_mole")
+			if ok and model then
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("Beam") or d:IsA("ParticleEmitter") then d:Destroy() end
+				end
+				Thumb.fromModel(well, model, { spin = true })
+			end
+		end
+	end
+
+	-- МУТАЦИИ: плитка в цвет мутации, крупный множитель в гнезде, шанс.
+	local function buildMutations()
+		for i, mu in ipairs(Seeds.mutations) do
+			local chance = mu.weight / Seeds.mutationTotal
+			local well = infoTile(i, mu.color, mu.label, mu.id == "none" and "no mutation" or ("money x%d"):format(mu.mult),
+				("x%d"):format(mu.mult), pct(chance))
+			Widgets.label({
+				Text = ("x%d"):format(mu.mult), Size = UDim2.fromScale(1, 1),
+				TextScaled = true, MaxTextSize = 52, TextColor3 = mu.color:Lerp(Color3.new(1, 1, 1), 0.35), Parent = well,
+			})
+		end
+	end
 
 	local function biomeName(i: number): string
 		local set = require(ReplicatedStorage.Shared.Plants).biomes[i]
@@ -340,15 +422,17 @@ function Panels.index(): Frame
 		-- нельзя — там лежат как раз загадки.
 		local owned = type(snap.known) == "table" and snap.known or {}
 
-		for _, btn in ipairs(tabBtns) do
+		for _, btn in pairs(tabBtns) do
 			btn.BackgroundColor3 = Theme.color.panelDeep
 			btn.TextColor3 = Theme.color.textDim
 		end
-		local on = tabBtns[biome]
+		local on = tabBtns[mode == "biome" and biome or mode]
 		if on then
 			on.BackgroundColor3 = Theme.color.index
 			on.TextColor3 = Theme.color.onColor
 		end
+		if mode == "sizes" then buildSizes(); return end
+		if mode == "mutations" then buildMutations(); return end
 
 		-- слоты 9 и 10 — секреты (есть с джунглей), их клетки красные
 		for slot = 1, 10 do
@@ -429,16 +513,32 @@ function Panels.index(): Frame
 		local ic = Icons.get("biome" .. i)
 		local btn = Widgets.button({
 			Name = "Biome" .. i, LayoutOrder = i, Text = biomeName(i),
-			Size = UDim2.new(1, 0, 0, 40), MaxTextSize = 14,
+			Size = UDim2.new(1, 0, 0, 36), MaxTextSize = 14,
 			Icon = ic and ic.id or nil, IconColor = ic and ic.color or nil,
 			Accent = Theme.color.index, Parent = tabs,
 		})
 		btn.Activated:Connect(function()
-			if biome == i then return end
-			biome = i
+			if mode == "biome" and biome == i then return end
+			mode, biome = "biome", i
 			rebuild()
 		end)
 		tabBtns[i] = btn
+	end
+	-- Справочники: размеры нор и мутации
+	for j, ref in ipairs({ { key = "sizes", text = "SIZES", glyph = "seed" }, { key = "mutations", text = "MUTATIONS", glyph = "speedup" } }) do
+		local ic = Icons.get(ref.glyph)
+		local btn = Widgets.button({
+			Name = "Tab_" .. ref.key, LayoutOrder = 8 + j, Text = ref.text,
+			Size = UDim2.new(1, 0, 0, 36), MaxTextSize = 14,
+			Icon = ic and ic.id or nil, IconColor = ic and ic.color or nil,
+			Accent = Theme.color.index, Parent = tabs,
+		})
+		btn.Activated:Connect(function()
+			if mode == ref.key then return end
+			mode = ref.key
+			rebuild()
+		end)
+		tabBtns[ref.key] = btn
 	end
 
 	-- Слепок меняется при каждой покупке и каждом сборе, но перестраивать
