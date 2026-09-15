@@ -29,6 +29,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
+local Rarity = require(ReplicatedStorage.Shared.Plants.Rarity)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Options = require(script.Parent.Options)
 local GearClient = require(script.Parent.Gear)
@@ -165,6 +166,7 @@ local function build(kind: string, biome: number, slot: number, size: number, mu
 	-- к модели (`locked`): ноша едет над головой каждый кадр, и мировые
 	-- частицы тянулись бы за бегуном хвостом.
 	Mutate.apply(model, mutation, { lights = true, rate = 0.8, locked = true, pool = false })
+	if kind == "plant" then Rarity.apply(model, Seeds.rarity[slot], { lights = true, rate = 0.8, locked = true, pool = false }) end
 
 	-- Подгонка по ВЫСОТЕ, а не по широчайшей оси. Раньше делили на
 	-- max(X, Y, Z): у яблони самая широкая сторона — крона, поэтому дерево

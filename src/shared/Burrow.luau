@@ -194,6 +194,7 @@ function Burrow.build(R: number, seed: number, soil: { Color3 }?, lean: boolean?
 	local H = math.clamp(R * 3.4 + 16, 20, 72)
 	local W = math.clamp(R * 0.45, 0.9, 6)
 	local mast = part(m, BLOCK, Vector3.new(0.2, 0.2, 0.2), CFrame.new(0, 1.2 * s, 0), LIGHT, NEON)
+	mast.Name = "Mast"
 	mast.Transparency = 1
 	local a0 = Instance.new("Attachment"); a0.Position = Vector3.new(0, 0, 0); a0.Parent = mast
 	local a1 = Instance.new("Attachment"); a1.Position = Vector3.new(0, H, 0); a1.Parent = mast
@@ -288,6 +289,33 @@ end
 
 -- Самая нижняя точка модели в мировом Y. Считать по Size нельзя: лежащий диск
 -- отдаёт свой диаметр как высоту, и модель улетает в небо.
+-- ЦВЕТ МАЯКА (15 сентября 2026; владелец: «если спавнится легендарная
+-- или секретная семечка — столбик света жёлто-оранжевый у легендарки
+-- и чёрный у секретки»). Само свечение норы остаётся белым — цвет
+-- мутации никуда не уехал, — красится только столб и искры. Чёрный
+-- столб аддитивом невидим (LightEmission складывает с небом), поэтому
+-- у тёмного маяка эмиссия ноль и лента плотнее.
+function Burrow.tint(m: Model, color: Color3, dark: boolean?)
+	local mast = m:FindFirstChild("Mast")
+	if not mast then return end
+	for _, d in ipairs(mast:GetDescendants()) do
+		if d:IsA("Beam") then
+			d.Color = ColorSequence.new(color)
+			d.LightEmission = dark and 0 or 1
+			if dark then
+				d.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.1),
+					NumberSequenceKeypoint.new(0.5, 0.35),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+			end
+		elseif d:IsA("ParticleEmitter") then
+			d.Color = ColorSequence.new(color)
+			d.LightEmission = dark and 0 or 1
+		end
+	end
+end
+
 function Burrow.floorY(m: Model): number
 	local lo = math.huge
 	for _, p in ipairs(m:GetDescendants()) do

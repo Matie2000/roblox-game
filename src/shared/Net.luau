@@ -35,6 +35,10 @@ local FUNCTIONS = {
 	"GearUse",          -- client -> server: применить вещь по имени; цель и место сервер берёт сам
 	"StowGear",         -- client -> server: (id, on) — убрать вещь гира в рюкзак / вернуть в слоты
 	"Teleport",         -- client -> server: к площади с киосками; отказ с ношей в руках
+	"GetPolicy",        -- client -> server: политика Roblox для ЭТОГО игрока
+	                    -- ({ paidRandomRestricted }); ждёт ответа PolicyService.
+	                    -- Не атрибут на Player: тот виден всем клиентам, а флаг
+	                    -- коррелирует с возрастом и страной
 }
 
 local Net = {}

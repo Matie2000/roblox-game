@@ -226,6 +226,13 @@ local function scatter(zone, legendary: boolean?)
 				end
 				m:SetAttribute("Slot", seed.slot)
 				m:SetAttribute("Mutation", seed.mutation)
+				-- Маяк выдаёт редкость (владелец): легендарка — оранжевый
+				-- столб, секрет — чёрный; тихая колоссальная из броска тоже.
+				if seed.slot >= 9 then
+					Burrow.tint(m, Color3.fromRGB(18, 10, 24), true)
+				elseif seed.slot >= 8 then
+					Burrow.tint(m, Color3.fromRGB(255, 176, 40))
+				end
 				m.Parent = bin
 				table.insert(placed, { x = x, z = z, r = R })
 			end

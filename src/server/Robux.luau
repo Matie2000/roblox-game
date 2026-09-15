@@ -24,6 +24,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -37,6 +38,46 @@ local Robux = {}
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "good")
+end
+
+-- ПЛАТНЫЕ СЛУЧАЙНЫЕ ПРЕДМЕТЫ (вопросник Creator Hub, 15 сентября 2026).
+-- LUCKY SEED — единственный товар, содержимое которого случайно (порода,
+-- размер норы, мутация), то есть по правилам Roblox это «paid random item».
+-- Игрокам, у которых PolicyService отдаёт ArePaidRandomItemsRestricted
+-- (возраст или страна), такое продавать нельзя. Политика спрашивается
+-- при входе (три попытки с паузой; не ответила — считаем ЗАПРЕЩЕНО:
+-- потерять одну витрину дешевле, чем нарушить); клиент забирает ответ
+-- ремоутом GetPolicy (ждёт, пока он есть) — по нему гасит карточку и не
+-- открывает окно оплаты. Не атрибут на Player: тот виден ВСЕМ клиентам,
+-- а флаг коррелирует с возрастом и страной игрока. Квитанция на lucky
+-- у запрещённого всё же может прийти (подделанный клиент): тогда выдаётся
+-- ДЕТЕРМИНИРОВАННОЕ семечко — легендарка (слот 8) самой глубокой локации,
+-- колоссальная, без мутации. Robux не пропадают, случайного предмета нет.
+-- Пока политика не ответила, квитанция на случайное ждёт (NotProcessedYet):
+-- иначе честный покупатель, чью квитанцию Roblox повторил на входе,
+-- получил бы не тот бросок, за который платил.
+local restricted: { [Player]: boolean } = {}
+
+local function askPolicy(player: Player)
+	local value = true
+	for attempt = 1, 3 do
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if ok and type(info) == "table" then
+			value = info.ArePaidRandomItemsRestricted == true
+			break
+		end
+		warn(("[Robux] PolicyService (%d/3): %s"):format(attempt, tostring(info)))
+		if attempt < 3 then task.wait(attempt * 2) end
+	end
+	if not player.Parent then return end
+	restricted[player] = value
+end
+
+-- Можно ли этому игроку продавать случайное. Пока политика не ответила — нельзя.
+function Robux.randomRestricted(player: Player): boolean
+	local v = restricted[player]
+	if v == nil then return true end
+	return v
 end
 
 local GRANT = {}
@@ -82,17 +123,23 @@ end
 -- потому что крупная нора сама по себе отдаёт только Epic.
 function GRANT.lucky(player: Player, data)
 	local biome = math.clamp(data.deepest or 1, 1, 8)
-	local rng = Random.new()
-	local size = rng:NextInteger(4, 5)
-	local seed = { biome = biome, slot = Seeds.rollTop(biome, rng), mutation = Seeds.rollMutation(rng) }
-	local ok = Items.add(player, { kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = size, stored = true })
+	local seed
+	if Robux.randomRestricted(player) then
+		-- политика: ни одного броска — легендарка, колоссальная, без мутации
+		seed = { biome = biome, slot = 8, mutation = "none", size = 5 }
+	else
+		local rng = Random.new()
+		seed = { biome = biome, slot = Seeds.rollTop(biome, rng), mutation = Seeds.rollMutation(rng), size = rng:NextInteger(4, 5) }
+	end
+	local ok = Items.add(player, { kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = seed.size, stored = true })
 	if not ok then
-		-- рюкзак полон: деньгами за неполученное — честнее, чем ничем
+		-- рюкзак полон: деньгами за неполученное — честнее, чем ничем;
+		-- по размеру норы, как продал бы SELL (без него платило за крошечную)
 		data.money = (data.money or 0) + Seeds.sellValue(seed.biome, seed.slot, seed.mutation, seed.size)
 		notify(player, "Backpack full — the seed was sold for you", "bad")
 		return
 	end
-	notify(player, "A Legendary seed is in your backpack")
+	notify(player, seed.slot >= 9 and "A SECRET seed is in your backpack!" or "A Legendary seed is in your backpack")
 end
 
 function GRANT.slot(player: Player, data)
@@ -146,6 +193,18 @@ end
 local handled: { [string]: boolean } = {}
 
 function Robux.start()
+	Players.PlayerAdded:Connect(function(p) task.spawn(askPolicy, p) end)
+	for _, p in ipairs(Players:GetPlayers()) do task.spawn(askPolicy, p) end
+	Players.PlayerRemoving:Connect(function(p) restricted[p] = nil end)
+	-- Клиент ждёт ответа политики здесь (до десяти секунд — три попытки
+	-- askPolicy укладываются в семь), а не читает его с Player.
+	Net.fn("GetPolicy").OnServerInvoke = function(player: Player)
+		for _ = 1, 100 do
+			if restricted[player] ~= nil or not player.Parent then break end
+			task.wait(0.1)
+		end
+		return { paidRandomRestricted = Robux.randomRestricted(player) }
+	end
 	MarketplaceService.ProcessReceipt = function(receipt)
 		if handled[receipt.PurchaseId] then return Enum.ProductPurchaseDecision.PurchaseGranted end
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
@@ -155,6 +214,10 @@ function Robux.start()
 		local item = Shops.robuxByProduct(receipt.ProductId)
 		if not item then
 			warn(("[Robux] неизвестный ProductId %s"):format(tostring(receipt.ProductId)))
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		-- случайный товар до ответа политики не выдаётся — Roblox повторит
+		if item.random and restricted[player] == nil then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		local ok, err = pcall(Robux.grant, player, item.id)

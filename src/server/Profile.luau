@@ -62,6 +62,7 @@ local function defaults()
 		plotIndex = 0,      -- какой огород был у игрока в прошлый раз
 		bagSize = 50,      -- потолок кучи СЕМЕЧЕК
 		storeSize = 50,    -- потолок кучи РАСТЕНИЙ, отдельный
+		lockSeconds = 90,  -- сколько держатся лазеры калитки, качается в UPGRADES
 		slots = 3,
 		speedTier = 0,      -- ступень за Robux, множитель
 		speedPoints = 0,    -- очки скорости: за доставку и за велосипед
@@ -143,6 +144,7 @@ local function heal(data)
 	-- для ОБЕИХ куч, поэтому купленные места честнее отдать и складу тоже,
 	-- а не отнять их молча.
 	if not hadStore then data.storeSize = math.max(base.storeSize, data.bagSize or 0) end
+	data.lockSeconds = math.clamp(math.floor(tonumber(data.lockSeconds) or Shops.lockStart), Shops.lockStart, Shops.lockMax)
 	-- Заработанного за всё время в старых записях нет. Ближайшая правда —
 	-- то, что лежит в кошельке сейчас.
 	if not hadEarned then data.earned = math.max(0, math.floor(data.money or 0)) end
@@ -327,6 +329,7 @@ function Profile.snapshot(data)
 		money = math.floor(data.money),
 		bagSize = data.bagSize,
 		storeSize = data.storeSize,
+		lockSeconds = data.lockSeconds,
 		-- Две кучи считаются раздельно: bagSize — потолок для КАЖДОЙ, а не общий.
 		bagUsed = #bag,
 		storeUsed = #store,

@@ -6,8 +6,9 @@
 local Players = game:GetService("Players")
 
 -- Пять секунд корней плюс стандартные пять секунд респавна — это десять
--- секунд простоя, за которые игрок успевает выйти из игры.
-Players.RespawnTime = 3
+-- секунд простоя, за которые игрок успевает выйти из игры. 3 → 2
+-- (15 сентября 2026, владелец: «чуть уменьшить время смерти»).
+Players.RespawnTime = 2
 
 -- Базовая скорость принадлежит коду, а не настройке места. В месте стоит 80,
 -- удобное для облёта в режиме создателя, и персонаж рождался быстрым, пока
@@ -43,11 +44,13 @@ local Daily = require(script.Daily)
 local Codes = require(script.Codes)
 local Options = require(script.Options)
 local Zones = require(script.Zones)
+local Masonry = require(script.Masonry)
 local Board = require(script.Board)
 local Chests = require(script.Chests)
 local Debug = require(script.Debug)
 local Leaderstats = require(script.Leaderstats)
 local Robux = require(script.Robux)
+local Badges = require(script.Badges)
 
 Profile.start()
 Plots.start()
@@ -63,11 +66,13 @@ Shops.start()
 Daily.start()
 Codes.start()
 Options.start()
+Masonry.start()
 Zones.start()
 Board.start()
 Chests.start()
 Leaderstats.start()
 Robux.start()
+Badges.start()
 Digging.start()
 Debug.start()
 

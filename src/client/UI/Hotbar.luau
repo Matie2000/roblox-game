@@ -63,8 +63,8 @@ local LIFT = 8                       -- на сколько приподнят �
 local GOLD = Color3.fromRGB(255, 208, 72)
 local DRAG_START = 10                -- пикселей до начала переноса
 local GRID_COLS, GRID_ROWS = 8, 4
-local CELL, CELL_H, CELL_GAP = 72, 86, 6   -- карточка: модель сверху, две строки подписи снизу
-local CAPTION = 26                          -- высота подписи в карточке
+local CELL, CELL_H, CELL_GAP = 72, 96, 6   -- карточка: модель сверху, три строки подписи снизу
+local CAPTION = 37                          -- высота подписи в карточке: имя, редкость и размер, мутация
 local TABS_W = 68                   -- колонка закладок слева от сетки
 local TAB = 48                      -- плитка закладки, над ней подпись
 local HEAD = 40                     -- строка заголовка панели
@@ -340,21 +340,29 @@ local function stowedGearThumb(parent: Instance, id: string, level: number?): bo
 	return vp ~= nil
 end
 
--- Подпись карточки: имя (семечко — всегда «???») и размер норы, откуда
--- оно выкопано, — наш аналог «(2,046Kg)» с референса; у гира — имя вещи.
--- Мутация — точкой в углу и цветом второй строки.
-local function caption(s): (string, string, Color3)
+-- Подпись карточки — три строки: имя (семечко — «??? · Jungle», локация
+-- породу не выдаёт), редкость цветом редкости и размер норы, откуда оно
+-- выкопано, — наш аналог «(2,046Kg)» с референса, — и мутация своим
+-- цветом (владелец, 15 сентября 2026: «писать редкость, не только цвет»,
+-- «в семечках показывать локацию»). У гира — имя вещи.
+local function caption(s): (string, string, Color3, string, Color3)
 	if s.gear then
 		local spec = ShopList.gearSpec(s.gear)
 		local name = spec and spec.name or (s.gear == "bat" and ("Bat +" .. tostring(s.level or 0)) or tostring(s.gear))
-		return name, "", Theme.color.textDim
+		return name, "", Theme.color.textDim, "", Theme.color.textDim
 	end
-	local name = (s.kind ~= "seed") and (s.label or "Plant") or "???"
+	local name
+	if s.kind ~= "seed" then
+		name = s.label or "Plant"
+	else
+		local zone = Config.zones[s.biome] and Config.zones[s.biome].title or "?"
+		name = "??? · " .. zone
+	end
 	local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
 	local sz = Config.spotSizes[s.size or 1]
-	local sub = sz and ("(" .. sz.label .. ")") or ""
-	if mut then return name, mut.label .. " " .. sub, mut.color end
-	return name, sub, Theme.color.textDim
+	local rare = s.rarity or ""
+	local sub = rare .. (sz and (" (" .. sz.label .. ")") or "")
+	return name, sub, Theme.rarity[rare] or Theme.color.textDim, mut and mut.label or "", mut and mut.color or Theme.color.textDim
 end
 
 local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
@@ -364,14 +372,18 @@ local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
 	})
 	local well = Widgets.inset({ Size = UDim2.new(1, -8, 0, CELL_H - CAPTION - 6), Position = UDim2.fromOffset(4, 4), ZIndex = 10, Parent = cell })
 	well.ClipsDescendants = true
-	local name, sub, subColor = caption(s)
+	local name, sub, subColor, mutText, mutColor = caption(s)
 	Widgets.label({
 		Name = "Caption", Text = name, Size = UDim2.new(1, -4, 0, 13), Position = UDim2.new(0, 2, 1, -CAPTION),
 		TextScaled = true, MaxTextSize = 11, TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = cell,
 	})
 	Widgets.label({
-		Name = "Sub", Text = sub, Size = UDim2.new(1, -4, 0, 11), Position = UDim2.new(0, 2, 1, -13),
+		Name = "Sub", Text = sub, Size = UDim2.new(1, -4, 0, 11), Position = UDim2.new(0, 2, 1, -24),
 		TextScaled = true, MaxTextSize = 10, TextColor3 = subColor, ZIndex = 11, Parent = cell,
+	})
+	Widgets.label({
+		Name = "Mut", Text = mutText, Size = UDim2.new(1, -4, 0, 11), Position = UDim2.new(0, 2, 1, -13),
+		TextScaled = true, MaxTextSize = 10, TextColor3 = mutColor, ZIndex = 11, Parent = cell,
 	})
 	local drawn
 	if s.gear then
@@ -935,27 +947,16 @@ function Hotbar.start(gui: ScreenGui)
 		local name = input.KeyCode.Name
 		return name == "None" or name == "Unknown" or isBackquote(input.KeyCode)
 	end
-	-- ПРОБА КЛАВИШ (временно, сентябрь 2026): на Mac владельца и ё, и F2
-	-- приходят кодом None, и рюкзак открывается на F2. Всё, что не буква
-	-- и не цифра, печатается в Output с кодом, строкой раскладки
-	-- и позицией — по этим строкам ищется разница. Снять после разбора.
-	local function probe(stage: string, input: InputObject)
-		local name = input.KeyCode.Name
-		if name:match("^%u$") or name:match("^%a%a%a+$") and not name:match("^F%d") and name ~= "None" and name ~= "Unknown" then return end
-		local ok, str = pcall(function() return UserInputService:GetStringForKeyCode(input.KeyCode) end)
-		print(("[KeyProbe] %s code=%s value=%d str=%q pos=%s delta=%s type=%s"):format(
-			stage, name, input.KeyCode.Value, ok and tostring(str) or "?", tostring(input.Position), tostring(input.Delta), input.UserInputType.Name))
-	end
+	-- Проба клавиш (15 сентября 2026) показала: ё на Mac владельца приходит
+	-- кодом None с пустой строкой раскладки, а F2 — своим кодом F2. Значит
+	-- «неизвестная клавиша» открывает рюкзак только для ё, F2 сюда не
+	-- попадает; проба снята.
 	UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-		probe("began", input)
 		if UserInputService:GetFocusedTextBox() then return end
 		local i = NUM[input.KeyCode]
 		if i then toggleSlot(i); return end
 		if isBagKey(input) then setPanel(not panel.Visible) end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Keyboard then probe("ended", input) end
 	end)
 
 	----------------------------------------------------------------

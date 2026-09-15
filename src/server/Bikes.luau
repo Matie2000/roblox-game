@@ -29,8 +29,16 @@ local seats: { [number]: Seat } = {}
 
 -- Насколько шаблон растянут вдоль носа. Сначала «чуть длиннее, но не
 -- больше» — 1.18; потом «слишком коротенькие, чуть-чуть длиннее» — 1.32;
--- и ещё раз то же слово — 1.45.
-local STRETCH = 1.45
+-- и ещё раз то же слово — 1.45. С 15 сентября 2026 — по велосипеду
+-- (владелец: «самурай и медуза коротковаты — чуть подлиннее; у тренажёра
+-- детали не стыкуются»): самурай и медуза 1.65, тренажёр из Store НЕ
+-- тянется вовсе (1.0) — эллиптический тренажёр из ста деталей стыкуется
+-- только в своих пропорциях, остальные 1.45.
+local STRETCH_DEFAULT = 1.45
+local STRETCH_BY = { [0] = 1.0, [1] = 1.65, [2] = 1.65 }
+-- У кого группы убранства позади корпуса подтягиваются к корме (самурай:
+-- сасимоно и бахрома стояли в шаблоне на студ позади меша).
+local ATTACH_REAR = { [1] = true }
 
 -- Педали для позы седока: два аттачмента на оси каретки, которую крутит
 -- клиент (`Pedals.luau`), поэтому у каждого клиента стопы едут по кругу
@@ -176,6 +184,7 @@ local function fromTemplate(spec, base: CFrame): Model?
 	local m = tpl:Clone()
 	m.Name = "Bike"
 	m:PivotTo(base)
+	local STRETCH = STRETCH_BY[spec.id] or STRETCH_DEFAULT
 	-- ЧУТЬ ДЛИННЕЕ, НО НЕ БОЛЬШЕ (владелец): растягивается только длина,
 	-- вдоль носа велосипеда, высота и ширина те же. У детали, чьи оси
 	-- совпадают с осями велосипеда, тянется размер по этой оси (MeshPart
@@ -215,24 +224,110 @@ local function fromTemplate(spec, base: CFrame): Model?
 		if z < zMin then return z + zMin * (STRETCH - 1) end
 		return z * STRETCH
 	end
+	-- Деталь по старому правилу: внутри корпуса тянется размер вдоль оси,
+	-- совпавшей с носом, центр едет по mapZ.
+	local function stretchPart(d: BasePart)
+		local rel = base:ToObjectSpace(d.CFrame)
+		local zl = rel.Rotation:VectorToObjectSpace(Vector3.zAxis)
+		local size = d.Size
+		if rel.Z >= zMin and rel.Z <= zMax then
+			if math.abs(zl.X) > 0.95 then size = Vector3.new(size.X * STRETCH, size.Y, size.Z)
+			elseif math.abs(zl.Y) > 0.95 then size = Vector3.new(size.X, size.Y * STRETCH, size.Z)
+			elseif math.abs(zl.Z) > 0.95 then size = Vector3.new(size.X, size.Y, size.Z * STRETCH) end
+		end
+		d.Size = size
+		d.CFrame = base * CFrame.new(rel.X, rel.Y, mapZ(rel.Z)) * rel.Rotation
+	end
+	-- УБРАНСТВО ЕДЕТ ГРУППАМИ (15 сентября 2026; владелец: «у самурая,
+	-- медузы и тренажёра детали не стыкуются»). Кусочная растяжка двигала
+	-- каждую деталь убранства по своему центру, и всё, что собрано из
+	-- нескольких деталей внутри корпуса — катана вдоль рамы, кисти,
+	-- бахрома, обод купола, — расползалось на 45 % без роста звеньев.
+	-- Теперь детали убранства (всё, что не корпус) собираются в группы
+	-- по касанию коробок (зазор 0.3), и каждая группа переезжает ЦЕЛИКОМ
+	-- по своему центру — стыки внутри группы сохраняются, тянется только
+	-- корпус. То же правило, что у растяжки коридора: компактное едет.
+	local bodyParts, decor = {}, {}
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+			if body and d ~= body then decor[#decor + 1] = d else bodyParts[#bodyParts + 1] = d end
+		end
+	end
+	for _, d in ipairs(bodyParts) do stretchPart(d) end
+	if #decor > 0 and STRETCH ~= 1 then
+		local boxes = {}
+		for i, d in ipairs(decor) do
 			local rel = base:ToObjectSpace(d.CFrame)
-			local zl = rel.Rotation:VectorToObjectSpace(Vector3.zAxis)
-			local size = d.Size
-			local inside = rel.Z >= zMin and rel.Z <= zMax
-			if inside then
-				if math.abs(zl.X) > 0.95 then size = Vector3.new(size.X * STRETCH, size.Y, size.Z)
-				elseif math.abs(zl.Y) > 0.95 then size = Vector3.new(size.X, size.Y * STRETCH, size.Z)
-				elseif math.abs(zl.Z) > 0.95 then size = Vector3.new(size.X, size.Y, size.Z * STRETCH) end
+			local h = Vector3.new(
+				math.abs(rel.RightVector.X) * d.Size.X + math.abs(rel.UpVector.X) * d.Size.Y + math.abs(rel.LookVector.X) * d.Size.Z,
+				math.abs(rel.RightVector.Y) * d.Size.X + math.abs(rel.UpVector.Y) * d.Size.Y + math.abs(rel.LookVector.Y) * d.Size.Z,
+				math.abs(rel.RightVector.Z) * d.Size.X + math.abs(rel.UpVector.Z) * d.Size.Y + math.abs(rel.LookVector.Z) * d.Size.Z
+			) / 2
+			boxes[i] = { lo = rel.Position - h, hi = rel.Position + h, z = rel.Position.Z }
+		end
+		local parent = {}
+		for i = 1, #decor do parent[i] = i end
+		local function find(i: number): number
+			while parent[i] ~= i do parent[i] = parent[parent[i]]; i = parent[i] end
+			return i
+		end
+		local PAD = 0.3
+		for i = 1, #decor do
+			for j = i + 1, #decor do
+				local a, b = boxes[i], boxes[j]
+				if a.lo.X <= b.hi.X + PAD and b.lo.X <= a.hi.X + PAD
+					and a.lo.Y <= b.hi.Y + PAD and b.lo.Y <= a.hi.Y + PAD
+					and a.lo.Z <= b.hi.Z + PAD and b.lo.Z <= a.hi.Z + PAD then
+					parent[find(i)] = find(j)
+				end
 			end
-			d.Size = size
-			d.CFrame = base * CFrame.new(rel.X, rel.Y, mapZ(rel.Z)) * rel.Rotation
+		end
+		local groups = {}
+		for i = 1, #decor do
+			local r = find(i)
+			local g = groups[r]
+			if not g then g = { members = {}, zmin = math.huge, zmax = -math.huge, sum = 0 }; groups[r] = g end
+			table.insert(g.members, i)
+			g.zmin, g.zmax = math.min(g.zmin, boxes[i].lo.Z), math.max(g.zmax, boxes[i].hi.Z)
+			g.sum += boxes[i].z
+		end
+		-- Все группы едут ЦЕЛИКОМ: длинную (катана вдоль рамы) тянуть по
+		-- деталям значило бы снова разорвать её на звенья — короче корпуса
+		-- на треть она читается лучше, чем разорванная.
+		local rear = zMin * STRETCH
+		for _, g in pairs(groups) do
+			local cz = g.sum / #g.members
+			local dz = mapZ(cz) - cz
+			-- Группа ЗА кормой корпуса (сасимоно самурая стояло на студ позади
+			-- шаблона и висело в воздухе): подтянуть к кромке, чтобы касалась.
+			if ATTACH_REAR[spec.id] and g.zmax + dz < rear - 0.05 then
+				dz = rear + 0.15 - g.zmax
+			end
+			for _, i in ipairs(g.members) do
+				local d = decor[i]
+				local rel = base:ToObjectSpace(d.CFrame)
+				d.CFrame = base * CFrame.new(rel.X, rel.Y, rel.Z + dz) * rel.Rotation
+			end
 		end
 	end
 	local off = tpl:GetAttribute("SeatOffset") or Vector3.new(0, 5, -1)
 	off = Vector3.new(off.X, off.Y, mapZ(off.Z))
+	-- ДЕКОР КОДОМ (15 сентября 2026): у самого дорогого велосипеда детали
+	-- из шаблона стыковались хуже всех (владелец), поэтому его убранство
+	-- собирается здесь, в мировых осях уже растянутого корпуса — BikeDecor.
+	-- Строитель сносит Decor2 шаблона у своего велосипеда и кладёт своё;
+	-- велосипеды без строителя остаются как в шаблоне.
+	do
+		local BikeDecor = require(script.Parent.BikeDecor)
+		local bodyBox = { zMin = zMin * STRETCH, zMax = zMax * STRETCH }
+		if body then
+			local rel = base:ToObjectSpace(body.CFrame)
+			bodyBox.center = rel.Position
+			bodyBox.size = body.Size
+		end
+		BikeDecor.apply(spec, m, base, off, bodyBox, part)
+	end
 	local seat = Instance.new("Seat")
 	seat.Name = "Saddle"
 	seat.Size = Vector3.new(1.8, 0.5, 2.2)

@@ -24,9 +24,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
+local Rarity = require(ReplicatedStorage.Shared.Plants.Rarity)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Shops = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
+local Badges = require(script.Parent.Badges)
 local Items = require(script.Parent.Items)
 local Plots = require(script.Parent.Plots)
 local Defense = require(script.Parent.Defense)
@@ -100,8 +102,10 @@ end
 function Carry.sproutSeconds(biome: number, size: number?): number
 	local zone = Config.zoneById(biome)
 	local far = zone and zone.z1 or (Config.threshold - 8)
-	local ref = (zone and zone.ref) or BASE_SPEED
-	local run = math.max(0, far - Config.threshold) / (ref * (1 - Carry.drag(size)))
+	-- НУЖНАЯ скорость локации (Config.zones[].need), не опорная: с ней
+	-- семечко с дальнего края доносится впритык, медленнее — нет
+	local need = (zone and (zone.need or zone.ref)) or BASE_SPEED
+	local run = math.max(0, far - Config.threshold) / (need * (1 - Carry.drag(size)))
 	return run * Config.carrySlack + Config.carryFlat
 end
 
@@ -291,6 +295,8 @@ local function stow(player: Player, slot)
 		-- решает, из какого биома дарить семечко: подарок никогда не должен
 		-- перепрыгивать локацию. Пишется здесь, а не при выкапывании.
 		data.deepest = math.max(data.deepest or 1, slot.biome)
+		-- Бейджи за доставку: секрет, колоссальное, тень, вулкан (Badges).
+		Badges.onDelivered(player, slot)
 		-- Колоссальное звучит иначе, чем мелкое: та же лестница, что была
 		-- у очков, только по размеру норы.
 		local big = (slot.size or 1) >= 4
@@ -394,6 +400,7 @@ local function wreck(slot, at: Vector3)
 	-- что несли, — иначе все вокруг видели бы обычную яблоню там, где
 	-- пропала тень.
 	Mutate.apply(model, slot.mutation, { lights = true, rate = 0.7 })
+	Rarity.apply(model, Seeds.rarity[slot.slot], { lights = true, rate = 0.7 })
 
 	local parts = {}
 	for _, d in ipairs(model:GetDescendants()) do

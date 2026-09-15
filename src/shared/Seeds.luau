@@ -152,7 +152,10 @@ Seeds.growTiers = {
 --
 -- Разброс внутри локации ×9.53, шаг локации ×5.75, весь размах игры ×2 004 984:
 -- от 0.55/с у луговой яблони до 1 102 741/с у сердца огня.
-Seeds.incomeScale = 0.55   -- денег в секунду у самого первого вида
+-- 0.55 → 1.65 (15 сентября 2026; владелец: «с начальных деревьев по 0.5–0.6
+-- в секунду — очень мало, денег очень мало, сделаем просто больше»): весь
+-- ряд ×3, цены лестниц не тронуты — экономика едет втрое быстрее целиком.
+Seeds.incomeScale = 1.65   -- денег в секунду у самого первого вида
 Seeds.incomeBiome = 5.75   -- во столько раз дороже каждая следующая локация
 Seeds.incomeSlot = 1.38    -- и каждый следующий слот внутри локации
 
@@ -488,6 +491,28 @@ function Seeds.rollTop(biome: number, rng: Random): number
 		if slot <= 8 then best = math.max(best, slot) end
 	end
 	return best
+end
+
+-- Шансы LUCKY SEED (то же, что бросает rollTop) для локации: список
+-- { slot, rarity, share } — легендарка и каждый секрет отдельно. Это
+-- то, что по правилам Roblox о платных случайных предметах должно стоять
+-- на карточке ДО покупки; считается здесь, чтобы карточка и бросок
+-- никогда не разошлись.
+function Seeds.luckyOdds(biome: number): { { slot: number, rarity: string, share: number } }
+	local secrets = secretsOf(biome)
+	local top = 1
+	for _, slot in ipairs(slotsOf[biome] or {}) do
+		if slot <= 8 then top = math.max(top, slot) end
+	end
+	local list = { { slot = top, rarity = Seeds.rarity[top] or "Legendary", share = 1 } }
+	if #secrets == 0 then return list end
+	list[1].share = 1 - Seeds.secretShare
+	local total = 0
+	for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
+	for i, slot in ipairs(secrets) do
+		table.insert(list, { slot = slot, rarity = Seeds.rarity[slot] or "Secret", share = Seeds.secretShare * (Seeds.secretWeights[i] or 1) / total })
+	end
+	return list
 end
 
 function Seeds.roll(biome: number, sizeIndex: number, rng: Random)

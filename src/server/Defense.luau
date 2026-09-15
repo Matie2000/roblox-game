@@ -35,6 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plots = require(script.Parent.Plots)
+local Profile = require(script.Parent.Profile)
 
 local Defense = {}
 
@@ -239,9 +240,12 @@ function Defense.lock(player: Player): (boolean, string)
 	if not plot then return false, "No garden" end
 	local st = stateOf(plot)
 	if st.on then return false, "Lasers are already on" end
-	engage(plot, st, Config.lock.seconds)
+	-- срок — купленный в UPGRADES (Profile.lockSeconds), не константа
+	local data = Profile.get(player)
+	local seconds = math.max(Config.lock.seconds, (data and data.lockSeconds) or 0)
+	engage(plot, st, seconds)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Lasers on — %s"):format(clock(Config.lock.seconds)), "good")
+	notify(player, ("Lasers on — %s"):format(clock(seconds)), "good")
 	return true, "Locked"
 end
 

@@ -34,14 +34,7 @@ local Panels = {}
 local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🌊", "🌸", "🍄", "💎", "🌋" }
 -- Редкость: и цвет подписи, и цвет плитки в индексе (референс красит
 -- клетку питомца по редкости: серая, зелёная, синяя, лиловая, жёлтая).
-local RARITY_COLOR = {
-	Common = Color3.fromRGB(136, 142, 156),
-	Uncommon = Color3.fromRGB(78, 204, 60),
-	Rare = Color3.fromRGB(52, 122, 240),
-	Epic = Color3.fromRGB(178, 62, 224),
-	Legendary = Color3.fromRGB(240, 194, 30),
-	Secret = Color3.fromRGB(226, 60, 46),
-}
+local RARITY_COLOR = Theme.rarity
 
 -- Названо ли то, что лежит перед игроком. Семечко — НИКОГДА, растение —
 -- всегда.
@@ -141,9 +134,44 @@ end
 -- «+1 SLOT» в шапке сада. ProductId берётся из Shops.robux.products; ноль —
 -- товар ещё не заведён владельцем, кнопка коротко пишет SOON. Выдачу делает
 -- сервер по квитанции (Robux.luau), клиент только открывает окно оплаты.
+-- Продаётся ли этому игроку случайное (LUCKY SEED): политика Roblox
+-- ArePaidRandomItemsRestricted, ответ сервера лежит в State.policy
+-- (Robux.luau, ремоут GetPolicy). Пока ответа нет — не продаётся.
+local function randomRestricted(): boolean
+	return State.policy.paidRandomRestricted ~= false
+end
+
+-- Шансы LUCKY SEED для ЭТОГО игрока — по его самой глубокой донесённой
+-- локации, теми же числами, что бросает сервер (Seeds.luckyOdds): по
+-- правилам Roblox о платных случайных предметах они стоят на карточке
+-- до покупки, и «Legendary 90 %» для новичка с лугом было бы враньём —
+-- там секретов нет и легендарка идёт всегда.
+local function luckyText(): string
+	local snap = State.get()
+	local biome = math.clamp(math.floor(tonumber(snap.daily and snap.daily.deepest) or 1), 1, Seeds.biomeCount)
+	local zone = Config.zones[biome] and Config.zones[biome].title or ("Zone " .. biome)
+	local parts = {}
+	for _, o in ipairs(Seeds.luckyOdds(biome)) do
+		local p = o.share * 100
+		parts[#parts + 1] = ("%s %s%%"):format(o.rarity, p >= 99.5 and "100" or (p % 1 < 0.05 and ("%d"):format(p) or ("%.1f"):format(p)))
+	end
+	return ("%s · %s · large 50%% / colossal 50%% · mutation odds: INDEX › MUTATIONS"):format(zone, table.concat(parts, " · "))
+end
+
 function Panels.robuxBuy(id: string, button: TextButton?)
 	local item = ShopList.robuxItem(id)
 	local productId = ShopList.robux.products[id] or 0
+	-- платный случайный предмет запрещён этому игроку: карточка погашена,
+	-- но кнопка — не единственный путь сюда
+	if item and item.random and randomRestricted() then
+		Audio.play("bad")
+		if button then
+			local was = button.Text
+			button.Text = "UNAVAILABLE"
+			task.delay(1.4, function() if button.Parent then button.Text = was end end)
+		end
+		return
+	end
 	-- купленное навсегда второй раз не продаётся
 	if item and item.forever and ShopList.boostForever(State.get(), id) then
 		Audio.play("bad")
@@ -221,11 +249,15 @@ function Panels.shop(): Frame
 			Text = gain, Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 97),
 			TextScaled = true, MaxTextSize = 14, TextColor3 = accent, Parent = cell,
 		})
+		local blurbLabel
 		if blurb then
-			Widgets.label({
+			-- своя высота от 118 до кнопки: карточка 236, кнопка с 188 —
+			-- 70 px, пять строк по 13; шансы LUCKY SEED на узкой книге
+			-- занимают четыре, и под кнопку ничего не уходит
+			blurbLabel = Widgets.label({
 				Text = blurb, Size = UDim2.new(1, -16, 1, -166), Position = UDim2.fromOffset(8, 118),
 				TextWrapped = true, TextSize = 13, TextScaled = false, TextYAlignment = Enum.TextYAlignment.Top,
-				TextColor3 = Theme.color.text, Parent = cell,
+				ClipsDescendants = true, TextColor3 = Theme.color.text, Parent = cell,
 			})
 		end
 		local btn = Widgets.button({
@@ -233,15 +265,32 @@ function Panels.shop(): Frame
 			MaxTextSize = 20, Accent = ROBUX, Icon = Widgets.ROBUX_ICON, Parent = cell,
 		})
 		btn.Activated:Connect(function() Panels.robuxBuy(spec.id, btn) end)
-		return cell, btn
+		return cell, btn, blurbLabel
 	end
 
 	local boostBtns = {}
-	local rows = shelf("BOOSTS", 3, 206)
+	local randomBtns = {}
+	local rows = shelf("BOOSTS", 3, 236)
 	for i, b in ipairs(ShopList.robux.boosts) do
-		local _, btn = card(rows, i, b, b.glyph, b.accent, b.name, b.gain, ("%d"):format(b.price), b.blurb)
+		local _, btn, blurbLabel = card(rows, i, b, b.glyph, b.accent, b.name, b.gain, ("%d"):format(b.price), b.blurb)
 		if b.minutes or b.forever then boostBtns[#boostBtns + 1] = { id = b.id, btn = btn, price = b.price } end
+		if b.random then randomBtns[#randomBtns + 1] = { btn = btn, blurb = blurbLabel, price = b.price } end
 	end
+	-- Платные случайные предметы (LUCKY SEED): кому запрещено политикой
+	-- Roblox — кнопка серая и без цены (ответ политики приходит позже
+	-- постройки панели); шансы — по глубине игрока, живут со слепком.
+	local function paintRandom()
+		local off = randomRestricted()
+		for _, r in ipairs(randomBtns) do
+			r.btn.Text = off and "NOT AVAILABLE" or ("%d"):format(r.price)
+			r.btn.Active = not off
+			r.btn.BackgroundColor3 = off and Theme.color.locked or ROBUX
+			if r.blurb then r.blurb.Text = luckyText() end
+		end
+	end
+	paintRandom()
+	State.policyChanged:Connect(paintRandom)
+	State.changed:Connect(paintRandom)
 	rows = shelf("SPEED POINTS", 5, 150)
 	for i, p in ipairs(ShopList.robux.speed) do
 		card(rows, i, p, "speed", Theme.color.speed, ("+%s"):format(Seeds.count(p.points)), "speed points", ("%d"):format(p.price))
@@ -1213,8 +1262,13 @@ local function itemPanel(cfg: { [string]: any }): Frame
 				sub = "IN YOUR SLOTS"
 			elseif not open then
 				-- Мутация не скрывается: она видна на самом семечке цветом,
-				-- прятать её значило бы врать глазам.
-				sub = mut and ("Unknown · " .. tint(mut.label, mut.color)) or "Unknown seed"
+				-- прятать её значило бы врать глазам. Локация и редкость
+				-- (владелец, 15 сентября 2026: «в семечках показывать, какой
+				-- локации семечко», «писать редкость») породу не выдают:
+				-- редкость и так читается по размеру норы.
+				local zone = Config.zones[s.biome] and Config.zones[s.biome].title or "?"
+				local rare = tint(s.rarity or "?", RARITY_COLOR[s.rarity] or Theme.color.textDim)
+				sub = zone .. " · " .. rare .. (mut and (" · " .. tint(mut.label, mut.color)) or "")
 			else
 				local rare = tint(s.rarity, RARITY_COLOR[s.rarity] or Theme.color.textDim)
 				sub = mut and (rare .. " · " .. tint(mut.label, mut.color)) or rare
@@ -1563,9 +1617,11 @@ local function boardSpec(id: string, snap)
 			if maxed then return "maxed" end
 			return cash >= cost and "buy" or "poor"
 		end
+		local lock = snap.lockSeconds or ShopList.lockStart
 		local slotCost = ShopList.slotCost(slots)
 		local storeCost = ShopList.storeCost(store)
 		local bagCost = ShopList.bagCost(bag)
+		local lockCost = ShopList.lockCost(lock)
 		return {
 			title = "UPGRADES", glyph = "bag", accent = Theme.color.storage,
 			foot = ("You have $%s"):format(money(cash)),
@@ -1592,6 +1648,13 @@ local function boardSpec(id: string, snap)
 					note = ("Now %d  ·  used %d"):format(bag, snap.bagUsed or 0),
 					blurb = "Seeds you carried home wait here to be planted. A full bag means you cannot dig.",
 					cost = bagCost, state = step(bagCost, bag >= ShopList.bagMax),
+				},
+				{
+					what = "lock", glyph = "lock", accent = Theme.color.danger,
+					name = "GATE TIMER", gain = ("+%d s of lasers"):format(ShopList.lockStep),
+					note = ("Now %d:%02d  ·  max %d:%02d"):format(lock // 60, lock % 60, ShopList.lockMax // 60, ShopList.lockMax % 60),
+					blurb = "How long the gate stays locked after you press the button. Longer runs need a longer lock.",
+					cost = lockCost, state = step(lockCost, lock >= ShopList.lockMax),
 				},
 			},
 		}

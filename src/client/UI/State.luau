@@ -31,6 +31,12 @@ function State.get()
 	return snapshot
 end
 
+-- Политика Roblox для этого игрока (Robux.luau): пока сервер не ответил,
+-- случайное считается запрещённым — карточка LUCKY SEED серая.
+State.policy = { paidRandomRestricted = true }
+local policySignal = Instance.new("BindableEvent")
+State.policyChanged = policySignal.Event
+
 -- Возраст посадки на момент отрисовки: то, что прислал сервер, плюс время,
 -- прошедшее с получения.
 function State.age(entry): number
@@ -49,6 +55,15 @@ function State.start()
 		if type(money) ~= "number" then return end
 		snapshot.money = money
 		moneySignal:Fire(money)
+	end)
+	task.spawn(function()
+		local ok, res = pcall(function() return Net.fn("GetPolicy"):InvokeServer() end)
+		if ok and type(res) == "table" then
+			State.policy = res
+			policySignal:Fire(res)
+		else
+			warn("[State] GetPolicy: " .. tostring(res))
+		end
 	end)
 end
 

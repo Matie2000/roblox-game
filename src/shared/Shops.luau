@@ -117,8 +117,15 @@ Shops.speedCap = 140          -- потолок: выше пробивает т�
 -- ×1.5 к прибавке. 100k → 31.8, 1M → 40.2, 10M → 56, 100M → 85, потолок
 -- 140 с ~1B. Опорные: пустыня 1.2k, джунгли 29k, океан 244k, сакура 1.2M,
 -- грибы 4.6M, кристаллы 16M, вулкан 48M; донести из вулкана — ~220M.
-Shops.speedScale = 2000000    -- очков на единицу под корнем
-Shops.speedCurve = 0.27
+-- 15 сентября 2026, вечер (владелец: «с прогрессом погорячился, слишком
+-- быстро; вначале ощутимо, дальше сложно»): показатель 0.27 → 0.22,
+-- масштаб 2e6 → 3e6. Начало то же, хвост положе: 100k → 32.4 (было 31.8),
+-- 1M → 39.3 (40.2), 10M → 50.7 (56), 100M → 69.5 (85), 1B → 101 (140),
+-- потолок 140 с ~6B (было ~1B). Нужные скорости локаций (Config.zones
+-- need) в очках: луг 30k, пустыня 0.7M, джунгли 6.4M, океан 36M, сакура
+-- 150M, грибы 0.5B, пещера 1.3B, вулкан 2.9B.
+Shops.speedScale = 3000000    -- очков на единицу под корнем
+Shops.speedCurve = 0.22
 
 -- Одно место на весь проект: это же число рисует счётчик в углу экрана.
 -- Ступень за Robux множит ОЧКИ внутри кривой, а не скорость снаружи — иначе
@@ -234,9 +241,9 @@ Shops.bikes = {
 	{ id = 2, name = "Jellyfish Bike", cost =     750000, rate =   6000, color = Color3.fromRGB(110, 200, 232) },
 	-- Осьминог и скорпион поменяны местами (владелец: «скорпион — самый
 	-- редкий байк»); шаблоны в месте переименованы следом (bike3 ↔ bike5).
-	{ id = 3, name = "Octopus Bike",   cost =   12750000, rate =  20000, color = Color3.fromRGB(140,  84, 200) },
-	{ id = 4, name = "Valkyrie Bike",  cost =  217500000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
-	{ id = 5, name = "Scorpion Bike",  cost = 3750000000, rate = 180000, color = Color3.fromRGB( 70,  58,  76) },
+	{ id = 3, name = "Octopus Bike",   cost =   19000000, rate =  20000, color = Color3.fromRGB(140,  84, 200) },
+	{ id = 4, name = "Valkyrie Bike",  cost =  325000000, rate =  60000, color = Color3.fromRGB(236, 196,  96) },
+	{ id = 5, name = "Scorpion Bike",  cost = 5600000000, rate = 180000, color = Color3.fromRGB( 70,  58,  76) },
 }
 
 function Shops.bike(id: number?)
@@ -274,9 +281,9 @@ end
 Shops.trails = {
 	{ id = 1, name = "Dust Trail",   cost =      90000, mult = 1.20, color = Color3.fromRGB(214, 200, 168) },
 	{ id = 2, name = "Spark Trail",  cost =    1125000, mult = 1.45, color = Color3.fromRGB(250, 196,  72) },
-	{ id = 3, name = "Frost Trail",  cost =   14250000, mult = 1.75, color = Color3.fromRGB(126, 216, 250) },
-	{ id = 4, name = "Ember Trail",  cost =  180000000, mult = 2.15, color = Color3.fromRGB(248, 108,  52) },
-	{ id = 5, name = "Void Trail",   cost = 2250000000, mult = 2.60, color = Color3.fromRGB(178, 110, 250) },
+	{ id = 3, name = "Frost Trail",  cost =   21000000, mult = 1.75, color = Color3.fromRGB(126, 216, 250) },
+	{ id = 4, name = "Ember Trail",  cost =  270000000, mult = 2.15, color = Color3.fromRGB(248, 108,  52) },
+	{ id = 5, name = "Void Trail",   cost = 3400000000, mult = 2.60, color = Color3.fromRGB(178, 110, 250) },
 }
 
 function Shops.trail(id: number?)
@@ -306,8 +313,19 @@ end
 -- очков — велосипед, поэтому множитель стоит здесь, а не в кривой:
 -- пороги локаций не сдвигаются, растёт только время сидения после грибов.
 -- Пачки очков за Robux и подарки дейлика он не трогает.
-Shops.deepSlowSpeed = 49.5   -- = Config.zones[6].ref (грибы)
-Shops.deepSlowFactor = 1.3
+-- 15 сентября 2026, вечер (владелец: «с сакуры — то есть как доехал до
+-- океана — прогресс скорости замедляется ещё сильнее, игрок должен
+-- сосредоточиться на деньгах; велосипеды и трейлы чуть дороже»): порог —
+-- нужная скорость океана (Config.zones[4].need = 60, с ней океан доносится
+-- впритык), множитель 1.3 → 1.6. Велосипеды 3–5 и трейлы 3–5 ×1.5:
+-- Octopus 19M, Valkyrie 325M, Scorpion 5.6B; Frost 21M, Ember 270M,
+-- Void 3.4B. Первые две ступени не тронуты — начало игры владельцу
+-- нравится. Доход растений при этом ×3 (Seeds.incomeScale 1.65): полный
+-- сад коммонов океана (8 × 313/с) собирает Octopus за ~2 часа, сад
+-- сакуры (8 × 1.8k/с) — Valkyrie за ~6 часов, сад пещеры (8 × 60k/с) —
+-- Scorpion за ~3 часа; ниже дорога длиннее, чем сидение на велосипеде.
+Shops.deepSlowSpeed = 60     -- = Config.zones[4].need (океан)
+Shops.deepSlowFactor = 1.6
 
 function Shops.trainGain(data): number
 	local gain = Shops.gainPerSecond(data.bike, data.trail)
@@ -395,6 +413,28 @@ Shops.storeGrowth = 1.92
 function Shops.storeCost(size: number): number
 	local steps = math.max(0, math.floor((size - Shops.storeStart) / Shops.storeStep))
 	return math.floor(Shops.storeBase * (Shops.storeGrowth ^ steps))
+end
+
+----------------------------------------------------------------
+-- Таймер калитки
+----------------------------------------------------------------
+-- (15 сентября 2026; владелец: «там, где качаем рюкзак и места в саду,
+-- качать и таймер, сколько ворота закрыты — чтобы дольше были закрыты».)
+-- Лазеры держатся Config.lock.seconds (90) плюс lockStep за ступень,
+-- до lockMax: шесть ступеней, 90 → 180 с. Цена растёт круче рюкзака
+-- (×2.4 за ступень): это защита дохода, а не ёмкость, и последние ступени
+-- — покупка вулканного игрока, у которого круг до вулкана длиннее полутора
+-- минут. Хранится в профиле секундами (`lockSeconds`), Defense берёт их
+-- у хозяина при нажатии кнопки.
+Shops.lockStart = 90
+Shops.lockStep = 15
+Shops.lockMax = 180
+Shops.lockBase = 30000
+Shops.lockGrowth = 2.4
+
+function Shops.lockCost(seconds: number): number
+	local steps = math.max(0, math.floor((seconds - Shops.lockStart) / Shops.lockStep))
+	return math.floor(Shops.lockBase * (Shops.lockGrowth ^ steps))
 end
 
 ----------------------------------------------------------------
@@ -510,8 +550,13 @@ Shops.robux = {
 		  gain = "seeds grow twice as fast · forever", blurb = "Everything in your garden ages at double speed. One purchase, yours for good." },
 		{ id = "growall", name = "GROW ALL",     price =  99, glyph = "seed", accent = Color3.fromRGB(168, 232,  92),
 		  gain = "everything ripens now", blurb = "Every seed in your garden becomes a grown plant this second." },
-		{ id = "lucky",   name = "LUCKY SEED",   price = 399, glyph = "bag", accent = Color3.fromRGB(255, 195,  61),
-		  gain = "a Legendary seed, large or colossal", blurb = "A guaranteed Legendary seed from the deepest zone you have delivered from — large or colossal burrow, 50/50." },
+		-- `random = true` — платный случайный предмет (вопросник Roblox):
+		-- шансы стоят на карточке до покупки (Panels подменяет blurb на
+		-- luckyText по глубине игрока), а кому запрещено политикой
+		-- ArePaidRandomItemsRestricted — не продаётся (Robux.luau, Panels).
+		{ id = "lucky",   name = "LUCKY SEED",   price = 399, glyph = "bag", accent = Color3.fromRGB(255, 195,  61), random = true,
+		  gain = "Legendary or Secret seed, large or colossal",
+		  blurb = "From the deepest zone you delivered from. Odds are shown here once your profile loads." },
 		{ id = "slot",    name = "+1 GARDEN SLOT", price = 350, glyph = "plot", accent = Color3.fromRGB(232, 192,  90),
 		  gain = "one more plant, forever", blurb = "Up to three extra places in the garden that money cannot buy." },
 	},

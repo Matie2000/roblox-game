@@ -240,6 +240,27 @@ function Shops.buyStore(player: Player)
 	notify(player, ("Storage: %d slots  (-$%s)"):format(data.storeSize, Seeds.cash(cost)), "good")
 end
 
+-- Таймер калитки: +15 с к сроку лазеров за ступень, до 180 (Shops.lockCost).
+function Shops.buyLock(player: Player)
+	local data = Profile.get(player)
+	if not data then return end
+	local have = data.lockSeconds or ShopList.lockStart
+	if have >= ShopList.lockMax then
+		notify(player, "Gate timer is maxed", "bad")
+		return
+	end
+	local cost = ShopList.lockCost(have)
+	if data.money < cost then
+		notify(player, ("Need $%s for +%d s on the gate"):format(Seeds.cash(cost), ShopList.lockStep), "bad")
+		return
+	end
+	data.money -= cost
+	data.lockSeconds = math.min(ShopList.lockMax, have + ShopList.lockStep)
+	Profile.push(player)
+	Net.event("Sound"):FireClient(player, "buy")
+	notify(player, ("Gate lasers: %d s  (-$%s)"):format(data.lockSeconds, Seeds.cash(cost)), "good")
+end
+
 -- Скорость напрямую больше не продаётся. Продаётся трейл — множитель к тому,
 -- что капает на велосипеде. Он же и единственная покупка, которую видно
 -- на самом игроке.
@@ -313,7 +334,7 @@ end
 -- же белого списка; ни цены, ни количества он не присылает никогда.
 local HANDLERS = {
 	market = Shops.sellAll,
-	upgrades = { slots = Shops.buySlot, store = Shops.buyStore, bag = Shops.buyBag },
+	upgrades = { slots = Shops.buySlot, store = Shops.buyStore, bag = Shops.buyBag, lock = Shops.buyLock },
 	trails = Shops.buyTrail,
 	bikes = Shops.buyBike,
 	-- Гир: одна полка на всё — бита как «следующий уровень» (what = "up")

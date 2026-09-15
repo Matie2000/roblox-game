@@ -3,6 +3,7 @@
 
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local TextChatService = game:GetService("TextChatService")
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -500,13 +501,23 @@ function Hud.start()
 	-- UIScale и на любом экране стоит на одном зазоре (владелец: «кнопка
 	-- чуть залазит на таймер» — отдельная кнопка с своим масштабом на его
 	-- экране съезжала под плиту).
+	-- 140×50 с иконкой в 32 (владелец, 15 сентября 2026: «иконки слишком
+	-- маленькие, чуть больше»); штатная кнопка ставит иконку в 20.
+	local TP_W = 140
 	local function tpButton(name: string, text: string, glyph: string, accent: Color3, x: number, where: string)
 		local btn = Widgets.button({
-			Name = name, Text = text, Size = UDim2.fromOffset(118, 44),
+			Name = name, Text = text, Size = UDim2.fromOffset(TP_W, 50),
 			Position = UDim2.new(0, x, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-			MaxTextSize = 20, Accent = accent, Icon = Icons.get(glyph) and Icons.get(glyph).id or nil,
+			MaxTextSize = 22, Accent = accent, Icon = Icons.get(glyph) and Icons.get(glyph).id or nil,
 			ZIndex = 4, Parent = timerBar,
 		})
+		local icon = btn:FindFirstChild("Icon")
+		local pad = btn:FindFirstChildWhichIsA("UIPadding")
+		if icon and icon:IsA("ImageLabel") and pad then
+			pad.PaddingLeft = UDim.new(0, 42)
+			icon.Size = UDim2.new(0, 32, 0.84, 0)
+			icon.Position = UDim2.new(0, -36, 0.42, 0)
+		end
 		btn.Activated:Connect(function()
 			local ch = player.Character
 			if ch and ch:GetAttribute("CarryBiome") ~= nil then
@@ -518,10 +529,10 @@ function Hud.start()
 		end)
 		return btn
 	end
-	local tpShops = tpButton("ToShops", "SHOPS", "store", Theme.color.shop, -(118 + 30), "shops")
+	local tpShops = tpButton("ToShops", "SHOPS", "store", Theme.color.shop, -(TP_W + 26), "shops")
 	-- GARDEN — СПРАВА от таймера, к своей калитке (владелец: «слева SHOPS,
 	-- справа GARDEN, с теми же правилами»)
-	local tpGarden = tpButton("ToGarden", "GARDEN", "plot", Theme.color.garden, 214 + 30, "garden")
+	local tpGarden = tpButton("ToGarden", "GARDEN", "plot", Theme.color.garden, 214 + 26, "garden")
 	local function tpPaint()
 		local ch = player.Character
 		local carrying = ch ~= nil and ch:GetAttribute("CarryBiome") ~= nil
@@ -710,6 +721,17 @@ function Hud.start()
 		-- фанфара доставки: событие на весь сервер, а не личный «динь»
 		Audio.play("deliver_big")
 		banner(tostring(text), tonumber(seconds) or 5, tone)
+		-- и строкой в чат (владелец: «оповещение сверху и в чате»):
+		-- плита гаснет через пять секунд, чат помнит. Системное сообщение
+		-- в общий канал TextChatService; без канала (старый чат) — тихо.
+		pcall(function()
+			local channels = TextChatService:FindFirstChild("TextChannels")
+			local general = channels and channels:FindFirstChild("RBXGeneral")
+			if general and general:IsA("TextChannel") then
+				local hex = tone == "secret" and "ff5c8a" or "ffc83d"
+				general:DisplaySystemMessage(('<font color="#%s">%s</font>'):format(hex, tostring(text)))
+			end
+		end)
 	end)
 	-- Личный звук без строки на экране: доставка, созревание, покупка.
 	-- Имя приходит с сервера, громкость и тон живут в Audio.ids — на месте

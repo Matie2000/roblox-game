@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plants = require(ReplicatedStorage.Shared.Plants)
 local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
+local Rarity = require(ReplicatedStorage.Shared.Plants.Rarity)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local Profile = require(script.Parent.Profile)
@@ -356,6 +357,9 @@ local function place(player: Player, entry, stage: number): boolean
 	-- и той же горстке искр в нём было бы пусто.
 	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
 	Mutate.apply(model, entry.mutation, { lights = true, rate = asPlant and grow or 0.5 })
+	-- Редкость — свой слой поверх (Rarity.luau): золото у легендарки, аврора
+	-- у секрета; только на растении — семечко загадка.
+	if asPlant then Rarity.apply(model, Seeds.rarity[entry.slot], { lights = true, rate = grow }) end
 	dimLights(model)
 
 	local key = slotKey(player, entry.id)

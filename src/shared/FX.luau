@@ -448,6 +448,18 @@ local function speedLines(seat: BasePart, color: Color3, rate: number)
 	-- Back седла = +Z седла = НАЗАД велосипеда. Так и надо.
 end
 
+-- ЭФФЕКТЫ В ПОКОЕ (15 сентября 2026; владелец по четырём чужим
+-- велосипедам: «молнии и кольца бури, золотая пыль, двигатели, светящееся
+-- жало с искрами и пламенем — не точь-в-точь, по примеру»). Аттачмент
+-- с атрибутом Idle горит ВСЕГДА, пока велосипед виден: FX.setAura его
+-- не трогает, а Pedals у чужого пустого велосипеда гасит вместе с
+-- деталями. Ставки низкие — это подсветка у калитки, а не фейерверк.
+local function idle(parent: Instance, name: string, pos: Vector3?): Attachment
+	local a = att(parent, name, pos)
+	a:SetAttribute("Idle", true)
+	return a
+end
+
 -- 0 · GYM TRAINER — капли пота с седока и пар от маховика.
 AURAS[0] = function(model, seat, spec)
 	local head = att(seat, "AuraHead", Vector3.new(0, 4.6, 0))
@@ -487,6 +499,21 @@ AURAS[1] = function(model, seat, spec)
 		RotSpeed = { -90, 90 }, Enabled = false,
 	})
 	speedLines(seat, Color3.fromRGB(255, 90, 90), 10)
+	-- в покое: редкие лепестки и красный блик по клинку
+	local calm = idle(seat, "IdlePetals", Vector3.new(0, 1.5, 0))
+	emitter(calm, {
+		Name = "Petals", Texture = T.leaf, Color = cs(Color3.fromRGB(255, 190, 215), Color3.fromRGB(250, 130, 170)),
+		Size = { 0, 0.45, 1, 0.4 }, Transparency = { 0, 0.5, 0.2, 0.05, 0.8, 0.15, 1, 1 },
+		Lifetime = { 1.8, 2.6 }, Rate = 4, Speed = { 1, 2 },
+		Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface, ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
+		Acceleration = Vector3.new(0, -1.4, 0), Drag = 1.2, RotSpeed = { -200, 200 }, Rotation = { 0, 360 }, Enabled = true,
+	})
+	local edge = idle(seat, "IdleBlade", Vector3.new(0.8, 0.8, 0.6))
+	emitter(edge, {
+		Name = "Glint", Texture = T.star4c, Color = cs(Color3.new(1, 1, 1), Color3.fromRGB(255, 120, 120)),
+		Size = { 0, 0, 0.4, 0.8, 1, 0 }, Transparency = { 0, 0.2, 1, 0.2 }, LightEmission = 1,
+		Lifetime = { 0.4, 0.6 }, Rate = 1.5, Speed = 0, Shape = Enum.ParticleEmitterShape.Box, RotSpeed = { -60, 60 }, Enabled = true,
+	})
 end
 
 -- 2 · JELLYFISH — пузыри вверх, пульс биолюминесценции, бирюзовая лампа.
@@ -512,6 +539,29 @@ AURAS[2] = function(model, seat, spec)
 	})
 	light(c, glow, 12, 1.4).Enabled = false
 	speedLines(seat, glow, 8)
+	-- в покое: БУРЯ — дуги молний бегают по куполу, у земли расходятся
+	-- электрические кольца, редкие бирюзовые огоньки (референс владельца
+	-- с молниями и кольцами вокруг колёс)
+	local storm = idle(seat, "IdleStorm", Vector3.new(0, 1.4, 0))
+	emitter(storm, {
+		Name = "Arcs", Texture = T.fbBolt, Flipbook = 4, FlipbookMode = Enum.ParticleFlipbookMode.OneShot, FlipbookFramerate = { 20, 28 },
+		Color = cs(Color3.new(1, 1, 1), glow), Size = { 0, 1.6, 1, 2.4 }, Transparency = { 0, 0.1, 0.7, 0.2, 1, 1 },
+		LightEmission = 1, Lifetime = { 0.18, 0.3 }, Rate = 5, Speed = { 0, 0.5 },
+		Shape = Enum.ParticleEmitterShape.Sphere, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface, SpreadAngle = Vector2.new(180, 180),
+		Rotation = { 0, 360 }, RotSpeed = { -30, 30 }, Enabled = true,
+	})
+	local ring = idle(seat, "IdleRings", Vector3.new(0, -2.3, 0))
+	emitter(ring, {
+		Name = "Rings", Texture = T.fbRing, Flipbook = 4, FlipbookMode = Enum.ParticleFlipbookMode.OneShot, FlipbookFramerate = { 6, 8 },
+		Color = cs(glow, Color3.fromRGB(80, 140, 255)), Size = { 0, 3, 1, 8 }, Transparency = { 0, 0.45, 1, 1 },
+		LightEmission = 1, Lifetime = { 0.9, 1.1 }, Rate = 0.9, Speed = 0, LockedToPart = true,
+		Orientation = Enum.ParticleOrientation.VelocityPerpendicular, EmissionDirection = Enum.NormalId.Top, Enabled = true,
+	})
+	emitter(storm, {
+		Name = "Glow", Texture = T.star, Color = cs(Color3.new(1, 1, 1), glow), Size = { 0, 0.3, 1, 0 },
+		LightEmission = 1, Lifetime = { 0.8, 1.4 }, Rate = 5, Speed = { 0.4, 1 }, Shape = Enum.ParticleEmitterShape.Sphere,
+		SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 0.8, 0), Enabled = true,
+	})
 end
 
 -- 3 · OCTOPUS — чернильные клубы позади, пузыри, лиловые искры.
@@ -539,6 +589,29 @@ AURAS[3] = function(model, seat, spec)
 	})
 	light(c, Color3.fromRGB(170, 100, 255), 11, 1.1).Enabled = false
 	speedLines(seat, Color3.fromRGB(190, 130, 255), 8)
+	-- в покое: ДВА СИФОНА-ДВИГАТЕЛЯ — осьминог и есть реактивный: две
+	-- струи водяной дымки назад из-под мантии с бирюзовым ядром (референс
+	-- владельца с двигателями), плюс редкие пузыри
+	for _, side in ipairs({ -1, 1 }) do
+		local jet = idle(seat, side < 0 and "IdleJetL" or "IdleJetR", Vector3.new(side * 0.9, 0.2, 2.0))
+		emitter(jet, {
+			Name = "Jet", Texture = T.softBar, Color = cs(Color3.fromRGB(120, 240, 255), Color3.fromRGB(90, 60, 200)),
+			Size = { 0, 0.35, 0.3, 0.6, 1, 0.1 }, Squash = { 0, 2.5, 1, 4 }, Orientation = Enum.ParticleOrientation.VelocityParallel,
+			Transparency = { 0, 0.2, 0.6, 0.45, 1, 1 }, LightEmission = 0.9, Lifetime = { 0.35, 0.55 }, Rate = 10,
+			Speed = { 6, 9 }, SpreadAngle = Vector2.new(6, 6), EmissionDirection = Enum.NormalId.Back, Enabled = true,
+		})
+		emitter(jet, {
+			Name = "Core", Texture = T.glowBall, Color = Color3.fromRGB(150, 240, 255), Size = { 0, 0.55, 1, 0.4 },
+			Transparency = { 0, 0.3, 1, 0.6 }, LightEmission = 1, Lifetime = 0.5, Rate = 2, Speed = 0, LockedToPart = true, Enabled = true,
+		})
+	end
+	local slow = idle(seat, "IdleBubbles", Vector3.new(0, 0.8, 0))
+	emitter(slow, {
+		Name = "Bubbles", Texture = T.fbBubbles, Flipbook = 8, FlipbookMode = Enum.ParticleFlipbookMode.Loop, FlipbookFramerate = { 12, 16 },
+		Color = cs(Color3.fromRGB(230, 210, 255), Color3.fromRGB(180, 140, 255)), Size = { 0, 0.2, 1, 0.45 }, Transparency = { 0, 0.4, 1, 1 },
+		LightEmission = 0.6, Lifetime = { 1.4, 2.2 }, Rate = 3, Speed = { 1, 2 }, Shape = Enum.ParticleEmitterShape.Box,
+		Acceleration = Vector3.new(0, 2, 0), SpreadAngle = Vector2.new(30, 30), EmissionDirection = Enum.NormalId.Top, Enabled = true,
+	})
 end
 
 -- 4 · VALKYRIE — золотые перья, лучи света, искры, золотая лампа.
@@ -566,6 +639,19 @@ AURAS[4] = function(model, seat, spec)
 	})
 	light(c, gold, 13, 1.5).Enabled = false
 	speedLines(seat, gold, 10)
+	-- в покое: ЗОЛОТАЯ ПЫЛЬ — облако золотых пылинок, медленно всплывающих
+	-- вокруг всего велосипеда, и мягкое сияние (референс владельца)
+	local dust = idle(seat, "IdleDust", Vector3.new(0, 0.6, 0))
+	emitter(dust, {
+		Name = "Dust", Texture = T.star, Color = cs(Color3.fromRGB(255, 240, 190), gold), Size = { 0, 0, 0.3, 0.32, 1, 0 },
+		Transparency = { 0, 0.3, 1, 0.5 }, LightEmission = 1, Lifetime = { 1.6, 2.6 }, Rate = 16, Speed = { 0.3, 0.9 },
+		Shape = Enum.ParticleEmitterShape.Box, SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 0.6, 0),
+		Drag = 0.5, RotSpeed = { -90, 90 }, Enabled = true,
+	})
+	emitter(dust, {
+		Name = "Halo", Texture = T.glowBall, Color = cs(gold, Color3.fromRGB(255, 170, 60)), Size = { 0, 5, 0.5, 6.5, 1, 5 },
+		Transparency = { 0, 0.88, 0.5, 0.8, 1, 0.88 }, LightEmission = 1, Lifetime = 2, Rate = 0.5, Speed = 0, LockedToPart = true, ZOffset = -3, Enabled = true,
+	})
 end
 
 -- 5 · SCORPION — яд с жала, красные искры, багровый дым, песок из-под
@@ -606,6 +692,44 @@ AURAS[5] = function(model, seat, spec)
 	})
 	light(c, red, 12, 1.4).Enabled = false
 	speedLines(seat, red, 12)
+	-- в покое: ЖАЛО ГОРИТ — на аттачменте StingerTip (его ставит BikeDecor
+	-- на корпусе) искры, язычок пламени и пульс свечения; глаза тлеют.
+	-- Референс владельца: светящееся жало с искрами и огнём.
+	local sting = model:FindFirstChild("StingerTip", true)
+	if sting and sting:IsA("Attachment") then
+		sting:SetAttribute("Idle", true)
+		emitter(sting, {
+			Name = "Sparks", Texture = T.ember, Color = cs(Color3.fromRGB(255, 220, 140), red), Size = { 0, 0.22, 1, 0 },
+			LightEmission = 1, Lifetime = { 0.5, 0.9 }, Rate = 9, Speed = { 1.5, 3.5 }, SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, -5, 0), Drag = 1, Enabled = true,
+		})
+		emitter(sting, {
+			Name = "Flame", Texture = T.fire, Color = cs(Color3.fromRGB(255, 120, 60), red), Size = { 0, 0.5, 1, 0.15 },
+			Transparency = { 0, 0.15, 1, 1 }, LightEmission = 1, Lifetime = { 0.25, 0.4 }, Rate = 14, Speed = { 1, 2 },
+			SpreadAngle = Vector2.new(12, 12), EmissionDirection = Enum.NormalId.Top, Acceleration = Vector3.new(0, 4, 0), Enabled = true,
+		})
+		emitter(sting, {
+			Name = "Glow", Texture = T.glowBall, Color = red, Size = { 0, 0.9, 0.5, 1.5, 1, 0.9 },
+			Transparency = { 0, 0.5, 0.5, 0.3, 1, 0.6 }, LightEmission = 1, Lifetime = 0.7, Rate = 1.4, Speed = 0, LockedToPart = true, Enabled = true,
+		})
+	end
+	for _, name in ipairs({ "EyeL", "EyeR" }) do
+		local eye = model:FindFirstChild(name, true)
+		if eye and eye:IsA("Attachment") then
+			eye:SetAttribute("Idle", true)
+			emitter(eye, {
+				Name = "EyeGlow", Texture = T.glowBall, Color = red, Size = { 0, 0.5, 0.5, 0.8, 1, 0.5 },
+				Transparency = { 0, 0.55, 0.5, 0.35, 1, 0.6 }, LightEmission = 1, Lifetime = 0.9, Rate = 1.1, Speed = 0, LockedToPart = true, Enabled = true,
+			})
+		end
+	end
+	-- редкие угли из-под панциря — тлеет и без седока
+	local coals = idle(seat, "IdleCoals", Vector3.new(0, 0.4, 0.4))
+	emitter(coals, {
+		Name = "Coals", Texture = T.ember, Color = cs(Color3.fromRGB(255, 160, 80), Color3.fromRGB(120, 20, 20)), Size = { 0, 0.2, 1, 0 },
+		LightEmission = 1, Lifetime = { 0.8, 1.3 }, Rate = 3, Speed = { 0.5, 1.5 }, Shape = Enum.ParticleEmitterShape.Box,
+		SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, 1.2, 0), Enabled = true,
+	})
 end
 
 -- Строит ауру на велосипеде: эмиттеры выключены, включает Pedals на клиенте.
@@ -623,9 +747,21 @@ end
 -- Включить/выключить всё, что аура повесила на седло (эмиттеры и лампы).
 function FX.setAura(seat: BasePart, on: boolean)
 	for _, a in ipairs(seat:GetChildren()) do
-		if a:IsA("Attachment") and a:GetAttribute("Aura") then
+		if a:IsA("Attachment") and a:GetAttribute("Aura") and not a:GetAttribute("Idle") then
 			for _, e in ipairs(a:GetChildren()) do
 				if e:IsA("ParticleEmitter") or e:IsA("PointLight") then e.Enabled = on end
+			end
+		end
+	end
+end
+
+-- Эффекты покоя всей модели (аттачменты Idle — на седле и на корпусе):
+-- Pedals гасит их у чужого пустого велосипеда вместе с деталями.
+function FX.setIdle(model: Model, on: boolean)
+	for _, a in ipairs(model:GetDescendants()) do
+		if a:IsA("Attachment") and a:GetAttribute("Idle") then
+			for _, e in ipairs(a:GetChildren()) do
+				if e:IsA("ParticleEmitter") then e.Enabled = on end
 			end
 		end
 	end

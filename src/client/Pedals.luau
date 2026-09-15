@@ -61,6 +61,8 @@ local function reveal(bike: Model, slot, on: boolean)
 			d.Enabled = on
 		end
 	end
+	-- эффекты покоя (жало, буря, золотая пыль) — вместе с деталями
+	FX.setIdle(bike, on)
 	local seat = bike.PrimaryPart
 	if seat and seat:IsA("Seat") then
 		seat.Disabled = not slot.mine
