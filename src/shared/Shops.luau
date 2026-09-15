@@ -457,7 +457,7 @@ Shops.robux = {
 	boosts = {
 		-- Цены владельца (сентябрь 2026): 2x MONEY 399, 2x GROWTH — НАВСЕГДА
 		-- за 299 (forever = true: покупается один раз, data.boosts.grow2x
-		-- = Shops.FOREVER), LUCKY SEED 399; GROW ALL и +1 SLOT как были.
+		-- = Shops.FOREVER), LUCKY SEED 399; GROW ALL как был, +1 SLOT 350 (было 199; владелец, сентябрь 2026).
 		-- Сентябрь 2026, владелец: «2x MONEY и 2x GROWTH — один раз, навсегда;
 		-- деньги, очки, GROW ALL и LUCKY SEED — сколько угодно раз; +1 SLOT —
 		-- три раза». LUCKY SEED — легендарка гарантированно, нора крупная
@@ -470,7 +470,7 @@ Shops.robux = {
 		  gain = "everything ripens now", blurb = "Every seed in your garden becomes a grown plant this second." },
 		{ id = "lucky",   name = "LUCKY SEED",   price = 399, glyph = "bag", accent = Color3.fromRGB(255, 195,  61),
 		  gain = "a Legendary seed, large or colossal", blurb = "A guaranteed Legendary seed from the deepest zone you have delivered from — large or colossal burrow, 50/50." },
-		{ id = "slot",    name = "+1 GARDEN SLOT", price = 199, glyph = "plot", accent = Color3.fromRGB(232, 192,  90),
+		{ id = "slot",    name = "+1 GARDEN SLOT", price = 350, glyph = "plot", accent = Color3.fromRGB(232, 192,  90),
 		  gain = "one more plant, forever", blurb = "Up to three extra places in the garden that money cannot buy." },
 	},
 	speed = {
