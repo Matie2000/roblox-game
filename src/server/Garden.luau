@@ -393,7 +393,7 @@ local function place(player: Player, entry, stage: number): boolean
 
 	local x, z = world(plot, entry)
 	local soilY = plot:GetAttribute("SoilTop") or entry.y or 3.8
-	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation, entry.size)
 
 	-- Служебная деталь СНАРУЖИ модели. На ней и подсказка сбора, и табличка:
 	-- внутри модели их таскает ScaleTo — на сердце огня с масштабом 0.14
@@ -526,7 +526,7 @@ function Garden.plant(player: Player, uid: number?, at: Vector3?): (boolean, str
 	local taken = Items.take(player, item.uid)
 	if not taken then return false, "Nothing in your hands" end
 	local ripe = taken.kind == "plant"
-	local info = Seeds.info(taken.biome, taken.slot, taken.mutation)
+	local info = Seeds.info(taken.biome, taken.slot, taken.mutation, taken.size)
 	local center = Plots.center(plot)
 	local now = os.time()
 	local entry = {
@@ -610,7 +610,7 @@ function Garden.steal(thief: Player, owner: Player, entryId: number): (boolean, 
 	if not data then return false, "" end
 	for i, e in ipairs(data.garden) do
 		if e.id == entryId then
-			local info = Seeds.info(e.biome, e.slot, e.mutation)
+			local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 			if not info then return false, "Unknown plant" end
 			if os.time() - e.planted < info.grow then return false, "Not ready yet" end
 			local ok, msg = Carry.pickUp(thief, {
@@ -648,7 +648,7 @@ function Garden.returnStolen(fromUserId: number, entry): boolean
 	local data = Profile.get(owner)
 	local plot = Plots.of(owner)
 	if not data or not plot then return false end
-	local info = Seeds.info(entry.biome, entry.slot, entry.mutation)
+	local info = Seeds.info(entry.biome, entry.slot, entry.mutation, entry.size)
 	local label = info and info.label or "plant"
 	for _, e in ipairs(data.garden) do
 		if e.id == entry.id then return false end
@@ -703,7 +703,7 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 	if Carry.incapacitated(char) then return false, "You cannot move a finger" end
 	for i, e in ipairs(data.garden) do
 		if e.id == entryId then
-			local info = Seeds.info(e.biome, e.slot, e.mutation)
+			local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 			if not info then return false, "Unknown plant" end
 			if os.time() - e.planted < info.grow then return false, "Not ready yet" end
 			-- Собранное становится предметом в инвентаре: его можно достать
@@ -760,7 +760,7 @@ end
 -- шансу экземпляра (размер норы и мутация), пишется в профиль и на ряд
 -- Rare таблички огорода. Возвращает true, если рекорд побит.
 local function rareText(r): (string, string)
-	local info = Seeds.info(r.biome, r.slot, r.mutation)
+	local info = Seeds.info(r.biome, r.slot, r.mutation, r.size)
 	if not info then return "", "" end
 	local m = Seeds.mutation(r.mutation)
 	local species = info.label
@@ -814,7 +814,7 @@ function Garden.restore(player: Player)
 	local now = os.time()
 	for i = #data.garden, 1, -1 do
 		local e = data.garden[i]
-		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if not info or not localize(plot, data, e) then
 			table.remove(data.garden, i)
 		else
@@ -869,7 +869,7 @@ local function tickPlayer(player: Player, now: number)
 	local dt = math.max(0, now - (lastTick[player.UserId] or now))
 	lastTick[player.UserId] = now
 	for _, e in ipairs(data.garden) do
-		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info then
 			if growFast and dt > 0 and now - e.planted < info.grow then
 				e.planted -= dt
@@ -958,7 +958,7 @@ function Garden.income(data): number
 	local now = os.time()
 	local sum = 0
 	for _, e in ipairs(data.garden or {}) do
-		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info and now - e.planted >= info.grow then sum += info.income end
 	end
 	return sum

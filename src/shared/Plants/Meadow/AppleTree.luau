@@ -42,7 +42,7 @@ return function(m)
 	----------------------------------------------------------------
 	-- Ствол
 	----------------------------------------------------------------
-	local H = 29 -- развилка
+	local H = 32 -- развилка: ствол должен читаться, а не прятаться под кроной
 	local D0, D1 = 12.5, 6.8
 	-- ось ствола на доле высоты t: лёгкий изгиб, чтобы не читался столбом
 	local function axis(t)
@@ -236,14 +236,14 @@ return function(m)
 		return best
 	end
 
-	canopy(Vector3.new(0, 47, 0), 22, 15, { LEAF, LEAF_L, LEAF_D }, 9, 46, 1110)
+	canopy(Vector3.new(0, 50, 0), 22, 14, { LEAF, LEAF_L, LEAF_D }, 9, 46, 1110)
 	for i, tip in ipairs(limbTips) do
 		canopy(tip + Vector3.new(0, 2 + (i % 2) * 4, 0), 12, 9, { LEAF, LEAF_D, LEAF_L }, 4, 18, 1120 + i)
 	end
-	canopy(Vector3.new(1, 57, -1), 13, 9, { LEAF_L, LEAF, LEAF_D }, 3, 14, 1131)
+	canopy(Vector3.new(1, 60, -1), 13, 8.5, { LEAF_L, LEAF, LEAF_D }, 3, 22, 1131)
 	for i = 1, many(4, 2) do
 		local a = i * 1.6 + 0.8
-		canopy(Vector3.new(math.cos(a) * 14, 38 + (i % 2) * 14, math.sin(a) * 14),
+		canopy(Vector3.new(math.cos(a) * 14, 41 + (i % 2) * 14, math.sin(a) * 14),
 			8, 6.4, { LEAF_D, LEAF, LEAF_L }, 2, 8, 1140 + i)
 	end
 
@@ -283,11 +283,13 @@ return function(m)
 	local apples = many(18, 8)
 	for k = 0, apples - 1 do
 		local a = (k / apples) * math.pi * 2 + r:NextNumber(-0.16, 0.16)
-		local y = 35 + (k % 3) * 6 + r:NextNumber(-2.5, 2.5)
+		local y = 40 + (k % 4) * 6 + r:NextNumber(-2.5, 2.5)
 		local s = skin(a, y)
-		if s > 0 then
+		-- у самого низа кроны кожура сходится к оси, и яблоко повисло бы
+		-- под стволом; такие пропускаем — плод сидит на плече кроны
+		if s > 15 then
 			local d = Vector3.new(math.cos(a), 0, math.sin(a))
-			local rad = r:NextNumber(3.7, 4.4)
+			local rad = r:NextNumber(3.0, 3.6)
 			local at = d * (s + rad * 0.85) + Vector3.new(0, y, 0)
 			local hangFrom = d * (s - 2.5) + Vector3.new(0, y + rad + 3.0, 0)
 			fruit(m, at, rad, rad * 0.94, rad, RED, RED_D, RED_L, BARK_D, hangFrom)
@@ -304,20 +306,20 @@ return function(m)
 	-- зелёная завязь выше по кроне: дерево несёт плоды всех возрастов
 	for k = 1, many(6, 3) do
 		local a = k * 1.05 + 0.3
-		local y = 48 + r:NextNumber(-2, 6)
+		local y = 52 + r:NextNumber(-2, 6)
 		local s = skin(a, y)
 		if s > 0 then
 			local d = Vector3.new(math.cos(a), 0, math.sin(a))
 			local at = d * (s + 1.8) + Vector3.new(0, y, 0)
-			fruit(m, at, 2.2, 2.2, 2.2, UNRIPE, UNRIPE_D, nil, LEAF_D, d * (s - 2) + Vector3.new(0, y + 4.2, 0))
+			fruit(m, at, 1.8, 1.8, 1.8, UNRIPE, UNRIPE_D, nil, LEAF_D, d * (s - 2) + Vector3.new(0, y + 3.6, 0))
 		end
 	end
 	-- пара цветков прямо на кожуре, ниже яблок — низ кроны цветёт позже
 	for k = 1, many(3, 1) do
 		local a = k * 2.05 + 1.4
-		local y = 34 + r:NextNumber(-1, 3)
+		local y = 38 + r:NextNumber(-1, 3)
 		local s = skin(a, y)
-		if s > 0 then
+		if s > 12 then
 			local d = Vector3.new(math.cos(a), 0, math.sin(a))
 			local at = d * (s + 2.4) + Vector3.new(0, y, 0)
 			tube(m, { d * (s - 1.5) + Vector3.new(0, y + 2.6, 0), at }, 1.0, 0.8, LEAF_D, LEAF_D, GRASS)
@@ -326,5 +328,5 @@ return function(m)
 	end
 
 	-- мошкара над кроной
-	speck(m, Vector3.new(0, 46, 0), 26, 11, 18, 0.8, { POLLEN, PET, LEAF_L }, 1160)
+	speck(m, Vector3.new(0, 50, 0), 26, 11, 18, 0.8, { POLLEN, PET, LEAF_L }, 1160)
 end

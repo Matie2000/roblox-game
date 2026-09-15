@@ -162,7 +162,7 @@ function Daily.claim(player: Player): (boolean, string)
 		local seed = Seeds.roll(data.deepest or 1, prize.seedBand, rng)
 		seed.kind, seed.stored = "seed", true
 		local ok = Items.add(player, seed)
-		local info = Seeds.info(seed.biome, seed.slot, seed.mutation)
+		local info = Seeds.info(seed.biome, seed.slot, seed.mutation, seed.size)
 		if ok and info then
 			table.insert(said, info.label)
 		end

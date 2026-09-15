@@ -145,7 +145,7 @@ function Shops.sellAll(player: Player)
 			if s.stored == false then
 				held += 1
 			else
-				local info = Seeds.info(s.biome, s.slot, s.mutation)
+				local info = Seeds.info(s.biome, s.slot, s.mutation, s.size)
 				total += info and info.sell or 0
 				count += 1
 				table.remove(data.items, i)
@@ -182,7 +182,7 @@ function Shops.sellPicked(player: Player, uids: { number }): (boolean, string)
 		local s = data.items[i]
 		-- Взятое в слоты не продаётся: игрок взял его в руки не для этого.
 		if want[s.uid] and s.stored ~= false then
-			local info = Seeds.info(s.biome, s.slot, s.mutation)
+			local info = Seeds.info(s.biome, s.slot, s.mutation, s.size)
 			total += info and info.sell or 0
 			count += 1
 			table.remove(data.items, i)

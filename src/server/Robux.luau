@@ -63,7 +63,7 @@ function GRANT.growall(player: Player, data)
 	local now = os.time()
 	local n = 0
 	for _, e in ipairs(data.garden or {}) do
-		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info and now - e.planted < info.grow then
 			e.planted = now - info.grow
 			-- отметка оплаты — на сейчас: иначе первый такт выплатит доход
@@ -88,7 +88,7 @@ function GRANT.lucky(player: Player, data)
 	local ok = Items.add(player, { kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = size, stored = true })
 	if not ok then
 		-- рюкзак полон: деньгами за неполученное — честнее, чем ничем
-		data.money = (data.money or 0) + Seeds.sellValue(seed.biome, seed.slot, seed.mutation)
+		data.money = (data.money or 0) + Seeds.sellValue(seed.biome, seed.slot, seed.mutation, seed.size)
 		notify(player, "Backpack full — the seed was sold for you", "bad")
 		return
 	end

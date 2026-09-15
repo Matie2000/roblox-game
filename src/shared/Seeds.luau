@@ -58,13 +58,15 @@ Seeds.secretWeights = { 2, 1 }
 -- расплав 6.0, радиация 2.8, тень 2.0). Было 25.2 %, потом 20 %; владелец
 -- (сентябрь 2026): «шанс мутации уменьшаем с 20 до 10 процентов».
 Seeds.mutations = {
-	{ id = "none",        label = "None",        weight = 180000, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
+	{ id = "none",        label = "None",        weight = 180210, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
 	{ id = "golden",      label = "Golden",      weight =  10300, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
 	{ id = "diamond",     label = "Diamond",     weight =   5160, mult = 4,  color = Color3.fromRGB( 96, 210, 250) },
 	{ id = "plasma",      label = "Plasma",      weight =   2380, mult = 6,  color = Color3.fromRGB(226,  86, 226) },
 	{ id = "molten",      label = "Molten",      weight =   1190, mult = 10, color = Color3.fromRGB(250, 104,  52) },
 	{ id = "radioactive", label = "Radioactive", weight =    560, mult = 20, color = Color3.fromRGB(186, 246,  74) },
-	{ id = "shadow",      label = "Shadow",      weight =    410, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
+	-- тень 0.205 % → 0.10 % (15 сентября 2026, владелец: «Shadow 0.21, а
+	-- радиоактивная 0.28 — пусть тень 0.1»); разница ушла в none
+	{ id = "shadow",      label = "Shadow",      weight =    200, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
 }
 Seeds.mutationTotal = 200000
 
@@ -257,16 +259,26 @@ function Seeds.countLive(n: number): string
 	return Seeds.count(n)
 end
 
-function Seeds.sellValue(biome: number, slot: number, mutation: string?): number
+-- РАЗМЕР НОРЫ МНОЖИТ ДОХОД (15 сентября 2026; владелец: «в size слишком
+-- маленький x — колоссальная ×15, крупная ×10 и так до самой мелкой»):
+-- Config.sizeMult, та же лестница на доход в саду и цену продажи.
+-- Размер едет в записи (`size`), поэтому четвёртый аргумент необязателен:
+-- без него — как за крошечную.
+function Seeds.sizeMult(size: number?): number
+	return Config.sizeMult[math.clamp(size or 1, 1, #Config.sizeMult)] or 1
+end
+
+function Seeds.sellValue(biome: number, slot: number, mutation: string?, size: number?): number
 	local m = Seeds.mutation(mutation)
-	return math.max(1, math.floor(Seeds.income(biome, slot) * m.mult * Seeds.sellSeconds))
+	return math.max(1, math.floor(Seeds.income(biome, slot) * m.mult * Seeds.sizeMult(size) * Seeds.sellSeconds))
 end
 
 -- Полная карточка вида. Всё, что нужно и серверу, и интерфейсу.
-function Seeds.info(biome: number, slot: number, mutation: string?)
+function Seeds.info(biome: number, slot: number, mutation: string?, size: number?)
 	local entry = bySlot[biome] and bySlot[biome][slot]
 	if not entry then return nil end
 	local m = Seeds.mutation(mutation)
+	local k = Seeds.sizeMult(size)
 	return {
 		biome = biome,
 		slot = slot,
@@ -280,8 +292,10 @@ function Seeds.info(biome: number, slot: number, mutation: string?)
 		mutationLabel = m.label,
 		mutationColor = m.color,
 		grow = Seeds.growSeconds(biome, slot),
-		income = Seeds.income(biome, slot) * m.mult,
-		sell = Seeds.sellValue(biome, slot, m.id),
+		size = size,
+		sizeMult = k,
+		income = Seeds.income(biome, slot) * m.mult * k,
+		sell = Seeds.sellValue(biome, slot, m.id, size),
 	}
 end
 

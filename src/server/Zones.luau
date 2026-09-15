@@ -45,7 +45,11 @@ local function readWalls()
 	local walls = map:FindFirstChild("Walls")
 	if not walls then return end
 	for _, p in ipairs(walls:GetDescendants()) do
-		if p:IsA("BasePart") and p.Size.Y > 40 and p.Position.X > 0 then
+		-- порог высоты: стены коридора 45 до ужатия, 36 после (×0.8) —
+		-- при «> 40» после ужатия сегментов не находилось вовсе, halfWidth
+		-- отдавал запасные 78 на всю карту, и норы ложились в стены
+		-- (владелец: «семечки спавнятся на стенах»)
+		if p:IsA("BasePart") and p.Size.Y > 30 and p.Position.X > 0 then
 			table.insert(wallSegments, {
 				z0 = p.Position.Z - p.Size.Z / 2,
 				z1 = p.Position.Z + p.Size.Z / 2,
@@ -59,7 +63,7 @@ end
 -- the far end, so one constant would bury decor at the near end and float it
 -- at the far end.
 local function halfWidth(z: number): number
-	local best, bestDist = 78, math.huge
+	local best, bestDist = 52, math.huge
 	for _, s in ipairs(wallSegments) do
 		if z >= s.z0 and z <= s.z1 then return s.face end
 		local d = math.min(math.abs(z - s.z0), math.abs(z - s.z1))

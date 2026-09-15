@@ -417,7 +417,7 @@ function COMMANDS.age(player, frac)
 	local f = tonumber(frac) or 0
 	local out = {}
 	for _, e in ipairs(data.garden) do
-		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info then
 			e.planted = os.time() - math.floor(info.grow * f)
 			e.paidUntil = f >= 1 and os.time() or nil

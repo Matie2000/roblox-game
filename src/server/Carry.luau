@@ -250,7 +250,7 @@ end
 
 
 local function stow(player: Player, slot)
-	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
+	local info = Seeds.info(slot.biome, slot.slot, slot.mutation, slot.size)
 	carried[player.UserId] = nil
 	mark(player.Character, nil)
 
@@ -655,7 +655,7 @@ local function dropLoose(slot, near: Vector3)
 end
 
 local function sprouted(player: Player, slot)
-	local info = Seeds.info(slot.biome, slot.slot, slot.mutation)
+	local info = Seeds.info(slot.biome, slot.slot, slot.mutation, slot.size)
 	carried[player.UserId] = nil
 
 	local character = player.Character

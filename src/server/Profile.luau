@@ -191,7 +191,7 @@ local function heal(data)
 	-- и сад, и инвентарь, поэтому снимается на входе, а не всплывает потом.
 	for i = #data.garden, 1, -1 do
 		local e = data.garden[i]
-		if not Seeds.info(e.biome, e.slot, e.mutation) then
+		if not Seeds.info(e.biome, e.slot, e.mutation, e.size) then
 			warn(("[Profile] сад: биом %s слот %s пропал из реестра, запись снята")
 				:format(tostring(e.biome), tostring(e.slot)))
 			table.remove(data.garden, i)
@@ -199,7 +199,7 @@ local function heal(data)
 	end
 	for i = #data.items, 1, -1 do
 		local it = data.items[i]
-		if not Seeds.info(it.biome, it.slot, it.mutation) then table.remove(data.items, i) end
+		if not Seeds.info(it.biome, it.slot, it.mutation, it.size) then table.remove(data.items, i) end
 	end
 
 	-- Глубина у старого профиля не записана, а поставить ей единицу — враньё:
@@ -287,7 +287,7 @@ function Profile.snapshot(data)
 		if not stowed[id] then hotbarUsed += 1 end
 	end
 	for _, s in ipairs(data.items) do
-		local info = Seeds.info(s.biome, s.slot, s.mutation)
+		local info = Seeds.info(s.biome, s.slot, s.mutation, s.size)
 		if info then
 			if not s.stored then hotbarUsed += 1 end
 			table.insert(s.kind == "plant" and store or bag, {
@@ -304,7 +304,7 @@ function Profile.snapshot(data)
 	local income = 0
 	local now = os.time()
 	for i, e in ipairs(data.garden) do
-		local info = Seeds.info(e.biome, e.slot, e.mutation)
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info then
 			local age = now - e.planted
 			table.insert(garden, {
