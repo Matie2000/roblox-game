@@ -41,6 +41,7 @@ local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local GearModels = require(ReplicatedStorage.Shared.GearModels)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
@@ -61,9 +62,20 @@ local ALPHA = 0.3
 local LIFT = 8                       -- на сколько приподнят взятый в руки
 local GOLD = Color3.fromRGB(255, 208, 72)
 local DRAG_START = 10                -- пикселей до начала переноса
-local GRID_COLS, GRID_ROWS = 10, 5
-local CELL, CELL_GAP = 56, 6
-local TABS_W = 52                   -- колонка закладок слева от сетки
+local GRID_COLS, GRID_ROWS = 8, 4
+local CELL, CELL_H, CELL_GAP = 72, 86, 6   -- карточка: модель сверху, две строки подписи снизу
+local CAPTION = 26                          -- высота подписи в карточке
+local TABS_W = 68                   -- колонка закладок слева от сетки
+local TAB = 48                      -- плитка закладки, над ней подпись
+local HEAD = 40                     -- строка заголовка панели
+-- ПАНЕЛЬ ПРОЗРАЧНАЯ (владелец, сентябрь 2026, по скрину чужой игры:
+-- «открывается на ё, прозрачный, той же кнопкой закрывается»): тёмная
+-- пелена поверх мира, сквозь неё видно огород, ни плиты, ни студов,
+-- ни цветной шапки. Карточки — такие же полупрозрачные плашки
+-- с именем и размером норы под моделью, как «Whale Shark (2,046Kg)»
+-- на референсе.
+local PANEL_ALPHA = 0.42
+local CELL_ALPHA = 0.35
 -- Закладки сетки: только семечки, только растения, только гир. Владелец:
 -- «слева иконки, где переключиться между семечками, растениями и гирами,
 -- и чтобы отображало только эти варианты».
@@ -231,48 +243,59 @@ local function buildDock(gui: ScreenGui)
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 6, Parent = bagBtn,
 	})
 
-	-- Сетка рюкзака над хотбаром
+	-- Сетка рюкзака над хотбаром: прозрачная пелена, строка заголовка
+	-- (закладка, подсказка, счётчик слотов, CLEAR SLOTS), слева столбик
+	-- закладок с подписями, справа сетка карточек.
 	local gridW = GRID_COLS * (CELL + CELL_GAP) - CELL_GAP + 24 + TABS_W
-	local gridH = GRID_ROWS * (CELL + CELL_GAP) - CELL_GAP + 24 + 40
+	local gridH = GRID_ROWS * (CELL_H + CELL_GAP) - CELL_GAP + 24 + HEAD
 	local panel = Widgets.card({
 		Name = "Quick", Size = UDim2.fromOffset(gridW, gridH),
 		Position = UDim2.new(0.5, 0, 0, -12), AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundColor3 = Theme.color.panel, Outline = 4, Visible = false, ZIndex = 9, Parent = dock,
-	}, { Widgets.edge(2), Widgets.bevel(7) })
-	Widgets.studs({ Size = UDim2.new(1, 0, 1, -40), Position = UDim2.fromOffset(0, 40), Parent = panel })
-	local header = Widgets.rounded(create("Frame", {
-		Name = "Header", Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.color.storage,
-		BorderSizePixel = 0, ZIndex = 10, Parent = panel,
-	}, { Widgets.edge(2), Widgets.sheen(0.4), Widgets.bevel(5) }))
-	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(8, 6), ZIndex = 11, Parent = header })
+		BackgroundColor3 = Theme.color.panelDeep, BackgroundTransparency = PANEL_ALPHA,
+		Outline = 2.5, Visible = false, ZIndex = 9, Parent = dock,
+	})
+	local pStroke = panel:FindFirstChildOfClass("UIStroke")
+	if pStroke then pStroke.Transparency = 0.35 end
+	local header = create("Frame", {
+		Name = "Header", Size = UDim2.new(1, -24, 0, HEAD), Position = UDim2.fromOffset(12, 0),
+		BackgroundTransparency = 1, ZIndex = 10, Parent = panel,
+	})
+	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(0, 6), ZIndex = 11, Parent = header })
 	local title = Widgets.label({
-		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(170, 40), Position = UDim2.fromOffset(44, 0),
+		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(150, HEAD), Position = UDim2.fromOffset(36, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
 		TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local hint = Widgets.label({
-		Name = "Hint", Text = "", Size = UDim2.new(1, -420, 0, 40), Position = UDim2.fromOffset(214, 0),
+		Name = "Hint", Text = "", Size = UDim2.new(1, -440, 0, HEAD), Position = UDim2.fromOffset(190, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14, RichText = true,
 		TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local counter = Widgets.label({
-		Name = "Count", Text = "", Size = UDim2.fromOffset(120, 40), Position = UDim2.new(1, -262, 0, 0),
+		Name = "Count", Text = "", Size = UDim2.fromOffset(110, HEAD), Position = UDim2.new(1, -244, 0, 0),
 		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local clearBtn = Widgets.button({
 		Name = "Clear", Text = "CLEAR SLOTS", Size = UDim2.fromOffset(124, 26),
-		Position = UDim2.new(1, -134, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 13,
+		Position = UDim2.new(1, -124, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 13,
 		Accent = Theme.color.danger, ZIndex = 11, Parent = header,
 	})
-	-- Закладки: столбик кнопок слева, активная — цветом своей закладки
+	-- Закладки: столбик плиток слева, подпись над каждой, активная —
+	-- цветом своей закладки (как Pets / Eggs / Gear на референсе)
 	local tabs = {}
+	local tabStep = TAB + 18 + 8
 	for i, t in ipairs(TABS) do
+		local y = HEAD + 6 + (i - 1) * tabStep
+		Widgets.label({
+			Name = "TabLabel_" .. t.id, Text = t.label, Size = UDim2.fromOffset(TABS_W - 8, 16), Position = UDim2.fromOffset(4, y),
+			TextScaled = true, MaxTextSize = 13, TextColor3 = Theme.color.onColor, ZIndex = 10, Parent = panel,
+		})
 		local b = Widgets.card({
-			Name = "Tab_" .. t.id, Size = UDim2.fromOffset(TABS_W - 12, TABS_W - 12),
-			Position = UDim2.fromOffset(10, 46 + (i - 1) * (TABS_W - 4)),
-			BackgroundColor3 = Theme.color.panelDeep, Outline = 2.5, ZIndex = 10, Parent = panel,
-		}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(4) })
-		local well = Widgets.inset({ Glyph = t.thumb and "" or t.glyph, Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), ZIndex = 10, Parent = b })
+			Name = "Tab_" .. t.id, Size = UDim2.fromOffset(TAB, TAB),
+			Position = UDim2.fromOffset(12 + (TABS_W - 24 - TAB) / 2, y + 18),
+			BackgroundColor3 = Theme.color.panelDeep, BackgroundTransparency = CELL_ALPHA, Outline = 2.5, ZIndex = 10, Parent = panel,
+		})
+		local well = Widgets.inset({ Glyph = t.thumb and "" or t.glyph, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 10, Parent = b })
 		if t.thumb and not Thumb.make(well, t.thumb.biome, t.thumb.slot, t.thumb.kind, { small = true, zIndex = 11 }) then
 			local g = well:FindFirstChildWhichIsA("TextLabel")
 			if g then g.Text = t.glyph end
@@ -283,19 +306,19 @@ local function buildDock(gui: ScreenGui)
 		tabs[i] = { root = b, hit = hit, spec = t }
 	end
 	local grid = create("ScrollingFrame", {
-		Name = "Grid", Size = UDim2.new(1, -(24 + TABS_W), 1, -52), Position = UDim2.fromOffset(12 + TABS_W, 46),
+		Name = "Grid", Size = UDim2.new(1, -(24 + TABS_W), 1, -(HEAD + 12)), Position = UDim2.fromOffset(12 + TABS_W, HEAD + 6),
 		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6,
 		ScrollBarImageColor3 = Theme.color.studLine, CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 10, Parent = panel,
 	}, {
 		create("UIGridLayout", {
-			CellSize = UDim2.fromOffset(CELL, CELL), CellPadding = UDim2.fromOffset(CELL_GAP, CELL_GAP),
+			CellSize = UDim2.fromOffset(CELL, CELL_H), CellPadding = UDim2.fromOffset(CELL_GAP, CELL_GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 	local emptyLabel = Widgets.label({
 		Name = "Empty", Text = "",
-		Size = UDim2.new(1, -(40 + TABS_W), 0, 60), Position = UDim2.fromOffset(20 + TABS_W, 90),
+		Size = UDim2.new(1, -(40 + TABS_W), 0, 60), Position = UDim2.fromOffset(20 + TABS_W, HEAD + 50),
 		TextScaled = true, MaxTextSize = 16, TextColor3 = Theme.color.textDim, ZIndex = 10, Parent = panel,
 	})
 	return {
@@ -317,12 +340,39 @@ local function stowedGearThumb(parent: Instance, id: string, level: number?): bo
 	return vp ~= nil
 end
 
+-- Подпись карточки: имя (семечко — всегда «???») и размер норы, откуда
+-- оно выкопано, — наш аналог «(2,046Kg)» с референса; у гира — имя вещи.
+-- Мутация — точкой в углу и цветом второй строки.
+local function caption(s): (string, string, Color3)
+	if s.gear then
+		local spec = ShopList.gearSpec(s.gear)
+		local name = spec and spec.name or (s.gear == "bat" and ("Bat +" .. tostring(s.level or 0)) or tostring(s.gear))
+		return name, "", Theme.color.textDim
+	end
+	local name = (s.kind ~= "seed") and (s.label or "Plant") or "???"
+	local mut = (s.mutation and s.mutation ~= "none") and Seeds.mutation(s.mutation) or nil
+	local sz = Config.spotSizes[s.size or 1]
+	local sub = sz and ("(" .. sz.label .. ")") or ""
+	if mut then return name, mut.label .. " " .. sub, mut.color end
+	return name, sub, Theme.color.textDim
+end
+
 local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
 	local cell = Widgets.card({
-		Name = "Cell", LayoutOrder = i, BackgroundColor3 = Theme.color.panelDeep, Outline = 2.5, ZIndex = 10, Parent = grid,
-	}, { Widgets.edge(2), Widgets.sheen(0.3) })
-	local well = Widgets.inset({ Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), ZIndex = 10, Parent = cell })
+		Name = "Cell", LayoutOrder = i, BackgroundColor3 = Theme.color.panelDeep, BackgroundTransparency = CELL_ALPHA,
+		Outline = 2, ZIndex = 10, Parent = grid,
+	})
+	local well = Widgets.inset({ Size = UDim2.new(1, -8, 0, CELL_H - CAPTION - 6), Position = UDim2.fromOffset(4, 4), ZIndex = 10, Parent = cell })
 	well.ClipsDescendants = true
+	local name, sub, subColor = caption(s)
+	Widgets.label({
+		Name = "Caption", Text = name, Size = UDim2.new(1, -4, 0, 13), Position = UDim2.new(0, 2, 1, -CAPTION),
+		TextScaled = true, MaxTextSize = 11, TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = cell,
+	})
+	Widgets.label({
+		Name = "Sub", Text = sub, Size = UDim2.new(1, -4, 0, 11), Position = UDim2.new(0, 2, 1, -13),
+		TextScaled = true, MaxTextSize = 10, TextColor3 = subColor, ZIndex = 11, Parent = cell,
+	})
 	local drawn
 	if s.gear then
 		drawn = stowedGearThumb(well, s.gear, s.level)
@@ -397,11 +447,25 @@ function Hotbar.start(gui: ScreenGui)
 		gear = "All your gear is in your slots.\nDrag a slot here to put a thing away.",
 	}
 
-	local cells: { Frame } = {}
+	-- СЕТКА ПЕРЕСТРАИВАЕТСЯ ПО РАЗНИЦЕ, а не целиком (владелец, сентябрь
+	-- 2026: «когда перетаскиваю из слотов в инвентарь — подлагивает,
+	-- и обратно перемещается»). Каждый перенос заканчивается слепком
+	-- с сервера, и сетка сносила все карточки и строила заново — полсотни
+	-- вьюпортов с моделями за раз, вот и рывок. Теперь карточка живёт,
+	-- пока её предмет есть в списке; строятся только новые, сносятся
+	-- только пропавшие. Ключ карточки — номер предмета или имя гира.
+	local cells: { [string]: Frame } = {}
 	local gridDirty = true
+	local gridTab = nil
+	local function cellKey(s): string
+		return s.gear and ("g:" .. tostring(s.gear)) or ("i:" .. tostring(s.uid))
+	end
 	local function rebuildGrid()
-		for _, c in ipairs(cells) do c:Destroy() end
-		table.clear(cells)
+		if gridTab ~= tab then
+			for _, c in pairs(cells) do c:Destroy() end
+			table.clear(cells)
+			gridTab = tab
+		end
 		local snap = State.get()
 		local list = {}
 		if tab == "seed" then
@@ -417,6 +481,7 @@ function Hotbar.start(gui: ScreenGui)
 		for _, t in ipairs(tabs) do
 			local on = t.spec.id == tab
 			t.root.BackgroundColor3 = on and t.spec.accent or Theme.color.panelDeep
+			t.root.BackgroundTransparency = on and 0.08 or CELL_ALPHA
 			local stroke = t.root:FindFirstChildOfClass("UIStroke")
 			if stroke then stroke.Color = on and Theme.color.onColor or Theme.color.ink end
 			if on then title.Text = t.spec.label:upper() end
@@ -424,15 +489,30 @@ function Hotbar.start(gui: ScreenGui)
 		counter.Text = ("%d / %d"):format(snap.hotbarUsed or 0, snap.hotbarMax or N)
 		emptyLabel.Visible = #list == 0
 		emptyLabel.Text = EMPTY[tab] or ""
+		local keep = {}
 		for i, s in ipairs(list) do
-			local cell, hit = makeCell(grid, i, s)
-			hit.MouseEnter:Connect(function() hint.Text = describe(s) end)
-			hit.MouseLeave:Connect(function() if hint.Text == describe(s) then hint.Text = "" end end)
-			hit.InputBegan:Connect(function(input)
-				if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-				beginDrag({ from = "grid", uid = s.uid, kind = s.kind, gear = s.gear }, cell, Vector2.new(input.Position.X, input.Position.Y))
-			end)
-			table.insert(cells, cell)
+			local key = cellKey(s)
+			keep[key] = true
+			local cell = cells[key]
+			if cell and cell:GetAttribute("Mutation") ~= (s.mutation or "none") then
+				cell:Destroy(); cell = nil
+			end
+			if not cell then
+				local hit
+				cell, hit = makeCell(grid, i, s)
+				cell:SetAttribute("Mutation", s.mutation or "none")
+				hit.MouseEnter:Connect(function() hint.Text = describe(s) end)
+				hit.MouseLeave:Connect(function() if hint.Text == describe(s) then hint.Text = "" end end)
+				hit.InputBegan:Connect(function(input)
+					if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+					beginDrag({ from = "grid", uid = s.uid, kind = s.kind, gear = s.gear }, cell, Vector2.new(input.Position.X, input.Position.Y))
+				end)
+				cells[key] = cell
+			end
+			cell.LayoutOrder = i
+		end
+		for key, cell in pairs(cells) do
+			if not keep[key] then cell:Destroy(); cells[key] = nil end
 		end
 		gridDirty = false
 	end
@@ -664,14 +744,21 @@ function Hotbar.start(gui: ScreenGui)
 		end
 		Audio.play("ui_click")
 	end
-	local busy = false
+	-- Запросы к серверу — ОЧЕРЕДЬЮ, а не «занято — выбросить». Пока
+	-- сервер отвечал на первый перенос, второй молча терялся, и предмет
+	-- возвращался в слот — второй симптом того же «подлагивает».
+	local queue = {}
+	local pumping = false
 	local function ask(remote: string, arg, extra)
-		if busy then return end
-		busy = true
+		table.insert(queue, { remote, arg, extra })
+		if pumping then return end
+		pumping = true
 		task.spawn(function()
-			pcall(function() Net.fn(remote):InvokeServer(arg, extra) end)
-			task.wait(0.15)
-			busy = false
+			while #queue > 0 do
+				local q = table.remove(queue, 1)
+				pcall(function() Net.fn(q[1]):InvokeServer(q[2], q[3]) end)
+			end
+			pumping = false
 		end)
 	end
 
@@ -808,9 +895,14 @@ function Hotbar.start(gui: ScreenGui)
 	-- там не Backquote. Поэтому смотрим не только код, но и символ клавиши
 	-- в текущей раскладке (GetStringForKeyCode). Открывает и закрывает,
 	-- как штатный рюкзак.
-	local TILDE = { ["`"] = true, ["~"] = true, ["ё"] = true, ["Ё"] = true, ["§"] = true, ["±"] = true }
+	-- Владелец на Mac: «открывается только мышкой». В раскладке «Русская»
+	-- на Mac ё стоит на клавише BackSlash (левее Return), а «§/±» слева
+	-- от единицы на ISO-клавиатуре приходит кодом World0 — обе клавиши
+	-- тоже открывают рюкзак: ничем другим в игре они не заняты.
+	local TILDE = { ["`"] = true, ["~"] = true, ["ё"] = true, ["Ё"] = true, ["§"] = true, ["±"] = true, ["]"] = true }
+	local BAG_KEYS = { [Enum.KeyCode.Backquote] = true, [Enum.KeyCode.BackSlash] = true, [Enum.KeyCode.World0] = true }
 	local function isBackquote(key: Enum.KeyCode): boolean
-		if key == Enum.KeyCode.Backquote then return true end
+		if BAG_KEYS[key] then return true end
 		local ok, str = pcall(function() return UserInputService:GetStringForKeyCode(key) end)
 		return ok and type(str) == "string" and TILDE[str] == true
 	end

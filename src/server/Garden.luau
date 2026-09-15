@@ -87,6 +87,25 @@ local function notify(player: Player, text: string, tone: string?)
 	Net.event("Notify"):FireClient(player, text, tone or "info")
 end
 
+-- СВЕТ НА ГРЯДКЕ — ТОЛЬКО ВОКРУГ САМОГО РАСТЕНИЯ (владелец, сентябрь 2026:
+-- «последние в лаве слишком сильно светятся, соседних растений не видно —
+-- погасить или светить только в небольшой области цветка»). Лампы
+-- строителей рассчитаны на стенд (Маленькое солнце 48/2.2, фонарь 44/2.4,
+-- бездна 44/2.8, мутации до 24×3), и на грядке в тридцать студов такая
+-- лампа красит соседей. Здесь, в единственном месте, где модель ложится
+-- на грядку, дальность режется до LIGHT_RANGE, яркость до LIGHT_BRIGHT:
+-- свечение материалом (неон) остаётся, лампа освещает только своё
+-- подножие. В руках и на стенде лампы прежние.
+local LIGHT_RANGE, LIGHT_BRIGHT = 12, 0.7
+local function dimLights(model: Instance)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
+			d.Range = math.min(d.Range, LIGHT_RANGE)
+			d.Brightness = math.min(d.Brightness, LIGHT_BRIGHT)
+		end
+	end
+end
+
 local function entryOf(biome: number, slot: number)
 	local set = Plants.biomes[biome]
 	for _, e in ipairs(set and set.order or {}) do
@@ -323,6 +342,7 @@ local function place(player: Player, entry, stage: number): boolean
 	-- и той же горстке искр в нём было бы пусто.
 	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
 	Mutate.apply(model, entry.mutation, { lights = true, rate = asPlant and grow or 0.5 })
+	dimLights(model)
 
 	local key = slotKey(player, entry.id)
 	local old = grown[key]

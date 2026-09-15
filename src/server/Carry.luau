@@ -39,15 +39,23 @@ local ROOTED_SECONDS = 5
 -- Сколько стоит дерево, проросшее из погибшего. Дольше, чем сама смерть:
 -- игрок должен УВИДЕТЬ, во что превратился, уже с респауна, и остальные
 -- тоже — это единственная витрина цены проигрыша.
-local WRECK_SECONDS = 10
-local WRECK_RISE = 1.6      -- за сколько секунд разворачивается
-local WRECK_MAX_H = 22
-local WRECK_DETAIL = 0.4
--- Дерево живёт десять секунд и реплицируется всем. Триста деталей на каждого
--- павшего — это до восемнадцати сотен на шестерых, поэтому силуэт держим
--- на самых крупных, как в руках: мелочь на дереве в пятнадцать студов
--- всё равно не читается, а стоит по детали за штуку.
-local WRECK_MAX_PARTS = 150
+-- Второй проход (сентябрь 2026; владелец: «анимацию прорастания —
+-- намного больше деталей, приятнее, позаметнее; и растёт слишком быстро,
+-- чуть помедленнее»). Дерево разворачивается 4.2 секунды из пяти, что игрок
+-- стоит оплетённым, — резким рывком в начале и плавно к концу, с лёгким
+-- перехлёстом на исходе; плотность деталей грядочная (0.75, потолок 420
+-- вместо 150 при 0.4); вокруг подножия из земли лезут корни и комья,
+-- расползается пятно взрытой почвы, из-под ног бьёт пыль и искры цвета
+-- мутации, с макушки сыплются листья, на время роста крона подсвечена.
+-- Цена: до 420 деталей на павшего, ScaleTo десять раз в секунду четыре
+-- секунды — событие редкое, и это единственная витрина цены проигрыша.
+local WRECK_SECONDS = 12
+local WRECK_RISE = 4.2      -- за сколько секунд разворачивается
+local WRECK_MAX_H = 24
+local WRECK_DETAIL = 0.75
+local WRECK_MAX_PARTS = 420
+local WRECK_ROOTS = 7
+local WRECK_STEP = 0.1
 -- Семечко, выпавшее у проросшего. Лежит рядом с деревом, пока его кто-нибудь
 -- не поднимет или не пройдёт срок: забег продолжает ДРУГОЙ, а не сама
 -- добыча пропадает. Ноша подгоняется по высоте, как в руках (Config.spotSizes),
@@ -308,6 +316,65 @@ end
 --
 -- Правило «сервер не трогает физику персонажа» здесь не нарушается: модель
 -- ставится в мир и к персонажу не крепится ничем.
+local SOIL_A, SOIL_B = Color3.fromRGB(58, 40, 26), Color3.fromRGB(84, 60, 40)
+local ROOT_A, ROOT_B = Color3.fromRGB(96, 64, 36), Color3.fromRGB(70, 46, 26)
+local LEAF_A, LEAF_B = Color3.fromRGB(118, 196, 78), Color3.fromRGB(64, 150, 52)
+
+-- Корни, комья и пятно почвы вокруг подножия: своя модель, растёт
+-- быстрее дерева (за 0.9 с) — сначала земля вздыбливается, потом лезет ствол.
+local function wreckSoil(at: Vector3, seed: number): Model
+	local Common = Plants.Common
+	local m = Instance.new("Model")
+	m.Name = "WreckSoil"
+	local r = Random.new(seed)
+	-- пятно взрытой земли
+	local disc = Common.part(m, Enum.PartType.Cylinder, Vector3.new(0.24, 13, 13),
+		CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), SOIL_A, Enum.Material.Ground)
+	disc.Name = "Disc"
+	-- корни: из центра наружу, горбом вверх и в землю
+	for i = 1, WRECK_ROOTS do
+		local a = (i / WRECK_ROOTS) * math.pi * 2 + r:NextNumber(-0.25, 0.25)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local len = r:NextNumber(4.4, 6.4)
+		local pts = {
+			dir * 0.5 + Vector3.new(0, 0.1, 0),
+			dir * (len * 0.35) + Vector3.new(0, r:NextNumber(0.9, 1.5), 0),
+			dir * (len * 0.7) + Vector3.new(0, r:NextNumber(0.5, 0.9), 0),
+			dir * len + Vector3.new(0, -0.4, 0),
+		}
+		Common.tube(m, pts, r:NextNumber(1.2, 1.6), 0.35, ROOT_A, ROOT_B, Enum.Material.Wood)
+	end
+	-- комья вынутой земли
+	for i = 1, 14 do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = r:NextNumber(2.2, 6.2)
+		local sz = r:NextNumber(0.7, 1.5)
+		Common.part(m, Enum.PartType.Ball, Vector3.new(sz * 1.3, sz * 0.8, sz),
+			CFrame.new(math.cos(a) * d, sz * 0.25, math.sin(a) * d) * CFrame.Angles(0, a, r:NextNumber(-0.4, 0.4)),
+			(i % 2 == 0) and SOIL_A or SOIL_B, Enum.Material.Ground)
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then d.CanQuery, d.CanTouch = false, false end
+	end
+	m.WorldPivot = CFrame.new(0, 0, 0)
+	m:PivotTo(CFrame.new(at))
+	return m
+end
+
+local function emitter(parent: BasePart, name: string, texture: string, colors: ColorSequence, size: NumberSequence, life: NumberRange, speed: NumberRange, spread: Vector2)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Texture = texture
+	e.Color = colors
+	e.Size = size
+	e.Lifetime = life
+	e.Speed = speed
+	e.SpreadAngle = spread
+	e.Rate = 0
+	e.Parent = parent
+	return e
+end
+
 local function wreck(slot, at: Vector3)
 	local set = Plants.biomes[slot.biome]
 	local spec
@@ -349,26 +416,99 @@ local function wreck(slot, at: Vector3)
 	local g0 = math.max(0.001, model:GetScale())
 	local _, box0 = model:GetBoundingBox()
 	local full = math.min(0.44, WRECK_MAX_H / math.max(1, box0.Y / g0))
+	-- Насыпь тонет в землю, как на грядке: отметка Sink (низ коробки →
+	-- макушка купола) кладётся вровень с землёй, наружу торчат корни и комья.
+	local sink = (model:GetAttribute("Sink") or 0) / g0
 	model.Parent = workspace
 
-	-- Растёт из земли, а не появляется целиком: пять секунд игрок стоит
-	-- оплетённым и смотрит, как оно из него лезет. После КАЖДОГО ScaleTo
-	-- модель садится на землю заново — иначе она то висит в воздухе,
-	-- то уходит под неё.
+	-- Земля вокруг подножия и эффекты
+	local soil = wreckSoil(at, (slot.slot or 1) * 131 + (slot.biome or 1))
+	soil.Parent = workspace
+	local mut = (slot.mutation and slot.mutation ~= "none") and Seeds.mutation(slot.mutation) or nil
+	local accent = mut and mut.color or LEAF_A
+	local base = Instance.new("Part")
+	base.Name = "WreckFX"
+	base.Size = Vector3.new(1, 1, 1)
+	base.Transparency = 1
+	base.Anchored, base.CanCollide, base.CanQuery, base.CanTouch = true, false, false, false
+	base.CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0))
+	base.Parent = soil
+	local dust = emitter(base, "Dust", "rbxasset://textures/particles/smoke_main.dds",
+		ColorSequence.new(Color3.fromRGB(150, 112, 74), Color3.fromRGB(70, 50, 32)),
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.4), NumberSequenceKeypoint.new(1, 6.5) }),
+		NumberRange.new(0.9, 1.5), NumberRange.new(7, 12), Vector2.new(85, 85))
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	dust.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	dust.Acceleration = Vector3.new(0, -6, 0)
+	local sparks = emitter(base, "Sparks", "rbxasset://textures/particles/sparkles_main.dds",
+		ColorSequence.new(accent, Color3.new(1, 1, 1)),
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(1, 0) }),
+		NumberRange.new(1.0, 1.7), NumberRange.new(9, 16), Vector2.new(60, 60))
+	sparks.LightEmission = 0.85
+	sparks.Acceleration = Vector3.new(0, -10, 0)
+	local crown = base:Clone()
+	crown.Name = "WreckCrown"
+	for _, c in ipairs(crown:GetChildren()) do c:Destroy() end
+	crown.Parent = soil
+	local leaves = emitter(crown, "Leaves", "rbxasset://textures/particles/explosion01_implosion_main.dds",
+		ColorSequence.new(LEAF_A, LEAF_B),
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.6, 1.3), NumberSequenceKeypoint.new(1, 0.4) }),
+		NumberRange.new(1.8, 2.8), NumberRange.new(2, 5), Vector2.new(120, 120))
+	leaves.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	leaves.Acceleration = Vector3.new(0, -2.5, 0)
+	leaves.Drag = 1.2
+	leaves.Rotation = NumberRange.new(0, 360)
+	leaves.RotSpeed = NumberRange.new(-90, 90)
+	local glow = Instance.new("PointLight")
+	glow.Color = accent
+	glow.Brightness = 1.6
+	glow.Range = 16
+	glow.Parent = crown
+
+	-- Пыль и искры бьют в момент, когда земля вздыбилась
+	dust:Emit(34)
+	sparks:Emit(22)
+	sparks.Rate = 14
+	leaves.Rate = 16
+	Audio.world("plant", base)
+
+	-- Растёт из земли, а не появляется целиком: игрок стоит оплетённым
+	-- и смотрит, как оно из него лезет. Кривая — резкий рывок ростка
+	-- в начале (ease-out) и перехлёст на 5 % под самый конец. После
+	-- КАЖДОГО ScaleTo модель садится на землю заново — иначе она то висит
+	-- в воздухе, то уходит под неё.
 	local born = os.clock()
 	task.spawn(function()
 		while model.Parent do
-			local t = math.clamp((os.clock() - born) / WRECK_RISE, 0, 1)
-			model:ScaleTo(full * (0.12 + 0.88 * t))
+			local age = os.clock() - born
+			local t = math.clamp(age / WRECK_RISE, 0, 1)
+			local ease = 1 - (1 - t) ^ 2.4
+			local bump = 1 + 0.05 * math.sin(math.pi * math.clamp((t - 0.75) / 0.25, 0, 1))
+			local scale = full * (0.08 + 0.92 * ease) * bump
+			model:ScaleTo(scale)
 			local pivot, box = model:GetBoundingBox()
 			local bottom = pivot.Position.Y - box.Y / 2
 			model:PivotTo(model:GetPivot() + Vector3.new(
-				at.X - pivot.Position.X, at.Y - bottom, at.Z - pivot.Position.Z))
+				at.X - pivot.Position.X, at.Y - sink * scale - bottom, at.Z - pivot.Position.Z))
+			crown.CFrame = CFrame.new(at.X, pivot.Position.Y + box.Y * 0.35, at.Z)
+			-- земля вздыбливается за девять десятых секунды
+			local ts = math.clamp(age / 0.9, 0, 1)
+			soil:ScaleTo(0.15 + 0.85 * (1 - (1 - ts) ^ 2))
+			soil:PivotTo(CFrame.new(at))
+			glow.Brightness = 1.6 * (1 - t * 0.7)
 			if t >= 1 then break end
-			task.wait(0.05)
+			task.wait(WRECK_STEP)
 		end
+		-- выросло: искры и подсветка гаснут, листья сыплются реже
+		sparks.Rate = 0
+		leaves.Rate = 5
+		for i = 1, 10 do
+			glow.Brightness = 0.5 * (1 - i / 10)
+			task.wait(0.12)
+		end
+		glow.Enabled = false
 	end)
-	task.delay(WRECK_SECONDS, function() model:Destroy() end)
+	task.delay(WRECK_SECONDS, function() model:Destroy(); soil:Destroy() end)
 end
 
 ----------------------------------------------------------------

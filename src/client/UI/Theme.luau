@@ -93,12 +93,14 @@ Theme.edge = { height = 0, alpha = 1 }
 
 -- Speed ladder: multiplier and price both double each step.
 -- Bought strictly in order, no picking a tier.
+-- Первая ступень 4 R$, а не 8 (владелец, сентябрь 2026: «скорость за
+-- Robux начинается от четырёх»); дальше по-прежнему удваивается.
 Theme.speedTiers = {
-	{ mult = 2,  robux = 8   },
-	{ mult = 4,  robux = 16  },
-	{ mult = 8,  robux = 32  },
-	{ mult = 16, robux = 64  },
-	{ mult = 32, robux = 128 },
+	{ mult = 2,  robux = 4  },
+	{ mult = 4,  robux = 8  },
+	{ mult = 8,  robux = 16 },
+	{ mult = 16, robux = 32 },
+	{ mult = 32, robux = 64 },
 }
 
 return Theme

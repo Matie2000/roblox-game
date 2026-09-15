@@ -139,16 +139,99 @@ local BAT_COLORS = {
 -- классический меч. Хват двумя руками и замах — Pose.luau + BatPose.
 local BAT_UP = CFrame.Angles(math.rad(90), 0, 0)
 
+-- ПОСЛЕДНЯЯ БИТА — ОБСИДИАН, ЗОЛОТО И МОЛНИИ (владелец, сентябрь 2026:
+-- «последняя бита выглядит не супер, а игрок с ней дольше всего —
+-- измени дизайн и добавь те эффекты, что пробовали»). Шестой модели
+-- в месте нет, поэтому берётся золотой меш пятого уровня и одевается
+-- кодом: текстура снята, тело чёрный металл, два золотых обруча
+-- у рукояти и на сужении, фиолетовая неоновая лента по стволу, и
+-- по древку ползут три ленты-молнии (Beam с картинкой молнии между
+-- аттачментами на ручке, со сдвигом вокруг оси и разной скоростью —
+-- приём с Testbed.GLOW_DEMO), на торце искры и лампа. Ленты, искры
+-- и лампа — не детали: в сборку персонажа не входят.
+local LIGHTNING = "rbxassetid://115065503335017"
+local VOID = Color3.fromRGB(30, 28, 38)
+local GOLD = Color3.fromRGB(240, 196, 60)
+local VIOLET = Color3.fromRGB(190, 110, 255)
+
+local function finalBat(tool: Tool)
+	local h = tool:FindFirstChild("Handle") :: Part
+	if not h then return end
+	-- габарит биты в осях ручки: бита лежит по +Y (BAT_UP), толщина по X/Z
+	local minY, maxY, thick = math.huge, -math.huge, 0
+	for _, d in ipairs(tool:GetChildren()) do
+		if d:IsA("BasePart") and d ~= h then
+			if d:IsA("MeshPart") then d.TextureID = "" end
+			d.Color, d.Material = VOID, Enum.Material.Metal
+			local rel = h.CFrame:ToObjectSpace(d.CFrame)
+			local half = d.Size / 2
+			for _, sx in ipairs({ -1, 1 }) do for _, sy in ipairs({ -1, 1 }) do for _, sz in ipairs({ -1, 1 }) do
+				local c = rel:PointToWorldSpace(Vector3.new(sx * half.X, sy * half.Y, sz * half.Z))
+				minY, maxY = math.min(minY, c.Y), math.max(maxY, c.Y)
+				thick = math.max(thick, math.abs(c.X), math.abs(c.Z))
+			end end end
+		end
+	end
+	if minY == math.huge then return end
+	local len = maxY - minY
+	-- обручи: золотой у рукояти и на сужении, фиолетовый неон по стволу
+	local function ring(y: number, d: number, w: number, color: Color3, material: Enum.Material)
+		return add(tool, h, Vector3.new(w, d, d), CFrame.new(0, y, 0) * UPRIGHT, color, material, Enum.PartType.Cylinder)
+	end
+	ring(minY + len * 0.22, thick * 1.35 + 0.1, 0.16, GOLD, Enum.Material.Metal)
+	ring(minY + len * 0.40, thick * 1.7 + 0.1, 0.14, GOLD, Enum.Material.Metal)
+	local band = ring(minY + len * 0.66, thick * 2.05 + 0.06, 0.34, VIOLET, Enum.Material.Neon)
+	band.Transparency = 0.15
+	ring(minY + len * 0.9, thick * 1.9 + 0.08, 0.12, GOLD, Enum.Material.Metal)
+	-- молнии по древку
+	local r = thick + 0.28
+	for i = 0, 2 do
+		local a = i * 2 * math.pi / 3
+		local dx, dz = math.cos(a) * r, math.sin(a) * r
+		local a0 = Instance.new("Attachment"); a0.Name = "Bolt" .. i .. "A"; a0.Position = Vector3.new(dx, minY + len * 0.3, dz); a0.Parent = h
+		local a1 = Instance.new("Attachment"); a1.Name = "Bolt" .. i .. "B"; a1.Position = Vector3.new(-dx * 0.6, maxY + 0.25, -dz * 0.6); a1.Parent = h
+		local beam = Instance.new("Beam")
+		beam.Name = "Lightning" .. i
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Texture = LIGHTNING
+		beam.TextureMode = Enum.TextureMode.Wrap
+		beam.TextureLength = len * 0.55
+		beam.TextureSpeed = 0.8 + i * 0.5
+		beam.Width0, beam.Width1 = thick * 0.9 + 0.35, thick * 0.75 + 0.3
+		beam.ZOffset = r
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Color = ColorSequence.new(VIOLET)
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.5, 0.05), NumberSequenceKeypoint.new(1, 0.4) })
+		beam.FaceCamera = true
+		beam.Segments = 12
+		beam.CurveSize0, beam.CurveSize1 = r * 0.7 * ((i % 2 == 0) and 1 or -1), -r * 0.7 * ((i % 2 == 0) and 1 or -1)
+		beam.Parent = h
+	end
+	-- искры и лампа на торце
+	local tip = Instance.new("Attachment"); tip.Name = "BatTip"; tip.Position = Vector3.new(0, maxY - 0.1, 0); tip.Parent = h
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	pe.Color = ColorSequence.new(VIOLET, Color3.new(1, 1, 1))
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.1)
+	pe.Lifetime = NumberRange.new(0.25, 0.55)
+	pe.Rate = 10
+	pe.Speed = NumberRange.new(1.5, 3.5)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Acceleration = Vector3.new(0, -8, 0)
+	pe.Parent = tip
+	local light = Instance.new("PointLight")
+	light.Color = VIOLET; light.Range = 9; light.Brightness = 1.0; light.Parent = tip
+end
+
 function GearModels.bat(tool: Tool, level: number?)
 	local lvl = math.clamp((level or 0) + 1, 1, #TEMPLATES.bat)
 	if fromTemplate(tool, TEMPLATES.bat[lvl], BAT_UP) then
-		-- Пятый уровень — та же золотая бита, но светится: последняя ступень
-		-- обязана читаться в чужих руках, а шестой модели у нас нет.
-		if lvl >= 6 then
-			local h = tool:FindFirstChild("Handle") :: Part
-			local glow = add(tool, h, Vector3.new(1.05, 1.05, 0.3), BAT_UP * CFrame.new(0, 0, -2.2) * ALONG_Z, Color3.fromRGB(255, 236, 140), Enum.Material.Neon, Enum.PartType.Cylinder)
-			glow.Transparency = 0.25
-		end
+		-- Пятый уровень — последняя ступень, обязана читаться в чужих руках:
+		-- обсидиан, золото и молнии поверх золотого меша.
+		if lvl >= 6 then finalBat(tool) end
 		return tool
 	end
 	local c = BAT_COLORS[math.clamp((level or 0) + 1, 1, #BAT_COLORS)]
