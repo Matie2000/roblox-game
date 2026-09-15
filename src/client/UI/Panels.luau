@@ -380,10 +380,10 @@ function Panels.index(): Frame
 		for _, sp in ipairs(Config.spotSizes) do totalW += sp.weight end
 		for i, sp in ipairs(Config.spotSizes) do
 			local rarity = SIZE_RARITY[i] or "Legendary"
-			local grow = Config.plantGrow[i] or 1
+			local mult = Config.sizeMult and Config.sizeMult[i] or 1
 			local well = infoTile(i, RARITY_COLOR[rarity] or Theme.color.tile,
-				sp.label:sub(1, 1):upper() .. sp.label:sub(2), ("seeds: %s"):format(rarity),
-				("plant x%.2f"):format(grow), sp.pct or pct(sp.weight / totalW))
+				sp.label:sub(1, 1):upper() .. sp.label:sub(2), ("money x%d  ·  %s seeds"):format(mult, rarity),
+				("x%d"):format(mult), sp.pct or pct(sp.weight / totalW))
 			local ok, model = pcall(Burrow.build, sp.r, 7, Config.themeSoil.meadow, true, "meadow_mole")
 			if ok and model then
 				for _, d in ipairs(model:GetDescendants()) do
@@ -399,7 +399,7 @@ function Panels.index(): Frame
 		for i, mu in ipairs(Seeds.mutations) do
 			local chance = mu.weight / Seeds.mutationTotal
 			local well = infoTile(i, mu.color, mu.label, mu.id == "none" and "no mutation" or ("money x%d"):format(mu.mult),
-				("x%d"):format(mu.mult), pct(chance))
+				"", pct(chance))
 			Widgets.label({
 				Text = ("x%d"):format(mu.mult), Size = UDim2.fromScale(1, 1),
 				TextScaled = true, MaxTextSize = 52, TextColor3 = mu.color:Lerp(Color3.new(1, 1, 1), 0.35), Parent = well,

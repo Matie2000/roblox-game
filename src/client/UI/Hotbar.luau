@@ -778,11 +778,21 @@ function Hotbar.start(gui: ScreenGui)
 		for i = 1, N do if slots[i].root.Visible and inside(slots[i].root, p) then return i end end
 		return nil
 	end
-	-- Бросили на док мимо видимого слота (пустые спрятаны) — в первый свободный.
+	-- Бросили на док мимо видимого слота (пустые спрятаны) — в первый
+	-- свободный. ДОК УЖИМАЕТСЯ ПОД ВИДИМЫЕ СЛОТЫ, поэтому «мимо» считается
+	-- по полной ширине ряда в десять слотов, а не по коробке дока: с двумя
+	-- занятыми слотами бросок на место третьего падал в никуда (владелец,
+	-- 15 сентября 2026: «перетянуть в нижние слоты не получается, только
+	-- нажатием»; проверено автоматикой мыши — призрак был, вещь не ложилась).
 	local function slotOrFree(p: Vector2): number?
 		local i = slotAt(p)
 		if i then return i end
-		if inside(dock, p) then return firstFree() end
+		local a, sz = dock.AbsolutePosition, dock.AbsoluteSize
+		local scale = sz.Y / (SLOT + LIFT)
+		local fullW = (N * (SLOT + GAP) - GAP) * scale
+		if p.Y >= a.Y - 12 * scale and p.Y <= a.Y + sz.Y + 12 * scale and p.X >= a.X - 12 * scale and p.X <= a.X + fullW + 12 * scale then
+			return firstFree()
+		end
 		return nil
 	end
 	local function makeGhost(source: Frame): Frame

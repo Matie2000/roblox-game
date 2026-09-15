@@ -41,16 +41,12 @@ local Codes = {}
 --   boost  — { id = "money2x", minutes = N }: тот же буст, что за Robux
 local CODES = {
 	-- старт: половина первого велосипеда и одно редкое семечко луга
-	welcome   = { label = "WELCOME",   money = 8000 },
+	welcome   = { label = "WELCOME",   money = 15000, points = 150000 },   -- 15 сентября 2026: было 8 000 без очков
 	firstseed = { label = "FIRSTSEED", seed = { size = 3, biome = 1 } },
 	-- дальше: растут вместе с игроком — доход сада ×2 на двадцать минут
 	-- и крупное семечко из самой глубокой пройденной локации
 	fortress  = { label = "FORTRESS",  boost = { id = "money2x", minutes = 20 } },
 	deepdig   = { label = "DEEPDIG",   seed = { size = 4, biome = "deepest" } },
-	-- ТЕСТОВЫЙ, только для своих (владелец, 15 сентября 2026: «секретный код
-	-- на триллион денег, для тех, кому дам»). Не анонсировать; перед
-	-- выпуском либо сменить слово, либо снять. Деньги в earned не идут.
-	donkarleone = { label = "DONKARLEONE", money = 1000000000000 },
 }
 
 -- Полсекунды мало: у кода, в отличие от лавки, нет второй опоры вроде
