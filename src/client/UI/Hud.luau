@@ -315,7 +315,7 @@ end
 -- Всплывающая строка обратной связи: выкопал, посадил, не влезло.
 -- Стопка под таймером, каждая гаснет сама.
 ----------------------------------------------------------------
-local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110), legendary = Color3.fromRGB(255, 200, 70) }
+local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110), legendary = Color3.fromRGB(255, 200, 70), secret = Color3.fromRGB(255, 96, 120) }
 
 local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
 	-- Выше рамки панелей (ZIndex 5): иначе объяснение отказа уезжает ПОД

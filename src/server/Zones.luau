@@ -156,6 +156,7 @@ local function scatter(zone, legendary: boolean?)
 	local sc = Config.scatter
 	local soil = Config.themeSoil[zone.theme]
 	local placed: { { x: number, z: number, r: number } } = {}
+	local topSlot = nil   -- слот легендарной норы события: ≥ 9 — секрет
 	clutterParams.FilterDescendantsInstances = clutterList()
 
 	-- Место под нору радиуса R: sc.tries попыток, каждая проверяет стену,
@@ -215,7 +216,10 @@ local function scatter(zone, legendary: boolean?)
 				-- сервер должен знать, что лежит в норе, до того как к ней подойдут.
 				m:SetAttribute("Size", sizeIndex)
 				local seed = Seeds.roll(zone.id, sizeIndex, rng)
-				if top then seed.slot = Seeds.rollTop(zone.id, rng) end
+				if top then
+					seed.slot = Seeds.rollTop(zone.id, rng)
+					topSlot = seed.slot
+				end
 				m:SetAttribute("Slot", seed.slot)
 				m:SetAttribute("Mutation", seed.mutation)
 				m.Parent = bin
@@ -223,7 +227,7 @@ local function scatter(zone, legendary: boolean?)
 			end
 		end
 	end
-	return #placed
+	return #placed, topSlot
 end
 
 ----------------------------------------------------------------
@@ -299,15 +303,23 @@ local function refillAll()
 		lucky = rng:NextInteger(1, #Config.zones)
 	end
 	local total = 0
+	local luckySlot = nil
 	for _, zone in ipairs(Config.zones) do
-		total += scatter(zone, zone.id == lucky)
+		local n, slot = scatter(zone, zone.id == lucky)
+		total += n
+		if zone.id == lucky then luckySlot = slot end
 	end
 	if lucky then
+		-- Событие прокнуло — второй бросок внутри (Seeds.rollTop,
+		-- Seeds.secretShare): секрет или легендарка. Владелец (15 сентября
+		-- 2026): «сначала шанс на легендарку, потом с шансом 10 % секретка,
+		-- и чтобы написало, что именно секретка».
 		local zone = Config.zones[lucky]
+		local secret = luckySlot ~= nil and luckySlot >= 9
 		Net.event("Banner"):FireAllClients(
-			("A LEGENDARY seed appeared in the %s!"):format(zone.title or zone.theme),
-			Config.legendary.bannerSeconds or 5, "legendary")
-		print(("[Zones] легендарная нора: %s"):format(zone.theme))
+			(secret and "A SECRET seed appeared in the %s!" or "A LEGENDARY seed appeared in the %s!"):format(zone.title or zone.theme),
+			Config.legendary.bannerSeconds or 5, secret and "secret" or "legendary")
+		print(("[Zones] %s нора: %s"):format(secret and "секретная" or "легендарная", zone.theme))
 	end
 	-- Выпавшие семечки гибнут вместе со старыми норами: коридор накрыт.
 	require(script.Parent.Carry).clearLoose()
