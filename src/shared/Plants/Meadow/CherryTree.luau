@@ -5,6 +5,7 @@ local part, limb = Common.part, Common.limb
 local tube, arc, blade, fruit, mound, foliage =
 	Common.tube, Common.arc, Common.blade, Common.fruit, Common.mound, Common.foliage
 local vein, ring, speck, many = Common.vein, Common.ring, Common.speck, Common.many
+local rib = Common.rib
 local C = Common.C
 local BALL, BLOCK, CYL = Common.BALL, Common.BLOCK, Common.CYL
 local GRASS, WOOD, FABRIC = Common.GRASS, Common.WOOD, Common.FABRIC
@@ -13,113 +14,239 @@ local GLASS, NEON, SAND = Common.GLASS, Common.NEON, Common.SAND
 local domeY, leafy, blossom, berryCone = Kit.domeY, Kit.leafy, Kit.blossom, Kit.berryCone
 
 -- CherryTree — растение луга. Строит в модель m; см. Kit и Common.
+--
+-- Вишня узнаётся по трём вещам: гладкий серо-бурый ствол с ПОЯСАМИ
+-- чечевичек (светлые горизонтальные штрихи, `rib`), крона шире, чем выше,
+-- и черешни ПАРАМИ на вилке черешка. Всё это снаружи кроны: плод и цветок
+-- внутри розовой массы съедаются ею так же, как яблоко в листве.
 return function(m)
-	local BARK, BARK_D, BARK_L = C(96, 68, 62), C(68, 46, 44), C(126, 96, 88)
-	local PINK, PINK_D, PINK_L = C(238, 176, 200), C(214, 140, 176), C(250, 214, 228)
-	local LEAF, LEAF_D, LEAF_L = C(96, 152, 82), C(66, 118, 62), C(138, 190, 104)
-	local CH, CH_D, CH_L = C(198, 40, 62), C(150, 22, 46), C(232, 92, 104)
-	local UNRIPE, UNRIPE_D = C(212, 186, 92), C(168, 146, 62)
-	local POLLEN, MOSS, STONE = C(250, 226, 130), C(96, 158, 70), C(146, 144, 136)
-	mound(m, 9, C(104, 152, 74), C(84, 130, 62), GRASS)
+	-- серо-бурый, насыщенность ниже порога подъёма цвета: ствол вишни
+	-- ГЛАДКИЙ и серый, коричневый читался яблоней
+	local BARK, BARK_D, BARK_L = C(128, 112, 108), C(88, 74, 72), C(156, 138, 132)
+	local LENT = C(184, 156, 122) -- чечевички: тёплый светлый штрих на сером
+	local PINK, PINK_L = C(240, 180, 204), C(250, 216, 230)
+	local PINK_D, PINK_X = C(222, 128, 168), C(198, 92, 142) -- цветки темнее кроны
+	local LEAF, LEAF_D, LEAF_L = C(88, 148, 78), C(58, 110, 58), C(126, 184, 96)
+	local CH, CH_D, CH_L = C(200, 36, 58), C(146, 18, 40), C(240, 110, 116)
+	local CH2 = C(214, 52, 62)
+	local STALK, STALK_D = C(96, 118, 60), C(76, 96, 50)
+	local POLLEN, MOSS = C(250, 226, 120), C(96, 158, 70)
+	local RX = 10
+	mound(m, RX, C(104, 152, 74), C(84, 130, 62), GRASS)
 
-	-- the drift of spent blossom a cherry always stands in
-	ring(m, Vector3.new(0, domeY(9, 4.2) - 0.7, 0), 4.2, 12, 2.2, { PINK_L, PINK, MOSS }, 1201, GRASS, 1.2, 0.4)
-	ring(m, Vector3.new(0, domeY(9, 7.4) - 0.5, 0), 7.4, 14, 2.4, { PINK_L, PINK_D, LEAF_D }, 1202, GRASS, 0.5, 0.28)
-	ring(m, Vector3.new(0, 1.0, 0), 10.4, 8, 2.2, { STONE, MOSS }, 1203, PEBBLE, 0.5, 0.7)
+	-- корневые лапы: ствол растёт из земли, а не стоит на ней
+	local base = Vector3.new(0, 1.5, 0)
+	local flares = many(6, 4)
+	for k = 0, flares - 1 do
+		local a = (k / flares) * math.pi * 2 + 0.25
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		tube(m, { base + Vector3.new(0, 1.2, 0), base + out * 3.6 + Vector3.new(0, -0.2, 0),
+			base + out * 6.4 + Vector3.new(0, -1.2, 0) }, 3.6, 1.4, BARK_D, BARK, WOOD)
+	end
 
+	-- ствол наклонён: вишня редко стоит столбом. Спина — семь точек по кривой,
+	-- по той же кривой считаются и чечевички, чтобы сидеть на коре
+	local D0, D1 = 8.6, 5.6
+	local N = 6
+	local function spineAt(t)
+		return Vector3.new(t * t * 6.0 + math.sin(t * 2.4) * 1.2, 2 + t * 23, -t * 1.6 + math.sin(t * 3.1) * 0.8)
+	end
 	local spine = {}
-	for i = 0, 6 do
-		local t = i / 6
-		spine[i + 1] = Vector3.new(math.sin(t * 1.4) * 5, 3 + t * 19, math.sin(t * 0.5) * 2)
+	for i = 0, N do
+		spine[i + 1] = spineAt(i / N)
 	end
-	tube(m, spine, 9.4, 5.4, BARK, BARK_D, WOOD)
-	-- the horizontal lenticel bands a cherry trunk always shows. A loop over
-	-- spine nodes has no count to hand `many`, so the lever moves the step
-	local band = (many(6, 3) < 6) and 2 or 1
-	for i = 2, 7, band do
-		local d = 9.4 + (5.4 - 9.4) * ((i - 1) / 6)
-		part(m, BALL, Vector3.new(d + 0.9, 0.9, d + 0.9), CFrame.new(spine[i]), BARK_L, WOOD)
-	end
-	-- and the dashes that break those bands up when you stand under the tree
-	local br = Random.new(1204)
-	local dashes = many(14, 5)
-	for k = 1, dashes do
-		local i = 2 + (k % 6)
-		local d = (9.4 + (5.4 - 9.4) * ((i - 1) / 6)) * 0.48
-		local a = br:NextNumber(0, math.pi * 2)
-		local c = spine[i] + Vector3.new(0, br:NextNumber(-1.6, 1.6), 0)
-		vein(m, c + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d),
-			c + Vector3.new(math.cos(a + 0.55) * d, 0.35, math.sin(a + 0.55) * d), 1.1, BARK_D, WOOD)
+	tube(m, spine, D0, D1, BARK, BARK_D, WOOD)
+	-- точка на коре: высота t, азимут a. 0.5 диаметра плюс чуть — штрих
+	-- лежит на поверхности, а не тонет в ней
+	local function bark(t, a, lift)
+		local d = (D0 + (D1 - D0) * t) * 0.5 + (lift or 0.12)
+		return spineAt(t) + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
 	end
 
-	local fork = spine[7]
-	local tips = {}
-	for k = 0, 5 do
-		local a = (k / 6) * math.pi * 2 + 0.3
-		local mid = fork + Vector3.new(math.cos(a) * 8, 8, math.sin(a) * 8)
-		local tip = mid + Vector3.new(math.cos(a) * 9, 5, math.sin(a) * 9)
-		tube(m, { fork, mid, tip }, 4.6, 2.0, BARK_D, BARK_L, WOOD)
-		tips[#tips + 1] = tip
-		-- flowering spurs: cherry blossom comes off short twigs on the wood,
-		-- not off the tips, and that is what keeps the tree from reading as candy floss
-		local spurs = many(2, 1)
-		for j = 1, spurs do
-			local ja = a + (j - (spurs + 1) * 0.5) * 1.1
-			local from = mid:Lerp(tip, 0.25 + 0.6 * (j / (spurs + 1)))
-			-- pushed out past the blossom mass: a flower inside it is
-			-- swallowed exactly the way fruit inside a canopy is
-			local to = from + Vector3.new(math.cos(ja) * 8.0, -0.5, math.sin(ja) * 8.0)
-			tube(m, { from, to }, 1.5, 0.8, BARK_D, BARK_L, WOOD)
-			blossom(m, to, ja, 1.0, PINK_L, PINK, PINK_D, POLLEN, to + Vector3.new(2.4, 1.6, 1.4))
+	-- пояса чечевичек: горизонтальные дуги из круглых рёбер, длина и высота
+	-- гуляют — ровные кольца на одном шаге читались бы резьбой на трубе
+	local br = Random.new(1301)
+	local bands = many(13, 6)
+	for k = 1, bands do
+		local t = (k - 0.5) / bands + br:NextNumber(-0.03, 0.03)
+		local a0 = br:NextNumber(0, math.pi * 2)
+		local segs = many(br:NextInteger(3, 7), 2)
+		local step = 0.32
+		for s = 0, segs - 1 do
+			rib(m, bark(t, a0 + s * step), bark(t, a0 + (s + 1) * step), 0.95, LENT, FABRIC)
+		end
+		-- второй, короткий штрих на другом боку той же высоты
+		if br:NextNumber() > 0.4 then
+			local a1 = a0 + math.pi + br:NextNumber(-0.6, 0.6)
+			local t1 = t + br:NextNumber(-0.02, 0.02)
+			rib(m, bark(t1, a1), bark(t1, a1 + 0.5), 0.9, LENT, FABRIC)
+		end
+	end
+	-- два сучка-рубца и наплыв: гладкому стволу нужна одна неровность,
+	-- иначе он читается трубой
+	part(m, BALL, Vector3.new(3.2, 2.6, 2.0), CFrame.new(bark(0.36, 2.4, -0.2)) * CFrame.Angles(0, -2.4, 0), BARK_D, WOOD)
+	part(m, BALL, Vector3.new(1.4, 1.1, 1.0), CFrame.new(bark(0.36, 2.4, 0.5)) * CFrame.Angles(0, -2.4, 0), BARK_L, WOOD)
+	part(m, BALL, Vector3.new(4.6, 3.6, 3.0), CFrame.new(bark(0.62, 4.9, -0.6)) * CFrame.Angles(0, -4.9, 0), BARK, WOOD)
+	part(m, BALL, Vector3.new(2.2, 1.6, 1.4), CFrame.new(bark(0.63, 4.9, 0.6)) * CFrame.Angles(0, -4.9, 0), BARK_D, WOOD)
+
+	-- развилка на три сука; каждый ветвится ещё надвое к кромке кроны
+	local fork = spine[N + 1]
+	local CC = Vector3.new(2.5, 41, -1.0) -- центр кроны
+	local lobes = { { c = CC, rx = 19.5, ry = 10.5 } }
+	local twigEnds = {}
+	for k = 0, 2 do
+		local a = (k / 3) * math.pi * 2 + 0.9
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		local mid = fork + out * 6.5 + Vector3.new(0, 7, 0)
+		local tip = mid + out * 6.0 + Vector3.new(0, 6, 0)
+		tube(m, { fork - Vector3.new(0, 1.5, 0), fork + out * 1.5 + Vector3.new(0, 3, 0), mid, tip }, 5.2, 2.6, BARK_D, BARK, WOOD)
+		-- узел развилки залечен наплывом, чтобы три трубы не торчали из шара
+		part(m, BALL, Vector3.new(4.4, 3.6, 4.4), CFrame.new(mid), BARK, WOOD)
+		-- доли ниже и дальше центра: крона бугристая и шире, чем выше,
+		-- а не один шар
+		lobes[#lobes + 1] = { c = tip + Vector3.new(0, -0.5, 0) + out * 4.0, rx = 11.5, ry = 7.5 }
+		local subs = many(2, 2)
+		for j = 1, subs do
+			local ja = a + (j - 1.5) * 0.95
+			local jo = Vector3.new(math.cos(ja), 0, math.sin(ja))
+			local e = tip + jo * 7.5 + Vector3.new(0, 3.5 + (j % 2) * 1.5, 0)
+			tube(m, { tip, tip + jo * 3.5 + Vector3.new(0, 2.2, 0), e }, 2.4, 1.2, BARK, BARK_L, WOOD)
+			twigEnds[#twigEnds + 1] = e
 		end
 	end
 
-	for i, tip in ipairs(tips) do
-		foliage(m, tip + Vector3.new(0, 3.4, 0), 12, 8, { PINK, PINK_L, PINK_D }, 4, 16, 6.4, 5.4, 1210 + i, FABRIC)
+	-- крона: одна большая масса и три доли на концах суков, две розовых,
+	-- шире, чем выше
+	foliage(m, CC, 19.5, 10.5, { PINK, PINK_L, PINK }, 7, 30, 6.4, 5.2, 1310, FABRIC)
+	for i = 2, #lobes do
+		local l = lobes[i]
+		foliage(m, l.c, l.rx, l.ry, { PINK_L, PINK, PINK_L }, 4, 16, 5.6, 4.6, 1310 + i, FABRIC)
 	end
-	foliage(m, Vector3.new(0, 40, 0), 17, 11, { PINK, PINK_D, PINK_L }, 6, 26, 6.0, 5.0, 1230, FABRIC)
 
-	-- single flowers over the skin of the mass: a pink cloud reads as cotton
-	-- wool until something in it has petals you can count
-	local fr = Random.new(1250)
-	for _ = 1, many(8, 3) do
-		local a, e = fr:NextNumber(0, math.pi * 2), fr:NextNumber(-0.35, 0.8)
+	-- точка на поверхности кроны и наружная нормаль там. Берётся с одной
+	-- из долей; точка, утонувшая в соседней, отбрасывается — цветок
+	-- внутри массы стоит деталей и не виден
+	local cr = Random.new(1320)
+	local function inside(p, skip)
+		for i, l in ipairs(lobes) do
+			if i ~= skip then
+				local d = p - l.c
+				if (d.X / l.rx) ^ 2 + (d.Y / l.ry) ^ 2 + (d.Z / l.rx) ^ 2 < 0.92 then return true end
+			end
+		end
+		return false
+	end
+	local function surface(eLo, eHi)
+		for _ = 1, 6 do
+			local i = cr:NextInteger(1, #lobes + 1)
+			if i > #lobes then i = 1 end -- большая доля вдвое чаще
+			local l = lobes[i]
+			local a, e = cr:NextNumber(0, math.pi * 2), cr:NextNumber(eLo, eHi)
+			local ce = math.cos(e)
+			local nrm = Vector3.new(math.cos(a) * ce / l.rx, math.sin(e) / l.ry, math.sin(a) * ce / l.rx).Unit
+			local p = l.c + Vector3.new(math.cos(a) * ce * l.rx, math.sin(e) * l.ry, math.sin(a) * ce * l.rx)
+			if not inside(p, i) then return p, nrm, a end
+		end
+		return nil
+	end
+
+	-- цветок в ОДНОЙ раме: локальный +Y — нормаль кроны, лепестки в XZ.
+	-- Пять лепестков, жёлтая серединка, тычинки; головка чуть приподнята
+	-- над поверхностью, чтобы лепестки не тонули в дольках
+	local function flower(at, nrm, s)
+		local face = CFrame.lookAt(at + nrm * 0.6, at + nrm * 2) * CFrame.Angles(math.rad(-90), 0, 0)
+		local n = many(5, 5)
+		for p = 1, n do
+			local pa = (p / n) * math.pi * 2 + 0.3
+			part(m, BALL, Vector3.new(3.0 * s, 0.7, 3.4 * s),
+				face * CFrame.Angles(0, -pa, 0) * CFrame.new(0, 0, -1.9 * s) * CFrame.Angles(math.rad(-16), 0, 0),
+				(p % 2 == 0) and PINK_D or PINK_X, FABRIC)
+		end
+		part(m, BALL, Vector3.new(1.7 * s, 0.9 * s, 1.7 * s), face * CFrame.new(0, 0.25 * s, 0), POLLEN, FABRIC)
+		local st = many(4, 2)
+		for p = 1, st do
+			local pa = p * 1.75
+			part(m, BALL, Vector3.new(0.55 * s, 0.55 * s, 0.55 * s),
+				face * CFrame.new(math.cos(pa) * 1.1 * s, 1.0 * s, math.sin(pa) * 1.1 * s), POLLEN, FABRIC)
+		end
+	end
+	for _ = 1, many(26, 9) do
+		local p, nrm = surface(-0.3, 1.2)
+		if p then flower(p, nrm, cr:NextNumber(0.85, 1.1)) end
+	end
+	-- бутоны: тёмно-розовые капли по коже, дёшево и разбивает ровный цвет
+	for _ = 1, many(30, 8) do
+		local p, nrm = surface(-0.4, 1.2)
+		if p then
+			local s = cr:NextNumber(1.2, 1.8)
+			part(m, BALL, Vector3.new(s, s * 1.3, s), CFrame.lookAt(p + nrm * 0.4, p + nrm * 2) * CFrame.Angles(math.rad(-90), 0, 0), PINK_X, FABRIC)
+		end
+	end
+
+	-- зелёные листья, проглядывающие между цветками: черешок наружу и вниз
+	for _ = 1, many(22, 7) do
+		local p, nrm = surface(-0.5, 1.0)
+		if p then
+			-- лист лежит ПО коже кроны, а не торчит из неё: направление —
+			-- касательная вниз с малой долей нормали; торчащий стручком
+			-- читался зелёным шипом
+			local down = (Vector3.new(0, -1, 0) - nrm * nrm.Y).Unit
+			local dir = (down + nrm * 0.35 + Vector3.new(cr:NextNumber(-0.3, 0.3), 0, cr:NextNumber(-0.3, 0.3))).Unit
+			local on = p + nrm * 0.5 + dir * 1.6
+			leafy(m, CFrame.lookAt(on, on + dir * 5), 5.4, 3.8,
+				(cr:NextNumber() > 0.5) and LEAF or LEAF_L, LEAF_D, LEAF_D, 2)
+		end
+	end
+
+	-- черешни ПАРАМИ: черешок с кромки кроны вниз к вилке, от вилки два
+	-- черешка к двум ягодам. Всё ниже нижней доли — снаружи массы
+	local function cherry(at, dark)
+		-- 3.4 в модели — на грядке в 19 студов чуть больше студа: черешня,
+		-- а не помидор (первый проход в 4.4 читался томатами)
+		part(m, BALL, Vector3.new(3.4, 3.4, 3.4), CFrame.new(at), dark and CH or CH2, FABRIC)
+		part(m, BALL, Vector3.new(2.5, 2.2, 2.5), CFrame.new(at + Vector3.new(0, -0.7, 0)), CH_D, FABRIC)
+		part(m, BALL, Vector3.new(1.3, 0.9, 1.15), CFrame.new(at + Vector3.new(-0.8, 0.95, -0.85)), CH_L, FABRIC)
+		-- ямка черешка на макушке
+		part(m, BALL, Vector3.new(0.9, 0.4, 0.9), CFrame.new(at + Vector3.new(0, 1.6, 0)), CH_D, FABRIC)
+	end
+	local pairs_ = many(13, 6)
+	for k = 0, pairs_ - 1 do
+		local a = (k / pairs_) * math.pi * 2 + 0.35 + cr:NextNumber(-0.12, 0.12)
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		local side = Vector3.new(-out.Z, 0, out.X)
+		-- высота и вынос гуляют: пары на одной высоте читались ожерельем
+		local e = cr:NextNumber(-0.62, -0.18)
 		local ce = math.cos(e)
-		local at = Vector3.new(math.cos(a) * ce * 18, 40 + math.sin(e) * 12, math.sin(a) * ce * 18)
-		blossom(m, at, a, 0.9, PINK_L, PINK, PINK_D, POLLEN, nil)
-	end
-
-	-- green leaves showing through the blossom, ribbed so they are not chips
-	local r = Random.new(1240)
-	for _ = 1, many(14, 5) do
-		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.3, 0.9)
-		local ce, rad = math.cos(e), r:NextNumber(13, 19)
-		local on = Vector3.new(math.cos(a) * ce * rad, 38 + math.sin(e) * 11, math.sin(a) * ce * rad)
-		leafy(m, CFrame.lookAt(on, on + Vector3.new(math.cos(a) * 5, -2, math.sin(a) * 5)),
-			8.4, 3.6, (r:NextNumber() > 0.5) and LEAF or LEAF_L, LEAF_D, LEAF_D, 1)
-	end
-
-	-- cherries in pairs, the way they hang off one spur, with a green one
-	-- ripening beside every ripe pair
-	local bunches = many(8, 4)
-	for k = 0, bunches - 1 do
-		local a = (k / bunches) * math.pi * 2 + 0.5
-		local d = r:NextNumber(16, 21)
-		local hangFrom = Vector3.new(math.cos(a) * d, 34, math.sin(a) * d)
+		local anchor = CC + out * (ce * 18.2 + cr:NextNumber(-1.2, 0.6)) + Vector3.new(0, math.sin(e) * 11, 0)
+		local hang = 3.2 + cr:NextNumber(0, 3.0)
+		local node = anchor + out * (1.6 + hang * 0.35) + Vector3.new(0, -hang, 0)
+		tube(m, { anchor, anchor:Lerp(node, 0.5) + out * 0.4, node }, 0.8, 0.65, STALK_D, STALK, GRASS)
 		for s = -1, 1, 2 do
-			local at = hangFrom + Vector3.new(s * 2.6, -10 - (s + 1) * 2, 0)
-			tube(m, { hangFrom, at + Vector3.new(0, 2.2, 0) }, 1.1, 0.9, LEAF_D, LEAF_D, GRASS)
-			part(m, BALL, Vector3.new(5.0, 5.0, 5.0), CFrame.new(at), CH, FABRIC)
-			part(m, BALL, Vector3.new(3.6, 3.2, 3.6), CFrame.new(at + Vector3.new(0, -0.8, 0)), CH_D, FABRIC)
-			part(m, BALL, Vector3.new(2.2, 1.8, 2.2), CFrame.new(at + Vector3.new(1.2, 1.4, 1.0)), CH_L, FABRIC)
+			local drop = 2.6 + (s + 1) * 0.45 + cr:NextNumber(0, 0.6)
+			local at = node + side * s * 1.9 + out * 0.5 + Vector3.new(0, -drop, 0)
+			tube(m, { node, at + Vector3.new(0, 1.7, 0) }, 0.65, 0.55, STALK, STALK_D, GRASS)
+			cherry(at, s < 0)
 		end
-		local green = hangFrom + Vector3.new(0, -6.4, 2.8)
-		tube(m, { hangFrom, green + Vector3.new(0, 1.8, 0) }, 1.0, 0.8, LEAF_D, LEAF_D, GRASS)
-		part(m, BALL, Vector3.new(3.4, 3.4, 3.4), CFrame.new(green), UNRIPE, FABRIC)
-		part(m, BALL, Vector3.new(2.4, 2.2, 2.4), CFrame.new(green + Vector3.new(0, -0.6, 0)), UNRIPE_D, FABRIC)
-		leafy(m, CFrame.lookAt(hangFrom, hangFrom + Vector3.new(math.cos(a) * 5, -1.4, math.sin(a) * 5)),
-			7.4, 3.2, LEAF, LEAF_D, LEAF_D, 1)
 	end
-	-- petals coming off the tree
-	speck(m, Vector3.new(0, 34, 0), 22, 14, 18, 0.9, { PINK_L, PINK, POLLEN }, 1260)
+	-- два листика у вилок на концах веточек — черешня растёт из пазухи
+	for i, e in ipairs(twigEnds) do
+		if i % 2 == 1 then
+			local dir = (e - CC).Unit
+			local d = Vector3.new(dir.X, -0.5, dir.Z).Unit
+			local on = e + d * 3.2
+			leafy(m, CFrame.lookAt(on, on + d * 5), 7.0, 3.2, LEAF, LEAF_D, LEAF_D, 2)
+		end
+	end
+
+	-- ковёр опавших лепестков на насыпи, каждый по высоте купола
+	for _ = 1, many(40, 12) do
+		local a, rad = cr:NextNumber(0, math.pi * 2), 3.2 + 6.6 * math.sqrt(cr:NextNumber())
+		local s = cr:NextNumber(1.3, 2.0)
+		part(m, BALL, Vector3.new(s, 0.5, s * 1.25),
+			CFrame.new(math.cos(a) * rad, domeY(RX, rad) + 0.12, math.sin(a) * rad) * CFrame.Angles(0, cr:NextNumber(0, math.pi), 0),
+			(cr:NextNumber() > 0.35) and PINK_L or PINK, FABRIC)
+	end
+	ring(m, Vector3.new(0, domeY(RX, 4.6) - 0.6, 0), 4.6, 9, 2.0, { MOSS, LEAF_D }, 1330, GRASS, 0.6, 0.5)
+	-- лепестки в воздухе вокруг кроны
+	speck(m, CC, 24, 15, 18, 1.0, { PINK_L, PINK, PINK_D }, 1340)
 end
