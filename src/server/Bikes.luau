@@ -546,7 +546,10 @@ local function tick(dt: number)
 				pushedAt[player.UserId] = nil
 			end
 		else
-			local gain = ShopList.gainPerSecond(data.bike, data.trail)
+			-- Ставка с поправкой на глубину: за опорной грибов в 1.3 раза
+			-- медленнее (Shops.trainGain). Пересчитывается каждый такт:
+			-- порог переходится прямо в седле.
+			local gain = ShopList.trainGain(data)
 			local was = ShopList.walkSpeed(data.speedPoints, ShopList.tierMult(data.speedTier))
 			if not riding[player.UserId] then
 				riding[player.UserId] = true

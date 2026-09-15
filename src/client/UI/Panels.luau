@@ -1496,7 +1496,7 @@ local function boardSpec(id: string, snap)
 		return {
 			title = "TRAIL SHOP", glyph = "trail", accent = Theme.color.speed,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
-				Seeds.count(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+				Seeds.count(ShopList.trainGain(snap)), money(cash)),
 			cards = cards,
 		}
 	end
@@ -1526,7 +1526,7 @@ local function boardSpec(id: string, snap)
 		return {
 			title = "BIKE SHOP", glyph = "bike", accent = Theme.color.index,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
-				Seeds.count(ShopList.gainPerSecond(snap.bike, snap.trail)), money(cash)),
+				Seeds.count(ShopList.trainGain(snap)), money(cash)),
 			cards = cards,
 		}
 	end

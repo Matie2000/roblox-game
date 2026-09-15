@@ -257,6 +257,24 @@ function Shops.gainPerSecond(bikeId: number?, trailId: number?): number
 	return b.rate * (t and t.mult or 1)
 end
 
+-- ГЛУБЖЕ ГРИБОВ СКОРОСТЬ ДАЁТСЯ ТЯЖЕЛЕЕ (владелец, сентябрь 2026: «начиная
+-- с грибов получение скорости станет сложнее в 1.3 раза»). Как только своя
+-- скорость дошла до опорной грибов (49.5 — `ref` шестой локации в Config),
+-- велосипед приносит очки в 1.3 раза медленнее. Единственный источник
+-- очков — велосипед, поэтому множитель стоит здесь, а не в кривой:
+-- пороги локаций не сдвигаются, растёт только время сидения после грибов.
+-- Пачки очков за Robux и подарки дейлика он не трогает.
+Shops.deepSlowSpeed = 49.5   -- = Config.zones[6].ref (грибы)
+Shops.deepSlowFactor = 1.3
+
+function Shops.trainGain(data): number
+	local gain = Shops.gainPerSecond(data.bike, data.trail)
+	if gain <= 0 then return 0 end
+	local speed = Shops.walkSpeed(data.speedPoints or 0, Shops.tierMult(data.speedTier))
+	if speed >= Shops.deepSlowSpeed then gain /= Shops.deepSlowFactor end
+	return gain
+end
+
 ----------------------------------------------------------------
 -- Места в саду
 ----------------------------------------------------------------
