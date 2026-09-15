@@ -43,12 +43,38 @@ local function track(bike: Model)
 	live[bike] = { drive = drive, home = axle.CFrame, angle = 0 }
 end
 
+-- ЧУЖОЙ ВЕЛОСИПЕД НЕ ВИДЕН И НЕ САДИТСЯ (владелец, 15 сентября 2026:
+-- «как в других играх: видишь только свой велик; чужой появляется, только
+-- когда на нём кто-то сидит, а сесть на чужой нельзя вообще»). У каждого
+-- клиента свой вид: чужой пустой велосипед — все детали
+-- LocalTransparencyModifier 1, табличка выключена, сиденье Disabled
+-- и без коллизии (правки локальные, серверу не уезжают); кто-то сел —
+-- велосипед проявляется. Сервер поверх этого по-прежнему ссаживает
+-- чужака с сиденья (Bikes.give), но до сиденья теперь и не дойти.
+local function reveal(bike: Model, slot, on: boolean)
+	if slot.shown == on then return end
+	slot.shown = on
+	for _, d in ipairs(bike:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = on and 0 or 1
+		elseif d:IsA("BillboardGui") then
+			d.Enabled = on
+		end
+	end
+	local seat = bike.PrimaryPart
+	if seat and seat:IsA("Seat") then
+		seat.Disabled = not slot.mine
+		seat.CanCollide = slot.mine
+	end
+end
+
 local function step(dt: number)
 	local f = yard()
 	if not f then return end
 	for _, bike in ipairs(f:GetChildren()) do
 		if bike:IsA("Model") then track(bike :: Model) end
 	end
+	local me = Players.LocalPlayer
 	for bike, slot in pairs(live) do
 		if not bike.Parent then
 			if slot.sound then slot.sound:Destroy() end
@@ -56,6 +82,8 @@ local function step(dt: number)
 		else
 			local seat = bike.PrimaryPart
 			local busy = seat and seat:IsA("Seat") and seat.Occupant ~= nil
+			if slot.mine == nil then slot.mine = (bike.Name == "Bike_" .. tostring(me.UserId)) end
+			reveal(bike, slot, slot.mine or busy)
 			if busy then
 				slot.angle = (slot.angle + dt * RPS * math.pi * 2) % (math.pi * 2)
 				slot.drive:PivotTo(slot.home * CFrame.Angles(slot.angle, 0, 0))
