@@ -461,6 +461,41 @@ function Profile.release(player: Player)
 	if not ok then warn(("[Profile] SetAsync %d упал: %s"):format(uid, tostring(err))) end
 end
 
+-- ОБНУЛЕНИЕ ПЕРЕД ВЫПУСКОМ (сентябрь 2026). Studio с доступом к API пишет
+-- в тот же стор, что и живые серверы, поэтому тестовые профили владельца
+-- и второго разработчика (триллионы денег, бита +5) уехали бы в релиз.
+-- `wipe` — живому игроку: свежие умолчания, сразу в стор и кик, чтобы
+-- всё пересобралось при входе (сад, огород, велосипед — по профилю).
+-- `wipeAll` — снести ВСЕ ключи стора (ListKeysAsync + RemoveAsync): до
+-- выпуска там только тестовые записи. Оба только из Debug в Studio.
+function Profile.wipe(player: Player)
+	local uid = player.UserId
+	readonly[uid] = nil
+	live[uid] = heal(nil)
+	Profile.save(player)
+	-- живая запись остаётся свежей до выхода: обработчики PlayerRemoving
+	-- зовут Profile.get, а release сохранит те же умолчания ещё раз
+	player:Kick("Profile reset — rejoin to start fresh.")
+end
+
+function Profile.wipeAll(): (number, { string })
+	local s = openStore()
+	if not s then return 0, { "no store" } end
+	local removed, names = 0, {}
+	local pages = s:ListKeysAsync()
+	while true do
+		for _, k in ipairs(pages:GetCurrentPage()) do
+			local ok, err = pcall(function() s:RemoveAsync(k.KeyName) end)
+			if ok then removed += 1; table.insert(names, k.KeyName)
+			else table.insert(names, k.KeyName .. " (упал: " .. tostring(err) .. ")") end
+		end
+		if pages.IsFinished then break end
+		pages:AdvanceToNextPageAsync()
+	end
+	for uid in pairs(live) do live[uid] = nil end
+	return removed, names
+end
+
 function Profile.nextId(): number
 	local id = nextEntryId
 	nextEntryId += 1

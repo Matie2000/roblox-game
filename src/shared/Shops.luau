@@ -499,11 +499,13 @@ Shops.robux = {
 		{ id = "money5", cash =    5000000000, price = 799 },
 	},
 	-- id товара → ProductId из Creator Dashboard. Ноль — ещё не заведён.
+	-- Заведены владельцем 15 сентября 2026 в experience `main`
+	-- (id 10765538740); сверка имён и цен — Debug `products`.
 	products = {
-		money2x = 0, grow2x = 0, growall = 0, lucky = 0, slot = 0,
-		speed1 = 0, speed2 = 0, speed3 = 0, speed4 = 0, speed5 = 0,
-		money1 = 0, money2 = 0, money3 = 0, money4 = 0, money5 = 0,
-		tier1 = 0, tier2 = 0, tier3 = 0, tier4 = 0, tier5 = 0,
+		money2x = 3713004677, grow2x = 3713005005, growall = 3713005051, lucky = 3713005113, slot = 3713005255,
+		speed1 = 3713005291, speed2 = 3713005323, speed3 = 3713005382, speed4 = 3713005406, speed5 = 3713005429,
+		money1 = 3713005455, money2 = 3713005499, money3 = 3713005599, money4 = 3713005638, money5 = 3713005666,
+		tier1 = 3713005690, tier2 = 3713005710, tier3 = 3713005776, tier4 = 3713005798, tier5 = 3713005816,
 	},
 	slotCap = 11,   -- мест в саду с учётом купленных за Robux: три покупки сверх восьми (деньгами — slotMax)
 }

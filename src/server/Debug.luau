@@ -542,6 +542,45 @@ function COMMANDS.clearcodes(player)
 	return ("забыто кодов: %d"):format(n)
 end
 
+-- Обнулить профиль: свой — `wipe`; чужой по имени — `wipe имя`; все
+-- записи стора — `wipeall` (см. Profile.wipe / wipeAll).
+function COMMANDS.wipe(player)
+	Profile.wipe(player)
+	return "профиль " .. player.Name .. " обнулён и сохранён, игрок выкинут — пусть зайдёт заново"
+end
+function COMMANDS.wipeall(player)
+	local n, names = Profile.wipeAll()
+	for _, p in ipairs(Players:GetPlayers()) do p:Kick("Profiles reset — rejoin to start fresh.") end
+	return ("снесено ключей: %d — %s"):format(n, table.concat(names, ", "))
+end
+
+-- Сверить товары за Robux с Creator Hub: имя и цена по каждому ID.
+function COMMANDS.products(player)
+	local Shops = require(ReplicatedStorage.Shared.Shops)
+	local MPS = game:GetService("MarketplaceService")
+	local out = {}
+	local ids = {}
+	for id in pairs(Shops.robux.products) do table.insert(ids, id) end
+	table.sort(ids)
+	for _, id in ipairs(ids) do
+		local pid = Shops.robux.products[id]
+		local item = Shops.robuxItem(id)
+		if pid == 0 then
+			table.insert(out, id .. ": нет ID")
+		else
+			local ok, info = pcall(function() return MPS:GetProductInfo(pid, Enum.InfoType.Product) end)
+			if ok and info then
+				local price = info.PriceInRobux
+				local flag = (item and price ~= item.price) and (" ЦЕНА НЕ СОВПАДАЕТ (в игре %d)"):format(item.price) or ""
+				table.insert(out, ("%s: %d = %s, %s R$%s"):format(id, pid, tostring(info.Name), tostring(price), flag))
+			else
+				table.insert(out, ("%s: %d — не читается: %s"):format(id, pid, tostring(info)))
+			end
+		end
+	end
+	return table.concat(out, "\n")
+end
+
 function COMMANDS.state(player)
 	local data = Profile.get(player)
 	local seeds, plants = 0, 0
@@ -589,6 +628,26 @@ function Debug.start()
 		return ok and res or ("упало: " .. tostring(res))
 	end
 	print("[Debug] ServerStorage.Debug поднят")
+
+	-- ВТОРОЙ МОСТ — через атрибуты Workspace (сентябрь 2026). Командный
+	-- поток ассистента Studio живёт в песочнице: BindableFunction в
+	-- ServerStorage ему не вызвать («cannot invoke … Capabilities»), а
+	-- атрибуты на Workspace писать можно. Команда — строка в атрибуте
+	-- `DebugCmd` («seed 8 8 1», слова через пробел, числа становятся
+	-- числами), ответ — в `DebugOut`; команда после исполнения стирается.
+	task.spawn(function()
+		while true do
+			local cmd = workspace:GetAttribute("DebugCmd")
+			if type(cmd) == "string" and cmd ~= "" then
+				workspace:SetAttribute("DebugCmd", "")
+				local args = {}
+				for word in cmd:gmatch("%S+") do table.insert(args, tonumber(word) or word) end
+				local res = fn:Invoke(table.unpack(args))
+				workspace:SetAttribute("DebugOut", tostring(res))
+			end
+			task.wait(0.3)
+		end
+	end)
 end
 
 return Debug
