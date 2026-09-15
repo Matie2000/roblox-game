@@ -209,7 +209,18 @@ function Plots.assign(player: Player, want: number?): Instance?
 			end
 		end
 	end
-	for _, plot in ipairs(Plots.all()) do
+	-- ПОРЯДОК РАЗДАЧИ — ОТ ПЛОЩАДИ ВГЛУБЬ, ЧЕРЕДУЯ СТОРОНЫ (владелец,
+	-- 15 сентября 2026: «первый — в домик ближе к магазинам слева, второй —
+	-- ближе справа, потом чуть дальше слева, справа, и так до конца»).
+	-- Площадь у передней стены (большой Z), поэтому ближний ряд — с самым
+	-- большим Center.Z; в ряду сначала левый (X < 0), потом правый.
+	local order = Plots.all()
+	table.sort(order, function(a, b)
+		local ca, cb = a:GetAttribute("Center") or Vector3.zero, b:GetAttribute("Center") or Vector3.zero
+		if math.abs(ca.Z - cb.Z) > 1 then return ca.Z > cb.Z end
+		return ca.X < cb.X
+	end)
+	for _, plot in ipairs(order) do
 		if not plot:GetAttribute("Owner") then return take(plot, player) end
 	end
 	warn(("[Plots] свободных огородов нет, %s остался без своего"):format(player.Name))
