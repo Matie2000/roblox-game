@@ -40,7 +40,7 @@ local player = Players.LocalPlayer
 local MIN_GAP = 0             -- как Garden.MIN_GAP: сажать можно вплотную и внутрь
 local DISC = 12               -- диск под призраком, чисто подсказка места
 local PLANT_DETAIL = 0.5      -- как Garden.PLANT_DETAIL
-local SPROUT_H = 5.5          -- как Garden.SPROUT_H: высота семечка в земле
+local SPROUT_H = 4.4          -- как Garden.SPROUT_H: высота семечка в земле (×0.8)
 local SEED_SCALE = 0.42
 local GHOST_ALPHA = 0.55
 local TOUCH_SNAP = 8          -- второй тап ближе — сажаем
@@ -208,6 +208,20 @@ local function plantAt(at: Vector3)
 	end)
 end
 
+-- Отказ без сервера — тостом сверху (владелец: «когда лимит на огороде,
+-- пусть сверху пишет, что лимит на посадку»). Раньше клик по красному
+-- диску молча ничего не делал.
+local function refuse()
+	local snap = State.get()
+	local full = #(snap.garden or {}) >= (snap.slots or 3)
+	local text = full and ("Garden full — %d/%d. Harvest something first"):format(#(snap.garden or {}), snap.slots or 3)
+		or "Too close to another plant"
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local hud = gui and gui:FindFirstChild("Hud")
+	local bus = hud and hud:FindFirstChild("LocalNotify")
+	if bus then bus:Fire(text, "bad") end
+end
+
 local function onActivated(tool: Tool)
 	if not ghost or ghost.tool ~= tool then return end
 	if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
@@ -216,14 +230,14 @@ local function onActivated(tool: Tool)
 		local at, plot = aim(p)
 		if not at then return end
 		if touchAt and (touchAt - at).Magnitude < TOUCH_SNAP then
-			if not ghost.bad then plantAt(touchAt) end
+			if ghost.bad then refuse() else plantAt(touchAt) end
 			return
 		end
 		touchAt = at
 		showGhost(at, plot)
 		return
 	end
-	if ghost.at and not ghost.bad then plantAt(ghost.at) end
+	if ghost.at and ghost.bad then refuse() elseif ghost.at then plantAt(ghost.at) end
 end
 
 local wired: { [Tool]: boolean } = {}

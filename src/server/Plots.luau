@@ -128,7 +128,7 @@ local function label(plot: Instance, text: string?)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PlotTag"
 	gui.Size = UDim2.fromOffset(310, 160)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 16, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 13, 0)   -- ×0.8 с картой
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 700
 	gui.Parent = anchor

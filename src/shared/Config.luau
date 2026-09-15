@@ -14,7 +14,13 @@ Config.zoneCloseSeconds = 5
 -- в руках — оно спасено и само уходит в инвентарь. База выросла вдвое
 -- (сентябрь 2026, tools/build-base.lua): порог и весь коридор уехали
 -- с 510 на 720, длины локаций те же.
-Config.threshold = 720
+-- КАРТА УЖАТА ×0.8 (сентябрь 2026; владелец: «карта слишком большая
+-- в соотношении со скином — уменьшить всё, что на карте, и растения тоже»).
+-- Вся геометрия `Workspace.Map` промасштабирована к началу координат
+-- (Model:ScaleTo 0.8 на обёртке), атрибуты огородов и Layout — тоже;
+-- ниже все координаты и дистанции уже новые. Персонаж, норы, велосипеды,
+-- киоски и гир не менялись — они меряны по человеку.
+Config.threshold = 576
 
 -- Сколько времени даётся на дорогу с семечком в руках.
 --
@@ -57,7 +63,7 @@ Config.carryFlat = 2.5        -- и две с половиной секунды 
 -- Лестница высоты взрослого растения по размеру норы: 24 / 30 / 36 / 58 / 72
 -- у любого вида. Одна на сад (`Garden`) и на ношу (`Held`): владелец —
 -- «над головой размер точно такой же, как на грядке».
-Config.plantHeight = 24
+Config.plantHeight = 19   -- было 24: растения ужаты вместе с картой (×0.8)
 Config.plantGrow = { 1.02, 1.26, 1.5, 2.4, 3.0 }
 
 -- Оборона огорода ---------------------------------------------------------
@@ -77,7 +83,7 @@ Config.plantGrow = { 1.02, 1.26, 1.5, 2.4, 3.0 }
 Config.lock = {
 	seconds = 90,      -- сколько держатся лазеры после нажатия
 	joinGrace = 90,    -- с таким же запасом игрок входит в игру
-	padRadius = 9.0,   -- радиус круга кнопки в глубине огорода
+	padRadius = 7.2,   -- радиус круга кнопки в глубине огорода (×0.8 с картой)
 }
 
 -- Ежедневные награды ----------------------------------------------------
@@ -133,14 +139,15 @@ Config.zones = {
 	-- Лунок вдвое больше прежнего (было 5–7 и 8–10): владелец — «очень мало
 	-- сейчас спавнится». Всего около 125 на раскладку вместо 62.
 	-- title — имя локации в объявлениях игрокам (интерфейс английский)
-	{ id = 1, theme = "meadow",   title = "Meadow",        z0 = 720,    z1 = 1095,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
-	{ id = 2, theme = "tropics",  title = "Desert",        z0 = 1095,    z1 = 1516.5, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
-	{ id = 3, theme = "jungle",   title = "Jungle",        z0 = 1516.5, z1 = 1995,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
-	{ id = 4, theme = "ocean",    title = "Ocean",         z0 = 1995,   z1 = 2539.5, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
-	{ id = 5, theme = "sakura",   title = "Sakura Garden", z0 = 2539.5, z1 = 3148.5, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
-	{ id = 6, theme = "mushroom", title = "Mushroom Grove",z0 = 3148.5, z1 = 3841.5, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
-	{ id = 7, theme = "crystal",  title = "Crystal Cave",  z0 = 3841.5, z1 = 4629,   spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
-	{ id = 8, theme = "volcano",  title = "Volcano",       z0 = 4629,   z1 = 5511,   spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
+	-- Границы ×0.8 от прежних (720…5511): совпадают с ужатой геометрией стен.
+	{ id = 1, theme = "meadow",   title = "Meadow",        z0 = 576,    z1 = 876,    spots = { 10, 13 }, ref = 22,   style = "meadow_mole" },
+	{ id = 2, theme = "tropics",  title = "Desert",        z0 = 876,    z1 = 1213.2, spots = { 10, 13 }, ref = 25,   style = "tropics_woven" },
+	{ id = 3, theme = "jungle",   title = "Jungle",        z0 = 1213.2, z1 = 1596,   spots = { 11, 14 }, ref = 29,   style = "jungle_slab" },
+	{ id = 4, theme = "ocean",    title = "Ocean",         z0 = 1596,   z1 = 2031.6, spots = { 14, 18 }, ref = 34.5, style = "ocean_coral" },
+	{ id = 5, theme = "sakura",   title = "Sakura Garden", z0 = 2031.6, z1 = 2518.8, spots = { 14, 18 }, ref = 41,   style = "sakura_tsukubai" },
+	{ id = 6, theme = "mushroom", title = "Mushroom Grove",z0 = 2518.8, z1 = 3073.2, spots = { 18, 22 }, ref = 49.5, style = "mushroom_ring" },
+	{ id = 7, theme = "crystal",  title = "Crystal Cave",  z0 = 3073.2, z1 = 3703.2, spots = { 18, 22 }, ref = 60.5, style = "crystal_geode" },
+	{ id = 8, theme = "volcano",  title = "Volcano",       z0 = 3703.2, z1 = 4408.8, spots = { 18, 22 }, ref = 74,   style = "volcano_columns" },
 }
 
 -- Burrow sizes ----------------------------------------------------------
@@ -198,9 +205,11 @@ Config.legendary = { chance = 0.08, bannerSeconds = 5 }
 -- apart. Thirty was too greedy for the meadow: the narrow early zones could
 -- not fit their quota and came out short.
 Config.scatter = {
-	wallMargin = 18,       -- keep clear of the corridor walls
-	edgeMargin = 24,       -- and of the zone seams
-	minGap = 22,           -- between two burrow rims
+	-- ×0.8 вместе с картой (было 18 / 24 / 22): норы остались прежнего
+	-- размера, коридор стал уже, и с прежними отступами норма не набиралась бы
+	wallMargin = 14,       -- keep clear of the corridor walls
+	edgeMargin = 19,       -- and of the zone seams
+	minGap = 18,           -- between two burrow rims
 	tries = 140,           -- attempts before giving up on one spot
 }
 

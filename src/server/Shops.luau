@@ -371,7 +371,9 @@ function Shops.start()
 		Net.event("Notify"):FireClient(player, why, "bad")
 		return false, why
 	end
-	function Shops.teleport(player: Player): (boolean, string)
+	-- `where`: "shops" (по умолчанию) — площадь; "garden" — свой огород,
+	-- в проём калитки лицом внутрь (кнопка GARDEN левее SHOPS, те же правила).
+	function Shops.teleport(player: Player, where: string?): (boolean, string)
 		local character = player.Character
 		local hum = character and character:FindFirstChildWhichIsA("Humanoid")
 		if not Profile.get(player) or not character or not hum then return refuse(player, "Loading") end
@@ -380,8 +382,28 @@ function Shops.start()
 		local now = os.clock()
 		if now - (lastTp[player.UserId] or 0) < 5 then return refuse(player, "Give it a second") end
 		lastTp[player.UserId] = now
-		if hum.Sit then hum.Sit = false end
-		local x, z = 0, ShopList.slotZ + 30
+		-- С велосипеда — СНАЧАЛА встать (владелец: «с велика телепортирует
+		-- вместе с велосипедом»): PivotTo персонажа тянет за собой всё, что
+		-- к нему приварено, а SeatWeld живёт на сиденье ещё кадр после
+		-- Sit = false. Сварку рвём сами и ждём, пока гуманоид отпустит.
+		local seatPart = hum.SeatPart
+		if seatPart or hum.Sit then
+			local weld = seatPart and seatPart:FindFirstChild("SeatWeld")
+			if weld then weld:Destroy() end
+			hum.Sit = false
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			task.wait(0.2)
+		end
+		if where == "garden" then
+			local Plots = require(script.Parent.Plots)
+			local plot = Plots.of(player)
+			if not plot then return refuse(player, "You have no garden yet") end
+			local door = Plots.doorway(plot)
+			character:PivotTo(door + Vector3.new(0, hum.HipHeight - 2.3, 0))
+			Net.event("Sound"):FireClient(player, "ui_open")
+			return true, ""
+		end
+		local x, z = 0, ShopList.slotZ + 24
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { character, map:FindFirstChild("Scenery") or map, map:FindFirstChild("Shops") or map }
@@ -391,7 +413,9 @@ function Shops.start()
 		Net.event("Sound"):FireClient(player, "ui_open")
 		return true, ""
 	end
-	Net.fn("Teleport").OnServerInvoke = function(player) return Shops.teleport(player) end
+	Net.fn("Teleport").OnServerInvoke = function(player, where)
+		return Shops.teleport(player, where == "garden" and "garden" or "shops")
+	end
 
 	-- Единственный вход в сделки. Клиент присылает только имя прилавка;
 	-- деньги, товар и близость сервер проверяет сам.

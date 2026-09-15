@@ -496,27 +496,38 @@ function Hud.start()
 	-- КНОПКА «К КИОСКАМ» слева от таймера (владелец, сентябрь 2026): один
 	-- клик — и ты на площади лицом к коридору. С ношей в руках гаснет
 	-- в серый, а сервер отказывает и без картинки (Teleport).
-	local tpBtn = Widgets.button({
-		Name = "ToShops", Text = "SHOPS", Size = UDim2.fromOffset(118, 44),
-		Position = UDim2.new(0.5, -(107 + 16 + 59), 0, 16), AnchorPoint = Vector2.new(0.5, 0),
-		MaxTextSize = 20, Accent = Theme.color.shop, Icon = Icons.get("store") and Icons.get("store").id or nil,
-		ZIndex = 4, Parent = gui,
-	})
-	Responsive.attach(tpBtn)
+	-- Живёт ВНУТРИ плиты таймера, слева от неё: так она едет с тем же
+	-- UIScale и на любом экране стоит на одном зазоре (владелец: «кнопка
+	-- чуть залазит на таймер» — отдельная кнопка с своим масштабом на его
+	-- экране съезжала под плиту).
+	local function tpButton(name: string, text: string, glyph: string, accent: Color3, x: number, where: string)
+		local btn = Widgets.button({
+			Name = name, Text = text, Size = UDim2.fromOffset(118, 44),
+			Position = UDim2.new(0, x, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			MaxTextSize = 20, Accent = accent, Icon = Icons.get(glyph) and Icons.get(glyph).id or nil,
+			ZIndex = 4, Parent = timerBar,
+		})
+		btn.Activated:Connect(function()
+			local ch = player.Character
+			if ch and ch:GetAttribute("CarryBiome") ~= nil then
+				Audio.play("bad")
+				return
+			end
+			-- отказ сервер сам присылает тостом (Notify)
+			task.spawn(function() pcall(function() Net.fn("Teleport"):InvokeServer(where) end) end)
+		end)
+		return btn
+	end
+	local tpShops = tpButton("ToShops", "SHOPS", "store", Theme.color.shop, -(118 + 30), "shops")
+	-- GARDEN — СПРАВА от таймера, к своей калитке (владелец: «слева SHOPS,
+	-- справа GARDEN, с теми же правилами»)
+	local tpGarden = tpButton("ToGarden", "GARDEN", "plot", Theme.color.garden, 214 + 30, "garden")
 	local function tpPaint()
 		local ch = player.Character
 		local carrying = ch ~= nil and ch:GetAttribute("CarryBiome") ~= nil
-		tpBtn.BackgroundColor3 = carrying and Theme.color.locked or Theme.color.shop
+		tpShops.BackgroundColor3 = carrying and Theme.color.locked or Theme.color.shop
+		tpGarden.BackgroundColor3 = carrying and Theme.color.locked or Theme.color.garden
 	end
-	tpBtn.Activated:Connect(function()
-		local ch = player.Character
-		if ch and ch:GetAttribute("CarryBiome") ~= nil then
-			Audio.play("bad")
-			return
-		end
-		-- отказ сервер сам присылает тостом (Notify)
-		task.spawn(function() pcall(function() Net.fn("Teleport"):InvokeServer() end) end)
-	end)
 	task.spawn(function()
 		while gui.Parent do
 			pcall(tpPaint)
@@ -682,6 +693,15 @@ function Hud.start()
 	Net.event("Notify").OnClientEvent:Connect(function(text, tone)
 		-- Тон уведомления и есть звук. Десять строк озвучивают всю обратную
 		-- связь игры разом: отказы, покупки, доставку, потерю ноши.
+		Audio.play(tostring(tone or "info"))
+		toast(tostring(text), tone)
+	end)
+	-- Тот же тост для отказов, которые клиент знает сам, без сервера
+	-- (Placer: сад полон, слишком близко): `Hud.LocalNotify:Fire(text, tone)`.
+	local localNotify = Instance.new("BindableEvent")
+	localNotify.Name = "LocalNotify"
+	localNotify.Parent = gui
+	localNotify.Event:Connect(function(text, tone)
 		Audio.play(tostring(tone or "info"))
 		toast(tostring(text), tone)
 	end)

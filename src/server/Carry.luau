@@ -51,7 +51,7 @@ local ROOTED_SECONDS = 5
 -- секунды — событие редкое, и это единственная витрина цены проигрыша.
 local WRECK_SECONDS = 12
 local WRECK_RISE = 4.2      -- за сколько секунд разворачивается
-local WRECK_MAX_H = 24
+local WRECK_MAX_H = 19   -- ×0.8 с картой
 local WRECK_DETAIL = 0.75
 local WRECK_MAX_PARTS = 420
 local WRECK_ROOTS = 7
@@ -99,7 +99,7 @@ end
 -- не донёс, быстрее — можешь рискнуть биомом глубже. Это и есть лестница.
 function Carry.sproutSeconds(biome: number, size: number?): number
 	local zone = Config.zoneById(biome)
-	local far = zone and zone.z1 or 710
+	local far = zone and zone.z1 or (Config.threshold - 8)
 	local ref = (zone and zone.ref) or BASE_SPEED
 	local run = math.max(0, far - Config.threshold) / (ref * (1 - Carry.drag(size)))
 	return run * Config.carrySlack + Config.carryFlat
@@ -711,8 +711,12 @@ end
 -- Риск должен быть в дороге домой, а не в накоплениях.
 -- Насколько тормозит ноша. Одно место на модуль: то же число нужно и расчёту
 -- времени до прорастания, а два места, считающих одно, разъедутся.
+-- Семечко тормозит МЯГКО (владелец, сентябрь 2026: «тяжёлые семечки
+-- замедляют, но не сильно — в разы меньше, чем краденое дерево»): 2 % за
+-- ступень размера, колоссальное −10 % (было 5 % и −25 %). Краденое
+-- растение считается отдельно, Shops.stealSpeed, и там вес честный.
 function Carry.drag(size: number?): number
-	return math.min(0.35, (size or 1) * 0.05)
+	return math.min(0.10, (size or 1) * 0.02)
 end
 
 -- Оглушён ли персонаж чужим гиром прямо сейчас. Срок лежит атрибутом

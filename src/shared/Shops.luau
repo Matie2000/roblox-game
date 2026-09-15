@@ -83,7 +83,9 @@ Shops.speedCap = 99           -- потолок: выше страдает уп�
 -- не чувствуется — прибавку чуть больше»): при показателе 0.32 это ровно
 -- ×1.3 к прибавке на любом счёте (1.3^(1/0.32) = 2.27), пороги локаций
 -- в очках ×0.45. Ставки велосипедов не тронуты.
-Shops.speedScale = 900000000  -- очков на единицу под корнем
+-- …и ещё раз 9e8 → 5e8 (владелец: «ты слишком медленный, скорости
+-- получать больше»): итого ×1.56 к прибавке против исходных 2e9.
+Shops.speedScale = 500000000  -- очков на единицу под корнем
 Shops.speedCurve = 0.32
 
 -- Одно место на весь проект: это же число рисует счётчик в углу экрана.
@@ -555,8 +557,8 @@ end
 -- Площадь лежит перед порогом (Config.threshold 720): киоски на Z=634
 -- по X −180, −125, −70, 70, 125, 180, высота плитки лучом в Shops.buildStand.
 -- Постаментов больше нет — киоск стоит прямо на плитке.
-Shops.slotZ = 634
-Shops.slotY = 2.9
+Shops.slotZ = 507   -- ×0.8 с картой (было 634)
+Shops.slotY = 2.3
 
 -- Расстановка не случайная. Слева «деньги и место», справа «скорость»:
 -- велосипед и трейл обязаны стоять рядом, это ОДНА система — велосипед
@@ -580,12 +582,12 @@ Shops.stands = {
 	-- магазин, что в книге MENU → Shop): «последний киоск — не знаю,
 	-- что поместить» — по краям «против людей» и «за Robux», в середине
 	-- деньги и скорость.
-	{ id = "gear",     title = "GEAR SHOP",  sub = "Bat and tools",       x = -250, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
-	{ id = "market",   title = "SELL",       sub = "Sell your harvest",   x = -185, accent = Color3.fromRGB(226,  54,  54), glyph = "💰" },
-	{ id = "upgrades", title = "UPGRADES",   sub = "Room to grow",        x = -120, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
-	{ id = "trails",   title = "TRAIL SHOP", sub = "Multiply training",   x =  120, accent = Color3.fromRGB(246, 176,  28), glyph = "✨" },
-	{ id = "bikes",    title = "BIKE SHOP",  sub = "Train while you sit", x =  185, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
-	{ id = "premium",  title = "PREMIUM",    sub = "Boosts for Robux",    x =  250, accent = Color3.fromRGB(120, 210,  90), glyph = "R$" },
+	{ id = "gear",     title = "GEAR SHOP",  sub = "Bat and tools",       x = -200, accent = Color3.fromRGB(238,  68,  68), glyph = "⚡" },
+	{ id = "market",   title = "SELL",       sub = "Sell your harvest",   x = -148, accent = Color3.fromRGB(226,  54,  54), glyph = "💰" },
+	{ id = "upgrades", title = "UPGRADES",   sub = "Room to grow",        x =  -96, accent = Color3.fromRGB(228, 130,  42), glyph = "🎒" },
+	{ id = "trails",   title = "TRAIL SHOP", sub = "Multiply training",   x =   96, accent = Color3.fromRGB(246, 176,  28), glyph = "✨" },
+	{ id = "bikes",    title = "BIKE SHOP",  sub = "Train while you sit", x =  148, accent = Color3.fromRGB( 46, 168, 232), glyph = "🚲" },
+	{ id = "premium",  title = "PREMIUM",    sub = "Boosts for Robux",    x =  200, accent = Color3.fromRGB(120, 210,  90), glyph = "R$" },
 }
 
 -- Где стоит прилавок по имени. Одно место на проект: координата рынка

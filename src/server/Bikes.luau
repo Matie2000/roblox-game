@@ -188,7 +188,11 @@ local function fromTemplate(spec, base: CFrame): Model?
 	-- и круг педали 0.6: нога R15 от бедра до стопы около 2.6, и нижняя
 	-- точка круга должна оставаться в её досягаемости, иначе IK тянет ногу
 	-- струной (замер: при −2.3 и 0.7 стопа не доставала на 0.9).
-	local axle = part(drive, Vector3.new(0.4, 0.4, 0.4), base * CFrame.new(off + Vector3.new(0, -2.0, 0.8)), INK)
+	-- У шаблона может быть свой `PedalOffset` (в осях шаблона, от седла):
+	-- у тренажёра из Store педали-площадки стоят выше и дальше обычной
+	-- каретки, и стопы на генерном −2.0 уходили в корпус.
+	local pedalOff = tpl:GetAttribute("PedalOffset") or Vector3.new(0, -2.0, 0.8)
+	local axle = part(drive, Vector3.new(0.4, 0.4, 0.4), base * CFrame.new(off + Vector3.new(pedalOff.X, pedalOff.Y, pedalOff.Z * STRETCH)), INK)
 	axle.Name = "Axle"
 	axle.Transparency = 1
 	drive.PrimaryPart = axle
@@ -383,8 +387,9 @@ local function stand(plot: Instance): CFrame
 	-- в 34 ширины и 10 глубины, с колпаком-фонарём на углу, и прежняя точка
 	-- (12, 16) стояла бы на нижней ступени. Ферма у калитки считает от этой
 	-- точки семь студов запаса (tools/decor-variant-2.lua).
-	local x = c.X + side * (width * 0.5 + 16)
-	local z = c.Z + 24
+	-- ×0.8 с картой: было 16 и 24
+	local x = c.X + side * (width * 0.5 + 13)
+	local z = c.Z + 19
 	-- Луч вниз надёжнее записанной константы: уровень правится руками.
 	local ignore = {}
 	local f = yard()

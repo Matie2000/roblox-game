@@ -582,6 +582,11 @@ function COMMANDS.products(player)
 end
 
 -- Телепорт к киоскам той же дорогой, что кнопка SHOPS в HUD.
+function COMMANDS.tpg(player)
+	local ok, why = require(script.Parent.Shops).teleport(player, "garden")
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return ("%s %s → %s"):format(tostring(ok), why, hrp and tostring(hrp.Position) or "?")
+end
 function COMMANDS.tp(player)
 	local ok, why = require(script.Parent.Shops).teleport(player)
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
