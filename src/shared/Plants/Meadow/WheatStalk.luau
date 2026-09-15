@@ -33,7 +33,7 @@ return function(m)
 	-- соломинах читались другим растением
 	local BLADE, BLADE_D, RIB = C(198, 182, 96), C(160, 142, 70), C(140, 122, 54)
 	local TWINE, TWINE_D = C(150, 108, 58), C(112, 78, 40)
-	local MOUSE, MOUSE_D, PINK, EYE = C(150, 142, 136), C(112, 104, 100), C(218, 164, 160), C(30, 26, 26)
+	local MOUSE, MOUSE_D, PINK, EYE = C(178, 164, 152), C(132, 118, 108), C(222, 166, 160), C(30, 26, 26)
 
 	mound(m, RX, C(112, 96, 62), C(92, 78, 52), GRASS)
 
@@ -173,9 +173,10 @@ return function(m)
 	limb(m, Vector3.new(-6, G + 0.5, 5), Vector3.new(-11, G + 0.4, 8), 0.9, STALK_D, GRASS)
 	limb(m, Vector3.new(7, G + 0.5, -6), Vector3.new(11, G + 0.4, -10), 0.9, STALK, GRASS)
 
-	-- мышь выглядывает из-за листьев, носом к зрителю (+Z)
-	local mp = Vector3.new(6.5, G + 1.1, 6.5)
-	local mf = CFrame.new(mp) * CFrame.Angles(0, math.rad(-30), 0)
+	-- мышь сидит спереди, носом к зрителю (−Z): сзади она читалась
+	-- кучкой серых шариков за листьями
+	local mp = Vector3.new(5.5, G + 1.1, -7.5)
+	local mf = CFrame.new(mp) * CFrame.Angles(0, math.rad(200), 0)
 	part(m, BALL, Vector3.new(3.0, 2.2, 3.8), mf, MOUSE, FABRIC)
 	part(m, BALL, Vector3.new(2.4, 1.4, 3.0), mf * CFrame.new(0, -0.5, 0), MOUSE_D, FABRIC)
 	part(m, BALL, Vector3.new(2.0, 1.8, 2.2), mf * CFrame.new(0, 0.3, 2.3), MOUSE, FABRIC)

@@ -807,6 +807,14 @@ function Hotbar.start(gui: ScreenGui)
 		drag.armed = at
 		drag.source = source
 	end
+	-- ПЕРЕНОС ИЗ КНИГИ (владелец, 15 сентября 2026: «из бэкпака семечко
+	-- в нижний слот только нажатием — пусть и перетягиванием тоже»):
+	-- карточка панели Seeds/Plants зовёт это на нажатии; бросок на слот —
+	-- EquipItem ровно в него, тап без движения ничего не делает (у карточки
+	-- свои кнопки).
+	Hotbar.dragFrom = function(uid: number, kind: string, source: Frame, at: Vector2)
+		beginDrag({ from = "grid", uid = uid, kind = kind, noTap = true }, source, at)
+	end
 	local function startGhost()
 		if drag.ghost then return end
 		drag.ghost = makeGhost(drag.source)
@@ -819,6 +827,7 @@ function Hotbar.start(gui: ScreenGui)
 		if d.from == "slot" then slots[d.index].root.BackgroundTransparency = 0 end
 		if not d.ghost then
 			-- тап без переноса
+			if d.noTap then return end
 			if d.from == "slot" then toggleSlot(d.index)
 			elseif d.from == "grid" and d.gear then
 				pending["g:" .. d.gear] = firstFree()

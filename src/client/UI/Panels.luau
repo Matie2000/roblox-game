@@ -1171,8 +1171,23 @@ local function itemPanel(cfg: { [string]: any }): Frame
 			-- В гнезде теперь НАСТОЯЩАЯ модель, и у семечка — модель СЕМЕЧКА,
 			-- а не будущего растения: игрок держит в руках именно её.
 			local well = Widgets.inset({
-				Size = UDim2.new(1, -22, 0, 52), Position = UDim2.fromOffset(11, 8), Parent = cell,
+				Name = "Well", Size = UDim2.new(1, -22, 0, 52), Position = UDim2.fromOffset(11, 8), Parent = cell,
 			})
+			-- Перетянуть карточку прямо в нижний слот (Hotbar.dragFrom):
+			-- ловит нажатие по гнезду и подписи, кнопки ниже — свои.
+			if not slotted then
+				local grab = create("TextButton", {
+					Name = "Grab", Text = "", BackgroundTransparency = 1, AutoButtonColor = false,
+					Size = UDim2.new(1, 0, 0, 110), Position = UDim2.fromOffset(0, 0), ZIndex = 4, Parent = cell,
+				})
+				grab.InputBegan:Connect(function(input)
+					if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+					local Hotbar = require(script.Parent.Hotbar)
+					if Hotbar.dragFrom then
+						Hotbar.dragFrom(s.uid, s.kind or "plant", cell, Vector2.new(input.Position.X, input.Position.Y))
+					end
+				end)
+			end
 			local open = isKnown(s.kind)
 			if not Thumb.make(well, s.biome, s.slot, s.kind or "plant", { small = true }) then
 				Widgets.label({
