@@ -725,8 +725,16 @@ end
 -- копание, посадку, сбор, кражу и гир — иначе «ничего не двигается»
 -- запрещало бы только ходьбу, а тазер и ловушка не мешали бы дёргать
 -- подсказку кражи с четырнадцати студов.
+-- …И ТРУП (владелец, сентябрь 2026: «проросло, лежишь на полу — и можешь
+-- подбирать семечко; в последнюю секунду перед возрождением подбираешь,
+-- и оно пропадает»). Смерть снимает Rooted, а тело лежит до респауна ещё
+-- три секунды и всё это время могло держать подсказку: семечко уходило
+-- в руки трупу и исчезало вместе с ним. Мёртвый — тоже недееспособен.
 function Carry.incapacitated(character: Model?): boolean
-	return character ~= nil and (character:GetAttribute("Rooted") == true or Carry.stunned(character))
+	if not character then return false end
+	if character:GetAttribute("Rooted") == true or Carry.stunned(character) then return true end
+	local hum = character:FindFirstChildWhichIsA("Humanoid")
+	return hum == nil or hum.Health <= 0
 end
 
 function Carry.speed(data, player: Player?): number

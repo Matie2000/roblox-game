@@ -493,6 +493,36 @@ function Hud.start()
 	})
 
 	local timerValue, timerBar = makeTimer(gui)
+	-- КНОПКА «К КИОСКАМ» слева от таймера (владелец, сентябрь 2026): один
+	-- клик — и ты на площади лицом к коридору. С ношей в руках гаснет
+	-- в серый, а сервер отказывает и без картинки (Teleport).
+	local tpBtn = Widgets.button({
+		Name = "ToShops", Text = "SHOPS", Size = UDim2.fromOffset(118, 44),
+		Position = UDim2.new(0.5, -(107 + 16 + 59), 0, 16), AnchorPoint = Vector2.new(0.5, 0),
+		MaxTextSize = 20, Accent = Theme.color.shop, Icon = Icons.get("store") and Icons.get("store").id or nil,
+		ZIndex = 4, Parent = gui,
+	})
+	Responsive.attach(tpBtn)
+	local function tpPaint()
+		local ch = player.Character
+		local carrying = ch ~= nil and ch:GetAttribute("CarryBiome") ~= nil
+		tpBtn.BackgroundColor3 = carrying and Theme.color.locked or Theme.color.shop
+	end
+	tpBtn.Activated:Connect(function()
+		local ch = player.Character
+		if ch and ch:GetAttribute("CarryBiome") ~= nil then
+			Audio.play("bad")
+			return
+		end
+		-- отказ сервер сам присылает тостом (Notify)
+		task.spawn(function() pcall(function() Net.fn("Teleport"):InvokeServer() end) end)
+	end)
+	task.spawn(function()
+		while gui.Parent do
+			pcall(tpPaint)
+			task.wait(0.3)
+		end
+	end)
 	local lockValue, lockBar, lockWell = makeLockBar(gui)
 
 	local host = create("Frame", {

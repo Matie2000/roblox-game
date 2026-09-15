@@ -360,6 +360,39 @@ function Shops.start()
 		buildStand(folder, spec)
 	end
 
+	-- ТЕЛЕПОРТ К ПЛОЩАДИ (владелец, сентябрь 2026: «кнопка слева от таймера,
+	-- чтобы не бежать с конца базы к киоскам; нельзя, пока несёшь семечко
+	-- или краденое»). Точка — между киосками и досками, лицом к коридору:
+	-- нажал — и сразу бежишь за семечком. Отказы: ноша в руках (та самая
+	-- дорога, которую телепорт обесценил бы), оплетён/оглушён/мёртв,
+	-- профиль не загружен; откат пять секунд от спама.
+	local lastTp: { [number]: number } = {}
+	local function refuse(player: Player, why: string)
+		Net.event("Notify"):FireClient(player, why, "bad")
+		return false, why
+	end
+	function Shops.teleport(player: Player): (boolean, string)
+		local character = player.Character
+		local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+		if not Profile.get(player) or not character or not hum then return refuse(player, "Loading") end
+		if Carry.holding(player) then return refuse(player, "Not while carrying — bring it home first") end
+		if Carry.incapacitated(character) then return refuse(player, "You cannot move a finger") end
+		local now = os.clock()
+		if now - (lastTp[player.UserId] or 0) < 5 then return refuse(player, "Give it a second") end
+		lastTp[player.UserId] = now
+		if hum.Sit then hum.Sit = false end
+		local x, z = 0, ShopList.slotZ + 30
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character, map:FindFirstChild("Scenery") or map, map:FindFirstChild("Shops") or map }
+		local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), params)
+		local y = (hit and hit.Position.Y or ShopList.slotY) + hum.HipHeight + 1.2
+		character:PivotTo(CFrame.new(Vector3.new(x, y, z), Vector3.new(x, y, z + 10)))
+		Net.event("Sound"):FireClient(player, "ui_open")
+		return true, ""
+	end
+	Net.fn("Teleport").OnServerInvoke = function(player) return Shops.teleport(player) end
+
 	-- Единственный вход в сделки. Клиент присылает только имя прилавка;
 	-- деньги, товар и близость сервер проверяет сам.
 	Net.fn("ShopBuy").OnServerInvoke = function(player, id, what)
