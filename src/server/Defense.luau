@@ -279,6 +279,9 @@ local function arm(plot: Instance)
 		lastHit[player.UserId] = t
 		local hum = character:FindFirstChildWhichIsA("Humanoid")
 		if hum and hum.Health > 0 then
+			-- вспышка лазера на теле — атрибут, рисует каждый клиент (FX.burst);
+			-- ставится ДО смерти: с трупа атрибуты уезжают вместе с ним
+			character:SetAttribute("HitFx", ("laser||%.3f"):format(workspace:GetServerTimeNow()))
 			hum.Health = 0
 			notify(player, "Lasers. That garden is locked.", "bad")
 		end

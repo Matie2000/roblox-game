@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
 local BatPose = require(ReplicatedStorage.Shared.BatPose)
+local FX = require(ReplicatedStorage.Shared.FX)
 
 local Gear = {}
 
@@ -114,6 +115,8 @@ function Gear.swing(character: Model, mine: boolean?)
 	if mine == nil and swinging[character] and t0 - swinging[character] < 0.5 then return end
 	swinging[character] = t0
 	local grip = tool.Grip
+	-- слэш по стволу горит, пока бита летит (кадры 0.18…0.48 в BatPose)
+	task.delay(0.1, function() FX.slash(tool, 0.45) end)
 	task.spawn(function()
 		while true do
 			local t = os.clock() - t0

@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Config = require(ReplicatedStorage.Shared.Config)
+local FX = require(ReplicatedStorage.Shared.FX)
 local Profile = require(script.Parent.Profile)
 local Carry = require(script.Parent.Carry)
 
@@ -70,61 +71,203 @@ end
 ----------------------------------------------------------------
 -- Модель
 ----------------------------------------------------------------
-local WOOD, WOOD_D, GOLD, INK = Color3.fromRGB(150, 98, 54), Color3.fromRGB(110, 70, 38), Color3.fromRGB(240, 196, 60), Color3.fromRGB(28, 26, 34)
+-- ВТОРОЙ ПРОХОД (владелец, сентябрь 2026: «больше деталей сундучку,
+-- он плохо читается рядом с остальным на карте»). Сундук стал ЛАНДМАРКОМ:
+-- каменный постамент в две ступени, короб из досок с железными обручами
+-- на заклёпках и золотыми уголками, крышка-бочонок из клёпок ПРИОТКРЫТА
+-- на двадцать четыре градуса — в щели светится золото и лежат монеты
+-- с самоцветами, замок с замочной скважиной, два знамени на шестах
+-- по бокам, ковровая дорожка от круга к ступеням, столб света в небо,
+-- монеты и звёзды из щели, и билборд с наградой над макушкой.
+-- Лицом на −Z мира, к площади (cf повёрнут на 180: локальный +Z — вперёд).
+local WOOD, WOOD_D, GOLD, INK = Color3.fromRGB(150, 98, 54), Color3.fromRGB(104, 66, 36), Color3.fromRGB(240, 196, 60), Color3.fromRGB(28, 26, 34)
+local IRON, STONE, STONE_D = Color3.fromRGB(70, 72, 84), Color3.fromRGB(126, 128, 140), Color3.fromRGB(96, 98, 110)
+local GEMS = { Color3.fromRGB(230, 50, 70), Color3.fromRGB(60, 210, 120), Color3.fromRGB(70, 130, 255), Color3.fromRGB(240, 240, 250) }
+
+local W, D, H = 9, 5, 4.2          -- короб: ширина по X, глубина по Z, высота
+local R = 2.5                      -- радиус крышки-бочонка
+local BASE = 1.6                   -- высота постамента (две ступени)
+local OPEN = math.rad(-24)         -- крышка приоткрыта: минус поднимает перед
 
 local function build(folder: Folder, spec)
 	local z = Config.threshold - 11
 	local y = groundY(spec.x, z)
 	local model = Instance.new("Model")
 	model.Name = "Chest_" .. spec.id
-	-- лицом на −Z, к площади, как доски
 	local cf = CFrame.new(spec.x, y, z) * CFrame.Angles(0, math.pi, 0)
-	-- короб
-	part(model, Vector3.new(7, 4, 4.6), cf * CFrame.new(0, 2, 0), WOOD, Enum.Material.Wood)
-	for _, dx in ipairs({ -2.6, 0, 2.6 }) do
-		part(model, Vector3.new(0.6, 4.2, 4.9), cf * CFrame.new(dx, 2, 0), GOLD, Enum.Material.Metal)
+	local top = BASE + H                                -- верх короба
+	local function deco(p) p.CanCollide = false; p.CanQuery = false; return p end
+
+	-- постамент: две каменные ступени с фаской, по углам тумбы
+	part(model, Vector3.new(W + 5, 0.9, D + 5), cf * CFrame.new(0, 0.45, 0), STONE, Enum.Material.Slate)
+	part(model, Vector3.new(W + 3, 0.7, D + 3), cf * CFrame.new(0, 0.9 + 0.35, 0), STONE_D, Enum.Material.Slate)
+	for _, sx in ipairs({ -1, 1 }) do for _, sz in ipairs({ -1, 1 }) do
+		part(model, Vector3.new(1.4, 1.2, 1.4), cf * CFrame.new(sx * (W / 2 + 2.3), 0.6, sz * (D / 2 + 2.3)), STONE_D, Enum.Material.Slate)
+		deco(part(model, Vector3.new(0.8, 0.8, 0.8), cf * CFrame.new(sx * (W / 2 + 2.3), 1.5, sz * (D / 2 + 2.3)), GOLD, Enum.Material.Metal, Enum.PartType.Ball))
+	end end
+	-- ковровая дорожка от ступеней к кругу
+	deco(part(model, Vector3.new(3.4, 0.12, 8.5), cf * CFrame.new(0, 0.06, D / 2 + 2.5 + 4.2), spec.color, Enum.Material.Fabric))
+	deco(part(model, Vector3.new(3.8, 0.1, 8.7), cf * CFrame.new(0, 0.04, D / 2 + 2.5 + 4.2), GOLD, Enum.Material.Fabric))
+
+	-- короб: тёмное тело и доски поверх с зазорами
+	part(model, Vector3.new(W, H, D), cf * CFrame.new(0, BASE + H / 2, 0), WOOD_D, Enum.Material.Wood)
+	for i = 0, 5 do
+		local px = -W / 2 + 0.75 + i * (W - 1.5) / 5
+		for _, sz in ipairs({ -1, 1 }) do
+			deco(part(model, Vector3.new(1.2, H - 0.3, 0.22), cf * CFrame.new(px, BASE + H / 2, sz * (D / 2 + 0.08)), WOOD, Enum.Material.Wood))
+		end
 	end
-	-- крышка: цилиндр лежит вдоль локальной X — то есть вдоль ширины
-	-- сундука, без поворота; верхняя половина торчит куполом над коробом
-	local lid = part(model, Vector3.new(7, 4.6, 4.6), cf * CFrame.new(0, 4, 0), WOOD_D, Enum.Material.Wood, Enum.PartType.Cylinder)
-	lid.Name = "Lid"
-	for _, dx in ipairs({ -2.6, 0, 2.6 }) do
-		local band = part(model, Vector3.new(0.62, 4.9, 4.9), cf * CFrame.new(dx, 4, 0), GOLD, Enum.Material.Metal, Enum.PartType.Cylinder)
-		band.Name = "Band"
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 0, 3 do
+			deco(part(model, Vector3.new(0.22, H - 0.3, 0.95), cf * CFrame.new(sx * (W / 2 + 0.08), BASE + H / 2, -D / 2 + 0.7 + k * (D - 1.4) / 3), WOOD, Enum.Material.Wood))
+		end
 	end
-	-- заглушка снизу крышки, чтобы цилиндр не торчал из короба сзади и спереди
-	part(model, Vector3.new(7.1, 0.3, 4.7), cf * CFrame.new(0, 4.05, 0), WOOD_D, Enum.Material.Wood)
-	-- замок и щель со свечением
-	part(model, Vector3.new(1.4, 1.6, 0.5), cf * CFrame.new(0, 3.2, -2.45), GOLD, Enum.Material.Metal)
-	part(model, Vector3.new(0.5, 0.5, 0.3), cf * CFrame.new(0, 3.1, -2.72), INK)
-	local glow = part(model, Vector3.new(6.6, 0.25, 4.3), cf * CFrame.new(0, 4.02, 0), spec.glow, Enum.Material.Neon)
+	-- железные обручи на заклёпках, золотые уголки на рёбрах
+	for _, bx in ipairs({ -3.1, 0, 3.1 }) do
+		deco(part(model, Vector3.new(0.7, H + 0.1, D + 0.5), cf * CFrame.new(bx, BASE + H / 2, 0), IRON, Enum.Material.Metal))
+		for _, sz in ipairs({ -1, 1 }) do
+			for _, ry in ipairs({ 0.6, H - 0.6 }) do
+				deco(part(model, Vector3.new(0.3, 0.3, 0.3), cf * CFrame.new(bx, BASE + ry, sz * (D / 2 + 0.3)), GOLD, Enum.Material.Metal, Enum.PartType.Ball))
+			end
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do for _, sz in ipairs({ -1, 1 }) do
+		deco(part(model, Vector3.new(0.7, H + 0.2, 0.7), cf * CFrame.new(sx * (W / 2 - 0.05), BASE + H / 2, sz * (D / 2 - 0.05)), GOLD, Enum.Material.Metal))
+	end end
+	-- ручки по бокам
+	for _, sx in ipairs({ -1, 1 }) do
+		deco(part(model, Vector3.new(0.5, 1.6, 1.6), cf * CFrame.new(sx * (W / 2 + 0.5), BASE + H * 0.55, 0), IRON, Enum.Material.Metal, Enum.PartType.Cylinder))
+		deco(part(model, Vector3.new(0.6, 1.0, 1.0), cf * CFrame.new(sx * (W / 2 + 0.5), BASE + H * 0.55, 0), WOOD_D, Enum.Material.Wood, Enum.PartType.Cylinder))
+	end
+
+	-- внутри: золотое свечение, монеты и самоцветы — видны в щели
+	local glow = deco(part(model, Vector3.new(W - 0.6, 0.3, D - 0.6), cf * CFrame.new(0, top - 0.25, 0), spec.glow, Enum.Material.Neon))
 	glow.Name = "Glow"
-	glow.CanCollide = false
+	local rng = Random.new(spec.x)
+	for i = 1, 22 do
+		local cx = rng:NextNumber(-W / 2 + 0.9, W / 2 - 0.9)
+		local cz = rng:NextNumber(-D / 2 + 0.9, D / 2 - 0.5)
+		local coin = deco(part(model, Vector3.new(0.14, 0.7, 0.7), cf * CFrame.new(cx, top - 0.05 + (i % 3) * 0.14, cz) * CFrame.Angles(0, rng:NextNumber(0, 6.28), math.rad(90)), GOLD, Enum.Material.Metal, Enum.PartType.Cylinder))
+		coin.Reflectance = 0.25
+	end
+	for i = 1, 5 do
+		local g = deco(part(model, Vector3.new(0.55, 0.55, 0.55), cf * CFrame.new(rng:NextNumber(-3, 3), top + 0.15, rng:NextNumber(-1.5, 1.8)), GEMS[(i % #GEMS) + 1], Enum.Material.Glass, Enum.PartType.Ball))
+		g.Reflectance = 0.15
+	end
 	local light = Instance.new("PointLight")
-	light.Color = spec.glow
-	light.Brightness = 1.2
-	light.Range = 12
+	light.Color, light.Brightness, light.Range, light.Shadows = spec.glow, 1.4, 14, false
 	light.Parent = glow
-	-- искры из щели
-	local pe = Instance.new("ParticleEmitter")
-	pe.Name = "Sparkles"
-	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	pe.Color = ColorSequence.new(spec.glow, Color3.new(1, 1, 1))
-	pe.LightEmission = 0.9
-	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
-	pe.Lifetime = NumberRange.new(0.8, 1.4)
-	pe.Rate = 6
-	pe.Speed = NumberRange.new(2, 4)
-	pe.SpreadAngle = Vector2.new(40, 40)
-	pe.Acceleration = Vector3.new(0, -3, 0)
-	pe.Parent = glow
-	-- подпись
-	local anchor = part(model, Vector3.new(1, 1, 1), cf * CFrame.new(0, 9, 0), INK)
+
+	-- крышка-бочонок из клёпок вокруг оси X на верхе короба, торцы-диски,
+	-- три обруча; вся группа приоткрыта поворотом вокруг задней кромки
+	local hinge = cf * CFrame.new(0, top, -D / 2)
+	local lidCF = cf * CFrame.new(0, top, 0)
+	local function lidPart(size, rel, color, material, shape)
+		local world = lidCF * rel
+		local h = hinge:ToObjectSpace(world)
+		local p = part(model, size, hinge * CFrame.Angles(OPEN, 0, 0) * h, color, material, shape)
+		p.Name = "Lid"
+		return p
+	end
+	local staves = 9
+	for i = 0, staves - 1 do
+		-- дуга от задней кромки через макушку к передней: −90° … +90°
+		local a = -math.pi / 2 + math.pi * (i + 0.5) / staves
+		local w = 2 * R * math.sin(math.pi / staves / 2) * 1.12
+		lidPart(Vector3.new(W, 0.32, w), CFrame.Angles(a, 0, 0) * CFrame.new(0, R, 0), (i % 2 == 0) and WOOD or WOOD:Lerp(WOOD_D, 0.4), Enum.Material.Wood)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		lidPart(Vector3.new(0.4, R * 2, R * 2), CFrame.new(sx * (W / 2 - 0.15), 0, 0), WOOD_D, Enum.Material.Wood, Enum.PartType.Cylinder)
+	end
+	for _, bx in ipairs({ -3.1, 0, 3.1 }) do
+		lidPart(Vector3.new(0.7, R * 2 + 0.3, R * 2 + 0.3), CFrame.new(bx, 0, 0), IRON, Enum.Material.Metal, Enum.PartType.Cylinder)
+	end
+	-- плита под клёпками: закрывает вид внутрь снизу крышки
+	lidPart(Vector3.new(W - 0.2, 0.25, D), CFrame.new(0, 0.12, 0), WOOD_D, Enum.Material.Wood)
+	-- золотой гребень по хребту и навершие
+	lidPart(Vector3.new(W - 1.6, 0.35, 0.5), CFrame.new(0, R + 0.1, 0), GOLD, Enum.Material.Metal)
+	lidPart(Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, R + 0.45, 0), GOLD, Enum.Material.Metal, Enum.PartType.Ball)
+	-- петля-накладка и замок с замочной скважиной на фасаде
+	lidPart(Vector3.new(1.8, 0.5, 1.4), CFrame.new(0, R * 0.55, D / 2 - 0.4) * CFrame.Angles(math.rad(-40), 0, 0), GOLD, Enum.Material.Metal)
+	part(model, Vector3.new(1.8, 2.0, 0.45), cf * CFrame.new(0, top - 1.0, D / 2 + 0.25), GOLD, Enum.Material.Metal)
+	deco(part(model, Vector3.new(0.5, 0.5, 0.2), cf * CFrame.new(0, top - 0.7, D / 2 + 0.5), INK, nil, Enum.PartType.Ball))
+	deco(part(model, Vector3.new(0.22, 0.6, 0.2), cf * CFrame.new(0, top - 1.1, D / 2 + 0.5), INK))
+
+	-- два знамени на шестах позади, с гербом на полотнище
+	for _, sx in ipairs({ -1, 1 }) do
+		local px = sx * (W / 2 + 2.3)
+		part(model, Vector3.new(0.5, 13, 0.5), cf * CFrame.new(px, 6.5, -D / 2 - 2.3), WOOD_D, Enum.Material.Wood)
+		deco(part(model, Vector3.new(0.7, 0.7, 0.7), cf * CFrame.new(px, 13.2, -D / 2 - 2.3), GOLD, Enum.Material.Metal, Enum.PartType.Ball))
+		deco(part(model, Vector3.new(3.6, 0.35, 0.35), cf * CFrame.new(px, 12.6, -D / 2 - 2.3), GOLD, Enum.Material.Metal))
+		local flag = deco(part(model, Vector3.new(3.2, 5.2, 0.16), cf * CFrame.new(px, 9.9, -D / 2 - 2.3 + 0.35), spec.color, Enum.Material.Fabric))
+		deco(part(model, Vector3.new(3.3, 0.4, 0.2), cf * CFrame.new(px, 7.15, -D / 2 - 2.3 + 0.35), GOLD, Enum.Material.Fabric))
+		local sg = Instance.new("SurfaceGui")
+		-- лицом к площади: локальный −Z (Front) у повёрнутой рамы смотрит в стену
+		sg.Face = Enum.NormalId.Back
+		sg.CanvasSize = Vector2.new(320, 520)
+		sg.LightInfluence = 0.6
+		sg.Parent = flag
+		if spec.id == "group" then
+			local img = Instance.new("ImageLabel")
+			img.Size = UDim2.fromScale(0.72, 0.44)
+			img.Position = UDim2.fromScale(0.14, 0.12)
+			img.BackgroundTransparency = 1
+			img.Image = ("rbxthumb://type=GroupIcon&id=%d&w=150&h=150"):format(Chests.GROUP)
+			img.Parent = sg
+			local uc = Instance.new("UICorner"); uc.CornerRadius = UDim.new(0.2, 0); uc.Parent = img
+		else
+			local star = Instance.new("TextLabel")
+			star.Size = UDim2.fromScale(1, 0.5); star.Position = UDim2.fromScale(0, 0.08)
+			star.BackgroundTransparency = 1; star.Text = "★"; star.TextScaled = true
+			star.Font = Enum.Font.FredokaOne; star.TextColor3 = Color3.new(1, 1, 1); star.Parent = sg
+		end
+		local word = Instance.new("TextLabel")
+		word.Size = UDim2.fromScale(1, 0.22); word.Position = UDim2.fromScale(0, 0.62)
+		word.BackgroundTransparency = 1; word.TextScaled = true; word.Font = Enum.Font.FredokaOne
+		word.TextColor3 = Color3.new(1, 1, 1); word.Text = spec.id == "group" and "GROUP" or "PREMIUM"
+		word.Parent = sg
+		local st = Instance.new("UIStroke"); st.Thickness = 3; st.Color = INK; st.Parent = word
+	end
+
+	-- столб света в небо из щели и частицы: монеты и звёзды
+	local a0 = Instance.new("Attachment"); a0.Position = Vector3.new(0, 0.3, 0); a0.Parent = glow
+	local a1 = Instance.new("Attachment"); a1.Position = Vector3.new(0, 16, 0); a1.Parent = glow
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Width0, beam.Width1 = W - 1.5, 2.5
+	beam.Color = ColorSequence.new(spec.glow, Color3.new(1, 1, 1))
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.5, 0.8), NumberSequenceKeypoint.new(1, 1) })
+	beam.LightEmission, beam.LightInfluence, beam.FaceCamera, beam.Brightness = 1, 0, true, 1.3
+	beam.Parent = glow
+	FX.emitter(a0, {
+		Name = "Sparkles", Texture = FX.TEX.star4, Color = FX.cs(Color3.new(1, 1, 1), spec.glow),
+		Size = { 0, 0.5, 0.4, 0.8, 1, 0 }, LightEmission = 1, Lifetime = { 0.9, 1.5 }, Rate = 7, Speed = { 2, 4 },
+		SpreadAngle = Vector2.new(35, 35), EmissionDirection = Enum.NormalId.Top, Acceleration = Vector3.new(0, -2, 0),
+		RotSpeed = { -120, 120 }, Rotation = { 0, 360 }, Enabled = true,
+	})
+	FX.emitter(a0, {
+		Name = "Coins", Texture = FX.TEX.glowBall, Color = FX.cs(Color3.fromRGB(255, 235, 150), GOLD),
+		Size = { 0, 0.45, 1, 0.3 }, Transparency = { 0, 0.2, 0.8, 0.3, 1, 1 }, LightEmission = 0.8, Lifetime = { 1.2, 1.8 }, Rate = 3,
+		Speed = { 3, 5 }, SpreadAngle = Vector2.new(30, 30), EmissionDirection = Enum.NormalId.Top, Acceleration = Vector3.new(0, -5, 0),
+		RotSpeed = { -200, 200 }, Enabled = true,
+	})
+	-- залп на открытие: включается сервером на треть секунды (Emit()
+	-- с сервера не реплицируется)
+	FX.emitter(a0, {
+		Name = "Burst", Texture = FX.TEX.star4, Color = FX.cs(Color3.new(1, 1, 1), spec.glow),
+		Size = { 0, 1.0, 1, 0 }, LightEmission = 1, Lifetime = { 0.6, 1.1 }, Rate = 220, Speed = { 8, 16 },
+		SpreadAngle = Vector2.new(70, 70), EmissionDirection = Enum.NormalId.Top, Acceleration = Vector3.new(0, -14, 0),
+		Drag = 1.5, RotSpeed = { -300, 300 }, Enabled = false,
+	})
+
+	-- подпись над макушкой: условие и награда
+	local anchor = part(model, Vector3.new(1, 1, 1), cf * CFrame.new(0, top + R + 5.5, 0), INK)
 	anchor.Transparency = 1
 	anchor.CanCollide = false
+	anchor.CanQuery = false
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(260, 70)
-	gui.MaxDistance = 160
+	gui.Size = UDim2.fromOffset(300, 104)
+	gui.MaxDistance = 190
 	gui.AlwaysOnTop = false
 	gui.Parent = anchor
 	local function row(text, yOff, h, size, color)
@@ -140,10 +283,12 @@ local function build(folder: Folder, spec)
 		local cap = Instance.new("UITextSizeConstraint"); cap.MaxTextSize = size; cap.Parent = lbl
 		local stroke = Instance.new("UIStroke"); stroke.Thickness = 3; stroke.Color = Color3.fromRGB(8, 12, 18); stroke.Parent = lbl
 	end
-	row(spec.title, 0, 38, 30, spec.color)
-	row(spec.sub, 38, 28, 20, Color3.fromRGB(230, 234, 240))
+	row(spec.title, 0, 40, 32, spec.color)
+	row(spec.sub, 40, 30, 20, Color3.fromRGB(230, 234, 240))
+	row(("$%s  +  %s SPEED"):format(Seeds.cash(spec.money), Seeds.count(spec.points)), 70, 30, 22, GOLD)
+
 	-- круг перед сундуком, тот же, что у прилавков
-	local ringZ = z - 9
+	local ringZ = z - (D / 2 + 2.5 + 8.5 + 4)
 	local ringY = groundY(spec.x, ringZ) + 0.12
 	local ringCF = CFrame.new(spec.x, ringY, ringZ) * CFrame.Angles(0, 0, math.rad(90))
 	for i, layer in ipairs({
@@ -232,9 +377,12 @@ function Chests.start()
 						if now and not was[spec.id] then
 							was[spec.id] = true
 							if claim(player, spec) then
-								local glow = model:FindFirstChild("Glow")
-								local pe = glow and glow:FindFirstChild("Sparkles")
-								if pe then pe:Emit(60) end
+								-- залп искр: свойство Enabled реплицируется, Emit() — нет
+								local burst = model:FindFirstChild("Burst", true)
+								if burst then
+									burst.Enabled = true
+									task.delay(0.35, function() burst.Enabled = false end)
+								end
 							end
 						elseif not now and was[spec.id] then
 							was[spec.id] = nil

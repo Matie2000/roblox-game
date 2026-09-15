@@ -509,6 +509,34 @@ function COMMANDS.bat(player, level)
 	return ("бита +%d: досягаемость %d, откидывание %d"):format(data.batLevel, st.range, st.knock)
 end
 
+-- Эффекты: trail <id> — выдать трейл, hitfx <вид> — вспышка удара на себе
+-- (bat/taser/ray/grapple/thunder/timestop/laser/trap/cloak), gesture <имя>
+-- — жест на себе (dig/plant/grab/flinch/shake; dig держится 3 с).
+function COMMANDS.trail(player, id)
+	local data = Profile.get(player)
+	data.trail = tonumber(id) or 1
+	Profile.push(player)
+	require(script.Parent.Trails).give(player)
+	return ("трейл %d выдан"):format(data.trail)
+end
+
+function COMMANDS.hitfx(player, _, kind)
+	local FX = require(ReplicatedStorage.Shared.FX)
+	require(script.Parent.Gear).hitFx(player, tostring(kind or "bat"), kind == "bat" and FX.batColor(3) or nil)
+	return "вспышка " .. tostring(kind)
+end
+
+function COMMANDS.gesture(player, _, name)
+	local ch = player.Character
+	if not ch then return "нет персонажа" end
+	name = tostring(name or "dig")
+	local hrp = ch:FindFirstChild("HumanoidRootPart")
+	local at = hrp and (hrp.Position + hrp.CFrame.LookVector * 4 - Vector3.new(0, 2.5, 0)) or Vector3.zero
+	ch:SetAttribute("Gesture", ("%s|%.3f|%.1f,%.1f,%.1f"):format(name, workspace:GetServerTimeNow(), at.X, at.Y, at.Z))
+	if name == "dig" then task.delay(3, function() if ch.Parent then ch:SetAttribute("Gesture", nil) end end) end
+	return "жест " .. name
+end
+
 function COMMANDS.stun(player, seconds)
 	require(script.Parent.Gear).stun(player, tonumber(seconds) or 2)
 	return "оглушён"

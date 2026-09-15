@@ -18,16 +18,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local FX = require(ReplicatedStorage.Shared.FX)
 local Profile = require(script.Parent.Profile)
 
 local Trails = {}
 
-local NAME = "SpeedTrail"
--- Разнос аттачментов по вертикали задаёт ширину ленты, смещение назад
--- отодвигает её от спины, чтобы она не резала торс пополам.
-local TOP, BOTTOM = 1.5, -1.5
-local BACK = 1.1
-
+-- Сам трейл собирает FX.trail: лента между аттачментами за спиной плюс
+-- частицы по лестнице трейлов (пыль → искры → иней → огонь → бездна).
+-- Здесь только «кому и когда». Аттачменты садятся на торс — на корне
+-- они ломают гуманоиду определение пола (записано кровью).
 local function torsoOf(character: Model?): BasePart?
 	if not character then return nil end
 	return (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")) :: BasePart?
@@ -36,10 +35,7 @@ end
 function Trails.clear(character: Model?)
 	local torso = torsoOf(character)
 	if not torso then return end
-	for _, n in ipairs({ NAME, "TrailTop", "TrailBottom" }) do
-		local old = torso:FindFirstChild(n)
-		if old then old:Destroy() end
-	end
+	FX.clearTrail(torso)
 end
 
 function Trails.give(player: Player)
@@ -51,47 +47,7 @@ function Trails.give(player: Player)
 	Trails.clear(character)
 	local spec = ShopList.trail(data.trail)
 	if not spec then return end
-
-	-- Персонаж смотрит по +Z своего торса, значит лента должна начинаться
-	-- за спиной — по минус Z. Знак проверен живьём: при плюсе лента растёт
-	-- из груди и обгоняет бегущего.
-	local top = Instance.new("Attachment")
-	top.Name = "TrailTop"
-	top.Position = Vector3.new(0, TOP, -BACK)
-	top.Parent = torso
-
-	local bottom = Instance.new("Attachment")
-	bottom.Name = "TrailBottom"
-	bottom.Position = Vector3.new(0, BOTTOM, -BACK)
-	bottom.Parent = torso
-
-	local trail = Instance.new("Trail")
-	trail.Name = NAME
-	trail.Attachment0 = top
-	trail.Attachment1 = bottom
-	trail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, spec.color),
-		ColorSequenceKeypoint.new(1, spec.color:Lerp(Color3.new(1, 1, 1), 0.55)),
-	})
-	-- Хвост тает к концу, иначе лента читается плоской лапшой, приклеенной
-	-- к спине, а не следом.
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15),
-		NumberSequenceKeypoint.new(0.6, 0.55),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(1, 0.25),
-	})
-	trail.Lifetime = 0.7 + spec.id * 0.12
-	trail.LightEmission = 0.6
-	trail.LightInfluence = 0
-	trail.FaceCamera = true
-	-- Пока стоишь на месте, ленты быть не должно: без порога она сминается
-	-- в мятый комок у ног.
-	trail.MinLength = 0.6
-	trail.Parent = torso
+	FX.trail(torso, spec)
 end
 
 function Trails.start()

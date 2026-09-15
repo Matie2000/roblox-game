@@ -15,12 +15,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
+local FX = require(ReplicatedStorage.Shared.FX)
 
 local Pedals = {}
 
 -- Оборотов в секунду. Больше двух читается миганием, меньше половины —
--- будто велосипед сломан.
-local RPS = 1.15
+-- будто велосипед сломан. Владелец (сентябрь 2026): «ноги на велике
+-- чуть быстрее» — 1.15 → 1.55.
+local RPS = 1.55
 
 -- model -> { axle, home, angle }
 local live: { [Model]: any } = {}
@@ -60,13 +62,18 @@ local function step(dt: number)
 				-- Петля висит на самом велосипеде: соседи слышат, что рядом
 				-- кто-то крутит. Заводится и глушится в ТЕХ ЖЕ двух ветках,
 				-- где вертится привод, — забытая петля крутится вечно.
-				if not slot.sound then slot.sound = Audio.loop("pedal", seat) end
+				if not slot.sound then
+					slot.sound = Audio.loop("pedal", seat)
+					-- аура велосипеда (FX.bikeAura) горит, пока кто-то сидит
+					FX.setAura(seat, true)
+				end
 			elseif slot.angle ~= 0 or slot.sound then
 				-- Слез — привод возвращается в исходное положение, а не
 				-- застывает педалью в небо.
 				slot.angle = 0
 				slot.drive:PivotTo(slot.home)
 				if slot.sound then slot.sound:Stop(); slot.sound:Destroy(); slot.sound = nil end
+				if seat then FX.setAura(seat, false) end
 			end
 		end
 	end

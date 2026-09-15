@@ -19,6 +19,8 @@
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local FX = require(script.Parent.FX)
+
 local GearModels = {}
 
 -- ВЫБРАННЫЕ МОДЕЛИ ЛЕЖАТ В МЕСТЕ: ServerStorage.GearMeshes.<ключ>. Это меши
@@ -154,15 +156,12 @@ local VOID = Color3.fromRGB(30, 28, 38)
 local GOLD = Color3.fromRGB(240, 196, 60)
 local VIOLET = Color3.fromRGB(190, 110, 255)
 
-local function finalBat(tool: Tool)
-	local h = tool:FindFirstChild("Handle") :: Part
-	if not h then return end
-	-- габарит биты в осях ручки: бита лежит по +Y (BAT_UP), толщина по X/Z
+-- Габарит биты в осях ручки: бита лежит по +Y (BAT_UP), толщина по X/Z.
+-- Считается по углам коробок всех деталей, кроме ручки.
+local function batBounds(tool: Tool, h: BasePart): (number, number, number)
 	local minY, maxY, thick = math.huge, -math.huge, 0
 	for _, d in ipairs(tool:GetChildren()) do
 		if d:IsA("BasePart") and d ~= h then
-			if d:IsA("MeshPart") then d.TextureID = "" end
-			d.Color, d.Material = VOID, Enum.Material.Metal
 			local rel = h.CFrame:ToObjectSpace(d.CFrame)
 			local half = d.Size / 2
 			for _, sx in ipairs({ -1, 1 }) do for _, sy in ipairs({ -1, 1 }) do for _, sz in ipairs({ -1, 1 }) do
@@ -172,7 +171,18 @@ local function finalBat(tool: Tool)
 			end end end
 		end
 	end
-	if minY == math.huge then return end
+	return minY, maxY, thick
+end
+
+local function finalBat(tool: Tool, minY: number, maxY: number, thick: number)
+	local h = tool:FindFirstChild("Handle") :: Part
+	if not h then return end
+	for _, d in ipairs(tool:GetChildren()) do
+		if d:IsA("BasePart") and d ~= h then
+			if d:IsA("MeshPart") then d.TextureID = "" end
+			d.Color, d.Material = VOID, Enum.Material.Metal
+		end
+	end
 	local len = maxY - minY
 	-- обручи: золотой у рукояти и на сужении, фиолетовый неон по стволу
 	local function ring(y: number, d: number, w: number, color: Color3, material: Enum.Material)
@@ -226,12 +236,23 @@ local function finalBat(tool: Tool)
 	light.Color = VIOLET; light.Range = 9; light.Brightness = 1.0; light.Parent = tip
 end
 
+-- Слэш по стволу (Trail, выключен до замаха) и огонь на торце по уровню —
+-- FX.bat; последняя бита сверху одевается в обсидиан и молнии.
+local function dressBat(tool: Tool, level: number)
+	local h = tool:FindFirstChild("Handle") :: Part
+	if not h then return end
+	local minY, maxY, thick = batBounds(tool, h)
+	if minY == math.huge then return end
+	if level >= 5 then finalBat(tool, minY, maxY, thick) end
+	FX.bat(tool, h, level, minY, maxY, thick)
+end
+
 function GearModels.bat(tool: Tool, level: number?)
 	local lvl = math.clamp((level or 0) + 1, 1, #TEMPLATES.bat)
 	if fromTemplate(tool, TEMPLATES.bat[lvl], BAT_UP) then
 		-- Пятый уровень — последняя ступень, обязана читаться в чужих руках:
 		-- обсидиан, золото и молнии поверх золотого меша.
-		if lvl >= 6 then finalBat(tool) end
+		dressBat(tool, level or 0)
 		return tool
 	end
 	local c = BAT_COLORS[math.clamp((level or 0) + 1, 1, #BAT_COLORS)]
@@ -249,6 +270,7 @@ function GearModels.bat(tool: Tool, level: number?)
 	if (level or 0) >= 3 then
 		add(tool, h, Vector3.new(0.98, 0.98, 0.22), BAT_UP * CFrame.new(0, 0, -2.0) * ALONG_Z, Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Cylinder)
 	end
+	dressBat(tool, level or 0)
 	return tool
 end
 

@@ -24,12 +24,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local Debris = game:GetService("Debris")
 
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local FX = require(ReplicatedStorage.Shared.FX)
 local GearModels = require(ReplicatedStorage.Shared.GearModels)
 local Profile = require(script.Parent.Profile)
 local Carry = require(script.Parent.Carry)
@@ -246,40 +246,28 @@ local function dropStolen(victim: Player, by: Player)
 end
 
 ----------------------------------------------------------------
--- Картинка эффектов
+-- Картинка эффектов: ленты и вспышки, ни одной детали (FX.luau).
+-- Прежние неоновые цилиндры, столб молнии и диск остановки времени
+-- сняты вместе с этим.
 ----------------------------------------------------------------
--- Строит сервер: увидеть должны все. Живёт доли секунды, деталей единицы.
-local function fxPart(size: Vector3, cf: CFrame, color: Color3, life: number, shape: Enum.PartType?): Part
-	local p = Instance.new("Part")
-	p.Size, p.CFrame, p.Color = size, cf, color
-	p.Material = Enum.Material.Neon
-	if shape then p.Shape = shape end
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Parent = fxFolder()
-	Debris:AddItem(p, life)
-	return p
+-- Луч от стрелка к цели: лента с текстурой между торсами (FX.link),
+-- сервер строит, видят все, гибнет сама.
+local function beam(attacker: Player, victim: Player, kind: string)
+	local a = attacker.Character and attacker.Character:FindFirstChild("UpperTorso")
+	local b = victim.Character and victim.Character:FindFirstChild("UpperTorso")
+	if a and b then FX.link(a, b, kind) end
 end
 
-local function beam(from: Vector3, to: Vector3, color: Color3, thick: number, life: number)
-	local d = to - from
-	local len = d.Magnitude
-	if len < 0.5 then return end
-	-- Цилиндр лежит вдоль локальной X: смотрим на цель и кладём ось на неё.
-	local cf = CFrame.lookAt(from, to) * CFrame.new(0, 0, -len / 2) * CFrame.Angles(0, math.rad(90), 0)
-	fxPart(Vector3.new(len, thick, thick), cf, color, life, Enum.PartType.Cylinder)
+-- Вспышка на персонаже — атрибут HitFx «вид|цвет|время»: каждый клиент
+-- рисует её у себя по FX.burst (Emit() с сервера не реплицируется,
+-- а атрибут доезжает до всех один раз и не тратит ни одной детали).
+local function hitFx(victim: Player, kind: string, color: Color3?)
+	local ch = victim.Character
+	if not ch then return end
+	local c = color and ("%d,%d,%d"):format(color.R * 255, color.G * 255, color.B * 255) or ""
+	ch:SetAttribute("HitFx", ("%s|%s|%.3f"):format(kind, c, now()))
 end
-
-local function bolt(at: Vector3, color: Color3)
-	fxPart(Vector3.new(1.4, 70, 1.4), CFrame.new(at + Vector3.new(0, 35, 0)), color, 0.45)
-	fxPart(Vector3.new(0.5, 74, 0.5), CFrame.new(at + Vector3.new(0, 37, 0)), Color3.new(1, 1, 1), 0.3)
-	local disc = fxPart(Vector3.new(0.3, 9, 9), CFrame.new(at - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, 0.6, Enum.PartType.Cylinder)
-	disc.Transparency = 0.3
-end
-
-local function ring(at: Vector3, radius: number, color: Color3)
-	local disc = fxPart(Vector3.new(0.25, radius * 2, radius * 2), CFrame.new(at - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, 0.7, Enum.PartType.Cylinder)
-	disc.Transparency = 0.45
-end
+Gear.hitFx = hitFx
 
 ----------------------------------------------------------------
 -- Ловушки
@@ -382,7 +370,7 @@ local function tickTraps()
 								local spec = ShopList.gearSpec("trap")
 								Gear.stun(other, spec.seconds)
 								Audio.world("gear_zap", t.at)
-								ring(t.at + Vector3.new(0, 2.6, 0), 4, spec.color)
+								hitFx(other, "trap")
 								removeTrap(i)
 								charges[owner.UserId] = math.min(spec.charges, trapCharges(owner) + 1)
 								paintTrapTool(owner)
@@ -430,6 +418,7 @@ function USE.bat(player: Player, data)
 	if not victim then return true, "" end
 	local vh = hrpOf(victim)
 	Audio.world("gear_hit", vh and vh.Position or me.Position)
+	hitFx(victim, "bat", FX.batColor(data.batLevel))
 	dropStolen(victim, player)
 	knockAside(player, victim, stats.knock)
 	return true, ""
@@ -440,8 +429,9 @@ function USE.ray(player: Player, data, spec)
 	local victim = target(player, spec.range, spec.cone)
 	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
-	beam(me.Position + Vector3.new(0, 1, 0), vh.Position, spec.color, 0.5, 0.25)
+	beam(player, victim, "ray")
 	Audio.world("gear_zap", vh.Position)
+	hitFx(victim, "ray")
 	Gear.slow(victim, spec.slow, spec.seconds)
 	notify(victim, ("%s slowed you down"):format(player.DisplayName), "bad")
 	return true, ("Slowed %s"):format(victim.DisplayName)
@@ -456,10 +446,9 @@ function USE.taser(player: Player, data, spec)
 	local victim = target(player, spec.range, spec.cone)
 	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
-	beam(me.Position + Vector3.new(0, 1, 0), vh.Position, spec.color, 0.35, 0.2)
-	local spark = fxPart(Vector3.new(2.2, 2.2, 2.2), CFrame.new(vh.Position), spec.color, 0.4, Enum.PartType.Ball)
-	spark.Transparency = 0.3
+	beam(player, victim, "taser")
 	Audio.world("gear_zap", vh.Position)
+	hitFx(victim, "taser")
 	Gear.stun(victim, spec.seconds)
 	notify(victim, ("%s tased you"):format(player.DisplayName), "bad")
 	return true, ("Zapped %s"):format(victim.DisplayName)
@@ -470,8 +459,9 @@ function USE.grapple(player: Player, data, spec)
 	local victim = target(player, spec.range, spec.cone)
 	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
-	beam(me.Position + Vector3.new(0, 1, 0), vh.Position, spec.color, 0.3, 0.45)
+	beam(player, victim, "grapple")
 	Audio.world("gear_hit", vh.Position)
+	hitFx(victim, "grapple")
 	pull(victim, me.Position)
 	notify(victim, ("%s hooked you"):format(player.DisplayName), "bad")
 	return true, ("Hooked %s"):format(victim.DisplayName)
@@ -481,6 +471,7 @@ function USE.cloak(player: Player, data, spec)
 	local ch = player.Character
 	if not ch then return false, "" end
 	ch:SetAttribute("CloakUntil", now() + spec.seconds)
+	hitFx(player, "cloak")
 	local me = hrpOf(player)
 	if me then Audio.world("gear_cloak", me.Position) end
 	return true, ("Invisible for %d s"):format(spec.seconds)
@@ -491,8 +482,8 @@ function USE.thunder(player: Player, data, spec)
 	local victim = target(player, spec.range, spec.cone)
 	if not victim or not me then return false, "" end
 	local vh = hrpOf(victim)
-	bolt(vh.Position, spec.color)
 	Audio.world("gear_thunder", vh.Position)
+	hitFx(victim, "thunder")
 	Gear.stun(victim, spec.seconds)
 	knock(victim, me.Position, spec.knock)
 	notify(victim, ("%s called thunder on you"):format(player.DisplayName), "bad")
@@ -502,7 +493,7 @@ end
 function USE.timestop(player: Player, data, spec)
 	local me = hrpOf(player)
 	if not me then return false, "" end
-	ring(me.Position, spec.range, spec.color)
+	hitFx(player, "timestop")
 	Audio.world("gear_stop", me.Position)
 	local n = 0
 	for _, other in ipairs(Players:GetPlayers()) do

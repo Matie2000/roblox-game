@@ -916,12 +916,27 @@ function Hotbar.start(gui: ScreenGui)
 		local name = input.KeyCode.Name
 		return name == "None" or name == "Unknown" or isBackquote(input.KeyCode)
 	end
+	-- ПРОБА КЛАВИШ (временно, сентябрь 2026): на Mac владельца и ё, и F2
+	-- приходят кодом None, и рюкзак открывается на F2. Всё, что не буква
+	-- и не цифра, печатается в Output с кодом, строкой раскладки
+	-- и позицией — по этим строкам ищется разница. Снять после разбора.
+	local function probe(stage: string, input: InputObject)
+		local name = input.KeyCode.Name
+		if name:match("^%u$") or name:match("^%a%a%a+$") and not name:match("^F%d") and name ~= "None" and name ~= "Unknown" then return end
+		local ok, str = pcall(function() return UserInputService:GetStringForKeyCode(input.KeyCode) end)
+		print(("[KeyProbe] %s code=%s value=%d str=%q pos=%s delta=%s type=%s"):format(
+			stage, name, input.KeyCode.Value, ok and tostring(str) or "?", tostring(input.Position), tostring(input.Delta), input.UserInputType.Name))
+	end
 	UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		probe("began", input)
 		if UserInputService:GetFocusedTextBox() then return end
 		local i = NUM[input.KeyCode]
 		if i then toggleSlot(i); return end
 		if isBagKey(input) then setPanel(not panel.Visible) end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Keyboard then probe("ended", input) end
 	end)
 
 	----------------------------------------------------------------

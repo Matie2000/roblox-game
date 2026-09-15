@@ -91,7 +91,24 @@ local function arm(model: Model)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = anchor
 
+	-- Жест копания: пока подсказка держится, на персонаже стоит атрибут
+	-- Gesture «dig|время|x,y,z» — каждый клиент роет руками и сыплет
+	-- землю из этой точки (Gestures.luau). Снимается на отпускании
+	-- и на срабатывании.
+	local function gesture(player: Player, on: boolean)
+		local ch = player.Character
+		if not ch then return end
+		if on then
+			local at = model:GetPivot().Position
+			ch:SetAttribute("Gesture", ("dig|%.3f|%.1f,%.1f,%.1f"):format(workspace:GetServerTimeNow(), at.X, at.Y, at.Z))
+		elseif tostring(ch:GetAttribute("Gesture") or ""):sub(1, 4) == "dig|" then
+			ch:SetAttribute("Gesture", nil)
+		end
+	end
+	prompt.PromptButtonHoldBegan:Connect(function(player) gesture(player, true) end)
+	prompt.PromptButtonHoldEnded:Connect(function(player) gesture(player, false) end)
 	prompt.Triggered:Connect(function(player)
+		gesture(player, false)
 		if not model.Parent then return end
 		local char = player.Character
 		if Carry.incapacitated(char) then

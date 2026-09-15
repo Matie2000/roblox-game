@@ -32,6 +32,20 @@ local Defense = require(script.Parent.Defense)
 
 local Garden = {}
 
+-- Одноразовый жест на персонаже: атрибут Gesture «имя|время», каждый
+-- клиент играет его руками (Gestures.luau) и сам гасит по сроку; сервер
+-- снимает атрибут через секунду, чтобы следующий такой же жест снова
+-- читался переменой.
+local function gesture(player: Player, name: string)
+	local ch = player.Character
+	if not ch then return end
+	local tag = ("%s|%.3f"):format(name, workspace:GetServerTimeNow())
+	ch:SetAttribute("Gesture", tag)
+	task.delay(1, function()
+		if ch.Parent and ch:GetAttribute("Gesture") == tag then ch:SetAttribute("Gesture", nil) end
+	end)
+end
+
 -- Запретного круга между посадками БОЛЬШЕ НЕТ (владелец: «убери
 -- ограничения на дальность, чтобы одно растение садить в другое — игрок
 -- прячет редкое в нищем»). Ноль отключает проверку при посадке и при
@@ -545,6 +559,7 @@ function Garden.plant(player: Player, uid: number?, at: Vector3?): (boolean, str
 	-- Тихо и близко: RollOff у звука посадки короткий, чтобы он не долетал
 	-- до соседнего огорода через стекло.
 	Audio.world("plant", Vector3.new(entry.x, entry.y, entry.z))
+	gesture(player, "plant")
 
 	-- Пересадка взрослого растения называет его по имени: игрок держал
 	-- его в руках и уже знает, что это. Посадка семечка — нет.
@@ -731,6 +746,7 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 				end
 			end
 			notify(player, ("Picked up %s — sell it or replant it"):format(info.label), "good")
+			gesture(player, "grab")
 			return true, "Harvested"
 		end
 	end

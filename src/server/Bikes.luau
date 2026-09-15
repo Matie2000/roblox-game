@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local FX = require(ReplicatedStorage.Shared.FX)
 local Profile = require(script.Parent.Profile)
 local Plots = require(script.Parent.Plots)
 local Carry = require(script.Parent.Carry)
@@ -62,6 +63,29 @@ local function part(parent, size, cf, color, material, shape)
 	p.Parent = parent
 	return p
 end
+
+-- ВИДИМЫЕ ПЕДАЛИ (владелец, сентябрь 2026: «на некоторых великах не видно
+-- педалей, и все педали должны крутиться»). У мешей генератора педали
+-- впечены в корпус и стоят, а у тренажёра из Store их нет вовсе. Поэтому
+-- в модель `Drive`, которую клиент крутит целиком (Pedals.luau), кладутся
+-- настоящие: ось, звезда, два шатуна и две площадки — ровно там, где
+-- аттачменты PedalL/PedalR, к которым тянутся стопы седока. Ось лежит
+-- вдоль X велосипеда, цилиндр — вдоль своей X, поворот не нужен.
+local function crank(drive: Model, axle: BasePart, spec, r: number)
+	local base = axle.CFrame
+	local dark = spec.color:Lerp(INK, 0.55)
+	part(drive, Vector3.new(1.7, 0.28, 0.28), base, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)          -- ось
+	part(drive, Vector3.new(0.14, 1.9, 1.9), base * CFrame.new(-0.42, 0, 0), dark, Enum.Material.Metal, Enum.PartType.Cylinder) -- звезда
+	part(drive, Vector3.new(0.18, 1.4, 1.4), base * CFrame.new(-0.44, 0, 0), spec.color, Enum.Material.Metal, Enum.PartType.Cylinder)
+	for _, side in ipairs({ 1, -1 }) do
+		-- шатун от оси к педали: PedalL на (+0.6, +r), PedalR на (−0.6, −r)
+		part(drive, Vector3.new(0.22, r + 0.2, 0.3), base * CFrame.new(side * 0.6, side * r / 2, 0), INK, Enum.Material.Metal)
+		local pedal = part(drive, Vector3.new(0.7, 0.16, 0.5), base * CFrame.new(side * 0.95, side * r, 0), INK, Enum.Material.SmoothPlastic)
+		pedal.Name = side == 1 and "PedalPlateL" or "PedalPlateR"
+		part(drive, Vector3.new(0.5, 0.2, 0.2), base * CFrame.new(side * 0.75, side * r, 0), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder) -- ось педали
+	end
+end
+
 
 -- Велосипед смотрит по +Z своего CFrame. Колёса — цилиндры, а цилиндр лежит
 -- вдоль локальной X, поэтому для дисков, стоящих в плоскости YZ, поворот
@@ -157,21 +181,58 @@ local function fromTemplate(spec, base: CFrame): Model?
 	-- совпадают с осями велосипеда, тянется размер по этой оси (MeshPart
 	-- при неравном Size честно вытягивается), повёрнутые детали — хвост
 	-- скорпиона, кисти на рогах — только переезжают, чтобы не кривить.
+	--
+	-- ПЕРЕЕЗД КУСОЧНЫЙ (сентябрь 2026; владелец: «некоторые велосипеды
+	-- поломались»). Прежде каждая деталь ехала на z·1.45, и всё, что
+	-- торчит ЗА корпусом — клешни скорпиона перед рулём, крылья
+	-- валькирии и щупальца медузы позади седла, — раздвигалось по звеньям:
+	-- цепочка из мелких деталей растягивалась на 45 % без роста самих
+	-- звеньев, и между ними открывались щели. Теперь тянется только
+	-- то, что лежит в пределах корпуса (меш `body_geom` или коробка
+	-- самой модели без Decor2); всё за его кромкой едет целиком на сдвиг
+	-- этой кромки и сохраняет свои расстояния.
+	local body = m:FindFirstChild("body_geom", true)
+	local zMin, zMax
+	if body then
+		local rel = base:ToObjectSpace(body.CFrame)
+		local half = body.Size / 2
+		zMin, zMax = math.huge, -math.huge
+		for _, sx in ipairs({ -1, 1 }) do for _, sy in ipairs({ -1, 1 }) do for _, sz in ipairs({ -1, 1 }) do
+			local c = rel:PointToWorldSpace(Vector3.new(sx * half.X, sy * half.Y, sz * half.Z))
+			zMin, zMax = math.min(zMin, c.Z), math.max(zMax, c.Z)
+		end end end
+	else
+		zMin, zMax = math.huge, -math.huge
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") and not d:GetAttribute("Decor2") then
+				local z = base:ToObjectSpace(d.CFrame).Z
+				zMin, zMax = math.min(zMin, z - d.Size.Z / 2), math.max(zMax, z + d.Size.Z / 2)
+			end
+		end
+	end
+	local function mapZ(z: number): number
+		if z > zMax then return z + zMax * (STRETCH - 1) end
+		if z < zMin then return z + zMin * (STRETCH - 1) end
+		return z * STRETCH
+	end
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide, d.CastShadow = true, false, false
 			local rel = base:ToObjectSpace(d.CFrame)
 			local zl = rel.Rotation:VectorToObjectSpace(Vector3.zAxis)
 			local size = d.Size
-			if math.abs(zl.X) > 0.95 then size = Vector3.new(size.X * STRETCH, size.Y, size.Z)
-			elseif math.abs(zl.Y) > 0.95 then size = Vector3.new(size.X, size.Y * STRETCH, size.Z)
-			elseif math.abs(zl.Z) > 0.95 then size = Vector3.new(size.X, size.Y, size.Z * STRETCH) end
+			local inside = rel.Z >= zMin and rel.Z <= zMax
+			if inside then
+				if math.abs(zl.X) > 0.95 then size = Vector3.new(size.X * STRETCH, size.Y, size.Z)
+				elseif math.abs(zl.Y) > 0.95 then size = Vector3.new(size.X, size.Y * STRETCH, size.Z)
+				elseif math.abs(zl.Z) > 0.95 then size = Vector3.new(size.X, size.Y, size.Z * STRETCH) end
+			end
 			d.Size = size
-			d.CFrame = base * CFrame.new(rel.X, rel.Y, rel.Z * STRETCH) * rel.Rotation
+			d.CFrame = base * CFrame.new(rel.X, rel.Y, mapZ(rel.Z)) * rel.Rotation
 		end
 	end
 	local off = tpl:GetAttribute("SeatOffset") or Vector3.new(0, 5, -1)
-	off = Vector3.new(off.X, off.Y, off.Z * STRETCH)
+	off = Vector3.new(off.X, off.Y, mapZ(off.Z))
 	local seat = Instance.new("Seat")
 	seat.Name = "Saddle"
 	seat.Size = Vector3.new(1.8, 0.5, 2.2)
@@ -201,6 +262,7 @@ local function fromTemplate(spec, base: CFrame): Model?
 	-- руль — там, где у шаблона верх в двух студах перед седлом (луч
 	-- вниз по самой модели; нет попадания — на полстуда выше седла).
 	pedals(axle, 0.6)
+	crank(drive, axle, spec, 0.6)
 	-- Руль в досягаемости руки: от центра плеча до кисти около 2.4, плечо
 	-- сидящего на 2.65 выше седла. Точка на 1.3 вперёд и 1.0 вверх от седла
 	-- лежит в 2.1 — рука согнута, как на настоящем руле; на 1.9 вперёд
@@ -214,6 +276,8 @@ local function fromTemplate(spec, base: CFrame): Model?
 	if hit then by = math.clamp(hit.Position.Y - base.Position.Y, off.Y + 0.4, off.Y + 1.4) end
 	grips(seat, base, Vector3.new(0, by, off.Z + 1.3))
 	label(seat, spec)
+	-- аура: частицы на седле, выключены; включает клиент, пока кто-то сидит
+	FX.bikeAura(m, seat, spec)
 	return m
 end
 
@@ -343,6 +407,8 @@ local function build(spec, base: CFrame): Model
 	part(m, Vector3.new(1.3, 0.3, 1.2), base * CFrame.new(0, 5.28, -0.6), INK)  -- нос седла
 	grips(seat, base, Vector3.new(0, 6.3, 0.2))   -- в досягаемости руки, см. fromTemplate
 	label(seat, spec)
+	-- аура: частицы на седле, выключены; включает клиент, пока кто-то сидит
+	FX.bikeAura(m, seat, spec)
 
 	return m
 end
