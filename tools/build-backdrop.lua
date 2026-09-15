@@ -347,8 +347,67 @@ local function sky()
 	count(sk); count(bf)
 end
 
+----------------------------------------------------------------
+-- острова не круглые
+----------------------------------------------------------------
+-- Владелец (сентябрь 2026): «острова слишком круглые, всё на локациях
+-- кругло — сделать фигуристее». К каждому острову (Near, Far, Sky)
+-- прирастают угловатые скальные глыбы (повёрнутые блоки, Slate) снизу и по
+-- кромке, пара клиньев-утёсов и плоские травяные плиты поверх купола,
+-- ломающие эллипс. Считается от коробки острова, поэтому одинаково
+-- работает и на старых, и на новых.
+local ROCKS = { C(104, 82, 64), C(92, 72, 56), C(118, 94, 74) }
+local function roughen(isle, n)
+	local cf, size = isle:GetBoundingBox()
+	local r = math.max(size.X, size.Z) / 2
+	local top = cf.Position.Y + size.Y * 0.25
+	local grass
+	for _, d in ipairs(isle:GetDescendants()) do
+		if d:IsA("BasePart") and d.Material == GRASS and (not grass or d.Size.X > grass.Size.X) then grass = d end
+	end
+	local gcol = grass and grass.Color or C(70, 140, 82)
+	local gtop = grass and (grass.Position.Y + grass.Size.Y / 2) or top
+	for i = 1, n do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local d = r * rng:NextNumber(0.55, 0.95)
+		local s = r * rng:NextNumber(0.25, 0.5)
+		part(isle, BLOCK, Vector3.new(s, s * rng:NextNumber(0.6, 1.3), s * rng:NextNumber(0.6, 1.2)),
+			CFrame.new(cf.Position.X + math.cos(a) * d, cf.Position.Y - size.Y * rng:NextNumber(0.05, 0.35), cf.Position.Z + math.sin(a) * d)
+				* CFrame.Angles(rng:NextNumber(-0.6, 0.6), a, rng:NextNumber(-0.5, 0.5)), ROCKS[rng:NextInteger(1, #ROCKS)], Enum.Material.Slate)
+	end
+	for i = 1, 2 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		wedge(isle, Vector3.new(r * 0.5, r * 0.35, r * 0.4),
+			CFrame.new(cf.Position.X + math.cos(a) * r * 0.75, top - size.Y * 0.05, cf.Position.Z + math.sin(a) * r * 0.75) * CFrame.Angles(0, -a + math.pi / 2, 0),
+			ROCKS[rng:NextInteger(1, #ROCKS)], Enum.Material.Slate)
+	end
+	for i = 1, 2 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local w = r * rng:NextNumber(0.5, 0.9)
+		part(isle, BLOCK, Vector3.new(w, r * 0.06 + 0.4, w * rng:NextNumber(0.5, 0.8)),
+			CFrame.new(cf.Position.X + math.cos(a) * r * 0.35, gtop - 0.1, cf.Position.Z + math.sin(a) * r * 0.35) * CFrame.Angles(0, a, 0), gcol, GRASS)
+	end
+end
+local function roughenAll()
+	local n = 0
+	for _, folderName in ipairs({ "Near", "Far", "Sky" }) do
+		local f = bd:FindFirstChild(folderName)
+		if f then
+			for _, isle in ipairs(f:GetChildren()) do
+				if isle:IsA("Model") and (isle.Name == "Isle" or isle.Name == "SkyIsle") and not isle:GetAttribute("Rough") then
+					roughen(isle, folderName == "Far" and 3 or 4)
+					isle:SetAttribute("Rough", true)
+					n += 1
+				end
+			end
+		end
+	end
+	return n
+end
+
 CHS:SetWaypoint("backdrop: before")
 do local m = bd:FindFirstChild("Mountains"); if m then m:Destroy() end end   -- горы сняты, см. шапку
 sky()
+local rough = roughenAll()
 CHS:SetWaypoint("backdrop: after")
-return ("backdrop rebuilt: %d parts"):format(total)
+return ("backdrop rebuilt: %d parts, roughened %d isles"):format(total, rough)

@@ -23,7 +23,7 @@ local Options = {}
 
 -- tutorialDone — «обучение показано»: не настройка, а флаг, но едет тем же
 -- путём, потому что путь в профиль у клиента ровно один.
-local DEFAULTS = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, tutorialDone = false }
+local DEFAULTS = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false }
 local live = table.clone(DEFAULTS)
 
 -- Кто читает detail: Vines, Held и Harvest спрашивают через Options.detail().
@@ -59,8 +59,21 @@ local function names(on: boolean)
 	end
 end
 
+-- Таблички над огородами: гасятся у себя (Enabled на BillboardGui),
+-- сервер про это не знает. Новые таблички ловит DescendantAdded в Plots.
+local function plotTags(on: boolean)
+	local map = workspace:FindFirstChild("Map")
+	local plots = map and map:FindFirstChild("Plots")
+	if not plots then return end
+	for _, d in ipairs(plots:GetDescendants()) do
+		if d:IsA("BillboardGui") and d.Name == "PlotTag" then d.Enabled = on end
+	end
+end
+
 local function apply(name: string)
-	if name == "sfx" then
+	if name == "plotTags" then
+		plotTags(live.plotTags)
+	elseif name == "sfx" then
 		Audio.setVolume(live.sfx)
 	elseif name == "music" then
 		Audio.setMusicVolume(live.music)
@@ -127,6 +140,16 @@ function Options.start()
 	end
 	for _, player in ipairs(Players:GetPlayers()) do watch(player) end
 	Players.PlayerAdded:Connect(watch)
+	-- Табличка, которая появится позже (сосед вошёл), тоже подчиняется
+	task.spawn(function()
+		local map = workspace:WaitForChild("Map", 30)
+		local plots = map and map:WaitForChild("Plots", 30)
+		if plots then
+			plots.DescendantAdded:Connect(function(d)
+				if d:IsA("BillboardGui") and d.Name == "PlotTag" then d.Enabled = live.plotTags end
+			end)
+		end
+	end)
 end
 
 return Options

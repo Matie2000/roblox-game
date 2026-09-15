@@ -36,6 +36,7 @@ local KIND = {
 	detail = "number",   -- 1 полная детализация, 0 облегчённая
 	shadows = "flag",
 	names = "flag",
+	plotTags = "flag",       -- таблички над чужими огородами
 	tutorialDone = "flag",   -- обучение на входе показано и закрыто
 }
 

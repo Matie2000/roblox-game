@@ -697,6 +697,7 @@ function Panels.settings(): Frame
 		{ { "LOW", 0 }, { "FULL", 1 } }, Theme.color.index)
 	toggle(row(4, "SHADOWS"), "shadows", Theme.color.speed)
 	toggle(row(5, "PLAYER NAMES"), "names", Theme.color.garden)
+	toggle(row(6, "PLOT TAGS", "Owner signs above gardens"), "plotTags", Theme.color.storage)
 
 	----------------------------------------------------------------
 	-- Коды: секция ВНИЗУ того же списка, а не вкладка

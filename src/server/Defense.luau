@@ -152,9 +152,7 @@ end
 -- сходились в точку и налезали друг на друга. Нет таблички — нет хозяина,
 -- писать некому.
 local function tag(plot: Instance): TextLabel?
-	local gate = plot:FindFirstChild("Gate")
-	local header = gate and gate:FindFirstChild("Header")
-	local gui = header and header:FindFirstChild("PlotTag")
+	local gui = Plots.tag(plot)
 	return gui and gui:FindFirstChild("Lock") :: TextLabel?
 end
 

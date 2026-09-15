@@ -17,7 +17,7 @@
 --              сталагмиты-пирамидки, россыпи самоцветов, кристальные цветки
 --   вулкан   — лавовые трещины зигзагом, кучи пепла с углями, пеньки
 --              базальта, обсидиановые осколки, две дымящие фумаролы
--- ~700 деталей на три локации, 3 эмиттера, ламп нет.
+-- ~1100 деталей на три локации (второй проход: гуще и грибы крупнее), 3 эмиттера, ламп нет.
 --
 -- ЗАПУСК: вставить в консоль (Edit) целиком; откат Ctrl+Z.
 local CHS = game:GetService("ChangeHistoryService")
@@ -74,10 +74,13 @@ local function halfWidth(z)
 	return hw
 end
 
+-- Границы локаций ПОСЛЕ ужатия карты ×0.8 (сентябрь 2026): те же, что
+-- в Config.zones. Сам декор строится в прежних студах — на ужатой карте
+-- он читается крупнее, чего владелец и просил («грибы побольше»).
 local ZONES = {
-	{ key = "6_mushroom", theme = "mushroom", z0 = 3148.5, z1 = 3841.5 },
-	{ key = "7_crystal",  theme = "crystal",  z0 = 3841.5, z1 = 4629 },
-	{ key = "8_volcano",  theme = "volcano",  z0 = 4629,   z1 = 5511 },
+	{ key = "6_mushroom", theme = "mushroom", z0 = 2518.8, z1 = 3073.2 },
+	{ key = "7_crystal",  theme = "crystal",  z0 = 3073.2, z1 = 3703.2 },
+	{ key = "8_volcano",  theme = "volcano",  z0 = 3703.2, z1 = 4408.8 },
 }
 
 ----------------------------------------------------------------
@@ -85,10 +88,19 @@ local ZONES = {
 ----------------------------------------------------------------
 local CAPS = { C(214, 70, 70), C(150, 90, 220), C(80, 190, 220), C(246, 190, 60), C(236, 110, 160) }
 local MOSS, MOSS2 = C(84, 132, 78), C(104, 160, 88)
+-- Гриб: ножка с кольцом-юбкой, шляпка, пластинки снизу (диск темнее
+-- шляпки), три-четыре пятна; светящиеся — с неоновым ободом снизу.
+-- Второй проход (владелец: «грибы более детальные и чуть побольше»).
 local function smallMushroom(m, x, z, h, d, cap, glow)
+	h, d = h * 1.3, d * 1.35
 	part(m, CYL, Vector3.new(h, d * 0.42, d * 0.42), CFrame.new(x, h / 2, z) * UP, C(238, 228, 210))
-	part(m, BALL, Vector3.new(d, d * 0.55, d), CFrame.new(x, h + d * 0.1, z), cap)
-	if glow then part(m, CYL, Vector3.new(0.12, d * 0.9, d * 0.9), CFrame.new(x, h - 0.02, z) * UP, glow, NEON) end
+	part(m, CYL, Vector3.new(0.25, d * 0.6, d * 0.6), CFrame.new(x, h * 0.62, z) * UP, C(226, 214, 192))
+	part(m, BALL, Vector3.new(d, d * 0.6, d), CFrame.new(x, h + d * 0.12, z), cap)
+	part(m, CYL, Vector3.new(0.14, d * 0.86, d * 0.86), CFrame.new(x, h + 0.02, z) * UP, glow or cap:Lerp(C(40, 30, 40), 0.45), glow and NEON or PLASTIC)
+	for i = 1, 3 do
+		local a = i * 2.1 + x
+		part(m, BALL, Vector3.new(d * 0.22, d * 0.1, d * 0.22), CFrame.new(x + math.cos(a) * d * 0.28, h + d * 0.36, z + math.sin(a) * d * 0.28), C(250, 244, 232))
+	end
 end
 local function fairyRing(m, x, z)
 	part(m, BALL, Vector3.new(11, 0.9, 10), CFrame.new(x, 0.1, z), MOSS, GRASS)
@@ -133,15 +145,21 @@ local function puddle(m, x, z)
 	smallMushroom(m, x + d * 0.6, z + d * 0.4, 1.0, 1.4, CAPS[rng:NextInteger(1, #CAPS)])
 end
 local function tallMushroom(m, x, z)
-	local h, d = rng:NextNumber(4.5, 6), rng:NextNumber(4.5, 6.5)
-	part(m, CYL, Vector3.new(h, 1.5, 1.5), CFrame.new(x, h / 2, z) * UP, C(238, 228, 210))
-	part(m, BALL, Vector3.new(d, d * 0.5, d), CFrame.new(x, h + d * 0.08, z), CAPS[rng:NextInteger(1, #CAPS)])
-	part(m, CYL, Vector3.new(0.15, d * 0.9, d * 0.9), CFrame.new(x, h - 0.02, z) * UP, C(230, 240, 255), NEON)
-	for i = 1, 3 do
-		local a = i * 2.1
-		part(m, BALL, Vector3.new(1.1, 0.4, 1.1), CFrame.new(x + math.cos(a) * d * 0.3, h + d * 0.3, z + math.sin(a) * d * 0.3), C(250, 244, 232))
+	local h, d = rng:NextNumber(6, 8), rng:NextNumber(6, 8.5)
+	local cap = CAPS[rng:NextInteger(1, #CAPS)]
+	part(m, CYL, Vector3.new(h, 1.9, 1.9), CFrame.new(x, h / 2, z) * UP, C(238, 228, 210))
+	part(m, CYL, Vector3.new(0.4, 2.7, 2.7), CFrame.new(x, h * 0.66, z) * UP, C(226, 214, 192))
+	part(m, BALL, Vector3.new(2.8, 1.2, 2.8), CFrame.new(x, 0.5, z), C(226, 214, 192))
+	part(m, BALL, Vector3.new(d, d * 0.55, d), CFrame.new(x, h + d * 0.1, z), cap)
+	part(m, CYL, Vector3.new(0.2, d * 0.9, d * 0.9), CFrame.new(x, h - 0.02, z) * UP, C(230, 240, 255), NEON)
+	for i = 1, 5 do
+		local a = i * 1.26 + x
+		local r = d * rng:NextNumber(0.18, 0.34)
+		part(m, BALL, Vector3.new(1.3, 0.45, 1.3), CFrame.new(x + math.cos(a) * r, h + d * 0.3 + (0.34 - r / d) * 1.5, z + math.sin(a) * r), C(250, 244, 232))
 	end
-	part(m, BALL, Vector3.new(6, 0.8, 5), CFrame.new(x, 0.1, z), MOSS, GRASS)
+	part(m, BALL, Vector3.new(7, 0.9, 6), CFrame.new(x, 0.1, z), MOSS, GRASS)
+	smallMushroom(m, x + 3.2, z + 1.5, 1.2, 1.5, cap)
+	smallMushroom(m, x - 2.6, z - 2.2, 0.9, 1.2, CAPS[rng:NextInteger(1, #CAPS)], C(230, 240, 255))
 end
 local MUSHROOM = { fairyRing, sporeStalks, shelfLog, puddle, fairyRing, sporeStalks, tallMushroom }
 
@@ -285,7 +303,6 @@ local function layout(zone)
 		local hw = halfWidth(z)
 		local px = pathX(z)
 		for _, side in ipairs({ -1, 1 }) do
-			if side == 1 and rng:NextNumber() > 0.7 then continue end
 			local x
 			for _ = 1, 30 do
 				local cand = side < 0 and rng:NextNumber(-(hw - 26), px - 20) or rng:NextNumber(px + 20, hw - 26)
@@ -302,7 +319,7 @@ local function layout(zone)
 				table.insert(placed, Vector2.new(x, z + side * 9))
 			end
 		end
-		z += rng:NextNumber(44, 62)
+		z += rng:NextNumber(34, 46)
 	end
 	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then total += 1 end end
 	return i

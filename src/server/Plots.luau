@@ -104,15 +104,32 @@ end
 ----------------------------------------------------------------
 -- Раздача
 ----------------------------------------------------------------
+-- ТАБЛИЧКА ВИСИТ НАД СЕРЕДИНОЙ ОГОРОДА, а не над калиткой (владелец,
+-- сентябрь 2026: «текст над базой, а не на входе; далеко — не показывать,
+-- примерно с расстояния одного огорода; и настройка выключить»). Якорь —
+-- своя невидимая деталь над стеклом по центру грядки (`PlotTagAnchor`),
+-- дальность MaxDistance — ширина огорода с четвертью. Ряд Lock (Defense)
+-- едет вместе с ней: срок читается с соседнего огорода, не со всей базы.
+-- Клиент гасит все PlotTag у себя, если выключено в настройках (plotTags).
+local TAG_DISTANCE = 150
+function Plots.tag(plot: Instance): BillboardGui?
+	local anchor = plot:FindFirstChild("PlotTagAnchor")
+	return anchor and anchor:FindFirstChild("PlotTag") :: BillboardGui?
+end
+
 local function label(plot: Instance, text: string?)
-	local gate = plot:FindFirstChild("Gate")
-	-- Перекладина ищется ПО ИМЕНИ. Правило «первым ребёнком Gate — Header»
-	-- продержалось до первого сохранения места: порядок детей Roblox
-	-- не обещает, и после перезагрузки первым лежал прут — табличка владельца
-	-- уехала бы в угол проёма.
-	local anchor = gate and (gate:FindFirstChild("Header") or gate:FindFirstChildWhichIsA("BasePart"))
-		or plot:FindFirstChildWhichIsA("BasePart")
-	if not anchor then return end
+	local anchor = plot:FindFirstChild("PlotTagAnchor")
+	if not anchor then
+		local c = Plots.center(plot)
+		local top = (tonumber(plot:GetAttribute("SoilTop")) or 3) + 24
+		anchor = Instance.new("Part")
+		anchor.Name = "PlotTagAnchor"
+		anchor.Size = Vector3.new(1, 1, 1)
+		anchor.Transparency = 1
+		anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+		anchor.CFrame = CFrame.new(c.X, top, c.Z)
+		anchor.Parent = plot
+	end
 	local old = anchor:FindFirstChild("PlotTag")
 	if old then old:Destroy() end
 	if not text then return end
@@ -128,9 +145,9 @@ local function label(plot: Instance, text: string?)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PlotTag"
 	gui.Size = UDim2.fromOffset(310, 160)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 13, 0)   -- ×0.8 с картой
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = 700
+	gui.MaxDistance = TAG_DISTANCE
 	gui.Parent = anchor
 	local function row(name: string, y: number, h: number, textSize: number, txt: string)
 		local lbl = Instance.new("TextLabel")
@@ -165,9 +182,7 @@ end
 -- Строка рекорда на табличке: порода с мутацией и шанс. Пустой текст
 -- гасит ряд. Зовут Garden (созревание, вход) — у Plots профиля нет.
 function Plots.setRare(plot: Instance, species: string?, odds: string?)
-	local gate = plot:FindFirstChild("Gate")
-	local header = gate and gate:FindFirstChild("Header")
-	local gui = header and header:FindFirstChild("PlotTag")
+	local gui = Plots.tag(plot)
 	if not gui then return end
 	local rare, oddsRow = gui:FindFirstChild("Rare"), gui:FindFirstChild("Odds")
 	if rare then rare.Text = species or "" end
