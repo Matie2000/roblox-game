@@ -480,6 +480,22 @@ function Profile.wipe(player: Player)
 	player:Kick("Profile reset — rejoin to start fresh.")
 end
 
+-- Обнулить ОФЛАЙН-профиль по UserId: ключ снимается из стора; если игрок
+-- на сервере — его живая запись сбрасывается и он выкидывается, как в wipe.
+function Profile.wipeUser(userId: number): (boolean, string)
+	local s = openStore()
+	if not s then return false, "no store" end
+	local ok, err = pcall(function() s:RemoveAsync("u_" .. tostring(userId)) end)
+	if not ok then return false, tostring(err) end
+	local p = Players:GetPlayerByUserId(userId)
+	if p then
+		readonly[userId] = nil
+		live[userId] = heal(nil)
+		p:Kick("Profile reset — rejoin to start fresh.")
+	end
+	return true, "removed u_" .. tostring(userId)
+end
+
 function Profile.wipeAll(): (number, { string })
 	local s = openStore()
 	if not s then return 0, { "no store" } end

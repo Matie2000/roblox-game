@@ -576,6 +576,13 @@ function COMMANDS.wipe(player)
 	Profile.wipe(player)
 	return "профиль " .. player.Name .. " обнулён и сохранён, игрок выкинут — пусть зайдёт заново"
 end
+-- wipeuser <UserId> — офлайн-профиль по номеру (Nur-1 = 736390555)
+function COMMANDS.wipeuser(player, id)
+	local uid = tonumber(id)
+	if not uid then return "нужен UserId числом" end
+	local ok, msg = Profile.wipeUser(uid)
+	return (ok and "снесён " or "не вышло: ") .. tostring(msg)
+end
 function COMMANDS.wipeall(player)
 	local n, names = Profile.wipeAll()
 	for _, p in ipairs(Players:GetPlayers()) do p:Kick("Profiles reset — rejoin to start fresh.") end
