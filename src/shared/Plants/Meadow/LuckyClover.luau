@@ -13,142 +13,216 @@ local GLASS, NEON, SAND = Common.GLASS, Common.NEON, Common.SAND
 local domeY, leafy, blossom, berryCone = Kit.domeY, Kit.leafy, Kit.blossom, Kit.berryCone
 
 -- LuckyClover — растение луга. Строит в модель m; см. Kit и Common.
+--
+-- Пересобран с нуля (сентябрь 2026; владелец: «очень сломан»). Прежний —
+-- шесть плоских тарелок в шесть студов на длинных черешках и кольцо
+-- гальки по насыпи — читался зелёной кашей. Теперь это ПОДУШКА: сорок
+-- с лишним мелких тройчатых листьев на своих тонких черешках, ниже
+-- у края и выше к середине, каждый лист повёрнут лицом наружу-и-вверх,
+-- чтобы с земли видно было пластину, а не ребро. Сверху десяток
+-- помпонов-соцветий на высоких стеблях и пара пчёл.
 return function(m)
-	-- The one model on the map that had to be rebuilt three times, and the
-	-- reason was the same every time: a clover leaflet drawn as one lump reads
-	-- as a green clot. It is TWO round lobes meeting at a throat, the notch
-	-- between them faces AWAY from the stem, and that notch is the silhouette.
-	local STEMC, STEM_D = C(88, 158, 62), C(66, 128, 50)
-	local LEAF, LEAF_D, LEAF_L = C(104, 190, 76), C(74, 150, 58), C(148, 218, 110)
-	local BAND, RIB = C(198, 240, 156), C(60, 122, 48)
-	local PET, PET_D, CORE = C(250, 250, 248), C(226, 232, 236), C(246, 216, 128)
-	local BROWN, MOSS, STONE = C(196, 172, 108), C(88, 152, 64), C(146, 144, 136)
-	mound(m, 7, C(92, 148, 66), C(74, 124, 56), GRASS)
-	ring(m, Vector3.new(0, domeY(7, 3.8) - 0.8, 0), 3.8, 12, 2.2, { MOSS, LEAF_D, LEAF }, 1401, GRASS, 1.4, 0.6)
-	ring(m, Vector3.new(0, 1.0, 0), 8.0, 9, 1.9, { STONE, MOSS }, 1402, PEBBLE, 0.5, 0.7)
-	speck(m, Vector3.new(0, 18, 0), 14, 8, 10, 0.7, { CORE, PET, LEAF_L }, 1403)
+	local RX = 10
+	local STEMC, STEM_D = C(96, 166, 70), C(70, 134, 54)
+	local LEAF, LEAF_D, LEAF_L = C(98, 184, 72), C(72, 148, 56), C(132, 208, 94)
+	local LUCKY, LUCKY_L = C(140, 230, 92), C(172, 242, 116)
+	local CHEV, CHEV_L = C(206, 240, 168), C(228, 250, 196)
+	local PET, PET_D, PINK, SPENT = C(250, 248, 244), C(226, 224, 214), C(240, 206, 222), C(198, 172, 124)
+	local CORE, CALYX = C(240, 232, 226), C(150, 196, 108)
+	local GOLD, GOLD_L = C(255, 214, 96), C(255, 238, 160)
+	local BEE, BEE_D, WING = C(242, 198, 66), C(46, 38, 32), C(226, 238, 250)
+	local TH = 0.8
+	mound(m, RX, C(92, 148, 66), C(74, 124, 56), GRASS)
+	local GROUND = RX * 0.57 - RX * Common.PAD
 
-	-- One leaflet. The lobes are splayed 31 degrees off the petiole axis: any
-	-- less and their outer ends touch, the notch closes and the heart is a blob
-	-- again. `face` looks along its own -Z, which is the way the leaflet points.
-	local function leaflet(face, len, tone, under)
-		part(m, BALL, Vector3.new(len * 0.52, 1.3, len * 0.46), face * CFrame.new(0, 0, -len * 0.12), under, GRASS)
+	-- Один листочек. Сердечко: две округлые доли, разведённые на 30° от оси,
+	-- сходятся в горлышке у черешка, а выемка между ними смотрит ОТ черешка.
+	-- Доли короче и толще прежних: тарелка в шесть студов при толщине 1.3
+	-- читалась пластиной, доля в три при 0.8 — листом. `face` смотрит по
+	-- своему −Z, туда и направлен листочек.
+	local function leaflet(face, L, tone, chev)
+		part(m, BALL, Vector3.new(L * 0.40, TH * 0.9, L * 0.46), face * CFrame.new(0, 0, -L * 0.18), tone, GRASS)
 		for s = -1, 1, 2 do
-			local lobe = face * CFrame.Angles(0, -s * math.rad(31), 0) * CFrame.new(0, 0, -len * 0.56)
-			part(m, BALL, Vector3.new(len * 0.74, 1.3, len * 1.02), lobe, tone, GRASS)
-			part(m, BALL, Vector3.new(len * 0.60, 0.9, len * 0.82), lobe * CFrame.new(0, -0.7, 0), under, GRASS)
-			-- the outer shoulder is rounder than an ellipse gets on its own
-			part(m, BALL, Vector3.new(len * 0.58, 1.2, len * 0.54),
-				lobe * CFrame.new(s * len * 0.10, 0.05, -len * 0.30), tone, GRASS)
-			vein(m, (face * CFrame.new(0, 0.78, -len * 0.10)).Position,
-				(lobe * CFrame.new(0, 0.78, -len * 0.34)).Position, 0.7, RIB)
-			-- the pale chevron, laid as an arc across the lobe. A straight bar
-			-- across both lobes bridges the notch and undoes the whole shape
-			local nb = many(3, 2)
-			for j = 1, nb do
-				local t = (j - 0.5) / nb
-				part(m, BALL, Vector3.new(len * 0.30, 0.9, len * 0.20),
-					lobe * CFrame.new(s * len * (0.26 - t * 0.34), 0.66, len * (0.18 - t * 0.30))
-						* CFrame.Angles(0, s * 0.6, 0), BAND, GRASS)
-			end
+			local lobe = face * CFrame.Angles(0, -s * math.rad(30), 0) * CFrame.new(0, 0, -L * 0.50)
+			part(m, BALL, Vector3.new(L * 0.64, TH, L * 0.88), lobe, tone, GRASS)
+			-- бледный шеврон: два штриха углом, вершина к черешку, плечи
+			-- к долям. Штрихи лежат в раме ЛИСТОЧКА, не доли: так их концы
+			-- сходятся на оси и читаются одной галочкой
+			part(m, BALL, Vector3.new(L * 0.14, 0.4, L * 0.44),
+				face * CFrame.new(s * L * 0.17, TH * 0.42, -L * 0.40) * CFrame.Angles(0, -s * math.rad(52), 0),
+				chev, GRASS)
 		end
 	end
 
-	-- Six heads on a smaller footprint. Four big ones on 8.4-stud reaches
-	-- tilted up to 38 degrees stood the leaflets on edge and left the two
-	-- halves of a lobe crossing each other: the head read as broken. The
-	-- tilt now stays under 24 degrees, the leaflets are shorter than the
-	-- petiole is tall, and each head faces its own way.
-	-- Leaf heads lower and wider than the flowers: the flower heads used to
-	-- sit inside the leaf dome at the same heights and came out with
-	-- leaflets through them. Leaves 9 to 17 up, flowers 22 and over.
-	local heads = {
-		{ yaw = 0.4, reach = 6.4, lift = 15, tilt = 18, s = 1.0 },
-		{ yaw = 1.5, reach = 8.0, lift = 11, tilt = 24, s = 0.86 },
-		{ yaw = 2.6, reach = 5.6, lift = 17, tilt = 14, s = 0.94 },
-		{ yaw = 3.7, reach = 8.2, lift = 9, tilt = 22, s = 0.80 },
-		{ yaw = 4.8, reach = 6.8, lift = 13, tilt = 20, s = 0.9 },
-		{ yaw = 5.8, reach = 7.6, lift = 10, tilt = 24, s = 0.78 },
+	-- Тройчатый (или четырёхлистный) лист на своём черешке. Черешок идёт
+	-- от `base` на насыпи к `hub` дугой наружу. Рама головки: −Z наружу,
+	-- нормаль наклонена наружу на `tilt` — внешний край опущен, внутренний
+	-- поднят, лицо к зрителю. Внутри головки листочки ещё чуть приподняты
+	-- (`CUP`), лист — мелкая чаша, а не плоскость.
+	local CUP = 10
+	local function clover(base, hub, dirOut, tilt, L, n, tone, tone2, chev, spin, dia)
+		local mid = base:Lerp(hub, 0.5) + dirOut * (L * 0.22) - Vector3.new(0, 0.3, 0)
+		tube(m, { base, mid, hub }, dia, dia * 0.7, STEMC, STEM_D, GRASS)
+		part(m, BALL, Vector3.new(dia * 1.3, dia * 1.1, dia * 1.3), CFrame.new(hub), STEM_D, GRASS)
+		local F = CFrame.lookAt(hub, hub + dirOut) * CFrame.Angles(math.rad(-tilt), 0, 0)
+		for l = 0, n - 1 do
+			local la = spin + (l / n) * math.pi * 2
+			local face = F * CFrame.Angles(0, -la, 0) * CFrame.Angles(math.rad(CUP), 0, 0)
+			leaflet(face, L, (l % 2 == 0) and tone or tone2, chev)
+		end
+	end
+
+	-- Подушка: листья по спирали золотого угла, чтобы покрыть круг ровно
+	-- и без рядов. Высота растёт к середине, наклон — к краю: крайние
+	-- листья почти ложатся на землю лицом наружу, средние стоят повыше
+	-- и смотрят вверх. Черешок стартует на насыпи ближе к центру, чем
+	-- головка, — все черешки расходятся из одной куртины.
+	local r = Random.new(1401)
+	local N = many(36, 16)
+	local R0 = 9.2
+	for i = 1, N do
+		local t = (i - 0.5) / N
+		local rad = R0 * math.sqrt(t) * r:NextNumber(0.9, 1.06)
+		local yaw = i * 2.39996 + r:NextNumber(-0.25, 0.25)
+		local dirOut = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
+		local k = math.clamp(rad / R0, 0, 1)
+		-- профиль купола, не конуса: первый проход с (1 − k^1.5) стоял шатром
+		local lift = 3.2 + 10.0 * (1 - k * k) ^ 0.7 + r:NextNumber(-1.0, 1.0)
+		-- каждый третий лист — во внутренний слой, вдвое ниже: с одной
+		-- высотой на радиус подушка была скорлупой, и сбоку сквозь неё
+		-- читался пучок голых черешков
+		if i % 3 == 0 then lift = 3.0 + (lift - 3.2) * 0.5 end
+		local hub = dirOut * rad + Vector3.new(0, domeY(RX, rad) + lift, 0)
+		local base = dirOut * (rad * 0.45) + Vector3.new(0, domeY(RX, rad * 0.45) - 0.4, 0)
+		local L = 4.0 + 1.1 * (1 - k) + r:NextNumber(-0.3, 0.3)
+		local tilt = 12 + 20 * k + r:NextNumber(-4, 4)
+		clover(base, hub, dirOut, tilt, L, 3,
+			(i % 3 == 0) and LEAF_L or LEAF, (i % 2 == 0) and LEAF_D or LEAF, CHEV,
+			r:NextNumber(-0.5, 0.5), 0.9)
+	end
+
+	-- Четырёхлистные: крупнее и ярче, стоят чуть выше соседей. Самый
+	-- высокий — по центру, и над ним золотая искристая пыль: мелкие
+	-- неоновые крупинки, без лампы — на лугу свет только у подсолнуха.
+	local lucky = {
+		{ rad = 0.9, yaw = 0.7, lift = 17.4, tilt = 8 },
+		{ rad = 4.6, yaw = 2.4, lift = 12.4, tilt = 20 },
+		{ rad = 6.2, yaw = 4.4, lift = 10.2, tilt = 26 },
+		{ rad = 3.4, yaw = 5.7, lift = 13.6, tilt = 16 },
 	}
-	for hi = 1, many(#heads, 4) do
-		local h = heads[hi]
-		local dir = Vector3.new(math.cos(h.yaw), 0, math.sin(h.yaw))
-		local hub = dir * h.reach + Vector3.new(0, h.lift, 0)
-		tube(m, { Vector3.new(0, 2.4, 0), dir * (h.reach * 0.35) + Vector3.new(0, h.lift * 0.55, 0), hub },
-			2.0, 1.4, STEMC, STEM_D, GRASS)
-		part(m, BALL, Vector3.new(2.4, 1.7, 2.4), CFrame.new(hub), STEM_D, GRASS)
-		-- the stipules at the foot of the petiole, where it clasps the stolon
-		part(m, BALL, Vector3.new(2.0, 2.8, 1.3),
-			CFrame.new(dir * 1.6 + Vector3.new(0, 4.0, 0)) * CFrame.Angles(0, -h.yaw, math.rad(14)), STEM_D, GRASS)
-		-- four leaflets, each a pair of lobes with a notch between them
-		for l = 0, 3 do
-			local la = h.yaw + (l / 4) * math.pi * 2 + 0.4
-			local face = CFrame.new(hub) * CFrame.Angles(0, -la, 0) * CFrame.Angles(math.rad(-h.tilt), 0, 0)
-			local reach = 6.6 * h.s
-			tube(m, { hub, (face * CFrame.new(0, 0, -reach * 0.42)).Position }, 1.1, 0.9, STEM_D, LEAF_D, GRASS)
-			leaflet(face * CFrame.new(0, 0, -reach * 0.42), 6.2 * h.s, (l % 2 == 0) and LEAF or LEAF_L, LEAF_D)
+	for li = 1, many(#lucky, 2) do
+		local h = lucky[li]
+		local dirOut = Vector3.new(math.cos(h.yaw), 0, math.sin(h.yaw))
+		local hub = dirOut * h.rad + Vector3.new(0, domeY(RX, h.rad) + h.lift, 0)
+		local base = dirOut * (h.rad * 0.4 + 0.5) + Vector3.new(0, domeY(RX, h.rad * 0.4) - 0.4, 0)
+		clover(base, hub, dirOut, h.tilt, 5.4, 4, LUCKY, LUCKY_L, CHEV_L, 0.4 + li, 1.0)
+		if li == 1 then
+			ring(m, hub + Vector3.new(0, 1.6, 0), 4.2, 8, 0.8, { GOLD, GOLD_L }, 1451, NEON, 2.4, 1.0)
+			speck(m, hub + Vector3.new(0, 3.4, 0), 2.8, 1.8, 6, 0.55, { GOLD_L, GOLD }, 1452, NEON)
 		end
 	end
 
-	-- a young head that has not unfolded: the leaflets are still pinched
-	-- together and pointing up, which is what a clover shoot looks like
-	do
-		local dir = Vector3.new(math.cos(3.2), 0, math.sin(3.2))
-		local hub = dir * 3.2 + Vector3.new(0, 20, 0)
-		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.0 + Vector3.new(0, 13, 0), hub }, 1.8, 1.2, STEMC, STEM_D, GRASS)
-		local nl = many(4, 3)
-		for l = 1, nl do
-			local la = 2.6 + (l / nl) * math.pi * 2
-			part(m, BALL, Vector3.new(2.6, 5.4, 1.8),
-				CFrame.new(hub + Vector3.new(math.cos(la) * 1.3, 2.4, math.sin(la) * 1.3))
-					* CFrame.Angles(0, -la, math.rad(12)), (l % 2 == 0) and LEAF_L or LEAF, GRASS)
-		end
-		part(m, BALL, Vector3.new(2.2, 1.6, 2.2), CFrame.new(hub), STEM_D, GRASS)
-	end
-
-	-- three flower heads: a ball of tiny florets, not a daisy. The lowest ring
-	-- of florets browns off and turns down first, and that is what dates a head
-	-- four flower heads on the tallest stems, clear above the leaves: a ball
-	-- of tiny florets on a pink-tinged core, the lowest ring browned off
-	local yaws = { 1.1, 4.3, 2.9, 5.6 }
-	for fi = 1, many(4, 3) do
-		local fy = yaws[fi]
-		local dir = Vector3.new(math.cos(fy), 0, math.sin(fy))
-		local top = dir * (5.0 + (fi % 2) * 2.0) + Vector3.new(0, 29 - fi * 2.2, 0)
-		tube(m, { Vector3.new(0, 2.4, 0), dir * 2.2 + Vector3.new(0, top.Y * 0.6, 0), top }, 1.7, 1.2, STEMC, STEM_D, GRASS)
-		local r = Random.new(1410 + fi)
-		local florets = many(28, 10)
-		for _ = 1, florets do
-			local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.6, 1.1)
-			local ce = math.cos(e)
-			local at = top + Vector3.new(math.cos(a) * ce * 2.6, math.sin(e) * 3.0, math.sin(a) * ce * 2.6)
-			part(m, BALL, Vector3.new(1.3, 2.6, 1.3), CFrame.lookAt(at, at + (at - top)),
-				(r:NextNumber() > 0.35) and PET or ((r:NextNumber() > 0.5) and PET_D or C(240, 214, 226)), FABRIC)
-		end
-		part(m, BALL, Vector3.new(3.2, 3.0, 3.2), CFrame.new(top), CORE, FABRIC)
-		-- the spent ring hanging under the head, plus the green collar it sits in
-		ring(m, top - Vector3.new(0, 2.6, 0), 2.6, 8, 1.6, { BROWN, PET_D }, 1420 + fi, FABRIC, 0.6, 1.4)
-		ring(m, top - Vector3.new(0, 3.5, 0), 2.1, 7, 1.5, { LEAF_D, STEM_D }, 1430 + fi, GRASS, 0.5, 0.7)
-		-- a bee on the biggest head
-		if fi == 1 then
-			local bee = top + Vector3.new(2.0, 3.2, 1.4)
-			part(m, BALL, Vector3.new(1.4, 1.2, 2.0), CFrame.new(bee) * CFrame.Angles(0, 0.6, 0), C(240, 200, 70), FABRIC)
-			part(m, BALL, Vector3.new(1.5, 1.0, 0.5), CFrame.new(bee) * CFrame.Angles(0, 0.6, 0) * CFrame.new(0, 0.1, 0.1), C(40, 34, 30), FABRIC)
-			part(m, BALL, Vector3.new(1.0, 0.9, 1.0), CFrame.new(bee + Vector3.new(0.6, 0.2, 1.0)), C(40, 34, 30), FABRIC)
-			for sd = -1, 1, 2 do
-				local wing = part(m, BALL, Vector3.new(1.4, 0.15, 0.8), CFrame.new(bee + Vector3.new(sd * 0.9, 0.7, 0)) * CFrame.Angles(0, 0.6, sd * 0.3), C(226, 236, 248), GLASS)
-				wing.Transparency = 0.4
+	-- Соцветие: помпон из тонких эллипсоидов-цветочков, торчащих наружу
+	-- по сфере (спираль Фибоначчи — без полюсов и без рядов). Рама одна,
+	-- её +Y — ось головки, наклонена наружу на `tilt`. Нижнее кольцо
+	-- цветков отцвело и побурело — это и датирует головку. Под ней
+	-- воротничок чашелистиков, стебель входит снизу.
+	local function head(base, top, dirOut, tilt, R, seed, bud)
+		local H = CFrame.lookAt(top, top + dirOut) * CFrame.Angles(math.rad(-tilt), 0, 0)
+		local stemEnd = H:PointToWorldSpace(Vector3.new(0, -R * 0.7, 0))
+		local mid = base:Lerp(stemEnd, 0.5) + dirOut * 1.2
+		tube(m, { base, mid, stemEnd }, 0.85, 0.6, STEMC, STEM_D, GRASS)
+		local rr = Random.new(seed)
+		local n = many(bud and 9 or 34, bud and 5 or 14)
+		for i = 0, n - 1 do
+			local y = 1 - 2 * (i + 0.5) / n
+			if bud then y = 0.2 + 0.8 * (1 - (i + 0.5) / n) end
+			local rw = math.sqrt(math.max(0, 1 - y * y))
+			local phi = i * 2.39996 + rr:NextNumber(-0.15, 0.15)
+			local d = Vector3.new(rw * math.cos(phi) + 0.01, y, rw * math.sin(phi))
+			local at = H:PointToWorldSpace(d * (R * 0.56))
+			local dw = H:VectorToWorldSpace(d)
+			local col
+			if bud then
+				col = (i % 2 == 0) and PET_D or CALYX
+			elseif y < -0.4 then
+				col = (rr:NextNumber() > 0.4) and SPENT or PET_D
+			else
+				col = (rr:NextNumber() > 0.4) and PET or PINK
 			end
+			-- цветок короткий и толстый: длинный тонкий луч делал из помпона звезду
+			-- ромашка — это дюжина широких лепестков в одной плоскости; помпон —
+			-- три дюжины узких по всей сфере поверх крупного ядра
+			part(m, BALL, Vector3.new(0.9, 0.9, R * (bud and 0.7 or 0.96)), CFrame.lookAt(at, at + dw), col, FABRIC)
+		end
+		-- ядро в тон цветков: кремовое читалось мячом с шипами
+		part(m, BALL, Vector3.new(R * 1.24, R * 1.24, R * 1.24), H, bud and CALYX or CORE, FABRIC)
+		ring(m, H:PointToWorldSpace(Vector3.new(0, -R * 0.72, 0)), R * 0.55, 5, 1.1, { LEAF_D, STEM_D }, seed + 30, GRASS, 0.3, 0.7)
+	end
+
+	-- Десять головок над подушкой и два бутона. Ближние к центру выше,
+	-- крайние ниже и сильнее наклонены наружу; стебли расходятся из
+	-- куртины, как и черешки.
+	local heads = {
+		{ rad = 2.6, yaw = 0.3, top = 30.0, tilt = 14 },
+		{ rad = 7.4, yaw = 1.0, top = 20.6, tilt = 28 },
+		{ rad = 4.8, yaw = 1.8, top = 25.6, tilt = 20 },
+		{ rad = 8.2, yaw = 2.5, top = 18.4, tilt = 32 },
+		{ rad = 1.8, yaw = 3.3, top = 28.4, tilt = 12 },
+		{ rad = 6.4, yaw = 3.9, top = 22.4, tilt = 26 },
+		{ rad = 8.6, yaw = 4.6, top = 17.8, tilt = 34 },
+		{ rad = 4.0, yaw = 5.3, top = 26.4, tilt = 18 },
+		{ rad = 7.6, yaw = 5.9, top = 19.8, tilt = 30 },
+		{ rad = 5.6, yaw = 6.5, top = 23.6, tilt = 22 },
+		{ rad = 7.8, yaw = 0.65, top = 17.0, tilt = 30, bud = true },
+		{ rad = 6.0, yaw = 4.25, top = 19.4, tilt = 24, bud = true },
+	}
+	local tops = {}
+	for hi = 1, many(#heads, 6) do
+		local h = heads[hi]
+		local dirOut = Vector3.new(math.cos(h.yaw), 0, math.sin(h.yaw))
+		local top = dirOut * h.rad + Vector3.new(0, h.top, 0)
+		local base = dirOut * (h.rad * 0.35 + 0.4) + Vector3.new(0, domeY(RX, h.rad * 0.35) - 0.4, 0)
+		head(base, top, dirOut, h.tilt, h.bud and 1.7 or 2.7, 1410 + hi, h.bud)
+		tops[hi] = top
+	end
+
+	-- Пчела: полосатое тельце, тёмная голова, два стеклянных крыла.
+	-- Висит у головки, а не на ней — на помпоне её съедают цветки.
+	local function bee(at, yaw)
+		local B = CFrame.new(at) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(-8), 0, 0)
+		part(m, BALL, Vector3.new(1.25, 1.1, 2.0), B, BEE, FABRIC)
+		for _, z in ipairs({ 0.1, 0.6 }) do
+			part(m, BALL, Vector3.new(1.32, 1.16, 0.34), B * CFrame.new(0, 0, z), BEE_D, FABRIC)
+		end
+		part(m, BALL, Vector3.new(0.9, 0.9, 0.9), B * CFrame.new(0, 0.05, -1.2), BEE_D, FABRIC)
+		part(m, BALL, Vector3.new(0.3, 0.3, 0.6), B * CFrame.new(0, -0.05, 1.15), BEE_D, FABRIC)
+		for sd = -1, 1, 2 do
+			local w = part(m, BALL, Vector3.new(1.6, 0.12, 0.8),
+				B * CFrame.new(sd * 0.8, 0.6, 0.05) * CFrame.Angles(0, sd * 0.45, sd * 0.3), WING, GLASS)
+			w.Transparency = 0.45
 		end
 	end
-	-- dew on two leaflets, and a snail come for the shade
-	for k = 1, many(4, 2) do
-		local h = heads[(k % #heads) + 1]
-		local at = Vector3.new(math.cos(h.yaw) * (h.reach + 3.0), h.lift + 0.9, math.sin(h.yaw) * (h.reach + 3.0))
-		local drop = part(m, BALL, Vector3.new(1.0, 0.8, 1.0), CFrame.new(at), C(214, 236, 240), GLASS)
-		drop.Transparency = 0.3
+	if tops[1] then bee(tops[1] + Vector3.new(2.6, 2.4, -1.6), 2.2) end
+	if tops[6] then bee(tops[6] + Vector3.new(-2.2, 2.0, 2.4), 5.1) end
+
+	-- Столоны: три побега ползут по земле за край насыпи и дают по
+	-- молодому листу — так подушка не кончается обрывом. Лежат на
+	-- отметке земли (GroundY), а не на куполе: купол тонет в грядке.
+	local runs = { 0.9, 3.0, 5.2 }
+	for ri = 1, many(#runs, 2) do
+		local yaw = runs[ri]
+		local dirOut = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
+		local side = Vector3.new(-dirOut.Z, 0, dirOut.X)
+		local pts = {}
+		for j = 0, 3 do
+			local rad = 6.5 + j * 1.9
+			pts[j + 1] = dirOut * rad + side * math.sin(j * 1.7) * 0.9
+				+ Vector3.new(0, math.max(domeY(RX, rad), GROUND) + 0.3, 0)
+		end
+		tube(m, pts, 0.8, 0.6, STEM_D, STEMC, GRASS)
+		local tip = pts[4]
+		local hub = tip + dirOut * 1.2 + Vector3.new(0, 2.6, 0)
+		clover(tip, hub, dirOut, 30, 3.2, 3, LEAF_L, LEAF, CHEV, 0.3 + ri, 0.7)
 	end
-	local sn = Vector3.new(4.6, domeY(7, 5.0) + 0.6, 4.4)
-	part(m, BALL, Vector3.new(2.4, 2.2, 2.0), CFrame.new(sn) * CFrame.Angles(0, 0.7, math.rad(18)), C(176, 136, 88), FABRIC)
-	part(m, BALL, Vector3.new(1.1, 0.7, 2.8), CFrame.new(sn + Vector3.new(0.6, -0.9, 1.1)) * CFrame.Angles(0, 0.5, 0), C(150, 150, 110), FABRIC)
 end

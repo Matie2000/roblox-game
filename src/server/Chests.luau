@@ -29,10 +29,13 @@ Chests.GROUP = 851572576   -- Garden Raiders
 Chests.RADIUS = 7
 -- Позиции — по бокам от досок (доски на ±74, Config.threshold − 11)
 Chests.SPECS = {
+	-- Награды подняты 15 сентября 2026 вместе с кривой скорости (владелец:
+	-- «500 тысяч скорости ничего не дают — пусть полтора миллиона, и премиум
+	-- больше»): 1.5M очков на новой кривой — это 22 → 34, 3M — 38.
 	{ id = "group",   x = -118, title = "GROUP CHEST",   sub = "Join Garden Raiders to open",
-	  money = 10000, points = 500000, color = Color3.fromRGB(52, 192, 246), glow = Color3.fromRGB(150, 230, 255) },
+	  money = 15000, points = 1500000, color = Color3.fromRGB(52, 192, 246), glow = Color3.fromRGB(150, 230, 255) },
 	{ id = "premium", x = 118,  title = "PREMIUM CHEST", sub = "Roblox Premium members only",
-	  money = 20000, points = 1000000, color = Color3.fromRGB(246, 176, 28), glow = Color3.fromRGB(255, 230, 120) },
+	  money = 30000, points = 3000000, color = Color3.fromRGB(246, 176, 28), glow = Color3.fromRGB(255, 230, 120) },
 }
 
 local map = workspace:WaitForChild("Map", 30)

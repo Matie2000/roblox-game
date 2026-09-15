@@ -1522,10 +1522,18 @@ local function boardSpec(id: string, snap)
 			if b.id <= owned then state = "owned"
 			elseif b.id > owned + 1 then state = "locked"
 			else state = cash >= b.cost and "buy" or "poor" end
+			-- ЧТО ВИДНО (владелец, 15 сентября 2026: «заранее видно все велики —
+			-- пусть видно только следующий, и то серым; купил — в цвете»):
+			-- свои — картинка в цвете, следующий — серый силуэт, дальше —
+			-- знак вопроса без имени и цифр.
+			local hidden = state == "locked"
 			table.insert(cards, {
-				what = "", glyph = "bike", accent = b.color, model = "bike" .. tostring(b.id),
-				name = b.name:upper(), gain = ("+%s speed / s"):format(Seeds.count(b.rate)),
-				note = ("%s pts/s with your trail"):format(Seeds.count(b.rate * mult)),
+				what = "", glyph = "bike", accent = b.color,
+				model = (not hidden) and ("bike" .. tostring(b.id)) or nil,
+				grey = state ~= "owned",
+				name = hidden and "???" or b.name:upper(),
+				gain = hidden and "" or ("+%s speed / s"):format(Seeds.count(b.rate)),
+				note = hidden and "Buy the previous bike to reveal" or ("%s pts/s with your trail"):format(Seeds.count(b.rate * mult)),
 				cost = b.cost, state = state,
 				blurb = (state == "owned" and b.cost == 0)
 						and "Yours from the start. Sit on it and speed ticks up."
@@ -1722,6 +1730,21 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 				AnchorPoint = pic and Vector2.new(0, 0) or Vector2.new(0.5, 0), Parent = cell,
 			})
 			if pic then
+				-- серый силуэт: цвет по яркости, без текстур и материалов —
+				-- форму видно, раскраску узнаешь, когда купишь
+				if card.grey then
+					for _, d in ipairs(pic:GetDescendants()) do
+						if d:IsA("BasePart") then
+							local c = d.Color
+							local l = 0.25 + (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) * 0.45
+							d.Color = Color3.new(l, l, l * 1.05)
+							d.Material = Enum.Material.SmoothPlastic
+							if d:IsA("MeshPart") then d.TextureID = "" end
+						elseif d:IsA("Decal") or d:IsA("Texture") or d:IsA("ParticleEmitter") or d:IsA("PointLight") then
+							d:Destroy()
+						end
+					end
+				end
 				local vp = Thumb.fromModel(well, pic, { spin = true, zIndex = 3 })
 				if vp and dead then vp.ImageTransparency = 0.45 end
 			end
