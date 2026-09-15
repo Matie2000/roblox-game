@@ -416,7 +416,7 @@ end
 -- цифры прямо на мире, но без плиты владелец увидел «бэкграунд слетел».
 local STAT_W, STAT_H = 262, 42
 
-local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame)
+local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame, TextButton?)
 	local box = Widgets.studs({
 		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 24),
 		Position = UDim2.new(0, 12, 1, -12), AnchorPoint = Vector2.new(0, 1),
@@ -434,6 +434,7 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		}),
 	})
 
+	local plusBtn: TextButton? = nil
 	local function row(order: number, glyph: string, text: string, accent: Color3, plus: boolean?): TextLabel
 		local card = Widgets.card({
 			Name = glyph, LayoutOrder = order, Size = UDim2.fromOffset(STAT_W - 16, STAT_H),
@@ -450,7 +451,7 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 			TextColor3 = accent, Parent = card,
 		})
 		if plus then
-			Widgets.button({
+			plusBtn = Widgets.button({
 				Text = "+", Size = UDim2.fromOffset(32, 30), Position = UDim2.new(1, -38, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 24, Accent = accent, Parent = card,
 			})
@@ -477,7 +478,7 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	-- Третья строка — ради чего всё: сколько сад приносит в секунду. Без неё
 	-- игрок сажает вслепую и не видит разницы между рядовым видом и редким.
 	local income = row(3, "income", "+$ 0 /s", Theme.color.growing)
-	return box, speed, money, income, slow
+	return box, speed, money, income, slow, plusBtn
 end
 
 ----------------------------------------------------------------
@@ -537,7 +538,11 @@ function Hud.start()
 	end
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
-	local statsBox, speedValue, moneyValue, incomeValue, slowStrip = makeStats(gui, "0")
+	local statsBox, speedValue, moneyValue, incomeValue, slowStrip, speedPlus = makeStats(gui, "0")
+	-- «+» у счётчика скорости открывает книгу MENU на ступенях за Robux
+	if speedPlus then
+		speedPlus.Activated:Connect(function() hook:Invoke("MENU", 3) end)
+	end
 	local toast = makeToasts(gui)
 	local banner = makeBanner(gui)
 

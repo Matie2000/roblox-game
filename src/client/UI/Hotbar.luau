@@ -906,12 +906,22 @@ function Hotbar.start(gui: ScreenGui)
 		local ok, str = pcall(function() return UserInputService:GetStringForKeyCode(key) end)
 		return ok and type(str) == "string" and TILDE[str] == true
 	end
+	-- ЗАМЕРЕНО НА MAC ВЛАДЕЛЬЦА (раскладка «Русская»): и ё, и клавиша слева
+	-- от единицы приходят кодом None с ПУСТОЙ строкой GetStringForKeyCode —
+	-- Roblox эти клавиши в такой раскладке не знает вовсе, при том что
+	-- буквы и цифры приходят своими кодами (W, A, One…). Значит
+	-- «неизвестная клавиша» и есть ё: других таких на клавиатуре нет,
+	-- и рюкзак открывается по ней.
+	local function isBagKey(input: InputObject): boolean
+		local name = input.KeyCode.Name
+		return name == "None" or name == "Unknown" or isBackquote(input.KeyCode)
+	end
 	UserInputService.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 		if UserInputService:GetFocusedTextBox() then return end
 		local i = NUM[input.KeyCode]
 		if i then toggleSlot(i); return end
-		if isBackquote(input.KeyCode) then setPanel(not panel.Visible) end
+		if isBagKey(input) then setPanel(not panel.Visible) end
 	end)
 
 	----------------------------------------------------------------

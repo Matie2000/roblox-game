@@ -75,11 +75,17 @@ function GRANT.growall(player: Player, data)
 	notify(player, n > 0 and ("%d plants grown"):format(n) or "Nothing was growing")
 end
 
+-- ЛЕГЕНДАРКА ГАРАНТИРОВАНА, размер норы — крупная или колоссальная
+-- поровну (владелец, сентябрь 2026: «100 % легендарное семечко, но
+-- большое или колоссальное — шанс 50 на 50»). Слот — как у события
+-- раскладки (Seeds.rollTop: секрет по secretShare, иначе слот 8),
+-- потому что крупная нора сама по себе отдаёт только Epic.
 function GRANT.lucky(player: Player, data)
 	local biome = math.clamp(data.deepest or 1, 1, 8)
 	local rng = Random.new()
-	local seed = Seeds.roll(biome, 5, rng)
-	local ok = Items.add(player, { kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = 5, stored = true })
+	local size = rng:NextInteger(4, 5)
+	local seed = { biome = biome, slot = Seeds.rollTop(biome, rng), mutation = Seeds.rollMutation(rng) }
+	local ok = Items.add(player, { kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = size, stored = true })
 	if not ok then
 		-- рюкзак полон: деньгами за неполученное — честнее, чем ничем
 		data.money = (data.money or 0) + Seeds.sellValue(seed.biome, seed.slot, seed.mutation)
@@ -110,6 +116,20 @@ local function cash(player: Player, data, item)
 end
 for _, it in ipairs(Shops.robux.speed) do GRANT[it.id] = points end
 for _, it in ipairs(Shops.robux.money) do GRANT[it.id] = cash end
+-- Ступень скорости: строго следующая. Квитанция на уже купленную или
+-- перескакивающую ступень — ничего не выдаёт (UI продаёт только следующую;
+-- такое приходит лишь с подделанного промпта или повторной квитанции).
+local function tier(player: Player, data, item)
+	local have = data.speedTier or 0
+	if item.tier ~= have + 1 then
+		notify(player, item.tier <= have and "You already have this speed step" or "Buy the previous speed step first", "bad")
+		return
+	end
+	data.speedTier = item.tier
+	Carry.refresh(player)
+	notify(player, ("Speed x%d — permanent"):format(item.mult))
+end
+for _, it in ipairs(Shops.robux.tiers) do GRANT[it.id] = tier end
 
 -- Выдать товар по id. Возвращает true, если выдан.
 function Robux.grant(player: Player, id: string): boolean

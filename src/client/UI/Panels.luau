@@ -250,7 +250,7 @@ function Panels.shop(): Frame
 	end
 	order += 1
 	Widgets.label({
-		Text = "2x MONEY runs 30 minutes from purchase and stacks in time; 2x GROWTH is a one-time purchase, forever. Bought money does not count on the TOP EARNED board.",
+		Text = "2x MONEY and 2x GROWTH are one-time purchases, forever. +1 GARDEN SLOT can be bought three times; everything else as often as you like. Bought money does not count on the TOP EARNED board.",
 		LayoutOrder = order, Size = UDim2.new(1, -10, 0, 34), TextWrapped = true, TextScaled = true, MaxTextSize = 13,
 		TextColor3 = Theme.color.textDim, Parent = list,
 	})
@@ -467,75 +467,85 @@ end
 function Panels.speed(): Frame
 	local root, body = shell("SPEED", "speedup", Theme.color.speed)
 
-	-- ускорения ещё нет: первая покупка это x2 за 8 Robux
-	local owned = 0
-	local next_ = Theme.speedTiers[owned + 1]
+	-- Ступень читается из слепка и перерисовывается на каждый: купил x2 —
+	-- панель тут же зовёт x4. Кнопка BUY — настоящий промпт покупки
+	-- (Panels.robuxBuy по id ступени из Shops.robux.tiers).
+	local function render()
+		for _, c in ipairs(body:GetChildren()) do
+			if c:IsA("GuiObject") then c:Destroy() end
+		end
+		local snap = State.get()
+		local owned = snap.speedTier or 0
+		local next_ = Theme.speedTiers[owned + 1]
 
-	local ownedMult = owned > 0 and Theme.speedTiers[owned].mult or 0
-	local badge = Widgets.card({
-		Size = UDim2.new(0, 150, 0, 62), Position = UDim2.fromScale(0.5, 0.04),
-		AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = body,
-	})
-	Widgets.label({
-		Text = "NOW", Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 6),
-		TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.textDim, Parent = badge,
-	})
-	Widgets.label({
-		Text = "x" .. ownedMult, Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 22),
-		TextScaled = true, MaxTextSize = 32,
-		TextColor3 = ownedMult > 0 and Theme.color.speed or Theme.color.locked, Parent = badge,
-	})
-
-	if next_ then
-		Widgets.label({
-			Text = string.format("NEXT:  x%d", next_.mult),
-			Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.36),
-			TextScaled = true, MaxTextSize = 38, Parent = body,
+		local ownedMult = owned > 0 and Theme.speedTiers[owned].mult or 0
+		local badge = Widgets.card({
+			Size = UDim2.new(0, 150, 0, 62), Position = UDim2.fromScale(0.5, 0.04),
+			AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Theme.color.panelDeep, Outline = 3, Parent = body,
 		})
 		Widgets.label({
-			Text = "Doubles your run speed. Permanent.",
-			Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, 0.51),
-			TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
+			Text = "NOW", Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 6),
+			TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.textDim, Parent = badge,
 		})
-		Widgets.button({
-			Text = string.format("BUY  R$ %d", next_.robux),
-			Size = UDim2.new(0.6, 0, 0.15, 0), Position = UDim2.fromScale(0.5, 0.65),
-			AnchorPoint = Vector2.new(0.5, 0), MaxTextSize = 26,
-			Accent = Theme.color.robux, Parent = body,
-		})
-	else
 		Widgets.label({
-			Text = "MAX SPEED REACHED", Size = UDim2.new(1, 0, 0.2, 0), Position = UDim2.fromScale(0, 0.4),
-			TextScaled = true, MaxTextSize = 32, TextColor3 = Theme.color.money, Parent = body,
+			Text = "x" .. ownedMult, Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 22),
+			TextScaled = true, MaxTextSize = 32,
+			TextColor3 = ownedMult > 0 and Theme.color.speed or Theme.color.locked, Parent = badge,
 		})
-	end
 
-	-- ladder progress: one pip per step, bought ones lit
-	local pips = create("Frame", {
-		Name = "Ladder", Size = UDim2.new(0.8, 0, 0.1, 0), Position = UDim2.fromScale(0.5, 0.86),
-		AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Parent = body,
-	}, {
-		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	})
-	for i, tier in ipairs(Theme.speedTiers) do
-		local bought = i <= owned
-		Widgets.card({
-			LayoutOrder = i, Size = UDim2.fromOffset(56, 26),
-			BackgroundColor3 = bought and Theme.color.speed or Theme.color.panel,
-			Outline = 2.5, Parent = pips,
-		}, {
+		if next_ then
 			Widgets.label({
-				Text = "x" .. tier.mult, Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 15,
-				TextColor3 = bought and Theme.color.onColor or Theme.color.locked,
+				Text = string.format("NEXT:  x%d", next_.mult),
+				Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.36),
+				TextScaled = true, MaxTextSize = 38, Parent = body,
+			})
+			Widgets.label({
+				Text = "Multiplies your speed points. Permanent.",
+				Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, 0.51),
+				TextScaled = true, MaxTextSize = 18, TextColor3 = Theme.color.textDim, Parent = body,
+			})
+			local btn = Widgets.button({
+				Text = string.format("BUY  R$ %d", next_.robux),
+				Size = UDim2.new(0.6, 0, 0.15, 0), Position = UDim2.fromScale(0.5, 0.65),
+				AnchorPoint = Vector2.new(0.5, 0), MaxTextSize = 26, Icon = Widgets.ROBUX_ICON,
+				Accent = Theme.color.robux, Parent = body,
+			})
+			btn.Activated:Connect(function() Panels.robuxBuy(next_.id, btn) end)
+		else
+			Widgets.label({
+				Text = "MAX SPEED REACHED", Size = UDim2.new(1, 0, 0.2, 0), Position = UDim2.fromScale(0, 0.4),
+				TextScaled = true, MaxTextSize = 32, TextColor3 = Theme.color.money, Parent = body,
+			})
+		end
+
+		-- ladder progress: one pip per step, bought ones lit
+		local pips = create("Frame", {
+			Name = "Ladder", Size = UDim2.new(0.8, 0, 0.1, 0), Position = UDim2.fromScale(0.5, 0.86),
+			AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Parent = body,
+		}, {
+			create("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		})
+		for i, tier in ipairs(Theme.speedTiers) do
+			local bought = i <= owned
+			Widgets.card({
+				LayoutOrder = i, Size = UDim2.fromOffset(56, 26),
+				BackgroundColor3 = bought and Theme.color.speed or Theme.color.panel,
+				Outline = 2.5, Parent = pips,
+			}, {
+				Widgets.label({
+					Text = "x" .. tier.mult, Size = UDim2.fromScale(1, 1), TextScaled = true, MaxTextSize = 15,
+					TextColor3 = bought and Theme.color.onColor or Theme.color.locked,
+				}),
+			})
+		end
 	end
-
+	render()
+	State.changed:Connect(render)
 	return root
 end
 

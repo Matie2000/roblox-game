@@ -182,26 +182,52 @@ end
 --
 -- Число подобрано под дальность: при вертикальной 35 полёт длится 0.357 с,
 -- значит горизонтальная = дальность / 0.357.
-local function knock(victim: Player, from: Vector3, studs: number)
+--
+-- `dir` — направление толчка; без него — от `from`, как у грома.
+local function knock(victim: Player, from: Vector3, studs: number, dir: Vector3?, stun: number?)
 	local hrp = hrpOf(victim)
 	if not hrp then return end
-	local d = hrp.Position - from
-	local flat = Vector3.new(d.X, 0, d.Z)
+	local flat = dir
+	if not flat then
+		local d = hrp.Position - from
+		flat = Vector3.new(d.X, 0, d.Z)
+	end
 	flat = flat.Magnitude > 0.5 and flat.Unit or Vector3.new(0, 0, 1)
 	Net.event("Knock"):FireClient(victim, flat * (studs / 0.357) + Vector3.new(0, 35, 0))
-	Gear.stun(victim, ShopList.bat.stun)
+	Gear.stun(victim, stun or ShopList.bat.stun)
 end
 
--- Притянуть: тот же толчок, только К себе и ровно на расстояние.
+-- БИТА БЬЁТ ВБОК, а не от себя (владелец, сентябрь 2026: «если бежишь
+-- за ним с семечком и бьёшь, он отлетает вперёд — ты его сам подкидываешь
+-- дальше; пусть отлетает влево или вправо»). Сторона — та, в которую
+-- цель уже смещена от взгляда бьющего; стоит ровно перед носом — монетка.
+local function knockAside(by: Player, victim: Player, studs: number)
+	local me, hrp = hrpOf(by), hrpOf(victim)
+	if not me or not hrp then return end
+	local right = me.CFrame.RightVector
+	right = Vector3.new(right.X, 0, right.Z)
+	right = right.Magnitude > 0.1 and right.Unit or Vector3.new(1, 0, 0)
+	local off = hrp.Position - me.Position
+	local side = Vector3.new(off.X, 0, off.Z):Dot(right)
+	if math.abs(side) < 1 then side = (math.random() < 0.5) and -1 or 1 end
+	knock(victim, me.Position, studs, right * (side > 0 and 1 or -1))
+end
+
+-- ПРИТЯНУТЬ ВПЛОТНУЮ (владелец: «крюк тянет максимально близко, чтобы
+-- ударить битой»). Тот же толчок, только к себе: заказ на 35 % больше
+-- дистанции — трение при приземлении съедает около трети (замер: заказ
+-- 25 — пролёт 18), а лишнее гасит столкновение с самим ловцом. Стан
+-- после крюка дольше удара: притянутый должен успеть получить битой.
+local PULL_STUN = 0.9
 local function pull(victim: Player, to: Vector3)
 	local hrp = hrpOf(victim)
 	if not hrp then return end
 	local d = to - hrp.Position
 	local flat = Vector3.new(d.X, 0, d.Z)
-	local dist = math.max(0, flat.Magnitude - 4)
+	local dist = flat.Magnitude * 1.35 + 1.5
 	flat = flat.Magnitude > 0.5 and flat.Unit or Vector3.new(0, 0, 1)
-	Net.event("Knock"):FireClient(victim, flat * math.min(dist / 0.357, 170) + Vector3.new(0, 35, 0))
-	Gear.stun(victim, ShopList.bat.stun)
+	Net.event("Knock"):FireClient(victim, flat * math.min(dist / 0.357, 200) + Vector3.new(0, 35, 0))
+	Gear.stun(victim, PULL_STUN)
 end
 
 -- Краденое выпадает из рук и уезжает хозяину. Семечко — никогда: удар
@@ -405,7 +431,7 @@ function USE.bat(player: Player, data)
 	local vh = hrpOf(victim)
 	Audio.world("gear_hit", vh and vh.Position or me.Position)
 	dropStolen(victim, player)
-	knock(victim, me.Position, stats.knock)
+	knockAside(player, victim, stats.knock)
 	return true, ""
 end
 

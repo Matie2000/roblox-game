@@ -95,12 +95,11 @@ Theme.edge = { height = 0, alpha = 1 }
 -- Bought strictly in order, no picking a tier.
 -- Первая ступень 4 R$, а не 8 (владелец, сентябрь 2026: «скорость за
 -- Robux начинается от четырёх»); дальше по-прежнему удваивается.
-Theme.speedTiers = {
-	{ mult = 2,  robux = 4  },
-	{ mult = 4,  robux = 8  },
-	{ mult = 8,  robux = 16 },
-	{ mult = 16, robux = 32 },
-	{ mult = 32, robux = 64 },
-}
+-- Источник один — Shops.robux.tiers (там же id товара для покупки);
+-- здесь лишь удобная форма для кнопок.
+Theme.speedTiers = {}
+for i, t in ipairs(require(game:GetService("ReplicatedStorage").Shared.Shops).robux.tiers) do
+	Theme.speedTiers[i] = { mult = t.mult, robux = t.price, id = t.id }
+end
 
 return Theme

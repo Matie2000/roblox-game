@@ -458,16 +458,20 @@ Shops.robux = {
 		-- Цены владельца (сентябрь 2026): 2x MONEY 399, 2x GROWTH — НАВСЕГДА
 		-- за 299 (forever = true: покупается один раз, data.boosts.grow2x
 		-- = Shops.FOREVER), LUCKY SEED 399; GROW ALL и +1 SLOT как были.
-		{ id = "money2x", name = "2x MONEY",     price = 399, minutes = 30, glyph = "money", accent = Color3.fromRGB( 95, 216, 106),
-		  gain = "garden income ×2 · 30 min", blurb = "Every ripe plant pays double while the timer runs." },
+		-- Сентябрь 2026, владелец: «2x MONEY и 2x GROWTH — один раз, навсегда;
+		-- деньги, очки, GROW ALL и LUCKY SEED — сколько угодно раз; +1 SLOT —
+		-- три раза». LUCKY SEED — легендарка гарантированно, нора крупная
+		-- или колоссальная поровну (Robux.luau).
+		{ id = "money2x", name = "2x MONEY",     price = 399, forever = true, glyph = "money", accent = Color3.fromRGB( 95, 216, 106),
+		  gain = "garden income ×2 · forever", blurb = "Every ripe plant pays double. One purchase, yours for good." },
 		{ id = "grow2x",  name = "2x GROWTH",    price = 299, forever = true, glyph = "seed", accent = Color3.fromRGB(143, 224, 112),
 		  gain = "seeds grow twice as fast · forever", blurb = "Everything in your garden ages at double speed. One purchase, yours for good." },
 		{ id = "growall", name = "GROW ALL",     price =  99, glyph = "seed", accent = Color3.fromRGB(168, 232,  92),
 		  gain = "everything ripens now", blurb = "Every seed in your garden becomes a grown plant this second." },
 		{ id = "lucky",   name = "LUCKY SEED",   price = 399, glyph = "bag", accent = Color3.fromRGB(255, 195,  61),
-		  gain = "a Legendary seed, colossal size", blurb = "One colossal-burrow seed from the deepest zone you have delivered from." },
+		  gain = "a Legendary seed, large or colossal", blurb = "A guaranteed Legendary seed from the deepest zone you have delivered from — large or colossal burrow, 50/50." },
 		{ id = "slot",    name = "+1 GARDEN SLOT", price = 199, glyph = "plot", accent = Color3.fromRGB(232, 192,  90),
-		  gain = "one more plant, forever", blurb = "A ninth and a tenth place in the garden that money cannot buy." },
+		  gain = "one more plant, forever", blurb = "Up to three extra places in the garden that money cannot buy." },
 	},
 	speed = {
 		{ id = "speed1", points =        2000000, price =  49 },
@@ -475,6 +479,17 @@ Shops.robux = {
 		{ id = "speed3", points =      200000000, price = 199 },
 		{ id = "speed4", points =     2000000000, price = 399 },
 		{ id = "speed5", points =    20000000000, price = 799 },
+	},
+	-- СТУПЕНИ СКОРОСТИ x2…x32 — тоже Developer Products (сентябрь 2026):
+	-- множитель очков внутри кривой (Shops.tiers), покупаются строго
+	-- по порядку, первая за 4 R$ (владелец: «от четырёх, а не от восьми»),
+	-- дальше удваиваются. `tier` — номер ступени в Shops.tiers.
+	tiers = {
+		{ id = "tier1", tier = 1, mult = 2,  price = 4  },
+		{ id = "tier2", tier = 2, mult = 4,  price = 8  },
+		{ id = "tier3", tier = 3, mult = 8,  price = 16 },
+		{ id = "tier4", tier = 4, mult = 16, price = 32 },
+		{ id = "tier5", tier = 5, mult = 32, price = 64 },
 	},
 	money = {
 		{ id = "money1", cash =        500000, price =  49 },
@@ -488,8 +503,9 @@ Shops.robux = {
 		money2x = 0, grow2x = 0, growall = 0, lucky = 0, slot = 0,
 		speed1 = 0, speed2 = 0, speed3 = 0, speed4 = 0, speed5 = 0,
 		money1 = 0, money2 = 0, money3 = 0, money4 = 0, money5 = 0,
+		tier1 = 0, tier2 = 0, tier3 = 0, tier4 = 0, tier5 = 0,
 	},
-	slotCap = 10,   -- мест в саду с учётом купленных за Robux (деньгами — slotMax)
+	slotCap = 11,   -- мест в саду с учётом купленных за Robux: три покупки сверх восьми (деньгами — slotMax)
 }
 
 -- Буст жив? data.boosts[id] — unix-время конца (пишет Robux.luau) или
@@ -511,7 +527,7 @@ function Shops.boostMult(data, id: string): number
 end
 
 function Shops.robuxItem(id: string?)
-	for _, list in ipairs({ Shops.robux.boosts, Shops.robux.speed, Shops.robux.money }) do
+	for _, list in ipairs({ Shops.robux.boosts, Shops.robux.speed, Shops.robux.money, Shops.robux.tiers }) do
 		for _, it in ipairs(list) do
 			if it.id == id then return it end
 		end
