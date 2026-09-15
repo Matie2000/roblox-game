@@ -101,6 +101,7 @@ local function defaults()
 		-- Введённые коды. Словарь, а не массив: поиск без перебора, дубль
 		-- невозможен по построению. Значение — когда ввели.
 		codes = {},
+		chests = {},      -- сундуки за группу и Premium: id → когда забрал
 		-- ОТКРЫТЫЕ ВИДЫ, ключ «биом:слот». Семечко в рюкзаке — загадка:
 		-- пока игрок не вырастил породу до зрелости, он не знает, что нёс.
 		-- Отсюда и «???» на карточке, и тёмный силуэт в индексе.
@@ -157,6 +158,7 @@ local function heal(data)
 	if type(data.items) ~= "table" then data.items = {} end
 	if type(data.garden) ~= "table" then data.garden = {} end
 	if type(data.codes) ~= "table" then data.codes = {} end
+	if type(data.chests) ~= "table" then data.chests = {} end
 	if type(data.known) ~= "table" then data.known = {} end
 	if type(data.boosts) ~= "table" then data.boosts = {} end
 	if type(data.options) ~= "table" then data.options = {} end
