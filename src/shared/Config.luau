@@ -175,9 +175,19 @@ Config.biomeGrow = { [9] = 1.15, [10] = 1.28 }
 -- а не ещё одним деревом того же роста. Колоссальный секрет неба —
 -- 24 × 3.4 × 1.28 × 1.3 = 136, щит огорода — 150.
 Config.secretGrow = 1.3
+-- РОСТ ПО ВИДУ (26 сентября 2026; владелец: «клубнику и клевер меньше,
+-- а пшеницу больше»). Грядка ставит ВСЕ виды на одну высоту лестницы,
+-- и низкий широкий куст, поднятый до 24, раздувался вширь вдвое против
+-- дерева. Множитель к высоте на грядке, в руках и в призраке посадки:
+-- [биом][слот]; нет записи — единица.
+Config.speciesGrow = {
+	[1] = { [3] = 0.72, [4] = 0.68, [6] = 1.35 }, -- клубника, клевер, пшеница
+}
 function Config.growFor(size: number?, biome: number?, slot: number?): number
 	local g = Config.plantGrow[math.clamp(tonumber(size) or 1, 1, #Config.plantGrow)] or 1
 	g = g * (Config.biomeGrow[tonumber(biome) or 0] or 1)
+	local sp = Config.speciesGrow[tonumber(biome) or 0]
+	g = g * (sp and sp[tonumber(slot) or 0] or 1)
 	if (tonumber(slot) or 0) >= 9 then g = g * Config.secretGrow end
 	return g
 end
