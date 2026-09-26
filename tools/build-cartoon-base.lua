@@ -1632,6 +1632,13 @@ function T.build(opts)
 			local lg = blob(g, "LampGlow", V3(2.8, 2.8, 2.8), CFrame.new(x, ty + 7.0, PZ), C(255, 236, 170))
 			lg.Material = Enum.Material.Neon
 			tops[sx] = V3(x, ty + 5.6, PZ)
+			-- ТОРЕЦ ПЛЕЧА ПЕРЕДНЕЙ СТЕНЫ (26 сентября 2026; владелец по кадру
+			-- с луга: «стена сломалась» — тёмная щель между башней входа и
+			-- колонной луга). После расширения проёма до GateHalf торец плеча
+			-- (x = ±GateHalf, от грани площади до грани луга) остался голым телом:
+			-- одет теми же рядами чанков лицом в проём
+			local wz0, wz1 = FRONT_Z - 0.4, BASE_Z1 + 8.8
+			cladFace(g, grng, V3(sx * GATE_X, 0, wz0), V3(0, 0, 1), wz1 - wz0, V3(-sx, 0, 0), GROUND_TOP, WALL_H, 0)
 			-- у подножия: клумба, кусты, фонарь (на площади, у стены)
 			flowerbed(g, V3(sx * (GATE_X - 6), G, FRONT_Z - 6.5), sx * 0.35, grng)
 			bush(g, V3(sx * (GATE_X + 17), G, FRONT_Z - 12), grng:NextNumber(0.9, 1.2), grng)

@@ -256,19 +256,66 @@ local function shaft(m, f, w, h, th, taper)
 end
 
 PYLON.meadow = function(m, f, rng, th)
+	-- КОНТРФОРС ЛУГА ПОДРОБНЕЕ (26 сентября 2026; владелец: «существующим
+	-- объектам намного больше деталей»): ряды кладки и угловые камни
+	-- в перевязку, крыша черепицей с коньком и слуховым окошком, скворечник,
+	-- плющ по боку, фонарь на крюке, ящики с цветами на кронштейнах,
+	-- травка и камешки у подножия.
 	local h = rng:NextNumber(20, 30)
 	shaft(m, f, 9, h, th)
+	for r = 1, math.floor(h / 3.4) do
+		mk(m, "Course", V3(9.3, 0.35, 0.4), f * CFrame.new(0, 2.4 + r * 3.4, 5.35), th.stone:Lerp(th.dark, 0.3))
+		for k = -1, 1, 2 do
+			local side = (r % 2 == 0) and 1 or -1
+			if k == side then
+				mk(m, "Quoin", V3(2.4, 1.6, 0.6), f * CFrame.new(k * 3.6, 2.4 + r * 3.4 - 1.7, 5.5), th.stone:Lerp(C(255, 255, 255), 0.12))
+			end
+		end
+	end
+	-- крыша: скат клином, ряды черепицы, конёк, свесы
 	wedge(m, "Roof", V3(11, 5, 7), f * CFrame.new(0, h + 6.6, 2) * CFrame.Angles(0, rad(180), 0), th.accent)
+	for t = 0, 3 do
+		mk(m, "Shingle", V3(11.4, 0.4, 0.5), f * CFrame.new(0, h + 4.6 + t * 1.2, 5.3 - t * 1.6), th.accent:Lerp(C(0, 0, 0), 0.15))
+	end
+	mk(m, "Ridge", V3(11.8, 0.9, 1.2), f * CFrame.new(0, h + 9.2, -1.2), th.dark)
+	blob(m, "RidgeKnob", V3(1.4, 1.4, 1.4), f * CFrame.new(0, h + 10.2, -1.2), C(246, 200, 84))
 	mk(m, "Beam", V3(1.4, 1.4, 8), f * CFrame.new(0, h - 2, 4), th.wood)
+	blob(m, "BeamEnd", V3(1.6, 1.6, 0.6), f * CFrame.new(0, h - 2, 8.1), th.wood:Lerp(C(0, 0, 0), 0.2))
 	banner(m, f * CFrame.new(0, h - 3, 6.4), 6, 11, th.cloth, th.dark, th.emblem)
+	-- скворечник на боку и фонарь на крюке
+	local bh = f * CFrame.new(-3.6, h * 0.45, 6.2)
+	mk(m, "BirdHouse", V3(2.4, 2.8, 2), bh, C(120, 190, 240))
+	wedge(m, "BirdRoof", V3(3, 1.2, 1.2), bh * CFrame.new(0, 2, -0.5), C(226, 90, 80))
+	wedge(m, "BirdRoof", V3(3, 1.2, 1.2), bh * CFrame.new(0, 2, 0.5) * CFrame.Angles(0, math.pi, 0), C(226, 90, 80))
+	cylZ(m, "BirdHole", 0.9, 0.2, bh * CFrame.new(0, 0.3, 1.05), C(50, 40, 40))
+	mk(m, "Perch", V3(0.25, 0.25, 1), bh * CFrame.new(0, -0.5, 1.4), th.wood)
+	lantern(m, f * CFrame.new(3.6, h * 0.32, 5.4), 0.9, th.dark, th.glow)
+	-- плющ по правому ребру
+	for i = 0, 6 do
+		blob(m, "Ivy", V3(1.8, 1.4, 1.2), f * CFrame.new(4.6 + math.sin(i) * 0.4, h - 1 - i * 2.2, 4.8), th.accent:Lerp(C(0, 0, 0), (i % 2) * 0.12))
+		if i % 2 == 0 then
+			blob(m, "IvyBloom", V3(0.8, 0.8, 0.8), f * CFrame.new(5.2, h - 1.6 - i * 2.2, 5.6), C(255, 240, 250))
+		end
+	end
 	for k = -1, 1, 2 do
 		mk(m, "Box", V3(4.4, 2.6, 3), f * CFrame.new(k * 6.4, 1.6, 3.4), th.wood)
+		mk(m, "BoxTrim", V3(4.6, 0.5, 3.2), f * CFrame.new(k * 6.4, 2.95, 3.4), th.wood:Lerp(C(0, 0, 0), 0.2))
+		mk(m, "BoxSoil", V3(3.9, 0.3, 2.5), f * CFrame.new(k * 6.4, 3.05, 3.4), C(110, 80, 56))
 		for i = 1, 3 do
-			blob(m, "Bloom", V3(1.6, 1.4, 1.6), f * CFrame.new(k * 6.4 + (i - 2) * 1.4, 3.4, 3.4),
-				({ C(255, 118, 168), C(255, 220, 84), C(255, 255, 255) })[i])
+			local bc = f * CFrame.new(k * 6.4 + (i - 2) * 1.4, 3.6, 3.4)
+			cylY(m, "BloomStem", 0.3, 1.2, bc * CFrame.new(0, -0.3, 0), C(104, 196, 80))
+			blob(m, "Bloom", V3(1.6, 1.4, 1.6), bc * CFrame.new(0, 0.5, 0), ({ C(255, 118, 168), C(255, 220, 84), C(255, 255, 255) })[i])
+			blob(m, "BloomCore", V3(0.6, 0.5, 0.6), bc * CFrame.new(0, 1.15, 0), C(255, 200, 60))
+			blob(m, "BoxLeaf", V3(1.4, 0.4, 0.8), bc * CFrame.new(0.5, 0.1, 1.2) * CFrame.Angles(0, 0, rad(-18)), C(104, 196, 80))
 		end
 	end
 	blob(m, "Moss", V3(7, 2.4, 4), f * CFrame.new(0, h + 4.6, 1.6), th.accent)
+	for i = 1, 4 do
+		blob(m, "Tuft", V3(1.6, 1.2, 1.4), f * CFrame.new(rng:NextNumber(-5, 5), 0.4, rng:NextNumber(6, 8)), C(104, 206, 78))
+	end
+	for i = 1, 3 do
+		blob(m, "Pebble", V3(1.4, 0.8, 1.2), f * CFrame.new(rng:NextNumber(-5, 5), 0.3, rng:NextNumber(5.5, 8)), th.stone:Lerp(th.dark, 0.5))
+	end
 end
 
 PYLON.tropics = function(m, f, rng, th)
@@ -821,10 +868,33 @@ LAND.ocean = function(m, f, _rng, th)
 	b.Parent = m
 	local hub = f * CFrame.new(0, top + 4.6, 12)
 	local core = blob(b, "Core", V3(3, 3, 3), hub, th.glow, { mat = NEON })
+	-- ЛУЧ МАЯКА — СВЕТОВОЙ КОНУС ИЗ BEAM (26 сентября 2026; владелец:
+	-- «сверху на маяке что-то поломалось»): прежние лучи были плитами
+	-- 6×3.4×40 на прозрачности и с земли читались прозрачной доской,
+	-- торчащей из фонаря. Теперь две ленты от линзы наружу, расширяются
+	-- и тают к концу; лента всегда к камере, деталей не добавляет.
 	for k = -1, 1, 2 do
-		local ray = mk(b, "Ray", V3(6, 3.4, 40), hub * CFrame.new(0, 0, k * 20), th.glow, { mat = NEON, alpha = 0.72 })
-		ray.CanQuery = false
+		local a0 = Instance.new("Attachment")
+		a0.Name = "RayFrom"
+		a0.Position = V3(0, 0, 0)
+		a0.Parent = core
+		local a1 = Instance.new("Attachment")
+		a1.Name = "RayTo"
+		a1.Position = core.CFrame:VectorToObjectSpace((hub * CFrame.new(0, 0, k * 44)).Position - hub.Position)
+		a1.Parent = core
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Width0, beam.Width1 = 3, 22
+		beam.FaceCamera = true
+		beam.LightEmission = 0.6
+		beam.LightInfluence = 0
+		beam.Color = ColorSequence.new(C(255, 246, 200))
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.6, 0.7), NumberSequenceKeypoint.new(1, 1) })
+		beam.Segments = 6
+		beam.Parent = core
 	end
+	-- линза: светлый шар в золотой оправе
+	cylY(b, "LensRing", 4.2, 0.5, hub, C(246, 200, 84))
 	b.PrimaryPart = core
 	-- причал: сваи из воды, настил над самой водой, кнехты, канат
 	for i = 1, 5 do
@@ -1226,11 +1296,74 @@ LAND.volcano = function(m, f, rng, th)
 	end
 	mk(m, "Lintel", V3(48, 6, 12.6), f * CFrame.new(0, 41, 8), th.stone)
 	mk(m, "Dark", V3(22, 30, 3), f * CFrame.new(0, 19, 4), C(22, 16, 18))
-	-- лавопад из проёма в чашу
-	mk(m, "Fall", V3(12, 26, 1.6), f * CFrame.new(0, 19, 5.6), th.accent, { mat = NEON, alpha = 0.12 })
-	mk(m, "Fall2", V3(7, 26, 2.4), f * CFrame.new(0, 19, 6.4), C(255, 196, 90), { mat = NEON, alpha = 0.2 })
-	cylY(m, "Pool", 22, 2.4, f * CFrame.new(0, 4.4, 14), th.accent, { mat = NEON, alpha = 0.1 })
-	cylY(m, "PoolRim", 25, 2.6, f * CFrame.new(0, 4, 14), th.dark)
+	-- ЛАВОПАД И ОЗЕРО ПОДРОБНЕЕ (26 сентября 2026; владелец: «заднюю часть,
+	-- где лава стекает, пофиксить и снизу, куда стекает, больше деталей»):
+	-- губа из камней наверху, поток слоями разной ширины и яркости,
+	-- застывающая корка по краям, у подножия вспененный всплеск; озеро
+	-- в кольце валунов с плавающими плитами корки, пузырями и углями.
+	local lava, hot, crust = th.accent, C(255, 196, 90), C(58, 42, 40)
+	for i = -3, 3 do
+		blob(m, "FallLip", V3(4.4, 3, 4), f * CFrame.new(i * 3.2, 33.2 + (i % 2) * 0.6, 5.6), (i % 2 == 0) and th.stone or th.dark)
+	end
+	mk(m, "Fall", V3(12, 27, 1.2), f * CFrame.new(0, 19, 5.4), lava, { mat = NEON, alpha = 0.05 })
+	mk(m, "Fall2", V3(6, 27, 1.2), f * CFrame.new(-1, 19, 6.3), hot, { mat = NEON, alpha = 0.1 })
+	for i = 1, 5 do
+		mk(m, "FallStreak", V3(0.7, rng:NextNumber(10, 22), 0.5), f * CFrame.new(rng:NextNumber(-5, 5), rng:NextNumber(14, 22), 7.1), C(255, 236, 170), { mat = NEON })
+	end
+	-- корка по краям потока — рваные сколы (блоки под разными углами),
+	-- а не бусины: ряд одинаковых эллипсоидов читался чётками
+	for k = -1, 1, 2 do
+		for i = 0, 2 do
+			mk(m, "FallCrust", V3(rng:NextNumber(1.6, 2.6), rng:NextNumber(3.4, 6), 1.4),
+				f * CFrame.new(k * rng:NextNumber(5.8, 6.6), 9 + i * 7 + rng:NextNumber(-1, 1), 6.1) * CFrame.Angles(0, 0, rad(rng:NextNumber(-25, 25))), crust)
+		end
+	end
+	for i = 1, 6 do
+		blob(m, "Splash", V3(rng:NextNumber(2.4, 3.6), rng:NextNumber(1.6, 2.6), 2.4), f * CFrame.new(rng:NextNumber(-6, 6), 5.2, 8 + rng:NextNumber(-0.5, 1.5)), hot, { mat = NEON })
+	end
+	-- озеро: тёмное дно, лава, светлое ядро, кольцо валунов, корка, пузыри
+	cylY(m, "PoolBed", 25, 2.2, f * CFrame.new(0, 3.9, 14), th.dark)
+	cylY(m, "Pool", 22, 1.2, f * CFrame.new(0, 4.9, 14), lava, { mat = NEON })
+	cylY(m, "PoolCore", 12, 1.3, f * CFrame.new(-1, 5.0, 12.5), hot, { mat = NEON })
+	-- обод из рваного базальта: сколы-блоки вперемешку с плоскими комьями,
+	-- цвет камня стены (чёрные шары читались бусами)
+	for i = 0, 13 do
+		local a = i / 14 * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
+		local d = rng:NextNumber(2.4, 3.6)
+		local cf = f * CFrame.new(math.cos(a) * 12.3, 5.0, 14 + math.sin(a) * 12.3) * CFrame.Angles(rad(rng:NextNumber(-12, 12)), -a + rng:NextNumber(-0.4, 0.4), rad(rng:NextNumber(-12, 12)))
+		if i % 2 == 0 then
+			mk(m, "PoolRock", V3(d * 1.4, d * 0.8, d), cf, th.stone)
+		else
+			blob(m, "PoolRock", V3(d * 1.5, d * 0.6, d * 1.1), cf, th.stone:Lerp(th.dark, 0.4))
+		end
+	end
+	for i = 1, 5 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(3, 8)
+		blob(m, "PoolCrust", V3(rng:NextNumber(2.4, 4), 0.6, rng:NextNumber(1.8, 3)), f * CFrame.new(math.cos(a) * r, 5.7, 14 + math.sin(a) * r) * CFrame.Angles(0, a, 0), crust)
+	end
+	for i = 1, 6 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(1, 9)
+		blob(m, "Bubble", V3(1.2, 0.9, 1.2), f * CFrame.new(math.cos(a) * r, 5.8, 14 + math.sin(a) * r), hot, { mat = NEON })
+	end
+	do
+		local ea = Instance.new("Attachment")
+		ea.Name = "PoolEmbers"
+		ea.Parent = mk(m, "PoolEmit", V3(16, 0.2, 16), f * CFrame.new(0, 5.8, 14), lava, { alpha = 1 })
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/explosion01_core_main.dds"
+		pe.Color = ColorSequence.new(C(255, 190, 80), C(200, 60, 20))
+		pe.LightEmission, pe.LightInfluence = 1, 0
+		pe.Rate = 8
+		pe.Lifetime = NumberRange.new(1.2, 2.2)
+		pe.Speed = NumberRange.new(4, 9)
+		pe.SpreadAngle = Vector2.new(30, 30)
+		pe.Size = NumberSequence.new(0.9, 0.2)
+		pe.Acceleration = V3(0, -6, 0)
+		pe.Parent = ea.Parent
+		ea:Destroy()
+	end
 	-- КУЗНЯ ЧИТАЕМАЯ (22 сентября 2026, владелец: «подредактируй декорацию
 	-- на лаве, непонятно что это»): наковальня на колоде, молот, ГОРН
 	-- с трубой и углями, меха, стойка с клинками, ковш с лавой, заготовки
@@ -1316,22 +1449,49 @@ LAND.volcano = function(m, f, rng, th)
 				* CFrame.Angles(rad(rng:NextNumber(-12, 12)), rad(i * 30), rad(k * -14)), C(34, 28, 42))
 		end
 	end
-	-- череп дракона над проёмом
-	local sk = f * CFrame.new(0, 38, 14.6)
-	blob(m, "Skull", V3(11, 7.6, 7), sk, C(226, 214, 190))
-	blob(m, "Snout", V3(7, 4, 6), sk * CFrame.new(0, -2.4, 3.4), C(214, 200, 176))
+	-- ГОЛОВА ДРАКОНА НАД ПРОЁМОМ (владелец: «почини лицо дракона на вратах»):
+	-- прежний череп был шаром с глазами и зубами — читался мультяшным
+	-- черепом. Теперь голова смотрит в коридор: вытянутая морда с ноздрями,
+	-- надбровные гребни, горящие глаза в глазницах, нижняя челюсть
+	-- приоткрыта, клыки в два ряда, рога ДВУМЯ звеньями назад и вверх,
+	-- шипы по щекам и гребень по затылку.
+	local bone, boneD, hornC = C(66, 56, 62), C(46, 38, 44), C(210, 190, 160)
+	local sk = f * CFrame.new(0, 39.5, 12.6)
+	blob(m, "Head", V3(10, 7, 8), sk, bone)
+	blob(m, "Snout", V3(6.4, 4.2, 8), sk * CFrame.new(0, -1.2, 5.6), bone)
+	blob(m, "Nose", V3(5, 2.6, 3), sk * CFrame.new(0, -0.6, 9.2), boneD)
 	for e = -1, 1, 2 do
-		blob(m, "EyeHole", V3(2.6, 2, 1), sk * CFrame.new(e * 2.4, 0.6, 3.2), C(30, 20, 20))
-		blob(m, "EyeGlow", V3(1.4, 1.1, 0.6), sk * CFrame.new(e * 2.4, 0.6, 3.6), C(255, 120, 30), { mat = NEON })
-		blob(m, "Nostril", V3(0.9, 0.6, 0.5), sk * CFrame.new(e * 1.2, -2.2, 6.3), C(40, 30, 30))
-		-- рога дугой назад-вверх из двух звеньев
-		mk(m, "Horn", V3(1.8, 6, 1.8), sk * CFrame.new(e * 4.4, 4.4, -0.6) * CFrame.Angles(rad(-24), 0, rad(-e * 30)), C(60, 50, 54))
-		mk(m, "HornTip", V3(1.1, 4, 1.1), sk * CFrame.new(e * 6.6, 8.6, -2.6) * CFrame.Angles(rad(-50), 0, rad(-e * 16)), C(80, 70, 72))
-		for t = 0, 2 do
-			wedge(m, "Fang", V3(0.7, 1.8, 0.8), sk * CFrame.new(e * (0.9 + t * 1.2), -4.8, 5.4 - t * 0.4) * CFrame.Angles(rad(180), 0, 0), C(250, 244, 226))
+		blob(m, "Nostril", V3(1.1, 0.8, 0.6), sk * CFrame.new(e * 1.3, -0.1, 10.6), C(255, 120, 40), { mat = NEON })
+		-- надбровный гребень клином вперёд
+		mk(m, "Brow", V3(3.6, 1.4, 3), sk * CFrame.new(e * 2.6, 2.4, 3.2) * CFrame.Angles(rad(-12), rad(e * -14), rad(e * -10)), boneD)
+		blob(m, "EyeSocket", V3(2.6, 1.8, 1), sk * CFrame.new(e * 2.6, 1.0, 3.9), C(20, 12, 14))
+		blob(m, "Eye", V3(1.6, 1.0, 0.6), sk * CFrame.new(e * 2.6, 1.0, 4.3), C(255, 170, 40), { mat = NEON })
+		mk(m, "Pupil", V3(0.3, 0.9, 0.3), sk * CFrame.new(e * 2.6, 1.0, 4.6), C(40, 10, 10))
+		-- рога: основание назад-вверх, кончик загнут вверх
+		local r0 = sk * CFrame.new(e * 3.4, 3, -1.6) * CFrame.Angles(rad(-40), rad(e * 18), 0)
+		mk(m, "Horn", V3(2, 6, 2), r0 * CFrame.new(0, 3, 0), hornC)
+		local r1 = r0 * CFrame.new(0, 6, 0) * CFrame.Angles(rad(35), 0, 0)
+		mk(m, "HornTip", V3(1.3, 4.4, 1.3), r1 * CFrame.new(0, 2.2, 0), hornC:Lerp(C(255, 255, 255), 0.2))
+		for q = 0, 2 do
+			cylY(m, "HornRing", 2.3 - q * 0.2, 0.35, r0 * CFrame.new(0, 1 + q * 1.6, 0), hornC:Lerp(C(0, 0, 0), 0.25))
+		end
+		-- щёчные шипы веером
+		for q = 0, 2 do
+			mk(m, "CheekSpike", V3(0.8, 3.2 - q * 0.6, 0.8), sk * CFrame.new(e * 4.8, -1 + q * 1.2, 1 - q * 1.2) * CFrame.Angles(0, 0, rad(e * -(60 + q * 12))), boneD)
+		end
+		-- клыки верхней челюсти и нижней
+		for t = 0, 3 do
+			wedge(m, "Fang", V3(0.7, 1.6, 0.8), sk * CFrame.new(e * (0.8 + t * 0.7), -3.6, 8.6 - t * 1.4) * CFrame.Angles(rad(180), 0, 0), C(250, 244, 226))
+			wedge(m, "LowFang", V3(0.6, 1.3, 0.7), sk * CFrame.new(e * (0.8 + t * 0.7), -4.6, 7.8 - t * 1.4), C(250, 244, 226))
 		end
 	end
-	mk(m, "Brow", V3(8.6, 1.2, 1.6), sk * CFrame.new(0, 2.2, 3.1), C(196, 182, 160))
+	-- нижняя челюсть приоткрыта, внутри жар
+	blob(m, "Jaw", V3(5.6, 1.6, 7.4), sk * CFrame.new(0, -5.2, 4.6) * CFrame.Angles(rad(8), 0, 0), boneD)
+	blob(m, "Maw", V3(4.2, 1.2, 5), sk * CFrame.new(0, -4.1, 5.8), C(255, 110, 30), { mat = NEON })
+	-- гребень по затылку
+	for q = 0, 3 do
+		wedge(m, "Crest", V3(0.8, 3 - q * 0.4, 2.4), sk * CFrame.new(0, 3.6 - q * 0.5, -1.8 - q * 1.8) * CFrame.Angles(0, math.pi, 0), boneD)
+	end
 	-- цепи с перекладины: звенья поочерёдно повёрнуты на 90°
 	for k = -1, 1, 2 do
 		for i = 0, 5 do
@@ -1698,20 +1858,39 @@ end
 local function infTapestry(m, f, rng, th)
 	local w, h = rng:NextNumber(5, 8), rng:NextNumber(9, 16)
 	local y = rng:NextNumber(15, 24)
+	local gold = C(246, 200, 84)
 	mk(m, "Rod", V3(w + 2.6, 0.9, 0.9), f * CFrame.new(0, y + h / 2, 1.2), th.dark)
+	for k = -1, 1, 2 do
+		blob(m, "RodKnob", V3(1.3, 1.3, 1.3), f * CFrame.new(k * (w / 2 + 1.4), y + h / 2, 1.2), gold)
+		mk(m, "RodBracket", V3(0.6, 1.4, 1.4), f * CFrame.new(k * (w / 2 + 0.6), y + h / 2 + 0.2, 0.6), th.dark)
+	end
 	mk(m, "Cloth", V3(w, h, 0.5), f * CFrame.new(0, y, 1.0), th.cloth)
+	for k = -1, 1, 2 do
+		mk(m, "Border", V3(w * 0.1, h, 0.6), f * CFrame.new(k * w * 0.45, y, 1.1), gold)
+	end
+	mk(m, "Band", V3(w * 0.9, h * 0.08, 0.6), f * CFrame.new(0, y + h * 0.36, 1.1), th.dark)
 	mk(m, "Hem", V3(w, 1.5, 0.6), f * CFrame.new(0, y - h / 2 + 0.7, 1.05), th.dark)
-	mk(m, "Emblem", V3(w * 0.46, w * 0.46, 0.4), f * CFrame.new(0, y + h * 0.12, 1.3), th.emblem)
+	cylZ(m, "EmblemRing", w * 0.6, 0.4, f * CFrame.new(0, y + h * 0.05, 1.2), gold)
+	cylZ(m, "Emblem", w * 0.46, 0.5, f * CFrame.new(0, y + h * 0.05, 1.35), th.emblem)
+	mk(m, "EmblemMark", V3(w * 0.12, w * 0.3, 0.3), f * CFrame.new(0, y + h * 0.05, 1.65), th.dark)
 	for k = -1, 1, 2 do
 		mk(m, "Tail", V3(w * 0.28, 2.6, 0.5), f * CFrame.new(k * w * 0.3, y - h / 2 - 1.2, 1.0)
 			* CFrame.Angles(0, 0, rad(k * 5)), th.cloth)
+		blob(m, "Tassel", V3(0.8, 1.6, 0.8), f * CFrame.new(k * w * 0.3, y - h / 2 - 3, 1.0), gold)
 	end
 end
 
 local function infSconce(m, f, rng, th)
 	local y = rng:NextNumber(12, 21)
 	mk(m, "Plate", V3(3.6, 5.2, 0.7), f * CFrame.new(0, y - 1, 0.9), th.stone)
+	mk(m, "PlateRim", V3(4.2, 5.8, 0.5), f * CFrame.new(0, y - 1, 0.6), th.dark)
+	for k = -1, 1, 2 do
+		for e = -1, 1, 2 do
+			blob(m, "Bolt", V3(0.6, 0.6, 0.4), f * CFrame.new(k * 1.3, y - 1 + e * 2.1, 1.3), th.dark)
+		end
+	end
 	mk(m, "Corbel", V3(1.4, 1.4, 3.4), f * CFrame.new(0, y + 1.6, 1.9), th.dark)
+	wedge(m, "Strut", V3(0.8, 2.4, 2.6), f * CFrame.new(0, y, 2.2) * CFrame.Angles(math.pi, 0, 0), th.dark)
 	lantern(m, f * CFrame.new(0, y + 1.6, 2.2), rng:NextNumber(0.9, 1.25), th.wood, th.glow)
 end
 
@@ -1738,9 +1917,20 @@ end
 local function infRelief(m, f, rng, th)
 	local d = rng:NextNumber(6, 10)
 	local y = rng:NextNumber(14, 26)
+	local gold = C(246, 200, 84)
 	mk(m, "Frame", V3(d + 2.6, d + 2.6, 0.8), f * CFrame.new(0, y, 0.9), th.dark)
+	for k = -1, 1, 2 do
+		for e = -1, 1, 2 do
+			mk(m, "Corner", V3(1.6, 1.6, 0.5), f * CFrame.new(k * (d / 2 + 0.9), y + e * (d / 2 + 0.9), 1.4), gold)
+		end
+	end
 	cylZ(m, "Disc", d, 1.0, f * CFrame.new(0, y, 1.5), th.stone)
-	cylZ(m, "DiscIn", d * 0.62, 0.9, f * CFrame.new(0, y, 2.0), th.accent)
+	cylZ(m, "DiscRing", d * 0.82, 1.05, f * CFrame.new(0, y, 1.6), th.dark)
+	cylZ(m, "DiscIn", d * 0.62, 1.1, f * CFrame.new(0, y, 1.8), th.accent)
+	for i = 0, 7 do
+		local a = rad(i * 45)
+		mk(m, "Ray", V3(0.5, d * 0.14, 0.4), f * CFrame.new(math.cos(a) * d * 0.36, y + math.sin(a) * d * 0.36, 2.4) * CFrame.Angles(0, 0, a - rad(90)), gold)
+	end
 	mk(m, "Mark", V3(d * 0.3, d * 0.3, 0.5), f * CFrame.new(0, y, 2.5), th.emblem)
 	for k = -1, 1, 2 do
 		mk(m, "Stud", V3(1.2, 1.2, 0.6), f * CFrame.new(k * (d / 2 + 1.7), y, 1.2), th.stone)
@@ -1940,19 +2130,36 @@ end
 -- стоят в 2–7 студах от лица и тоже никого не задевают.
 
 local function footCrate(m, f, rng, th)
+	-- ящики с досками крест-накрест, уголками и гвоздями, мешок сверху
 	local w = rng:NextNumber(2.6, 4)
 	local n = rng:NextInteger(1, 3)
 	for i = 1, n do
-		mk(m, "Crate", V3(w, w * 0.85, w), f * CFrame.new((i - 2) * (w + 0.4), w * 0.45 + (i == 2 and w * 0.9 or 0), 3.2)
-			* CFrame.Angles(0, rad(rng:NextNumber(-12, 12)), 0), th.wood)
+		local cf = f * CFrame.new((i - 2) * (w + 0.4), w * 0.45 + (i == 2 and w * 0.9 or 0), 3.2) * CFrame.Angles(0, rad(rng:NextNumber(-12, 12)), 0)
+		mk(m, "Crate", V3(w, w * 0.85, w), cf, th.wood)
+		for e = -1, 1, 2 do
+			mk(m, "Slat", V3(w * 1.1, 0.35, 0.3), cf * CFrame.new(0, 0, w / 2 + 0.1) * CFrame.Angles(0, 0, e * 0.7), th.wood:Lerp(C(0, 0, 0), 0.25))
+		end
+		for e = -1, 1, 2 do
+			mk(m, "Edge", V3(0.35, w * 0.87, 0.35), cf * CFrame.new(e * w / 2, 0, w / 2 + 0.05), th.wood:Lerp(C(0, 0, 0), 0.35))
+		end
+	end
+	if rng:NextNumber() < 0.5 then
+		blob(m, "Sack", V3(w * 0.8, w * 0.7, w * 0.7), f * CFrame.new(w + 1.6, w * 0.35, 4), C(214, 190, 140))
+		mk(m, "SackTie", V3(0.8, 0.4, 0.8), f * CFrame.new(w + 1.6, w * 0.72, 4), th.dark)
 	end
 end
 
 local function footBarrel(m, f, rng, th)
 	for i = 1, rng:NextInteger(1, 2) do
 		local h = rng:NextNumber(3.4, 4.6)
-		cylY(m, "Barrel", h * 0.62, h, f * CFrame.new((i - 1.5) * 4, h / 2, 3.4), th.wood)
-		cylY(m, "Hoop", h * 0.66, 0.5, f * CFrame.new((i - 1.5) * 4, h * 0.72, 3.4), th.dark)
+		local c = f * CFrame.new((i - 1.5) * 4, h / 2, 3.4)
+		cylY(m, "Barrel", h * 0.62, h, c, th.wood)
+		cylY(m, "Belly", h * 0.68, h * 0.5, c, th.wood:Lerp(C(255, 255, 255), 0.06))
+		for _, dy in ipairs({ -0.36, 0, 0.36 }) do
+			cylY(m, "Hoop", h * (dy == 0 and 0.7 or 0.66), 0.4, c * CFrame.new(0, dy * h, 0), th.dark)
+		end
+		cylY(m, "Lid", h * 0.56, 0.2, c * CFrame.new(0, h / 2 + 0.05, 0), th.wood:Lerp(C(0, 0, 0), 0.2))
+		mk(m, "Tap", V3(0.4, 0.4, 0.8), c * CFrame.new(0, -h * 0.2, h * 0.36), th.dark)
 	end
 end
 
@@ -1970,7 +2177,19 @@ end
 local function footBush(m, f, rng, th)
 	for _ = 1, rng:NextInteger(2, 3) do
 		local d = rng:NextNumber(3, 5.4)
-		blob(m, "Bush", V3(d, d * 0.8, d), f * CFrame.new(rng:NextNumber(-4, 4), d * 0.4, rng:NextNumber(2.5, 5)), th.accent)
+		local c = f * CFrame.new(rng:NextNumber(-4, 4), d * 0.4, rng:NextNumber(2.5, 5))
+		blob(m, "Bush", V3(d, d * 0.8, d), c, th.accent)
+		for k = 0, 2 do
+			local a = k * 2.1
+			blob(m, "BushTuft", V3(d * 0.45, d * 0.36, d * 0.45), c * CFrame.new(math.cos(a) * d * 0.38, d * 0.12, math.sin(a) * d * 0.38), th.accent:Lerp(C(0, 0, 0), 0.12))
+		end
+		blob(m, "BushShine", V3(d * 0.4, d * 0.2, d * 0.36), c * CFrame.new(-d * 0.1, d * 0.34, -d * 0.1), th.accent:Lerp(C(255, 255, 255), 0.25))
+		if rng:NextNumber() < 0.5 then
+			for k = 0, 3 do
+				local a = k * 1.6 + 0.4
+				blob(m, "Berry", V3(0.6, 0.6, 0.6), c * CFrame.new(math.cos(a) * d * 0.46, d * 0.1, math.sin(a) * d * 0.46), C(236, 70, 90))
+			end
+		end
 	end
 end
 
@@ -1978,8 +2197,16 @@ local function footPost(m, f, rng, th)
 	local h = rng:NextNumber(7, 11)
 	cylY(m, "Post", 1.4, h, f * CFrame.new(0, h / 2, 4), th.wood)
 	mk(m, "PostFoot", V3(3, 1, 3), f * CFrame.new(0, 0.5, 4), th.dark)
+	mk(m, "PostFoot2", V3(2.2, 0.7, 2.2), f * CFrame.new(0, 1.3, 4), th.dark)
+	cylY(m, "PostRing", 1.7, 0.4, f * CFrame.new(0, h * 0.7, 4), th.dark)
 	mk(m, "Head", V3(2.4, 2.4, 2.4), f * CFrame.new(0, h + 0.8, 4), th.glow, { mat = NEON, alpha = 0.12 })
+	for k = 0, 3 do
+		local a = rad(45 + k * 90)
+		mk(m, "Cage", V3(0.3, 2.6, 0.3), f * CFrame.new(math.cos(a) * 1.35, h + 0.8, 4 + math.sin(a) * 1.35), th.dark)
+	end
 	mk(m, "Hat", V3(3.4, 0.8, 3.4), f * CFrame.new(0, h + 2.2, 4), th.dark)
+	pyramid(m, "HatTop", 2.6, 1.4, f * CFrame.new(0, h + 2.6, 4), th.dark)
+	blob(m, "HatKnob", V3(0.7, 0.7, 0.7), f * CFrame.new(0, h + 4.2, 4), C(246, 200, 84))
 end
 
 local function footPlanks(m, f, rng, th)
@@ -1994,9 +2221,21 @@ local FOOTS = { footCrate, footBarrel, footRocks, footBush, footPost, footPlanks
 
 local FOOT_ACCENT = {}
 
-FOOT_ACCENT.meadow = function(m, f, _rng, th)
-	cylY(m, "Hay", 4.4, 3.4, f * CFrame.new(0, 2.2, 3.6) * CFrame.Angles(0, 0, rad(90)), C(240, 206, 120))
-	mk(m, "Tie", V3(4.6, 0.6, 0.6), f * CFrame.new(0, 2.2, 3.6), th.dark)
+FOOT_ACCENT.meadow = function(m, f, rng, th)
+	-- тюк сена: торцы светлее, две обвязки, вилы прислонены, соломинки
+	local c = f * CFrame.new(0, 2.2, 3.6)
+	cylZ(m, "Hay", 4.4, 5.4, c, C(240, 206, 120))
+	for k = -1, 1, 2 do
+		cylZ(m, "HayEnd", 3.8, 0.2, c * CFrame.new(0, 0, k * 2.75), C(250, 226, 150))
+		cylZ(m, "HayTie", 4.6, 0.35, c * CFrame.new(0, 0, k * 1.3), th.dark)
+	end
+	for i = 1, 5 do
+		mk(m, "Straw", V3(0.15, 0.15, 1.8), c * CFrame.new(rng:NextNumber(-2, 2), rng:NextNumber(1.6, 2.2), rng:NextNumber(-2, 2)) * CFrame.Angles(rng:NextNumber(-1, 1), rng:NextNumber(0, 3), 0), C(250, 226, 150))
+	end
+	mk(m, "ForkHandle", V3(0.4, 7, 0.4), f * CFrame.new(3.2, 3.2, 2.2) * CFrame.Angles(rad(-14), 0, rad(-10)), th.wood)
+	for k = -1, 1 do
+		mk(m, "ForkTine", V3(0.2, 1.6, 0.2), f * CFrame.new(3.8 + k * 0.4, 7.2, 1.3) * CFrame.Angles(rad(-14), 0, rad(-10)), th.dark)
+	end
 end
 
 FOOT_ACCENT.tropics = function(m, f, rng, th)
@@ -2093,31 +2332,44 @@ end
 -- венец зубцов по кругу, островерхая крыша ступенями, флажок. Тема меняет
 -- макушку (космос — купол обсерватории с антенной, небо — золотой купол),
 -- у луга, джунглей и сакуры вперемешку с деревьями.
-local CROWN_KIND = {
-	meadow = { "turret", "tree" }, jungle = { "tree", "turret" }, sakura = { "turret", "tree" },
-}
+-- деревья на макушке стены сняты (владелец: «на первой локации деревья
+-- с очень высоким стволом на стенах — убрать вообще»)
+local CROWN_KIND = {}
 local CROWN_DEFAULT = { "turret" }
 
 local function crownPiece(m, f, th, rng, kind)
 	if kind == "turret" then
+		-- ДВА ВИДА БАШЕНКИ, ЧАСТИ НЕ ВХОДЯТ ДРУГ В ДРУГА (26 сентября 2026;
+		-- владелец: «на башнях части залазят друг на друга и багается» —
+		-- нижний барабан крыши резал зубцы). С крышей — зубцов нет, крыша
+		-- лежит на карнизе; с зубцами — крыши нет, над венцом флаг.
 		local h = rng:NextNumber(10, 16)
 		local d = rng:NextNumber(8, 10)
 		local z = -1.4
+		local stone = th.stone
 		cylY(m, "TurretBase", d + 1.6, 2.4, f * CFrame.new(0, 1.2, z), th.dark)
-		cylY(m, "Turret", d, h, f * CFrame.new(0, 2.4 + h / 2, z), th.stone)
-		cylY(m, "TurretBand", d + 0.6, 0.8, f * CFrame.new(0, 2.4 + h * 0.4, z), th.dark)
+		cylY(m, "Turret", d, h, f * CFrame.new(0, 2.4 + h / 2, z), stone)
+		-- пояса кладки через ряд и тёмные швы
+		for r = 1, math.floor(h / 3.2) do
+			cylY(m, "Course", d + 0.3, 0.35, f * CFrame.new(0, 2.4 + r * 3.2, z), stone:Lerp(th.dark, 0.35))
+		end
+		cylY(m, "TurretBand", d + 0.8, 0.9, f * CFrame.new(0, 2.4 + h * 0.4, z), th.dark)
 		for i = 0, 2 do
 			local a = rad(-60 + i * 60)
-			local cf = f * CFrame.new(0, 2.4 + h * 0.66, z) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, d / 2 - 0.1)
-			mk(m, "Slit", V3(1.1, 2.6, 0.6), cf, th.glow, { mat = NEON, alpha = 0.25 })
-			mk(m, "SlitFrame", V3(1.9, 0.5, 0.7), cf * CFrame.new(0, 1.5, 0), th.dark)
+			local cf = f * CFrame.new(0, 2.4 + h * 0.66, z) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, d / 2 + 0.05)
+			mk(m, "Slit", V3(1.1, 2.6, 0.3), cf, th.glow, { mat = NEON, alpha = 0.25 })
+			mk(m, "SlitFrame", V3(1.9, 0.5, 0.5), cf * CFrame.new(0, 1.55, 0.1), th.dark)
+			mk(m, "SlitSill", V3(1.9, 0.4, 0.6), cf * CFrame.new(0, -1.5, 0.12), th.dark)
 		end
+		-- дверца у подножия на стороне коридора
+		local dc = f * CFrame.new(0, 3.9, z + d / 2 + 0.05)
+		mk(m, "Door", V3(2.2, 3, 0.3), dc, th.wood)
+		cylZ(m, "DoorArch", 2.2, 0.3, dc * CFrame.new(0, 1.5, 0), th.wood)
 		local top = 2.4 + h
 		cylY(m, "Corbel", d + 2.4, 1.4, f * CFrame.new(0, top + 0.7, z), th.dark)
 		for i = 0, 7 do
-			local a = rad(i * 45)
-			mk(m, "Merlon", V3(2, 2.2, 1.4), f * CFrame.new(0, top + 2.5, z) * CFrame.Angles(0, a, 0)
-				* CFrame.new(0, 0, (d + 1.6) / 2), th.stone)
+			local a = rad(i * 45 + 22.5)
+			mk(m, "Console", V3(0.9, 1.2, 1.2), f * CFrame.new(0, top - 0.6, z) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, d / 2 + 0.6), th.dark)
 		end
 		if th == TH.cosmos then
 			blob(m, "Dome", V3(d, d * 0.8, d), f * CFrame.new(0, top + 1.6, z), C(200, 206, 226))
@@ -2127,14 +2379,25 @@ local function crownPiece(m, f, th, rng, kind)
 		elseif th == TH.sky then
 			blob(m, "Dome", V3(d, d * 0.9, d), f * CFrame.new(0, top + 1.6, z), th.accent)
 			blob(m, "DomeTip", V3(1.4, 2.2, 1.4), f * CFrame.new(0, top + 6.3, z), C(255, 248, 210))
-		else
-			-- островерхая крыша: пять сужающихся барабанов, свес над венцом
+		elseif rng:NextNumber() < 0.5 then
+			-- с крышей: барабаны сужаются от карниза, у каждого свой пояс
 			for i = 0, 4 do
-				local dd = (d + 2.4) * (1 - i / 5.4)
-				cylY(m, "Roof", dd, 1.6, f * CFrame.new(0, top + 1.8 + i * 1.5, z), i % 2 == 0 and th.accent or th.accent:Lerp(C(0, 0, 0), 0.15))
+				local dd = (d + 2.0) * (1 - i / 5.6)
+				cylY(m, "Roof", dd, 1.6, f * CFrame.new(0, top + 2.2 + i * 1.5, z), i % 2 == 0 and th.accent or th.accent:Lerp(C(0, 0, 0), 0.15))
 			end
-			mk(m, "FlagPole", V3(0.4, 5, 0.4), f * CFrame.new(0, top + 11, z), th.dark)
-			wedge(m, "Flag", V3(0.25, 2, 3.4), f * CFrame.new(1.7, top + 12.4, z) * CFrame.Angles(0, rad(90), 0), th.cloth)
+			blob(m, "Finial", V3(1.2, 1.8, 1.2), f * CFrame.new(0, top + 10.4, z), C(246, 200, 84))
+			mk(m, "FlagPole", V3(0.4, 4, 0.4), f * CFrame.new(0, top + 13, z), th.dark)
+			wedge(m, "Flag", V3(0.25, 2, 3.4), f * CFrame.new(1.7, top + 14, z) * CFrame.Angles(0, rad(90), 0), th.cloth)
+		else
+			-- с зубцами: венец из восьми, площадка, флаг посередине
+			cylY(m, "Deck", d + 1.4, 0.4, f * CFrame.new(0, top + 1.6, z), th.dark:Lerp(C(0, 0, 0), 0.2))
+			for i = 0, 7 do
+				local a = rad(i * 45)
+				mk(m, "Merlon", V3(2, 2.2, 1.4), f * CFrame.new(0, top + 2.5, z) * CFrame.Angles(0, a, 0)
+					* CFrame.new(0, 0, (d + 1.6) / 2), stone)
+			end
+			mk(m, "FlagPole", V3(0.4, 8, 0.4), f * CFrame.new(0, top + 5.4, z), th.dark)
+			wedge(m, "Flag", V3(0.25, 2.4, 4), f * CFrame.new(2, top + 8.2, z) * CFrame.Angles(0, rad(90), 0), th.cloth)
 		end
 	else
 		local h = rng:NextNumber(10, 18)
