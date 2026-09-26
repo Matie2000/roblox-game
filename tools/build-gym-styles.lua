@@ -47,8 +47,12 @@ local rad = math.rad
 local ROOT = "GymStyles"
 local CX, CZ = 1240, 290
 local TOP = 1.0
-local PLATE_W, PLATE_D = 620, 380
-local ROW_FAR, ROW_NEAR = -108, 26
+-- 26 сентября 2026: площадка расширена под перемешанную линейку
+-- (грифы вперемешку с предметами, 3 ряда по 8) и под второй, «оверхед»,
+-- манекен в истинном игровом размере.
+local PLATE_W, PLATE_D = 940, 700
+local ROW_FAR, ROW_MID, ROW_NEW = -190, -20, 150
+local DUMMY_Z = 300
 local SCALE = 2.4
 local NEON = Enum.Material.Neon
 
@@ -282,17 +286,29 @@ local function harness(m, s, side, col)
 	-- гильза-втулка (не крутится сама по себе, но читается как втулка под блины)
 	cylX(m, "Sleeve", H.sleeveLen * s, H.sleeveD * s, CFrame.new(side * H.sleeveX * s, 0, 0), col.tube)
 	cylX(m, "SleeveRing", H.ringLen * s, H.ringD * s, CFrame.new(side * H.sleeveX * s, 0, 0), col.ring)
-	-- бушинг — утолщение гильзы прямо под блинами
+	-- насечка гильзы — два тонких рифлёных кольца (26 сентября: больше деталей на ВСЕХ грифах разом)
+	for k = -1, 1, 2 do
+		cylX(m, "SleeveKnurl", H.ringLen * 0.55 * s, (H.sleeveD - 0.04) * s,
+			CFrame.new(side * (H.sleeveX + k * 0.32) * s, 0, 0), col.ring)
+	end
+	-- бушинг — утолщение гильзы прямо под блинами, плюс декоративный поясок
 	cylX(m, "Bushing", H.bushLen * s, H.bushD * s, CFrame.new(side * H.bushX * s, 0, 0), col.bush)
-	-- фиксирующий хомут с двумя болтами
+	cylX(m, "BushCap", H.bushLen * 0.5 * s, (H.bushD + 0.1) * s, CFrame.new(side * (H.bushX - 0.34) * s, 0, 0), col.ring)
+	-- фиксирующий хомут с ЧЕТЫРЬМЯ болтами
 	cylX(m, "Lock", H.lockLen * s, H.lockD * s, CFrame.new(side * H.lockX * s, 0, 0), col.lock)
 	for k = -1, 1, 2 do
-		blob(m, "LockBolt", V3(0.24 * s, 0.24 * s, 0.24 * s),
-			CFrame.new(side * H.lockX * s, k * H.lockD * 0.42 * s, 0), col.ring)
+		for j = -1, 1, 2 do
+			blob(m, "LockBolt", V3(0.2 * s, 0.2 * s, 0.2 * s),
+				CFrame.new(side * (H.lockX + j * 0.05) * s, k * H.lockD * 0.42 * s, j * H.lockD * 0.28 * s), col.ring)
+		end
 	end
-	-- два стальных диска убывающего калибра — big → small, реальный вес перед темой
+	-- два стальных диска убывающего калибра — big → small, реальный вес перед темой,
+	-- между ними втулки-эмблемы и проставка, чтобы швы не были голыми
 	disc(m, s, side * H.p1X, H.p1D, H.p1T, col.plateBig, col.plateBigRim)
+	cylX(m, "PlateHub", H.p1T * 0.65 * s, H.p1D * 0.32 * s, CFrame.new(side * (H.p1X + 0.02) * s, 0, 0), col.ring)
+	cylX(m, "Spacer", 0.16 * s, H.p2D * 1.02 * s, CFrame.new(side * (H.p1X + H.p2X) / 2 * s, 0, 0), col.plateSmallRim)
 	disc(m, s, side * H.p2X, H.p2D, H.p2T, col.plateSmall, col.plateSmallRim)
+	cylX(m, "PlateHub2", H.p2T * 0.65 * s, H.p2D * 0.3 * s, CFrame.new(side * (H.p2X + 0.02) * s, 0, 0), col.ring)
 end
 
 ----------------------------------------------------------------
@@ -604,54 +620,140 @@ end }
 
 VARIANTS[8] = { key = "8", name = "ДРАКОН", tier = "8 ступень", tone = C(246, 196, 76),
 build = function(m, s)
-	local GOLD2, GOLD_D2, RED = C(250, 204, 92), C(186, 134, 36), C(196, 52, 48)
+	-- ПЕРЕДЕЛАН 26 сентября 2026: владелец — «непонятно, что это дракон вообще».
+	-- Теперь читаемая голова (морда+рога+клыки+усы+веки) КРУПНЕЕ, короткая
+	-- чешуйчатая шея тремя убывающими кольцами, и КРЫЛЬЯ за плечами — самый
+	-- быстрый сигнал «дракон» на силуэте, как у Феникса/Валькирии в игре.
+	local GOLD2, GOLD_D2, RED, RED_D = C(250, 204, 92), C(186, 134, 36), C(196, 52, 48), C(140, 32, 30)
+	local SCALE_C, SCALE_D = C(230, 176, 64), C(160, 112, 40)
 	cylX(m, "Bar", 13.6 * s, 0.52 * s, CFrame.new(), GOLD_D2)
 	cylX(m, "Pad", 2.7 * s, 0.95 * s, CFrame.new(), RED)
+	for k = -1, 1, 2 do
+		cylX(m, "Wrap", 0.26 * s, 0.98 * s, CFrame.new(k * 1.0 * s, 0, 0), RED_D)
+	end
 	for k = -3, 3 do
-		cylX(m, "Scale", 0.3 * s, 0.75 * s, CFrame.new(k * 0.8 * s, 0, 0), GOLD2)
+		cylX(m, "Scale", 0.3 * s, 0.78 * s, CFrame.new(k * 0.8 * s, 0, 0), (k % 2 == 0) and SCALE_C or SCALE_D)
 	end
 	for side = -1, 1, 2 do
 		harness(m, s, side, { tube = GOLD_D2, ring = RED, bush = GOLD_D2, lock = RED,
 			plateBig = GOLD2, plateBigRim = GOLD_D2, plateSmall = RED, plateSmallRim = GOLD_D2 })
 		local cx = side * 6.0 * s
-		-- голова дракона: череп, морда, челюсть, рога, усы
-		blob(m, "Head", V3(3.0 * s, 2.6 * s, 3.4 * s), CFrame.new(cx, 0.2 * s, 0), GOLD2)
-		blob(m, "Muzzle", V3(2.0 * s, 1.7 * s, 2.4 * s), CFrame.new(cx, -0.3 * s, 2.0 * s), GOLD2)
-		mk(m, "Jaw", "block", V3(1.8 * s, 0.7 * s, 2.2 * s), CFrame.new(cx, -1.2 * s, 1.9 * s), GOLD_D2)
+
+		-- ШЕЯ — три чешуйчатых кольца убывающего калибра плюс гребень-шипы
+		for k = 0, 2 do
+			local nx = cx - side * (0.95 - k * 0.32) * s
+			local ny = math.sin(k * 1.3) * 0.35 * s
+			local nd = (2.7 - k * 0.35) * s
+			cylX(m, "NeckRing", 0.58 * s, nd, CFrame.new(nx, ny, 0), (k % 2 == 0) and SCALE_C or SCALE_D)
+			mk(m, "Spike", "block", V3(0.32 * s, (1.0 - k * 0.15) * s, 0.32 * s),
+				CFrame.new(nx, ny + nd * 0.5, 0) * CFrame.Angles(0, 0, rad(side * -10)), RED)
+		end
+
+		-- ГОЛОВА — крупная и читаемая: череп, бровь, морда, ноздри, пасть с зубами
+		blob(m, "Head", V3(3.6 * s, 3.0 * s, 3.8 * s), CFrame.new(cx, 0.25 * s, 0), GOLD2)
+		blob(m, "Brow", V3(3.4 * s, 1.0 * s, 1.2 * s), CFrame.new(cx, 1.5 * s, 1.3 * s), SCALE_D)
+		blob(m, "Muzzle", V3(2.2 * s, 1.7 * s, 2.7 * s), CFrame.new(cx, -0.35 * s, 2.3 * s), GOLD2)
+		blob(m, "Snout", V3(1.5 * s, 1.15 * s, 1.3 * s), CFrame.new(cx, -0.55 * s, 3.5 * s), GOLD2)
 		for k = -1, 1, 2 do
-			blob(m, "Eye", V3(0.8 * s, 0.8 * s, 0.6 * s), CFrame.new(cx + k * 0.9 * s, 0.6 * s, 1.9 * s), C(255, 90, 60), NEON)
-			mk(m, "Horn", "block", V3(0.6 * s, 2.6 * s, 0.6 * s),
-				CFrame.new(cx + k * 1.0 * s, 1.9 * s, -0.6 * s) * CFrame.Angles(rad(-22), 0, rad(k * 20)), GOLD_D2)
-			mk(m, "Whisker", "block", V3(0.3 * s, 0.3 * s, 3.4 * s),
-				CFrame.new(cx + k * 1.3 * s, -0.4 * s, 2.6 * s) * CFrame.Angles(0, rad(k * 22), 0), RED)
-			mk(m, "Fang", "block", V3(0.3 * s, 0.8 * s, 0.3 * s), CFrame.new(cx + k * 0.6 * s, -1.0 * s, 2.7 * s), C(255, 250, 240))
+			blob(m, "Nostril", V3(0.42 * s, 0.42 * s, 0.42 * s), CFrame.new(cx + k * 0.55 * s, -0.35 * s, 4.05 * s), C(60, 30, 26))
 		end
-		-- грива-блин: язычки вокруг головы
-		for k = 0, 9 do
-			local a = rad(k * 36 + 15)
-			mk(m, "Mane", "block", V3(0.55 * s, (2.2 - (k % 3) * 0.5) * s, 0.7 * s),
-				CFrame.new(cx, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 2.4 * s, -0.4 * s)
-					* CFrame.Angles(rad(-14), 0, 0), (k % 2 == 0) and RED or GOLD2)
+		mk(m, "Jaw", "block", V3(1.9 * s, 0.75 * s, 2.5 * s), CFrame.new(cx, -1.3 * s, 2.2 * s), GOLD_D2)
+		mk(m, "Chin", "block", V3(1.3 * s, 0.5 * s, 1.3 * s), CFrame.new(cx, -1.55 * s, 3.4 * s), GOLD_D2)
+		for k = -2, 2 do
+			mk(m, "Tooth", "block", V3(0.3 * s, 0.62 * s, 0.3 * s), CFrame.new(cx + k * 0.5 * s, -0.85 * s, 3.35 * s), C(255, 250, 240))
+			mk(m, "FangLow", "block", V3(0.26 * s, 0.42 * s, 0.26 * s), CFrame.new(cx + k * 0.46 * s, -1.55 * s, 3.3 * s), C(255, 250, 240))
 		end
-		cylX(m, "Collar", 0.5 * s, 4.6 * s, CFrame.new(cx - side * 1.2 * s, 0, 0), GOLD_D2)
-		-- пламя из пасти
-		local fl = blob(m, "Flame", V3(1.4 * s, 1.4 * s, 2.6 * s), CFrame.new(cx, -0.6 * s, 3.6 * s), C(255, 150, 40), NEON)
-		fl.Transparency = 0.15
+		for k = -1, 1, 2 do
+			mk(m, "Fang", "block", V3(0.34 * s, 1.0 * s, 0.34 * s), CFrame.new(cx + k * 1.05 * s, -0.8 * s, 3.3 * s), C(255, 250, 240))
+			blob(m, "Eye", V3(0.85 * s, 0.85 * s, 0.6 * s), CFrame.new(cx + k * 1.0 * s, 0.65 * s, 2.15 * s), C(255, 90, 60), NEON)
+			blob(m, "Pupil", V3(0.18 * s, 0.5 * s, 0.2 * s), CFrame.new(cx + k * 1.0 * s, 0.65 * s, 2.42 * s), C(20, 10, 10))
+			mk(m, "Lid", "block", V3(0.9 * s, 0.28 * s, 0.5 * s), CFrame.new(cx + k * 1.0 * s, 1.05 * s, 2.15 * s), GOLD2)
+			mk(m, "HornBase", "block", V3(0.7 * s, 1.7 * s, 0.7 * s),
+				CFrame.new(cx + k * 1.1 * s, 1.9 * s, -0.3 * s) * CFrame.Angles(rad(-16), 0, rad(k * 12)), GOLD_D2)
+			mk(m, "HornTip", "block", V3(0.5 * s, 1.7 * s, 0.5 * s),
+				CFrame.new(cx + k * 1.1 * s, 3.3 * s, -1.15 * s) * CFrame.Angles(rad(-46), 0, rad(k * 14)), SCALE_D)
+			local wpts = { V3(k * 1.3, -0.35, 3.0), V3(k * 2.2, -0.55, 3.7), V3(k * 3.0, -0.3, 4.1) }
+			for wk = 1, #wpts - 1 do
+				local a1, a2 = wpts[wk] * s, wpts[wk + 1] * s
+				local mid = (a1 + a2) / 2
+				local len = (a2 - a1).Magnitude
+				mk(m, "Whisker", "block", V3(len, 0.14 * s, 0.14 * s),
+					CFrame.new(V3(cx, 0, 0) + mid) * CFrame.lookAt(V3(), a2 - a1).Rotation, RED)
+			end
+		end
+		for k = 0, 7 do
+			local a = rad(k * 45 + 15)
+			mk(m, "Mane", "block", V3(0.5 * s, (2.0 - (k % 3) * 0.4) * s, 0.65 * s),
+				CFrame.new(cx, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 2.3 * s, -1.0 * s)
+					* CFrame.Angles(rad(-18), 0, 0), (k % 2 == 0) and RED or GOLD2)
+		end
+
+		-- КРЫЛЬЯ за плечами — веер костяных «пальцев» разной длины (короткий у
+		-- корня, длинный к когтю) и между ними перепонка ПЛАСТИНАМИ (не один
+		-- блин-эллипсоид: тот читался щитом, а не крылом) — кончики пальцев
+		-- торчат ЗА перепонку, как у настоящего крыла нетопыря.
+		local wingCx = cx - side * 3.0 * s
+		for wside = -1, 1, 2 do
+			local root = V3(wingCx, 0.5 * s, wside * 0.4 * s)
+			local WF = CFrame.new(root) * CFrame.Angles(0, 0, rad(wside * -30))
+			local FN = 5
+			local lens = {}
+			for fk = 0, FN - 1 do
+				lens[fk] = (1.8 + fk * 1.05) * s
+			end
+			for fk = 0, FN - 2 do
+				local amid = rad((fk + 0.5) * 15 - 8)
+				local lmin = math.min(lens[fk], lens[fk + 1]) * 0.82
+				local panel = mk(m, "Membrane", "block", V3(0.16 * s, lmin, 1.5 * s),
+					WF * CFrame.Angles(amid, 0, 0) * CFrame.new(0, lmin / 2, 0), RED_D)
+				panel.Transparency = 0.3
+			end
+			for fk = 0, FN - 1 do
+				local a = rad(fk * 15 - 8)
+				local len = lens[fk]
+				mk(m, "WingBone", "block", V3(0.2 * s, len, 0.2 * s), WF * CFrame.Angles(a, 0, 0) * CFrame.new(0, len / 2, 0), GOLD_D2)
+			end
+			mk(m, "WingClaw", "block", V3(0.3 * s, 0.6 * s, 0.3 * s),
+				WF * CFrame.Angles(rad((FN - 1) * 15 - 8), 0, 0) * CFrame.new(0, lens[FN - 1] + 0.3 * s, 0), C(240, 236, 224))
+			-- локоть крыла у корня, где пальцы расходятся веером
+			blob(m, "WingElbow", V3(0.7 * s, 0.7 * s, 0.7 * s), WF * CFrame.new(), GOLD_D2)
+		end
+
+		cylX(m, "Collar", 0.5 * s, 4.8 * s, CFrame.new(cx - side * 1.3 * s, 0, 0), GOLD_D2)
+		for k = 0, 5 do
+			local a = rad(k * 60)
+			blob(m, "CollarBead", V3(0.4 * s, 0.4 * s, 0.4 * s),
+				CFrame.new(cx - side * 1.3 * s, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 2.5 * s, 0), RED)
+		end
+		local fl = blob(m, "Flame", V3(1.5 * s, 1.4 * s, 2.8 * s), CFrame.new(cx, -0.6 * s, 4.5 * s), C(255, 150, 40), NEON)
+		fl.Transparency = 0.1
+		local fl2 = blob(m, "FlameCore", V3(0.8 * s, 0.7 * s, 1.6 * s), CFrame.new(cx, -0.6 * s, 5.1 * s), C(255, 236, 160), NEON)
+		fl2.Transparency = 0.05
 	end
 	local b = m:FindFirstChild("Bar")
 	emit(att(b, CFrame.new(0, 0.3 * s, 0)), { tex = TX.star4, color = seqC(C(255, 226, 140)),
-		size = seqN(1.2 * s, 0), rate = 12, speed = 1.6, life = 1.2, le = 1, spread = 80 })
+		size = seqN(1.3 * s, 0), rate = 14, speed = 1.8, life = 1.2, le = 1, spread = 80 })
 	emit(att(b, CFrame.new(0, 0, 0)), { tex = TX.flames, color = seqC(C(255, 186, 70), C(220, 70, 30)),
-		size = seqN(1.6 * s, 0.4 * s), alpha = seqN(0.2, 1), rate = 12, speed = 3, life = 0.7, le = 1,
+		size = seqN(1.8 * s, 0.4 * s), alpha = seqN(0.15, 1), rate = 16, speed = 3.4, life = 0.7, le = 1,
 		accel = V3(0, 4, 0), spread = 40 })
+	emit(att(b, CFrame.new(0, -0.4 * s, 0)), { tex = TX.ember, color = seqC(C(255, 150, 60)), size = seqN(0.6 * s, 0),
+		rate = 10, speed = 2.6, life = 1.0, le = 1, accel = V3(0, 3, 0), spread = 70 })
 	emit(att(b, CFrame.new(0, 1.0 * s, 0)), { tex = TX.treasureRays, color = seqC(C(255, 236, 168)),
-		size = seqN(0.8 * s, 3.4 * s), alpha = seqN(0.45, 1), rate = 3, speed = 0.2, life = 1.4, le = 1 })
-	lamp(b, C(255, 196, 90), 18, 1.3)
+		size = seqN(0.8 * s, 3.6 * s), alpha = seqN(0.45, 1), rate = 3, speed = 0.2, life = 1.4, le = 1 })
+	emit(att(b, CFrame.new()), { tex = TX.smoke, color = seqC(C(120, 60, 40)), size = seqN(1.4 * s, 3.0 * s),
+		alpha = seqN(0.7, 1), rate = 5, speed = 0.8, life = 1.6, le = 0.2 })
+	lamp(b, C(255, 196, 90), 20, 1.4)
 end }
 
 VARIANTS[9] = { key = "9", name = "ГАЛАКТИКА", tier = "9 ступень · топ", tone = C(186, 140, 255),
 build = function(m, s)
+	-- ПЕРЕДЕЛАН 26 сентября 2026: владелец — «далеко не достаточно деталей».
+	-- Настоящая спираль вместо одной планеты с кольцом камней: три рукава
+	-- по спирали (r = a + b·θ, точки тускнеют и мельчают к краю), яркое
+	-- слоистое ядро, звёздные скопления через точку, туманности-облака
+	-- между рукавами, две орбитальные планеты со своими кольцами.
 	local VOID, RING_C, STAR_C = C(58, 46, 96), C(186, 140, 255), C(226, 236, 255)
+	local ARM_IN, ARM_EDGE = C(255, 246, 214), C(70, 50, 130)
 	local core = cylX(m, "Bar", 13.6 * s, 0.58 * s, CFrame.new(), VOID)
 	core.Reflectance = 0
 	pad(m, s, C(86, 70, 134), C(44, 36, 72))
@@ -662,42 +764,74 @@ build = function(m, s)
 	for side = -1, 1, 2 do
 		harness(m, s, side, { tube = C(86, 70, 134), ring = C(44, 36, 72), bush = VOID, lock = C(74, 62, 118),
 			plateBig = C(122, 96, 196), plateBigRim = RING_C, plateSmall = C(150, 120, 226), plateSmallRim = STAR_C })
-		local cx = side * 6.2 * s
-		-- планета с поясами и кольцом
-		blob(m, "Planet", V3(4.2 * s, 4.2 * s, 4.2 * s), CFrame.new(cx, 0, 0), C(122, 96, 196))
-		blob(m, "Band", V3(4.3 * s, 1.2 * s, 4.3 * s), CFrame.new(cx, 0.8 * s, 0), C(96, 72, 168))
-		blob(m, "Band", V3(4.25 * s, 0.7 * s, 4.25 * s), CFrame.new(cx, -1.1 * s, 0), C(150, 120, 226))
-		blob(m, "Spot", V3(1.6 * s, 1.1 * s, 1.4 * s), CFrame.new(cx + side * 1.6 * s, -0.4 * s, 1.2 * s), C(226, 140, 255))
-		-- кольцо из двенадцати камешков
-		for k = 0, 11 do
-			local a = rad(k * 30)
-			blob(m, "RingRock", V3(0.7 * s, 0.4 * s, 0.9 * s),
-				CFrame.new(cx, 0, 0) * CFrame.Angles(0, 0, rad(18))
-					* CFrame.new(math.cos(a) * 3.4 * s, 0, math.sin(a) * 3.4 * s), C(206, 180, 255))
+		local cx = side * 6.3 * s
+
+		-- ЯДРО — три слоя, яркое к центру
+		local core1 = blob(m, "Core", V3(1.5 * s, 1.5 * s, 1.5 * s), CFrame.new(cx, 0, 0), C(255, 250, 232), NEON)
+		core1.Transparency = 0.05
+		local core2 = blob(m, "CoreGlow", V3(2.6 * s, 2.6 * s, 2.6 * s), CFrame.new(cx, 0, 0), C(255, 226, 180), NEON)
+		core2.Transparency = 0.45
+		local core3 = blob(m, "CoreHalo", V3(3.6 * s, 3.6 * s, 3.6 * s), CFrame.new(cx, 0, 0), C(226, 176, 255), NEON)
+		core3.Transparency = 0.72
+
+		-- СПИРАЛЬНЫЕ РУКАВА — три рукава по 16 точек, цвет и размер от t
+		local ARMS = 3
+		for arm = 0, ARMS - 1 do
+			local off = rad(arm * 360 / ARMS)
+			local N = 16
+			for k = 1, N do
+				local t = k / N
+				local theta = off + t * rad(300) * side
+				local r = (1.1 + t * 4.7) * s
+				local y = math.cos(theta) * r
+				local z = math.sin(theta) * r
+				local col = ARM_IN:Lerp(ARM_EDGE, t)
+				local sz = (0.85 - t * 0.45) * s
+				local isBright = t < 0.35
+				local pt = blob(m, "ArmStar", V3(sz, sz, sz), CFrame.new(cx, y, z), col, isBright and NEON or nil)
+				if isBright then
+					pt.Transparency = 0.1
+				end
+				if k % 4 == 0 then
+					local cl = blob(m, "Cluster", V3(sz * 1.5, sz * 1.5, sz * 1.5), CFrame.new(cx, y, z), STAR_C, NEON)
+					cl.Transparency = 0.15
+				end
+			end
 		end
-		-- луна на орбите и звёзды
-		blob(m, "Moon", V3(1.3 * s, 1.3 * s, 1.3 * s), CFrame.new(cx + side * 0.6 * s, 3.4 * s, -1.4 * s), C(232, 232, 246))
+
+		-- ТУМАННОСТИ между рукавами — мягкие полупрозрачные облака
 		for k = 0, 3 do
-			local a = rad(k * 90 + 30)
-			mk(m, "Star", "block", V3(0.34 * s, 1.2 * s, 0.34 * s),
-				CFrame.new(cx, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 4.4 * s, 0), STAR_C, NEON)
-			mk(m, "Star", "block", V3(1.2 * s, 0.34 * s, 0.34 * s),
-				CFrame.new(cx, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 4.4 * s, 0), STAR_C, NEON)
+			local a = rad(k * 90 + 45)
+			local r = 3.2 * s
+			local neb = blob(m, "Nebula", V3(1.8 * s, 1.4 * s, 1.8 * s),
+				CFrame.new(cx, math.cos(a) * r, math.sin(a) * r), (k % 2 == 0) and C(226, 160, 255) or C(140, 190, 255), NEON)
+			neb.Transparency = 0.65
+		end
+
+		-- ОРБИТАЛЬНЫЕ ПЛАНЕТЫ, вынесены по X, каждая со своим кольцом
+		for pk = -1, 1, 2 do
+			local px = cx + pk * 1.0 * s
+			local py, pz = pk * 3.6 * s, -pk * 1.6 * s
+			local planet = blob(m, "Planet", V3(1.3 * s, 1.3 * s, 1.3 * s), CFrame.new(px, py, pz),
+				(pk == 1) and C(150, 120, 226) or C(232, 232, 246))
+			ring(planet, CFrame.Angles(0, 0, rad(24 * pk)), 2.1 * s,
+				{ tex = TX.softBar, color = seqC(C(206, 180, 255)), w = 0.3 * s, tspeed = 0.4 })
 		end
 	end
 	local b = m:FindFirstChild("Bar")
 	for k = -1, 1, 2 do
-		ring(b, CFrame.new(k * 6.2 * s, 0, 0) * CFrame.Angles(0, 0, rad(18)), 3.8 * s,
-			{ tex = TX.energy, color = seqC(C(206, 170, 255)), w = 0.8 * s, tspeed = 1.4 })
+		ring(b, CFrame.new(k * 6.3 * s, 0, 0) * CFrame.Angles(0, 0, rad(10)), 5.9 * s,
+			{ tex = TX.energy, color = seqC(C(206, 170, 255)), w = 0.9 * s, tspeed = 1.4 })
 	end
-	ring(b, CFrame.new(), 3.0 * s, { tex = TX.softBar, color = seqC(C(150, 200, 255)), w = 0.5 * s, tspeed = 0.5 })
-	emit(att(b, CFrame.new()), { tex = TX.star5, color = seqC(C(226, 226, 255)), size = seqN(1.0 * s, 0),
-		rate = 18, speed = 1.4, life = 1.6, le = 1, spread = 90 })
+	emit(att(b, CFrame.new()), { tex = TX.starCartoon, color = seqC(C(226, 226, 255)), size = seqN(1.1 * s, 0),
+		rate = 20, speed = 1.4, life = 1.6, le = 1, spread = 90 })
 	emit(att(b, CFrame.new(0, 0.6 * s, 0)), { tex = TX.twinkle, color = seqC(C(206, 170, 255)),
-		size = seqN(1.6 * s, 0), rate = 9, speed = 0.8, life = 1.1, le = 1, squash = seqN(-0.6, 0.6) })
+		size = seqN(1.7 * s, 0), rate = 11, speed = 0.8, life = 1.1, le = 1, squash = seqN(-0.6, 0.6) })
 	emit(att(b, CFrame.new(0, -0.6 * s, 0)), { tex = TX.smoke, color = seqC(C(96, 70, 160)),
-		size = seqN(2.2 * s, 5 * s), alpha = seqN(0.7, 1), rate = 6, speed = 1, life = 2.2, le = 0.4 })
-	lamp(b, C(186, 140, 255), 18, 1.4)
+		size = seqN(2.4 * s, 5.4 * s), alpha = seqN(0.7, 1), rate = 6, speed = 1, life = 2.2, le = 0.4 })
+	emit(att(b, CFrame.new(0, 0.3 * s, 0)), { tex = TX.fbFireSparks, color = seqC(C(255, 246, 214)),
+		size = seqN(0.5 * s, 0), rate = 12, speed = 1.6, life = 1.0, le = 1, spread = 90 })
+	lamp(b, C(186, 140, 255), 20, 1.5)
 end }
 
 VARIANTS[10] = { key = "10", name = "РАДУГА", tier = "альтернатива", tone = C(255, 170, 220),
@@ -844,6 +978,429 @@ build = function(m, s)
 end }
 
 ----------------------------------------------------------------
+-- НЕ-ГРИФЫ (26 сентября 2026; владелец: «список не должен быть в основном
+-- грифами — как в других играх: гриф, посох Царя Обезьян, снова гриф,
+-- что-то совсем другое — гигантская шестерня, якорь, валун, сундук,
+-- молот, кристальная колонна; половина грифов, половина — предметы, у
+-- каждого максимум деталей и эффектов, читается с одного взгляда»).
+-- Двенадцать тематических предметов — держатся так же (на плечах/над
+-- головой), но БЕЗ анатомии штанги: каждый строит свой хват сам.
+----------------------------------------------------------------
+local NEW_ITEMS = {}
+
+-- N1 · ПОСОХ ЦАРЯ ОБЕЗЬЯН — золото и лак, огненная жемчужина на торцах
+local function buildStaff(m, s)
+	local RED, RED_D, GOLD3, GOLD_D3 = C(196, 48, 44), C(140, 30, 28), C(255, 210, 90), C(190, 140, 40)
+	cylX(m, "Bar", 15.0 * s, 0.56 * s, CFrame.new(), RED)
+	for k = -5, 5 do
+		cylX(m, "Lacq", 0.62 * s, 0.6 * s, CFrame.new(k * 1.15 * s, 0, 0), (k % 2 == 0) and RED or RED_D)
+	end
+	pad(m, s, C(120, 60, 40), GOLD_D3)
+	for k = -3, 3 do
+		cylX(m, "Band", 0.22 * s, 0.72 * s, CFrame.new(k * 1.9 * s, 0, 0), GOLD3)
+	end
+	for side = -1, 1, 2 do
+		local capX = side * 7.5 * s
+		cylX(m, "CapRing", 0.5 * s, 1.1 * s, CFrame.new(side * 6.9 * s, 0, 0), GOLD3)
+		for k = 0, 5 do
+			local a = rad(k * 60)
+			blob(m, "CapBead", V3(0.28 * s, 0.28 * s, 0.28 * s),
+				CFrame.new(side * 6.9 * s, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 0.85 * s, 0), GOLD_D3)
+		end
+		mk(m, "CapCone", "block", V3(1.1 * s, 0.9 * s, 0.9 * s), CFrame.new(capX, 0, 0), GOLD3)
+		local pearl = blob(m, "Pearl", V3(1.3 * s, 1.3 * s, 1.3 * s), CFrame.new(side * 8.3 * s, 0, 0), C(255, 236, 160), NEON)
+		pearl.Transparency = 0.1
+		local aura = blob(m, "Aura", V3(2.1 * s, 2.1 * s, 2.1 * s), CFrame.new(side * 8.3 * s, 0, 0), C(255, 210, 120), NEON)
+		aura.Transparency = 0.62
+		lamp(pearl, C(255, 214, 120), 16, 1.3)
+	end
+	local b = m:FindFirstChild("Bar")
+	for k = -1, 1, 2 do
+		ring(b, CFrame.new(k * 8.3 * s, 0, 0) * CFrame.Angles(0, rad(90), 0), 1.6 * s,
+			{ tex = TX.energy, color = seqC(C(255, 214, 120)), w = 0.4 * s, tspeed = 1.8 })
+	end
+	emit(att(b, CFrame.new()), { tex = TX.starCartoon, color = seqC(C(255, 224, 140)), size = seqN(1.0 * s, 0),
+		rate = 14, speed = 1.8, life = 1.2, le = 1, spread = 80 })
+	emit(att(b, CFrame.new(0, 0.4 * s, 0)), { tex = TX.ember, color = seqC(C(255, 150, 60)), size = seqN(0.5 * s, 0),
+		rate = 10, speed = 2.2, life = 1.0, le = 1, accel = V3(0, 2, 0), spread = 70 })
+end
+NEW_ITEMS[1] = { key = "N1", name = "ПОСОХ", tier = "оверхед · предмет", tone = C(255, 210, 90), build = buildStaff }
+
+-- N2 · ГИГАНТСКАЯ ШЕСТЕРНЯ — зубья, спицы, ступица с болтами, ржавчина
+local function buildCog(m, s)
+	local IRON2, IRON2_D, RUST2 = C(150, 140, 120), C(96, 90, 78), C(170, 110, 66)
+	cylX(m, "Bar", 7.5 * s, 0.55 * s, CFrame.new(), C(70, 66, 60))
+	pad(m, s, C(110, 104, 92), IRON2_D)
+	local rimD = 5.2 * s
+	local disc0 = cylX(m, "Disc", 1.1 * s, rimD, CFrame.new(), IRON2)
+	cylX(m, "Rim", 0.5 * s, rimD * 1.02, CFrame.new(), IRON2_D)
+	for k = 0, 15 do
+		local a = rad(k * 22.5)
+		mk(m, "Tooth2", "block", V3(0.7 * s, 0.62 * s, 0.62 * s),
+			CFrame.new() * CFrame.Angles(a, 0, 0) * CFrame.new(0, rimD / 2 + 0.3 * s, 0), IRON2_D)
+	end
+	for k = 0, 5 do
+		local a = rad(k * 60)
+		mk(m, "Spoke", "block", V3(1.0 * s, rimD * 0.7, 0.5 * s), CFrame.new() * CFrame.Angles(a, 0, 0), IRON2)
+	end
+	cylX(m, "Hub", 1.3 * s, 1.6 * s, CFrame.new(), IRON2_D)
+	for k = 0, 5 do
+		local a = rad(k * 60 + 30)
+		blob(m, "Bolt2", V3(0.24 * s, 0.24 * s, 0.24 * s), CFrame.new(0.1 * s, math.cos(a) * 0.75 * s, math.sin(a) * 0.75 * s), C(60, 56, 50))
+	end
+	for k = 0, 3 do
+		local a = rad(k * 90 + 20)
+		blob(m, "Rust2", V3(0.2 * s, 0.9 * s, 0.9 * s), CFrame.new(0.15 * s, math.cos(a) * rimD * 0.38, math.sin(a) * rimD * 0.38), RUST2)
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new()), { tex = TX.residue, color = seqC(C(200, 190, 160)), size = seqN(0.4 * s, 0),
+		rate = 8, speed = 1.4, life = 1.0, le = 0.5, spread = 80 })
+	emit(att(b, CFrame.new()), { tex = TX.smoke, color = seqC(C(150, 140, 130)), size = seqN(0.6 * s, 1.2 * s),
+		alpha = seqN(0.6, 1), rate = 4, speed = 0.5, life = 1.3, le = 0.1 })
+	lamp(disc0, C(220, 200, 160), 10, 0.5)
+end
+NEW_ITEMS[2] = { key = "N2", name = "ШЕСТЕРНЯ", tier = "на спине · предмет", tone = C(200, 190, 160), build = buildCog }
+
+-- N3 · ЯКОРЬ — шток-крестовина, кольцо на одном конце, флюки на другом
+local function buildAnchor(m, s)
+	local IRON, IRON_D, RUST = C(92, 98, 110), C(54, 58, 68), C(150, 100, 62)
+	cylX(m, "Bar", 13.0 * s, 0.55 * s, CFrame.new(), IRON)
+	pad(m, s, C(70, 76, 88), IRON_D)
+	for k = -2, 2 do
+		cylX(m, "Rivet", 0.24 * s, 0.62 * s, CFrame.new(k * 1.0 * s, 0, 0), IRON_D)
+	end
+	for k = -1, 1, 2 do
+		cylX(m, "Stock", 2.6 * s, 0.32 * s, CFrame.new(k * 2.8 * s, 0, 0) * CFrame.Angles(0, 0, rad(90)), IRON_D)
+		for j = -1, 1, 2 do
+			blob(m, "StockCap", V3(0.48 * s, 0.48 * s, 0.48 * s), CFrame.new(k * 2.8 * s, j * 1.3 * s, 0), IRON_D)
+		end
+	end
+	local ringX = 6.6 * s
+	cylX(m, "RingNeck", 0.9 * s, 0.42 * s, CFrame.new(ringX - 0.4 * s, 0, 0), IRON)
+	for k = 0, 9 do
+		local a = rad(k * 36)
+		blob(m, "RingLink", V3(0.5 * s, 0.5 * s, 0.5 * s),
+			CFrame.new(ringX + 0.5 * s, math.cos(a) * 1.5 * s, math.sin(a) * 1.5 * s), IRON)
+	end
+	local flukeX = -6.6 * s
+	cylX(m, "Crown", 0.9 * s, 0.7 * s, CFrame.new(flukeX + 0.4 * s, 0, 0), IRON_D)
+	for side = -1, 1, 2 do
+		for k = 0, 2 do
+			local len = (1.6 - k * 0.25) * s
+			mk(m, "Fluke", "block", V3(len, 0.55 * s, 0.4 * s),
+				CFrame.new(flukeX, 0, 0) * CFrame.Angles(0, 0, rad(side * (30 + k * 22))) * CFrame.new(-len / 2 - 0.3 * s, 0, 0), IRON)
+		end
+		mk(m, "FlukeTip", "block", V3(0.5 * s, 0.35 * s, 0.3 * s),
+			CFrame.new(flukeX, 0, 0) * CFrame.Angles(0, 0, rad(side * 96)) * CFrame.new(-2.3 * s, 0, 0), C(220, 210, 196))
+	end
+	for k = -1, 1, 2 do
+		blob(m, "Rust", V3(0.9 * s, 0.6 * s, 0.5 * s), CFrame.new(k * 3.6 * s, 0.5 * s, 0.4 * s), RUST)
+		mk(m, "Kelp", "block", V3(0.3 * s, 1.6 * s, 0.3 * s), CFrame.new(k * 4.6 * s, -1.2 * s, 0) * CFrame.Angles(0, 0, rad(k * 20)), C(60, 120, 70))
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, -0.6 * s, 0)), { tex = TX.bubble, color = seqC(C(200, 230, 255)), size = seqN(0.5 * s, 0.9 * s),
+		alpha = seqN(0.2, 1), rate = 10, speed = 1.4, life = 1.6, le = 0.3, accel = V3(0, 2.4, 0), spread = 40 })
+	emit(att(b, CFrame.new(0, 0.4 * s, 0)), { tex = TX.residue, color = seqC(C(150, 190, 220)), size = seqN(0.4 * s, 0),
+		rate = 6, speed = 0.8, life = 1.4, le = 0.2, accel = V3(0, -1, 0) })
+	lamp(b, C(140, 190, 230), 12, 0.6)
+end
+NEW_ITEMS[3] = { key = "N3", name = "ЯКОРЬ", tier = "предмет", tone = C(140, 190, 230), build = buildAnchor }
+
+-- N4 · ВАЛУН С РУНАМИ — грани-сколы, мох, светящиеся руны и трещины
+local function buildBoulder(m, s)
+	local STONE, STONE_D, MOSS, RUNE = C(120, 118, 128), C(80, 78, 90), C(96, 160, 84), C(140, 220, 255)
+	cylX(m, "Bar", 6.4 * s, 0.55 * s, CFrame.new(), C(70, 66, 76))
+	pad(m, s, C(90, 88, 98), STONE_D)
+	blob(m, "Boulder", V3(6.2 * s, 5.2 * s, 5.6 * s), CFrame.new(0, 2.0 * s, 0.4 * s), STONE)
+	for k = 0, 6 do
+		local a = rad(k * 51)
+		mk(m, "Facet", "block", V3(1.6 * s, 1.6 * s, 0.4 * s),
+			CFrame.new(0, 2.0 * s, 0.4 * s) * CFrame.Angles(a, a * 0.6, 0) * CFrame.new(0, 0, 2.6 * s), STONE_D)
+	end
+	for k = 0, 4 do
+		local a = rad(k * 72 + 10)
+		blob(m, "Moss", V3(1.1 * s, 0.6 * s, 1.1 * s),
+			CFrame.new(math.cos(a) * 2.4 * s, 1.0 * s + math.sin(a) * 0.6 * s, 0.4 * s + math.sin(a * 1.7) * 1.6 * s), MOSS)
+	end
+	for k = 0, 4 do
+		local a = rad(k * 72)
+		mk(m, "Rune", "block", V3(0.9 * s, 0.14 * s, 0.14 * s),
+			CFrame.new(math.cos(a) * 2.0 * s, 2.4 * s + math.sin(a) * 1.6 * s, 3.0 * s) * CFrame.Angles(0, 0, a), RUNE, NEON)
+	end
+	local core = blob(m, "RuneCore", V3(1.0 * s, 1.0 * s, 1.0 * s), CFrame.new(0, 2.0 * s, 3.2 * s), RUNE, NEON)
+	core.Transparency = 0.2
+	for k = -1, 1, 2 do
+		mk(m, "Crack", "block", V3(0.14 * s, 2.2 * s, 0.14 * s), CFrame.new(k * 1.4 * s, 1.6 * s, 3.0 * s) * CFrame.Angles(0, 0, rad(k * 18)), STONE_D)
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, 1.6 * s, 2.2 * s)), { tex = TX.twinkle, color = seqC(RUNE), size = seqN(0.6 * s, 0),
+		rate = 8, speed = 0.6, life = 1.4, le = 1, squash = seqN(-0.5, 0.5) })
+	emit(att(b, CFrame.new(0, 0.6 * s, 0)), { tex = TX.smoke, color = seqC(C(150, 150, 160)), size = seqN(0.8 * s, 1.8 * s),
+		alpha = seqN(0.65, 1), rate = 4, speed = 0.6, life = 1.6, le = 0.1 })
+	lamp(core, RUNE, 14, 1.1)
+end
+NEW_ITEMS[4] = { key = "N4", name = "ВАЛУН С РУНАМИ", tier = "предмет", tone = C(140, 220, 255), build = buildBoulder }
+
+-- N5 · СУНДУК — золотые полосы и уголки, замок, монеты и самоцветы
+local function buildChest(m, s)
+	local WOODC, WOODC_D, GOLD4 = C(150, 100, 58), C(108, 70, 40), C(255, 210, 90)
+	cylX(m, "Bar", 6.4 * s, 0.5 * s, CFrame.new(), C(70, 50, 34))
+	pad(m, s, C(120, 80, 48), WOODC_D)
+	mk(m, "Body", "block", V3(4.2 * s, 2.4 * s, 3.0 * s), CFrame.new(0, 1.6 * s, 0.8 * s), WOODC)
+	for k = -1, 1, 2 do
+		mk(m, "Plank", "block", V3(4.2 * s, 0.2 * s, 0.06 * s), CFrame.new(0, 1.6 * s + k * 0.7 * s, 0.8 * s + 1.51 * s), WOODC_D)
+	end
+	mk(m, "Lid", "block", V3(4.3 * s, 1.3 * s, 3.1 * s), CFrame.new(0, 3.0 * s, 0.5 * s) * CFrame.Angles(rad(-24), 0, 0), WOODC)
+	for k = -1, 1, 2 do
+		mk(m, "Band", "block", V3(0.3 * s, 2.5 * s, 3.2 * s), CFrame.new(k * 1.5 * s, 1.6 * s, 0.8 * s), GOLD4)
+		mk(m, "LidBand", "block", V3(0.3 * s, 1.4 * s, 3.2 * s), CFrame.new(k * 1.55 * s, 3.0 * s, 0.5 * s) * CFrame.Angles(rad(-24), 0, 0), GOLD4)
+	end
+	for _, cx0 in ipairs({ -2.0, 2.0 }) do
+		for _, cy0 in ipairs({ 0.55, 2.65 }) do
+			blob(m, "Corner", V3(0.5 * s, 0.5 * s, 0.5 * s), CFrame.new(cx0 * s, cy0 * s, 2.3 * s), GOLD4)
+		end
+	end
+	mk(m, "Lock", "block", V3(0.6 * s, 0.7 * s, 0.3 * s), CFrame.new(0, 2.0 * s, 2.35 * s), GOLD4)
+	blob(m, "Keyhole", V3(0.2 * s, 0.2 * s, 0.2 * s), CFrame.new(0, 1.9 * s, 2.5 * s), C(30, 26, 20))
+	for k = 0, 7 do
+		local a = rad(k * 45)
+		mk(m, "Coin", "cyl", V3(0.12 * s, 0.55 * s, 0.55 * s),
+			CFrame.new(math.cos(a) * 1.4 * s, 2.2 * s + (k % 3) * 0.2 * s, 1.8 * s + math.sin(a) * 0.7 * s) * CFrame.Angles(0, rad(k * 35), rad(90)), GOLD4)
+	end
+	for k = 0, 3 do
+		local col = ({ C(255, 90, 90), C(90, 190, 255), C(150, 255, 150), C(255, 210, 90) })[k + 1]
+		blob(m, "Gem", V3(0.5 * s, 0.4 * s, 0.5 * s), CFrame.new((k - 1.5) * 0.7 * s, 2.05 * s, 2.0 * s), col, NEON)
+	end
+	local beam1 = blob(m, "GlowGap", V3(4.0 * s, 0.2 * s, 2.6 * s), CFrame.new(0, 2.3 * s, 0.9 * s), C(255, 236, 160), NEON)
+	beam1.Transparency = 0.35
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, 1.4 * s, 1.6 * s)), { tex = TX.starCartoon, color = seqC(GOLD4), size = seqN(0.8 * s, 0),
+		rate = 14, speed = 2.0, life = 1.1, le = 1, accel = V3(0, 2.4, 0), spread = 80 })
+	emit(att(b, CFrame.new(0, 1.4 * s, 1.6 * s)), { tex = TX.treasureRays, color = seqC(C(255, 236, 168)),
+		size = seqN(0.8 * s, 3.2 * s), alpha = seqN(0.4, 1), rate = 3, speed = 0.2, life = 1.4, le = 1 })
+	lamp(beam1, C(255, 220, 140), 16, 1.3)
+end
+NEW_ITEMS[5] = { key = "N5", name = "СУНДУК", tier = "предмет", tone = C(255, 210, 90), build = buildChest }
+
+-- N6 · МОЛОТ — квадратный боёк с шипами и рунический светящийся пояс
+local function buildHammer(m, s)
+	local HAFT, HAFT_D, HEAD, HEAD_D, RUNE2 = C(120, 82, 50), C(84, 58, 36), C(96, 100, 112), C(58, 60, 70), C(255, 120, 60)
+	cylX(m, "Bar", 10.5 * s, 0.5 * s, CFrame.new(), HAFT)
+	for k = -3, 3 do
+		cylX(m, "Wrap2", 0.3 * s, 0.62 * s, CFrame.new(k * 1.0 * s, 0, 0), (k % 2 == 0) and HAFT_D or HAFT)
+	end
+	pad(m, s, C(150, 108, 66), HAFT_D)
+	local hx = 6.4 * s
+	mk(m, "Head", "block", V3(2.4 * s, 3.2 * s, 3.4 * s), CFrame.new(hx, 0, 0), HEAD)
+	mk(m, "HeadFace", "block", V3(0.3 * s, 3.0 * s, 3.2 * s), CFrame.new(hx + 1.25 * s, 0, 0), HEAD_D)
+	mk(m, "HeadFace", "block", V3(0.3 * s, 3.0 * s, 3.2 * s), CFrame.new(hx - 1.25 * s, 0, 0), HEAD_D)
+	for _, cy0 in ipairs({ -1.5, 1.5 }) do
+		for _, cz0 in ipairs({ -1.6, 1.6 }) do
+			mk(m, "Spike2", "block", V3(0.6 * s, 0.6 * s, 0.9 * s), CFrame.new(hx, cy0 * s, cz0 * s), HEAD_D)
+		end
+	end
+	local band = cylX(m, "RuneBand", 0.5 * s, 3.5 * s, CFrame.new(hx, 0, 0), RUNE2, NEON)
+	band.Transparency = 0.2
+	for k = 0, 5 do
+		local a = rad(k * 60)
+		mk(m, "Chip", "block", V3(0.55 * s, 0.9 * s, 0.2 * s), CFrame.new(hx, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 1.75 * s, 0), RUNE2, NEON)
+	end
+	cylX(m, "Cap", 0.4 * s, 0.7 * s, CFrame.new(-4.9 * s, 0, 0), HEAD_D)
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(hx, 0, 0)), { tex = TX.ember, color = seqC(RUNE2), size = seqN(0.5 * s, 0),
+		rate = 10, speed = 1.6, life = 1.0, le = 1, accel = V3(0, 1.6, 0), spread = 70 })
+	emit(att(b, CFrame.new(hx, 0, 0)), { tex = TX.smoke, color = seqC(C(150, 150, 150)), size = seqN(0.7 * s, 1.5 * s),
+		alpha = seqN(0.6, 1), rate = 4, speed = 0.6, life = 1.2, le = 0.15 })
+	lamp(band, RUNE2, 14, 1.0)
+end
+NEW_ITEMS[6] = { key = "N6", name = "МОЛОТ", tier = "предмет", tone = C(255, 120, 60), build = buildHammer }
+
+-- N7 · КРИСТАЛЛ-КОЛОННА — гранёная призма в три яруса, блики по рёбрам
+local function buildCrystalPillar(m, s)
+	local CRYS, CRYS_D, CRYS_L = C(140, 210, 255), C(90, 150, 210), C(210, 240, 255)
+	cylX(m, "Bar", 6.4 * s, 0.5 * s, CFrame.new(), C(90, 100, 120))
+	pad(m, s, C(120, 150, 190), CRYS_D)
+	for tier = 0, 2 do
+		local ty = (1.2 + tier * 2.0) * s
+		local td = (2.4 - tier * 0.55) * s
+		for k = 0, 2 do
+			mk(m, "Facet2", "block", V3(td, 2.0 * s, td * 0.58),
+				CFrame.new(0, ty, 0) * CFrame.Angles(0, 0, k * math.pi / 3), (tier % 2 == 0) and CRYS or CRYS_D)
+		end
+	end
+	local tip = blob(m, "Tip2", V3(1.3 * s, 1.8 * s, 1.3 * s), CFrame.new(0, 7.6 * s, 0), CRYS_L, NEON)
+	tip.Transparency = 0.15
+	for k = 0, 2 do
+		mk(m, "Edge2", "block", V3(0.16 * s, 6.0 * s, 0.16 * s), CFrame.new(0, 4.0 * s, 0) * CFrame.Angles(0, 0, k * math.pi / 3), CRYS_L, NEON)
+	end
+	blob(m, "Base2", V3(2.4 * s, 1.0 * s, 2.4 * s), CFrame.new(0, 0.4 * s, 0), C(110, 100, 96))
+	for k = 0, 5 do
+		local a = rad(k * 60)
+		mk(m, "Shard2", "block", V3(0.4 * s, (0.7 + (k % 2) * 0.5) * s, 0.4 * s),
+			CFrame.new(math.cos(a) * 1.6 * s, 0.4 * s, math.sin(a) * 1.6 * s) * CFrame.Angles(rad(14), a, 0), CRYS)
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, 5.0 * s, 0)), { tex = TX.twinkle, color = seqC(CRYS_L), size = seqN(0.7 * s, 0),
+		rate = 12, speed = 0.6, life = 1.3, le = 1, squash = seqN(-0.5, 0.5) })
+	emit(att(b, CFrame.new(0, 3.0 * s, 0)), { tex = TX.energy, color = seqC(CRYS), size = seqN(0.4 * s, 2.0 * s),
+		alpha = seqN(0.5, 1), rate = 3, speed = 0.2, life = 1.5, le = 0.8 })
+	lamp(tip, CRYS_L, 14, 1.1)
+end
+NEW_ITEMS[7] = { key = "N7", name = "КРИСТАЛЛ-КОЛОННА", tier = "на плече · предмет", tone = C(140, 210, 255), build = buildCrystalPillar }
+
+-- N8 · БРЕВНО С ГРИБАМИ — кора кольцами, срезы на торцах, светящиеся шляпки
+local function buildLog(m, s)
+	local BARK, BARK_D, MUSH_S, MUSH_CAP, MUSH_SPOT = C(120, 90, 60), C(80, 58, 38), C(240, 224, 200), C(216, 74, 74), C(255, 244, 224)
+	cylX(m, "Bar", 12.5 * s, 1.1 * s, CFrame.new(), BARK)
+	for k = -4, 4 do
+		cylX(m, "Bark", 0.5 * s, 1.16 * s, CFrame.new(k * 1.3 * s, 0, 0), (k % 2 == 0) and BARK or BARK_D)
+	end
+	for side = -1, 1, 2 do
+		cylX(m, "Cut", 0.2 * s, 1.15 * s, CFrame.new(side * 6.25 * s, 0, 0), C(214, 186, 140))
+		for r = 1, 3 do
+			cylX(m, "Ring2", 0.22 * s, (1.15 - r * 0.28) * s, CFrame.new(side * 6.3 * s, 0, 0), (r % 2 == 0) and C(190, 158, 110) or C(214, 186, 140))
+		end
+	end
+	for k = -2, 2 do
+		blob(m, "Moss2", V3(0.9 * s, 0.5 * s, 1.0 * s), CFrame.new(k * 1.7 * s, 1.0 * s, 0.4 * s), C(96, 160, 84))
+	end
+	for k = 0, 4 do
+		local x = (k - 2) * 2.0 * s
+		local stemH = (0.9 + (k % 2) * 0.4) * s
+		cylX(m, "Stem", stemH, 0.32 * s, CFrame.new(x, 1.1 * s, 0) * CFrame.Angles(0, 0, rad(90)) * CFrame.new(0, stemH / 2, 0), MUSH_S)
+		blob(m, "Cap", V3(0.4 * s, 0.7 * s, 0.7 * s), CFrame.new(x, 1.1 * s + stemH, 0), MUSH_CAP)
+		for sp = 0, 3 do
+			local sa = rad(sp * 90 + k * 20)
+			blob(m, "Spot", V3(0.14 * s, 0.1 * s, 0.14 * s),
+				CFrame.new(x + math.cos(sa) * 0.28 * s, 1.1 * s + stemH + 0.2 * s, math.sin(sa) * 0.28 * s), MUSH_SPOT)
+		end
+		local glow = blob(m, "CapGlow", V3(0.44 * s, 0.2 * s, 0.74 * s), CFrame.new(x, 1.1 * s + stemH - 0.15 * s, 0), C(150, 255, 190), NEON)
+		glow.Transparency = 0.45
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, 1.6 * s, 0)), { tex = TX.puff, color = seqC(C(150, 255, 190)), size = seqN(0.5 * s, 1.0 * s),
+		alpha = seqN(0.3, 1), rate = 6, speed = 0.6, life = 1.6, le = 0.4, accel = V3(0, 0.8, 0) })
+	emit(att(b, CFrame.new(0, 1.2 * s, 0)), { tex = TX.twinkle, color = seqC(C(255, 244, 180)), size = seqN(0.4 * s, 0),
+		rate = 8, speed = 0.5, life = 1.4, le = 1, squash = seqN(-0.4, 0.4) })
+	lamp(b, C(150, 255, 190), 12, 0.7)
+end
+NEW_ITEMS[8] = { key = "N8", name = "БРЕВНО С ГРИБАМИ", tier = "на плечах · предмет", tone = C(150, 255, 190), build = buildLog }
+
+-- N9 · ШИНА — протектор шашками, боковины, металлический обод со спицами
+local function buildTire(m, s)
+	local RUBBER, RUBBER_D, RIM = C(40, 38, 44), C(24, 22, 26), C(190, 194, 202)
+	cylX(m, "Bar", 6.4 * s, 0.5 * s, CFrame.new(), C(70, 66, 60))
+	pad(m, s, C(90, 86, 80), C(50, 48, 44))
+	for k = 0, 11 do
+		local a = rad(k * 30)
+		mk(m, "Tread", "block", V3(1.1 * s, 1.0 * s, 1.3 * s),
+			CFrame.new() * CFrame.Angles(a, 0, 0) * CFrame.new(0, 2.6 * s, 0), (k % 2 == 0) and RUBBER or RUBBER_D)
+	end
+	cylX(m, "Sidewall", 0.5 * s, 5.0 * s, CFrame.new(0.9 * s, 0, 0), RUBBER)
+	cylX(m, "Sidewall", 0.5 * s, 5.0 * s, CFrame.new(-0.9 * s, 0, 0), RUBBER)
+	cylX(m, "Rim2", 0.7 * s, 2.6 * s, CFrame.new(), RIM, Enum.Material.Metal)
+	for k = 0, 5 do
+		local a = rad(k * 60)
+		mk(m, "Spoke2", "block", V3(0.9 * s, 1.1 * s, 0.3 * s), CFrame.new() * CFrame.Angles(a, 0, 0), RIM)
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new()), { tex = TX.smoke, color = seqC(C(120, 116, 112)), size = seqN(0.6 * s, 1.4 * s),
+		alpha = seqN(0.6, 1), rate = 6, speed = 1.0, life = 1.2, le = 0.15 })
+	emit(att(b, CFrame.new()), { tex = TX.residue, color = seqC(C(160, 150, 130)), size = seqN(0.4 * s, 0),
+		rate = 8, speed = 1.6, life = 0.9, le = 0.2, spread = 90 })
+	lamp(b, C(200, 190, 170), 8, 0.4)
+end
+NEW_ITEMS[9] = { key = "N9", name = "ШИНА", tier = "предмет", tone = C(190, 194, 202), build = buildTire }
+
+-- N10 · КОСТЯНАЯ ДУБИНА — навершие с шипами-костями, обмотка на рукояти
+local function buildBoneClub(m, s)
+	local BONE2, BONE2_D = C(232, 222, 198), C(178, 166, 140)
+	cylX(m, "Bar", 9.0 * s, 0.5 * s, CFrame.new(), BONE2_D)
+	pad(m, s, C(196, 60, 48), C(40, 36, 42))
+	local headX = 6.0 * s
+	blob(m, "ClubHead", V3(3.0 * s, 3.0 * s, 3.0 * s), CFrame.new(headX, 0, 0), BONE2)
+	for k = 0, 7 do
+		local a = rad(k * 45)
+		mk(m, "Knob", "block", V3(1.0 * s, 0.7 * s, 0.7 * s), CFrame.new(headX, 0, 0) * CFrame.Angles(a, 0, 0) * CFrame.new(0, 1.6 * s, 0), BONE2_D)
+	end
+	cylX(m, "Cap2", 0.4 * s, 0.7 * s, CFrame.new(-4.9 * s, 0, 0), BONE2_D)
+	for k = -2, 2 do
+		cylX(m, "Wrap3", 0.24 * s, 0.6 * s, CFrame.new(k * 0.5 * s, 0, 0), C(150, 40, 36))
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(headX, 0, 0)), { tex = TX.residue, color = seqC(C(210, 200, 180)), size = seqN(0.4 * s, 0),
+		rate = 6, speed = 1.0, life = 1.0, le = 0.2, spread = 70 })
+	emit(att(b, CFrame.new(headX, 0, 0)), { tex = TX.smoke, color = seqC(C(150, 140, 130)), size = seqN(0.5 * s, 1.1 * s),
+		alpha = seqN(0.6, 1), rate = 4, speed = 0.5, life = 1.2, le = 0.1 })
+	lamp(b, C(220, 200, 170), 8, 0.4)
+end
+NEW_ITEMS[10] = { key = "N10", name = "КОСТЯНАЯ ДУБИНА", tier = "предмет", tone = C(232, 222, 198), build = buildBoneClub }
+
+-- N11 · БОЧКА — клёпки бочкой, металлические обручи, кран, брызги
+local function buildKeg(m, s)
+	local WOODK, WOODK_D, BAND2 = C(150, 104, 62), C(108, 72, 42), C(90, 90, 98)
+	cylX(m, "Bar", 6.4 * s, 0.5 * s, CFrame.new(), C(70, 50, 34))
+	pad(m, s, C(120, 82, 48), WOODK_D)
+	local RS = { 1.6, 2.0, 2.3, 2.4, 2.3, 2.0, 1.6 }
+	for i, r in ipairs(RS) do
+		local x = (i - 4) * 0.85 * s
+		cylX(m, "Stave", 0.9 * s, r * s, CFrame.new(x, 0, 0), (i % 2 == 0) and WOODK or WOODK_D)
+	end
+	for k = -1, 1, 2 do
+		cylX(m, "HoopBand", 0.3 * s, 2.5 * s, CFrame.new(k * 2.1 * s, 0, 0), BAND2, Enum.Material.Metal)
+	end
+	cylX(m, "HoopBand", 0.3 * s, 2.44 * s, CFrame.new(), BAND2, Enum.Material.Metal)
+	mk(m, "Tap", "block", V3(0.4 * s, 0.4 * s, 0.6 * s), CFrame.new(0, 2.3 * s, 0), BAND2)
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, 2.3 * s, 0)), { tex = TX.bubble, color = seqC(C(255, 214, 120)), size = seqN(0.4 * s, 0.2 * s),
+		alpha = seqN(0.2, 1), rate = 8, speed = 1.2, life = 1.0, le = 0.3, accel = V3(0, 2, 0), spread = 40 })
+	emit(att(b, CFrame.new()), { tex = TX.residue, color = seqC(C(200, 160, 100)), size = seqN(0.3 * s, 0),
+		rate = 5, speed = 0.6, life = 1.0, le = 0.2 })
+	lamp(b, C(220, 180, 120), 8, 0.4)
+end
+NEW_ITEMS[11] = { key = "N11", name = "БОЧКА", tier = "предмет", tone = C(220, 180, 120), build = buildKeg }
+
+-- N12 · НАКОВАЛЬНЯ — рог, лицо, раскалённая подкова на столе
+local function buildAnvil(m, s)
+	local IRON3, IRON3_D, EMBER3 = C(60, 58, 64), C(34, 32, 38), C(255, 140, 60)
+	cylX(m, "Bar", 6.4 * s, 0.55 * s, CFrame.new(), C(50, 48, 54))
+	pad(m, s, C(80, 78, 86), IRON3_D)
+	mk(m, "Base3", "block", V3(2.6 * s, 1.0 * s, 2.2 * s), CFrame.new(0, -1.0 * s, 0), IRON3_D)
+	mk(m, "Waist", "block", V3(1.2 * s, 0.8 * s, 1.4 * s), CFrame.new(0, -0.2 * s, 0), IRON3)
+	mk(m, "Face", "block", V3(3.6 * s, 1.1 * s, 2.0 * s), CFrame.new(0, 0.6 * s, 0), IRON3)
+	mk(m, "Horn3", "block", V3(1.8 * s, 0.8 * s, 0.8 * s), CFrame.new(-2.6 * s, 0.55 * s, 0), IRON3)
+	blob(m, "HornTip3", V3(0.5 * s, 0.5 * s, 0.5 * s), CFrame.new(-3.5 * s, 0.5 * s, 0), IRON3_D)
+	mk(m, "Table3", "block", V3(1.0 * s, 0.3 * s, 1.2 * s), CFrame.new(2.3 * s, 1.25 * s, 0), IRON3)
+	blob(m, "Hole3", V3(0.3 * s, 0.3 * s, 0.3 * s), CFrame.new(2.5 * s, 1.2 * s, 0.5 * s), C(20, 20, 24))
+	for k = 0, 6 do
+		local a = rad(80 + k * 40 / 6)
+		blob(m, "HorseShoe", V3(0.24 * s, 0.2 * s, 0.24 * s), CFrame.new(math.cos(a) * 0.7 * s, 1.2 * s, math.sin(a) * 0.7 * s), EMBER3, NEON)
+	end
+	local b = m:FindFirstChild("Bar")
+	emit(att(b, CFrame.new(0, 1.4 * s, 0)), { tex = TX.ember, color = seqC(EMBER3), size = seqN(0.5 * s, 0),
+		rate = 12, speed = 2.0, life = 1.0, le = 1, accel = V3(0, 2, 0), spread = 60 })
+	emit(att(b, CFrame.new(0, 1.4 * s, 0)), { tex = TX.smoke, color = seqC(C(90, 86, 86)), size = seqN(0.6 * s, 1.4 * s),
+		alpha = seqN(0.6, 1), rate = 5, speed = 0.6, life = 1.4, le = 0.15 })
+	lamp(b, EMBER3, 12, 1.0)
+end
+NEW_ITEMS[12] = { key = "N12", name = "НАКОВАЛЬНЯ", tier = "предмет", tone = C(255, 140, 60), build = buildAnvil }
+
+for _, v in ipairs(VARIANTS) do
+	v.kind = "bar"
+end
+for _, v in ipairs(NEW_ITEMS) do
+	v.kind = "item"
+end
+
+-- ПОРЯДОК ВИТРИНЫ — вперемешку, как просил владелец: гриф, посох, гриф,
+-- шестерня, гриф, якорь… Половина линейки — грифы, половина — предметы.
+local LINEUP = {}
+for i = 1, 12 do
+	table.insert(LINEUP, VARIANTS[i])
+	table.insert(LINEUP, NEW_ITEMS[i])
+end
+
+----------------------------------------------------------------
 -- Подписи площадки
 ----------------------------------------------------------------
 local function label(parent, text, color)
@@ -938,6 +1495,41 @@ local function dummy(parent, x, z, variant)
 end
 
 ----------------------------------------------------------------
+-- Манекен, держащий предмет НАД ГОЛОВОЙ (оверхед-жим), тоже игровой размер —
+-- третий манекен, показывает не-гриф вживую (задача: «покажи новый оверхед-
+-- предмет в истинном игровом масштабе»).
+----------------------------------------------------------------
+local function dummyOverhead(parent, x, z, variant)
+	local m = Instance.new("Model")
+	m.Name = "PlayerOverhead"
+	m.Parent = parent
+	local skin, cloth, boot = C(255, 206, 158), C(226, 84, 74), C(44, 44, 56)
+	local y = TOP
+	for side = -1, 1, 2 do
+		mk(m, "Shin", "block", V3(0.95, 1.9, 0.95), CFrame.new(x + side * 0.62, y + 0.95, z), boot)
+		mk(m, "Thigh", "block", V3(1.05, 1.7, 1.05), CFrame.new(x + side * 0.62, y + 2.7, z), cloth)
+	end
+	mk(m, "Torso", "block", V3(2.4, 2.2, 1.2), CFrame.new(x, y + 3.9, z) * CFrame.Angles(rad(-6), 0, 0), cloth)
+	mk(m, "Head", "block", V3(1.5, 1.5, 1.5), CFrame.new(x, y + 5.3, z + 0.1), skin)
+	-- руки прямые вверх, кисти ровно под хватом предмета (±2.2 — как у грифа)
+	for side = -1, 1, 2 do
+		mk(m, "UpperArm", "block", V3(0.75, 1.6, 0.75),
+			CFrame.new(x + side * 2.2, y + 5.3, z) * CFrame.Angles(0, 0, rad(side * 4)), skin)
+		mk(m, "Forearm", "block", V3(0.7, 1.6, 0.7), CFrame.new(x + side * 2.2, y + 6.8, z), skin)
+	end
+	local bb = Instance.new("Model")
+	bb.Name = "Item"
+	variant.build(bb, 1)
+	for _, d in ipairs(bb:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CFrame = CFrame.new(x, y + 7.7, z) * d.CFrame
+		end
+	end
+	bb.Parent = m
+	return m
+end
+
+----------------------------------------------------------------
 local T = {}
 
 local function count(model)
@@ -991,57 +1583,88 @@ function T.build()
 	local rack = Instance.new("Model")
 	rack.Name = "Bars"
 	rack.Parent = root
-	local per = 6
-	local step = (PLATE_W - 110) / per
+	local per = 8
+	local step = (PLATE_W - 140) / per
 	local counts = {}
-	for i, v in ipairs(VARIANTS) do
-		local col = (i - 1) % per
-		local rowZ = (i <= per) and ROW_FAR or ROW_NEAR
-		local x = CX - (per - 1) * step / 2 + col * step
-		local z = CZ + rowZ
+
+	local function placeOne(v, x, z)
 		local mm = Instance.new("Model")
-		mm.Name = "Bar_" .. v.key
+		mm.Name = (v.kind == "item" and "Item_" or "Bar_") .. v.key
 		v.build(mm, SCALE)
-		counts[i] = count(mm)
+		local n = count(mm)
 		for _, d in ipairs(mm:GetDescendants()) do
 			if d:IsA("BasePart") then
 				d.CFrame = CFrame.new(x, TOP + 14, z) * d.CFrame
 			end
 		end
 		mm.Parent = rack
-		mk(rack, "Pad", "cyl", V3(3.2, 17, 17), CFrame.new(x, TOP + 1.6, z) * CFrame.Angles(0, 0, rad(90)), C(60, 58, 72))
+		mk(rack, "Pad", "cyl", V3(3.2, 17, 17), CFrame.new(x, TOP + 1.6, z) * CFrame.Angles(0, 0, rad(90)),
+			(v.kind == "item") and C(70, 56, 40) or C(60, 58, 72))
 		local halo = mk(rack, "Halo", "cyl", V3(0.5, 18.4, 18.4),
 			CFrame.new(x, TOP + 3.0, z) * CFrame.Angles(0, 0, rad(90)), v.tone, NEON)
 		halo.Transparency = 0.3
 		cylY(rack, "Post", 11, 1.6, CFrame.new(x, TOP + 7.5, z), C(60, 58, 72))
-		plate(rack, x, z + 30, step - 8, 15, v.key .. " · " .. v.name)
-		tag(labels, V3(x, TOP + 26, z), v.key .. " · " .. v.name .. "  (" .. v.tier .. ")", v.tone, 0.75)
+		plate(rack, x, z + 34, step - 8, 15, v.key .. " · " .. v.name, (v.kind == "item") and C(58, 40, 30) or nil)
+		tag(labels, V3(x, TOP + 26, z), v.key .. " · " .. v.name .. "  (" .. v.tier .. ")", v.tone, 0.72)
+		return n
 	end
 
-	-- манекен с грифом игрового размера
-	dummy(root, CX - 44, CZ + 150, VARIANTS[1])
-	dummy(root, CX + 44, CZ + 150, VARIANTS[9])
-	plate(root, CX - 44, CZ + 124, 70, 14, "PLAYER 5.5 · ИГРОВОЙ РАЗМЕР", nil, C(200, 226, 255))
-	plate(root, CX + 44, CZ + 124, 70, 14, "PLAYER 5.5 · ИГРОВОЙ РАЗМЕР", nil, C(255, 200, 200))
+	for i, v in ipairs(LINEUP) do
+		local col = (i - 1) % per
+		local rowZ
+		if i <= per then
+			rowZ = ROW_FAR
+		elseif i <= per * 2 then
+			rowZ = ROW_MID
+		else
+			rowZ = ROW_NEW
+		end
+		local x = CX - (per - 1) * step / 2 + col * step
+		local z = CZ + rowZ
+		counts[i] = placeOne(v, x, z)
+	end
 
-	tag(labels, V3(CX, TOP + 54, CZ - PLATE_D / 2 + 20), "ГРИФЫ — ВЫБЕРИ, ЧТО ОСТАВЛЯЕМ", C(255, 240, 200), 1.6)
-	plate(root, CX, CZ - PLATE_D / 2 + 18, 320, 16, "BARBELL  STYLES", C(30, 28, 38), C(255, 240, 200))
+	-- манекены: два в стойке с грифом, третий в оверхед-жиме с посохом — все игровой размер
+	dummy(root, CX - 130, CZ + DUMMY_Z, VARIANTS[1])
+	dummy(root, CX + 130, CZ + DUMMY_Z, VARIANTS[8])
+	dummyOverhead(root, CX, CZ + DUMMY_Z, NEW_ITEMS[1])
+	plate(root, CX - 130, CZ + DUMMY_Z - 26, 76, 14, "PLAYER 5.5 · ГРИФ, ИГРОВОЙ РАЗМЕР", nil, C(200, 226, 255))
+	plate(root, CX + 130, CZ + DUMMY_Z - 26, 76, 14, "PLAYER 5.5 · ГРИФ, ИГРОВОЙ РАЗМЕР", nil, C(255, 200, 200))
+	plate(root, CX, CZ + DUMMY_Z - 26, 76, 14, "PLAYER 5.5 · ОВЕРХЕД, ИГРОВОЙ РАЗМЕР", nil, C(255, 224, 170))
+
+	tag(labels, V3(CX, TOP + 60, CZ - PLATE_D / 2 + 22),
+		"ГРИФЫ И ПРЕДМЕТЫ ВПЕРЕМЕШКУ — ВЫБЕРИ, ЧТО ОСТАВЛЯЕМ", C(255, 240, 200), 1.7)
+	plate(root, CX, CZ - PLATE_D / 2 + 18, 420, 16, "GYM  GEAR  LINEUP", C(30, 28, 38), C(255, 240, 200))
+	tag(labels, V3(CX, TOP + 34, CZ + (ROW_FAR + ROW_MID) / 2), "ряд 1→2: 1-8 / 9-16", C(200, 200, 210), 0.6)
+	tag(labels, V3(CX, TOP + 34, CZ + (ROW_MID + ROW_NEW) / 2), "ряд 2→3: 9-16 / 17-24", C(200, 200, 210), 0.6)
 
 	local parts = {}
-	for i, v in ipairs(VARIANTS) do
-		table.insert(parts, v.key .. " " .. v.name .. " " .. counts[i])
+	local barN, itemN = 0, 0
+	for i, v in ipairs(LINEUP) do
+		table.insert(parts, v.key .. " " .. v.name .. (v.kind == "item" and " [предмет]" or " [гриф]") .. " " .. counts[i])
+		if v.kind == "item" then
+			itemN += 1
+		else
+			barN += 1
+		end
 	end
-	return string.format("GymStyles: %d деталей, грифов %d, центр (%d, %d)\nдеталей на гриф: %s",
-		count(root), #VARIANTS, CX, CZ, table.concat(parts, ", "))
+	return string.format(
+		"GymStyles: %d деталей, всего %d (грифов %d, предметов %d), центр (%d, %d)\nпо порядку витрины: %s",
+		count(root), #LINEUP, barN, itemN, CX, CZ, table.concat(parts, ", "))
 end
 
 function T.layout()
 	return string.format(
-		"вся площадка: (%d, 180, %d) → (%d, 14, %d)\nдальний ряд: (%d, 46, %d) → (%d, 16, %d)\nближний ряд: (%d, 46, %d) → (%d, 16, %d)\nманекены: (%d, 20, %d) → (%d, 6, %d)",
-		CX, CZ + 400, CX, CZ,
-		CX, CZ + ROW_FAR + 120, CX, CZ + ROW_FAR,
-		CX, CZ + ROW_NEAR + 120, CX, CZ + ROW_NEAR,
-		CX, CZ + 210, CX, CZ + 150)
+		"вся площадка: (%d, 260, %d) → (%d, 14, %d)\n" ..
+			"ряд 1 (1-8): (%d, 48, %d) → (%d, 16, %d)\n" ..
+			"ряд 2 (9-16): (%d, 48, %d) → (%d, 16, %d)\n" ..
+			"ряд 3 (17-24): (%d, 48, %d) → (%d, 16, %d)\n" ..
+			"манекены (игровой размер): (%d, 22, %d) → (%d, 6, %d)",
+		CX, CZ + 520, CX, CZ,
+		CX, CZ + ROW_FAR + 130, CX, CZ + ROW_FAR,
+		CX, CZ + ROW_MID + 130, CX, CZ + ROW_MID,
+		CX, CZ + ROW_NEW + 130, CX, CZ + ROW_NEW,
+		CX, CZ + DUMMY_Z + 70, CX, CZ + DUMMY_Z)
 end
 
 return T

@@ -385,44 +385,144 @@ PYLON.jungle = function(m, f, rng, th)
 	end
 end
 
+-- звено от a до b (в раме f): цилиндр вдоль отрезка и шар в стыке —
+-- ветка коралла или корень без разрывов на изломе
+local function limb(m, name, f, a, b, d, col)
+	local wa, wb = (f * CFrame.new(a)).Position, (f * CFrame.new(b)).Position
+	local len = (wb - wa).Magnitude
+	local p = mk(m, name, V3(len + d * 0.3, d, d), CFrame.lookAt((wa + wb) / 2, wb) * CFrame.Angles(0, rad(90), 0), col)
+	p.Shape = Enum.PartType.Cylinder
+	blob(m, name .. "Joint", V3(d * 1.02, d * 1.02, d * 1.02), CFrame.new(wb), col)
+	return p
+end
+
 PYLON.ocean = function(m, f, rng, th)
+	-- КОРАЛЛОВАЯ КОЛОННА ЗАНОВО (26 сентября 2026; владелец по кадру: «кусок
+	-- на башне сломан, непонятно, что сверху»): ветви из цилиндров с набором
+	-- поворотов шли врозь и торчали розовыми обрубками. Теперь ветвь —
+	-- цепочка звеньев с шарами в стыках, растёт из колонны вверх и в стороны,
+	-- на концах светлые кончики; на макушке — актиния с щупальцами,
+	-- по колонне усоногие, ракушки и морская звезда, у подножия водоросли.
 	local h = rng:NextNumber(16, 26)
 	mk(m, "Base", V3(12, 3, 10), f * CFrame.new(0, 1.5, 2), th.dark)
+	blob(m, "BaseRock", V3(14, 3.4, 11), f * CFrame.new(0, 1.2, 2.4), th.dark:Lerp(C(0, 0, 0), 0.1))
 	cylY(m, "Column", 7.5, h, f * CFrame.new(0, h / 2 + 3, 1.8), th.stone)
 	for i = 1, 3 do
-		cylY(m, "Ring", 8.6, 1.4, f * CFrame.new(0, 5 + i * (h / 3.4), 1.8), th.dark)
+		cylY(m, "Ring", 8.4, 1.2, f * CFrame.new(0, 3 + i * (h / 3.4), 1.8), th.dark)
 	end
-	-- коралловые ветви из колонны
-	for _ = 1, 4 do
-		local a = rad(rng:NextNumber(0, 360))
-		local y = rng:NextNumber(6, h)
-		local p = f * CFrame.new(math.cos(a) * 3.4, y, 1.8 + math.abs(math.sin(a)) * 3.4)
-		for j = 1, 3 do
-			cylY(m, "Coral", 2.2 - j * 0.4, 3.4, p * CFrame.new(j * 0.8, j * 2.6, j * 0.9)
-				* CFrame.Angles(rad(18 * j), 0, rad(14 * j)), th.accent)
+	local tip = C(255, 226, 214)
+	for b = 1, 3 do
+		local side = (b == 2) and -1 or 1
+		local y = 5 + b * h * 0.24
+		local p0 = V3(side * 3.4, y, 3.2)
+		local p1 = p0 + V3(side * rng:NextNumber(2, 3), rng:NextNumber(2.4, 3.4), 1.2)
+		local p2 = p1 + V3(side * rng:NextNumber(0.5, 1.5), rng:NextNumber(2.6, 3.6), 0.4)
+		limb(m, "Coral", f, p0, p1, 1.5, th.accent)
+		limb(m, "Coral", f, p1, p2, 1.2, th.accent)
+		blob(m, "CoralTip", V3(1.4, 1.4, 1.4), f * CFrame.new(p2 + V3(0, 0.5, 0)), tip)
+		local p3 = p1 + V3(side * 2.4, 1.2, 0.6)
+		limb(m, "Coral", f, p1, p3, 1.0, th.accent)
+		blob(m, "CoralTip", V3(1.2, 1.2, 1.2), f * CFrame.new(p3 + V3(side * 0.4, 0.3, 0)), tip)
+		for q = 1, 3 do
+			blob(m, "Polyp", V3(0.5, 0.5, 0.5), f * CFrame.new((p0 + p1) / 2 + V3(0, (q - 2) * 0.6, 0.8)), tip)
 		end
 	end
-	blob(m, "Cap", V3(9, 5, 8), f * CFrame.new(0, h + 4.4, 1.8), th.accent)
+	-- актиния на макушке: подушка, диск, кольцо щупалец с шариками
+	local top = V3(0, h + 3.4, 1.8)
+	blob(m, "Cap", V3(9, 3.4, 8), f * CFrame.new(top), th.dark)
+	blob(m, "Disc", V3(7.4, 1.6, 6.6), f * CFrame.new(top + V3(0, 1.4, 0)), C(255, 170, 200))
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		local base = top + V3(math.cos(a) * 3.2, 1.8, math.sin(a) * 2.8)
+		local tipP = base + V3(math.cos(a) * 1.4, 2.6 + (i % 2) * 0.8, math.sin(a) * 1.2)
+		limb(m, "Tentacle", f, base, tipP, 0.7, C(255, 140, 190))
+		blob(m, "TentacleTip", V3(0.8, 0.8, 0.8), f * CFrame.new(tipP), C(255, 236, 244))
+	end
+	blob(m, "Mouth", V3(2, 0.8, 1.8), f * CFrame.new(top + V3(0, 2.3, 0)), C(255, 110, 150))
 	lantern(m, f * CFrame.new(0, h - 2, 4.4), 1.1, th.dark, th.glow)
+	-- усоногие и звезда по колонне
+	for i = 1, 5 do
+		local a = rad(rng:NextNumber(-70, 70))
+		local y = rng:NextNumber(4, h * 0.8)
+		local c = f * CFrame.new(math.sin(a) * 3.8, y, 1.8 + math.cos(a) * 3.8) * CFrame.Angles(0, a, 0)
+		-- усоногие — пучок трубочек без тёмной точки (с точкой читались глазами)
+		for q = 0, 2 do
+			local qa = q * 2.1
+			cylZ(m, "Barnacle", 0.8 - q * 0.1, 1.2 + q * 0.3, c * CFrame.new(math.cos(qa) * 0.6, math.sin(qa) * 0.6, 0.3), C(236, 230, 214))
+		end
+	end
+	local st = f * CFrame.new(-1.6, h * 0.45, 5.7)
+	for i = 0, 4 do
+		local a = rad(90 + i * 72)
+		mk(m, "StarArm", V3(0.9, 2.6, 0.6), st * CFrame.Angles(0, 0, a - rad(90)) * CFrame.new(0, 1.3, 0), C(255, 150, 70))
+	end
+	blob(m, "StarCore", V3(1.6, 1.6, 0.8), st, C(255, 170, 90))
 	for k = -1, 1, 2 do
 		blob(m, "Shell", V3(3.4, 2.4, 3), f * CFrame.new(k * 7, 1.6, 5), C(255, 236, 214))
+		for r = -1, 1 do
+			mk(m, "ShellRib", V3(0.3, 2.2, 0.3), f * CFrame.new(k * 7 + r * 0.8, 1.9, 6.4) * CFrame.Angles(0, 0, rad(r * 22)), C(236, 200, 180))
+		end
+		-- водоросли у подножия
+		for q = 0, 2 do
+			local x = k * (4.4 + q * 0.9)
+			local a0 = V3(x, 2.6, 5.2)
+			local a1 = a0 + V3(k * 0.4, 3.4, 0.2)
+			local a2 = a1 + V3(-k * 0.6, 3.0, 0.2)
+			limb(m, "Weed", f, a0, a1, 0.6, C(70, 180, 110))
+			limb(m, "Weed", f, a1, a2, 0.5, C(96, 206, 130))
+		end
 	end
 end
 
 PYLON.sakura = function(m, f, rng, th)
+	-- СТОЛБ-ТОРИИ ПОДРОБНЕЕ (26 сентября 2026; владелец: «столбы в сакуре
+	-- доработать, больше деталей»): каменный постамент в две ступени, столб
+	-- на чёрном башмаке с золотым кольцом, чёрная касаги с загнутыми
+	-- концами, симэнава с бумажными молниями, фонарь-ториири с каркасом,
+	-- таблички эма на шнурах, ветка сакуры с цветами и опавшие лепестки.
 	local h = rng:NextNumber(18, 26)
-	mk(m, "Base", V3(9, 2.6, 8), f * CFrame.new(0, 1.3, 2), th.stone)
-	cylY(m, "Post", 5, h, f * CFrame.new(0, h / 2 + 2.6, 1.8), th.wood)
-	mk(m, "Beam", V3(16, 1.8, 2.6), f * CFrame.new(0, h + 2.2, 2.6), th.accent)
-	mk(m, "BeamTop", V3(19, 2.2, 3.4), f * CFrame.new(0, h + 4.2, 2.6) * CFrame.Angles(rad(-4), 0, 0), th.wood)
-	mk(m, "Tie", V3(6.4, 1.2, 3), f * CFrame.new(0, h - 1.4, 2.6), th.stone)
-	lantern(m, f * CFrame.new(0, h - 3.4, 3.4), 1.2, th.dark, C(255, 200, 140))
+	local black, gold, red = C(34, 32, 38), C(246, 200, 84), th.accent
+	mk(m, "Base", V3(9, 1.6, 8), f * CFrame.new(0, 0.8, 2), th.stone)
+	mk(m, "Base2", V3(7, 1.2, 6), f * CFrame.new(0, 2.2, 2), th.stone:Lerp(C(0, 0, 0), 0.08))
+	cylY(m, "Nemaki", 5.8, 2.2, f * CFrame.new(0, 3.9, 1.8), black)
+	cylY(m, "Post", 5, h, f * CFrame.new(0, h / 2 + 2.8, 1.8), red)
+	cylY(m, "PostRing", 5.4, 0.6, f * CFrame.new(0, 5.3, 1.8), gold)
+	mk(m, "Beam", V3(16, 1.8, 2.6), f * CFrame.new(0, h + 2.2, 2.6), red)
+	mk(m, "Kasagi", V3(19, 1.8, 3.4), f * CFrame.new(0, h + 4.1, 2.6), black)
 	for k = -1, 1, 2 do
-		mk(m, "Ribbon", V3(0.9, 7, 0.5), f * CFrame.new(k * 6.4, h - 2, 3.6), C(255, 255, 255))
+		mk(m, "KasagiTip", V3(3.4, 1.4, 3.2), f * CFrame.new(k * 10.4, h + 4.8, 2.6) * CFrame.Angles(0, 0, rad(k * 16)), black)
+		blob(m, "KasagiKnob", V3(0.9, 0.9, 0.9), f * CFrame.new(k * 12, h + 5.6, 2.6), gold)
+		mk(m, "BeamCap", V3(1.2, 2.2, 3), f * CFrame.new(k * 8.3, h + 2.2, 2.6), black)
+	end
+	mk(m, "Tie", V3(6.4, 1.2, 3), f * CFrame.new(0, h - 1.4, 2.6), th.stone)
+	-- симэнава и сидэ под балкой
+	for i = 0, 4 do
+		local x = -5 + i * 2.5
+		local sag = math.sin(i / 4 * math.pi) * 0.9
+		blob(m, "Shimenawa", V3(3, 1.1, 1.1), f * CFrame.new(x, h + 0.8 - sag, 4.2), C(226, 206, 150))
+		if i % 2 == 1 then
+			mk(m, "Shide", V3(0.7, 2, 0.15), f * CFrame.new(x, h - 0.9 - sag, 4.5) * CFrame.Angles(0, 0, rad(12)), C(252, 250, 244))
+			mk(m, "Shide", V3(0.7, 1.3, 0.15), f * CFrame.new(x + 0.3, h - 2.4 - sag, 4.55) * CFrame.Angles(0, 0, rad(-12)), C(252, 250, 244))
+		end
+	end
+	lantern(m, f * CFrame.new(0, h - 3.4, 3.4), 1.2, th.dark, C(255, 200, 140))
+	-- таблички эма на шнурах
+	for k = -1, 1, 2 do
+		mk(m, "Ribbon", V3(0.3, 4, 0.3), f * CFrame.new(k * 6.4, h - 0.4, 3.6), C(255, 255, 255))
+		mk(m, "Ema", V3(2.2, 1.8, 0.3), f * CFrame.new(k * 6.4, h - 3.2, 3.6), th.wood:Lerp(C(255, 255, 255), 0.35))
+		mk(m, "EmaRoof", V3(2.4, 0.4, 0.4), f * CFrame.new(k * 6.4, h - 2.2, 3.65), red)
+		mk(m, "EmaMark", V3(1.0, 0.8, 0.1), f * CFrame.new(k * 6.4, h - 3.3, 3.8), red)
+	end
+	-- ветка сакуры над балкой: сучья и соцветия
+	local bx = rng:NextNumber(-3, 3)
+	limb(m, "Twig", f, V3(bx, h + 5, 1.6), V3(bx + 4, h + 8, 1.4), 0.7, C(96, 62, 50))
+	limb(m, "Twig", f, V3(bx, h + 5, 1.6), V3(bx - 3.6, h + 7.4, 1.2), 0.6, C(96, 62, 50))
+	for _ = 1, 7 do
+		blob(m, "Blossom", V3(2.6, 1.9, 2.4), f * CFrame.new(bx + rng:NextNumber(-5, 5), h + 6.6 + rng:NextNumber(0, 2.4), rng:NextNumber(0.4, 2.6)),
+			({ C(255, 186, 216), C(255, 206, 228), C(250, 160, 196) })[rng:NextInteger(1, 3)])
 	end
 	for _ = 1, 5 do
-		blob(m, "Blossom", V3(3.4, 2.4, 3), f * CFrame.new(rng:NextNumber(-7, 7), h + 6 + rng:NextNumber(0, 3), rng:NextNumber(0, 3)),
-			C(255, 186, 216))
+		blob(m, "Petal", V3(0.9, 0.2, 0.7), f * CFrame.new(rng:NextNumber(-5, 5), 0.1, rng:NextNumber(4, 7)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), C(255, 196, 222))
 	end
 end
 
@@ -1565,6 +1665,98 @@ LAND.cosmos = function(m, f, _rng, th)
 			{ mat = NEON, alpha = 0.35 + i * 0.12 })
 	end
 	pl.PrimaryPart = core
+	-- ШЛЮЗ СТАНЦИИ ПОДРОБНЕЕ (26 сентября 2026; владелец: «больше деталей
+	-- большим декорациям в космосе — очень редкая и дальняя локация»):
+	-- обшивка панелями со швами и заклёпками, иллюминаторы в рамках,
+	-- трубы и вентили по корпусу, решётки вентиляции, предупреждающие
+	-- полосы у двери, огни на плавниках, у подножия бочки топлива, ящики
+	-- и маленький ровер, по краю площадки посадочные огни; у планеты
+	-- кратеры, полярная шапка и луна, у тарелки решётка и растяжки.
+	local plate, seam, warn = th.stone:Lerp(C(255, 255, 255), 0.08), th.dark, C(250, 206, 70)
+	for _, x in ipairs({ -15.5, 15.5 }) do
+		for r = 0, 3 do
+			mk(m, "Panel", V3(6, 6.4, 0.3), f * CFrame.new(x, 5 + r * 7, 11.15), plate)
+			for e = -1, 1, 2 do
+				blob(m, "Rivet", V3(0.5, 0.5, 0.3), f * CFrame.new(x + e * 2.5, 5 + r * 7 + 2.7, 11.35), seam)
+				blob(m, "Rivet", V3(0.5, 0.5, 0.3), f * CFrame.new(x + e * 2.5, 5 + r * 7 - 2.7, 11.35), seam)
+			end
+		end
+	end
+	for i = -1, 1 do
+		local c = f * CFrame.new(i * 9, 29.2, 11.2)
+		cylZ(m, "PortRim", 4.4, 0.5, c, seam)
+		cylZ(m, "Port", 3.2, 0.6, c * CFrame.new(0, 0, 0.1), th.glow, { mat = NEON, alpha = 0.2 })
+		mk(m, "PortBar", V3(3.2, 0.3, 0.3), c * CFrame.new(0, 0, 0.45), seam)
+	end
+	-- предупреждающие полосы по кругу двери: клинья жёлтого и чёрного
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		mk(m, "Hazard", V3(1.6, 3.4, 0.3), f * CFrame.new(math.cos(a) * 12.4, 15 + math.sin(a) * 12.4, 11.25) * CFrame.Angles(0, 0, a - rad(90)), i % 2 == 0 and warn or C(34, 34, 40))
+	end
+	-- трубы по корпусу с фланцами и вентилем
+	for _, x in ipairs({ -9.6, 9.6 }) do
+		cylY(m, "Pipe", 1.4, 30, f * CFrame.new(x * 1.9, 17, 11.8), C(150, 156, 176))
+		for r = 0, 3 do
+			cylY(m, "Flange", 2, 0.5, f * CFrame.new(x * 1.9, 5 + r * 8, 11.8), seam)
+		end
+	end
+	cylZ(m, "Valve", 2.6, 0.5, f * CFrame.new(-18.2, 21, 12.8), C(220, 60, 60))
+	for q = 0, 3 do
+		mk(m, "ValveSpoke", V3(2.4, 0.3, 0.3), f * CFrame.new(-18.2, 21, 12.9) * CFrame.Angles(0, 0, rad(q * 45)), C(220, 60, 60))
+	end
+	-- решётки вентиляции над плавниками
+	for k = -1, 1, 2 do
+		mk(m, "Vent", V3(5, 3.4, 0.3), f * CFrame.new(k * 15.5, 31, 11.2), seam)
+		for r = 0, 3 do
+			mk(m, "VentSlat", V3(4.6, 0.3, 0.3), f * CFrame.new(k * 15.5, 29.9 + r * 0.8, 11.4), plate)
+		end
+		-- мигалки на плавниках
+		blob(m, "FinBeacon", V3(1.6, 1.6, 1.6), f * CFrame.new(k * 21.9, 25, 8), C(255, 80, 80), { mat = NEON })
+	end
+	-- посадочные огни по краю площадки
+	for i = 0, 8 do
+		local x = -20 + i * 5
+		cylY(m, "PadLamp", 1.2, 0.6, f * CFrame.new(x, 3.3, 24.6), (i % 2 == 0) and C(120, 220, 255) or C(255, 150, 90), { mat = NEON })
+	end
+	mk(m, "PadStripe", V3(40, 0.2, 1), f * CFrame.new(0, 3.1, 22.6), warn)
+	-- бочки топлива и ящики
+	for i = 0, 2 do
+		local c = f * CFrame.new(-26 + i * 3.4, 3 + 2.4, 18 + (i % 2) * 2)
+		cylY(m, "Tank", 3, 4.8, c, C(200, 206, 226))
+		cylY(m, "TankBand", 3.2, 0.6, c * CFrame.new(0, 1.2, 0), warn)
+		cylY(m, "TankCap", 1.2, 0.6, c * CFrame.new(0, 2.7, 0), seam)
+	end
+	for i = 0, 1 do
+		local c = f * CFrame.new(24 + i * 1.2, 3 + 1.8 + i * 3.6, 18 - i)
+		mk(m, "Crate", V3(3.6, 3.6, 3.6), c, C(150, 156, 176))
+		mk(m, "CrateStripe", V3(3.7, 0.6, 3.7), c, warn)
+	end
+	-- ровер: корпус, шесть колёс, мачта с камерой
+	local rv = f * CFrame.new(26, 3, 24)
+	mk(m, "RoverBody", V3(6, 2, 3.6), rv * CFrame.new(0, 2.4, 0), C(236, 236, 242))
+	for k = -1, 1 do
+		for e = -1, 1, 2 do
+			cylZ(m, "RoverWheel", 1.6, 0.8, rv * CFrame.new(k * 2.2, 0.8, e * 2.1), seam)
+		end
+	end
+	mk(m, "RoverMast", V3(0.4, 3, 0.4), rv * CFrame.new(1.8, 4.9, 0), seam)
+	mk(m, "RoverCam", V3(1.4, 0.9, 0.9), rv * CFrame.new(1.8, 6.6, 0.3), plate)
+	blob(m, "RoverEye", V3(0.5, 0.5, 0.3), rv * CFrame.new(1.8, 6.6, 0.8), th.glow, { mat = NEON })
+	mk(m, "RoverPanel", V3(5, 0.2, 3), rv * CFrame.new(-0.6, 3.6, 0) * CFrame.Angles(0, 0, rad(10)), C(60, 90, 180))
+	-- тарелка: растяжки и опорная решётка
+	for k = -1, 1, 2 do
+		limb(m, "Strut", f, V3(-13 + k * 5, 33, 6), V3(-13, 46, 8), 0.6, th.dark)
+	end
+	-- планета: кратеры, шапка, луна на спутнике
+	for i = 1, 4 do
+		local a = i * 1.5
+		local dir = Vector3.new(math.cos(a), math.sin(a * 0.7) * 0.6, math.sin(a)).Unit
+		local c = f * CFrame.new(V3(15, 52, 10) + dir * 6.3)
+		blob(pl, "Crater", V3(2.6, 2.6, 0.8), CFrame.lookAt(c.Position, c.Position + (c.Position - (f * CFrame.new(15, 52, 10)).Position)), th.accent:Lerp(C(0, 0, 0), 0.25))
+	end
+	blob(pl, "PolarCap", V3(8, 2.4, 8), f * CFrame.new(15, 57.8, 10), C(236, 244, 255))
+	blob(pl, "Moon", V3(3.4, 3.4, 3.4), f * CFrame.new(33, 55, 10), C(200, 200, 214))
+	blob(pl, "MoonCrater", V3(1.2, 1.2, 0.5), f * CFrame.new(33, 55.4, 11.6), C(150, 150, 170))
 end
 
 -- АНГЕЛ У ВОРОТ НЕБА (22 сентября 2026; владелец: «убери палку возле
@@ -2512,6 +2704,31 @@ local function sweepDecor(folder, cf, size)
 	return gone
 end
 
+-- Деревья и кусты на шапке утёса (модели внутри `cartoon.Cliffs.Cliff`)
+-- под башенкой, надстройкой и постройкой — сносятся: иначе крона стоит
+-- внутри башни или ствол растёт из надстройки
+local function sweepCap(folder, cf, size)
+	local cart = folder and folder:FindFirstChild("cartoon")
+	local cl = cart and cart:FindFirstChild("Cliffs")
+	if not cl then
+		return 0
+	end
+	local hx, hz = size.X / 2 + 8, size.Z / 2 + 8
+	local gone = 0
+	for _, cliff in ipairs(cl:GetChildren()) do
+		for _, d in ipairs(cliff:GetChildren()) do
+			if d:IsA("Model") then
+				local q = d:GetPivot().Position
+				if math.abs(q.X - cf.X) < hx and math.abs(q.Z - cf.Z) < hz then
+					d:Destroy()
+					gone += 1
+				end
+			end
+		end
+	end
+	return gone
+end
+
 -- РАЗВОД СОВПАДАЮЩИХ ГРАНЕЙ (22 сентября 2026; владелец по кадрам ворот
 -- вулкана и тележки пещеры: «блок в блоке и друг на друга накладывается
 -- и не красиво выглядит», «на каждой»). Две грани в одной плоскости
@@ -2684,6 +2901,10 @@ function T.build(list)
 					if scale then
 						piece:ScaleTo(scale)
 					end
+					local pcf, psz = piece:GetBoundingBox()
+					if pcf.Y + psz.Y / 2 > 34 then
+						sweepCap(folder, pcf.Position, psz)
+					end
 					return piece
 				end
 
@@ -2726,6 +2947,7 @@ function T.build(list)
 				-- вылезала на полкоридора (владелец: «на джунглях чуть выдвинь
 				-- постройки за стену, чтобы не так сильно залазили на локацию»)
 				local SINK = { jungle = 15, tropics = 8, volcano = 7, sky = 6 }
+				local landSpots = {}
 				local sink = SINK[zone.theme] or 0
 				for _, spot in ipairs(spots) do
 					local frac, side = spot[1], spot[2]
@@ -2736,6 +2958,8 @@ function T.build(list)
 						landN += 1
 						local lcf, lsize = lm:GetBoundingBox()
 						swept += sweepDecor(folder, lcf.Position, lsize)
+						swept += sweepCap(folder, lcf.Position, lsize)
+						table.insert(landSpots, { side = side, z0 = lcf.Z - lsize.Z / 2, z1 = lcf.Z + lsize.Z / 2 })
 					end
 				end
 
@@ -2835,7 +3059,16 @@ function T.build(list)
 					local z = z0 + rng:NextNumber(40, 100)
 					while z < z1 - 36 do
 						local face = faceAt(bodies, side, z)
-						if face then
+						-- НЕ НАД ПОСТРОЙКОЙ (26 сентября 2026; владелец: «за второй
+						-- мельницей башня стоит так себе — убрать»): башенка и
+						-- надстройка у постройки спорили с её силуэтом
+						local nearLand = false
+						for _, ls in ipairs(landSpots) do
+							if ls.side == side and z > ls.z0 - 50 and z < ls.z1 + 50 then
+								nearLand = true
+							end
+						end
+						if face and not nearLand then
 							local cm = Instance.new("Model")
 							cm.Name = "CrownPiece"
 							cm.Parent = crown
@@ -2850,6 +3083,11 @@ function T.build(list)
 								cm:ScaleTo(rng:NextNumber(1.3, 1.9))
 							end
 							crowns += 1
+							-- деревья, которые тул локаций посадил на шапку утёса,
+							-- из-под башенки и надстройки убираются (владелец: «в башне
+							-- стоит дерево», «дерево в стене стоит»)
+							local ccf, csz = cm:GetBoundingBox()
+							swept += sweepCap(folder, ccf.Position, csz)
 						end
 						z += rng:NextNumber(58, 104)
 					end
