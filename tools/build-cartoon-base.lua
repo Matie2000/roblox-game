@@ -156,18 +156,30 @@ end
 
 -- Дерево-«капля»: ствол и три скруглённых кома листвы, ярусами вверх и чуть
 -- вбок; s — масштаб (1 = 18 студов в высоту).
-local function tree(parent, pos, s, rng, th)
+-- ДЕРЕВО (26 сентября 2026; владелец: «деревья как-то модернизировать …
+-- чтобы не было симметрии, чтобы было более живое»). Одна «стопка из трёх
+-- капель» на всю базу читалась штамповкой — теперь у кроны четыре силуэта:
+--   drop  — прежние три яруса капли;
+--   round — крупный ком и 5–7 комьев поменьше вокруг, светлая макушка;
+--   tall  — тополь: четыре сужающихся кома столбом, ствол ниже;
+--   wide  — зонт: плоский ком на вилке из двух ветвей, комья по кромке.
+-- Горизонтальный размах у всех ~7.5·s (на нём держится расстановка
+-- на террасах), разница — в профиле. Низ кроны темнее, верх светлее.
+local SHAPES = { "drop", "round", "round", "tall", "wide", "wide" }
+local function tree(parent, pos, s, rng, th, shape)
 	th = th or PAL
+	shape = shape or th.shape or pick(rng, SHAPES)
 	local m = Instance.new("Model")
 	m.Name = "Tree"
 	m.Parent = parent
-	local trunkH = 8 * s
+	local trunkH = (shape == "tall" and 6.2 or shape == "wide" and 9.6 or 8) * s
 	-- ствол с наклоном до 6°, крона уезжает вслед за макушкой
 	local lean = rad(rng:NextNumber(2, 6))
 	local leanA = rng:NextNumber(0, math.pi * 2)
 	local frame = CFrame.new(pos) * CFrame.Angles(0, -leanA, 0) * CFrame.Angles(0, 0, -lean) * CFrame.Angles(0, leanA, 0)
 	local dark = th.trunk:Lerp(C(0, 0, 0), 0.22)
-	cyl(m, "Trunk", 3.2 * s, trunkH + 1, frame * CFrame.new(0, trunkH / 2 - 0.5, 0), th.trunk)
+	local tw = (shape == "tall" and 2.6 or 3.2) * s
+	cyl(m, "Trunk", tw, trunkH + 1, frame * CFrame.new(0, trunkH / 2 - 0.5, 0), th.trunk)
 	-- наплыв корней и пояс коры: голый цилиндр читался трубой в земле
 	for i = 1, 4 do
 		local a = leanA + i * math.pi / 2 + rng:NextNumber(-0.3, 0.3)
@@ -175,40 +187,97 @@ local function tree(parent, pos, s, rng, th)
 			CFrame.new(pos + V3(math.cos(a) * 1.7 * s, 0.5 * s, math.sin(a) * 1.7 * s))
 				* CFrame.Angles(0, -a, rad(12)), th.trunk)
 	end
-	cyl(m, "Bark", 3.35 * s, 0.6 * s, frame * CFrame.new(0, trunkH * 0.46, 0), dark)
+	cyl(m, "Bark", tw + 0.15 * s, 0.6 * s, frame * CFrame.new(0, trunkH * 0.46, 0), dark)
 	pos = pos + V3(math.cos(leanA), 0, math.sin(leanA)) * math.sin(lean) * trunkH
 	local yaw = rng:NextNumber(0, math.pi * 2)
-	local ba = yaw + rng:NextNumber(0, math.pi)
-	local bl = 5.4 * s
-	blob(m, "Branch", V3(bl, 1.1 * s, 1.1 * s),
-		CFrame.new(pos + V3(math.cos(ba) * bl * 0.45, trunkH - 2.4 * s, math.sin(ba) * bl * 0.45))
-			* CFrame.Angles(0, -ba, rad(24)), th.trunk)
-	local tiers = {
-		{ d = 15 * s, h = 9 * s, y = trunkH - 1.5 * s, off = 0 },
-		{ d = 12 * s, h = 8 * s, y = trunkH + 4.5 * s, off = 2.4 * s },
-		{ d = 8.5 * s, h = 6 * s, y = trunkH + 9.5 * s, off = 1.2 * s },
-	}
-	local tops = {}
-	for i, t in ipairs(tiers) do
-		local a = yaw + i * 2.1
-		local off = V3(math.cos(a) * t.off, 0, math.sin(a) * t.off)
-		local c = pos + off + V3(0, t.y + t.h / 2, 0)
-		blob(m, "Leaf" .. i, V3(t.d, t.h, t.d * rng:NextNumber(0.9, 1.05)), CFrame.new(c) * tilt(rng, 7), th.leaf[i])
-		tops[i] = { c = c, d = t.d }
+	local L1, L2, L3 = th.leaf[1], th.leaf[2], th.leaf[3]
+	local hi = L3:Lerp(C(255, 255, 255), 0.16)
+	local blobs = {}
+	local function lb(name, size, c, col)
+		blob(m, name, size, CFrame.new(c) * tilt(rng, 8), col)
+		table.insert(blobs, { c = c, d = math.min(size.X, size.Z) })
 	end
-	-- плоды СНАРУЖИ кроны, мох у комля, опавшая листва
+	if shape == "wide" then
+		-- вилка: две ветви вверх-врозь, зонт лежит на них
+		for k = 0, 1 do
+			local a = yaw + k * math.pi + rng:NextNumber(-0.25, 0.25)
+			local bl = 5.2 * s
+			blob(m, "Limb", V3(bl, 1.3 * s, 1.3 * s),
+				CFrame.new(pos + V3(math.cos(a) * bl * 0.34, trunkH + 0.9 * s, math.sin(a) * bl * 0.34))
+					* CFrame.Angles(0, -a, rad(38)), th.trunk)
+		end
+		local cy = trunkH + 3.6 * s
+		lb("Leaf1", V3(15, 6.8, 14.4) * s, pos + V3(0, cy, 0), L2)
+		local k = rng:NextInteger(4, 6)
+		for i = 1, k do
+			local a = yaw + i * 2 * math.pi / k + rng:NextNumber(-0.35, 0.35)
+			local d = rng:NextNumber(5.2, 6.6) * s
+			lb("Leaf", V3(d, d * 0.72, d), pos + V3(math.cos(a) * 4.6 * s, cy - rng:NextNumber(1.2, 2.2) * s, math.sin(a) * 4.6 * s), L1)
+		end
+		for i = 1, 2 do
+			local a = yaw + i * 2.6
+			local d = rng:NextNumber(6.5, 8) * s
+			lb("LeafTop", V3(d, d * 0.6, d), pos + V3(math.cos(a) * 2 * s, cy + 2.4 * s, math.sin(a) * 2 * s), i == 1 and L3 or hi)
+		end
+	elseif shape == "tall" then
+		for i = 1, 4 do
+			local t = (i - 1) / 3
+			local d = (9.6 - 4.8 * t) * s
+			local a = yaw + i * 1.9
+			local off = (i == 1 or i == 4) and 0 or 0.8 * s
+			lb("Leaf" .. i, V3(d, 7.4 * s, d * rng:NextNumber(0.9, 1.05)),
+				pos + V3(math.cos(a) * off, trunkH + 2.2 * s + (i - 1) * 5.2 * s, math.sin(a) * off),
+				i == 1 and L1 or i == 4 and hi or (i == 2 and L2 or L3))
+		end
+		for i = 1, 3 do
+			local a = yaw + i * 2.09 + rng:NextNumber(-0.3, 0.3)
+			local d = rng:NextNumber(3.8, 4.8) * s
+			lb("Tuft", V3(d, d * 0.85, d), pos + V3(math.cos(a) * 3.8 * s, trunkH + rng:NextNumber(4, 11) * s, math.sin(a) * 3.8 * s), L2)
+		end
+	elseif shape == "round" then
+		local cy = trunkH + 5.2 * s
+		lb("Leaf1", V3(12.4, 10.4, 12) * s, pos + V3(0, cy, 0), L2)
+		local k = rng:NextInteger(5, 7)
+		for i = 1, k do
+			local a = yaw + i * 2 * math.pi / k + rng:NextNumber(-0.3, 0.3)
+			local d = rng:NextNumber(6.4, 7.8) * s
+			local y = rng:NextNumber(-3.2, 2.4) * s
+			lb("Leaf", V3(d, d * 0.84, d), pos + V3(math.cos(a) * 3.8 * s, cy + y, math.sin(a) * 3.8 * s),
+				y < -1 * s and L1 or (y > 1 * s and L3 or L2))
+		end
+		lb("LeafTop", V3(7, 5.4, 7) * s, pos + V3(math.cos(yaw) * 1.2 * s, cy + 5 * s, math.sin(yaw) * 1.2 * s), hi)
+	else
+		local ba = yaw + rng:NextNumber(0, math.pi)
+		local bl = 5.4 * s
+		blob(m, "Branch", V3(bl, 1.1 * s, 1.1 * s),
+			CFrame.new(pos + V3(math.cos(ba) * bl * 0.45, trunkH - 2.4 * s, math.sin(ba) * bl * 0.45))
+				* CFrame.Angles(0, -ba, rad(24)), th.trunk)
+		local tiers = {
+			{ d = 15 * s, h = 9 * s, y = trunkH - 1.5 * s, off = 0 },
+			{ d = 12 * s, h = 8 * s, y = trunkH + 4.5 * s, off = 2.4 * s },
+			{ d = 8.5 * s, h = 6 * s, y = trunkH + 9.5 * s, off = 1.2 * s },
+		}
+		for i, t in ipairs(tiers) do
+			local a = yaw + i * 2.1
+			local off = V3(math.cos(a) * t.off, 0, math.sin(a) * t.off)
+			lb("Leaf" .. i, V3(t.d, t.h, t.d * rng:NextNumber(0.9, 1.05)), pos + off + V3(0, t.y + t.h / 2, 0), th.leaf[i])
+		end
+	end
+	-- плоды СНАРУЖИ кроны (по лучу от оси ствола через ком), мох у комля,
+	-- опавшая листва
 	local fruit = th.fruit
 	if fruit == nil and th == PAL then fruit = C(226, 62, 58) end
 	if fruit then
 		for i = 1, 5 do
+			local b = blobs[rng:NextInteger(1, #blobs)]
+			local h = V3(b.c.X - pos.X, 0, b.c.Z - pos.Z)
 			local a = yaw * 1.7 + i * 1.31
-			local t = tops[rng:NextInteger(1, 3)]
-			local r = t.d * 0.46
+			local dir = h.Magnitude > 0.5 and h.Unit or V3(math.cos(a), 0, math.sin(a))
 			blob(m, "Fruit", V3(1.5, 1.5, 1.5) * s,
-				CFrame.new(t.c + V3(math.cos(a) * r, rng:NextNumber(-1, 0.6) * s, math.sin(a) * r)), fruit)
+				CFrame.new(b.c + dir * b.d * 0.47 + V3(0, rng:NextNumber(-1, 0.6) * s, 0)), fruit)
 		end
 	end
-	blob(m, "Moss", V3(6.5, 1.0, 5.5) * s, CFrame.new(pos + V3(0, 0.25, 0)) * tilt(rng, 6), th.leaf[1]:Lerp(C(0, 0, 0), 0.12))
+	blob(m, "Moss", V3(6.5, 1.0, 5.5) * s, CFrame.new(pos + V3(0, 0.25, 0)) * tilt(rng, 6), L1:Lerp(C(0, 0, 0), 0.12))
 	for i = 1, 3 do
 		local a = rng:NextNumber(0, math.pi * 2)
 		local r = rng:NextNumber(3.5, 7) * s
@@ -391,7 +460,6 @@ end
 
 -- Цветы: пятачок травы и 4–6 цветных комочков на нём
 local FLOWER = { C(255, 118, 168), C(255, 220, 84), C(250, 250, 250), C(150, 190, 255), C(255, 150, 80) }
-local FLOWER = { C(255, 118, 168), C(255, 220, 84), C(250, 250, 250), C(150, 190, 255), C(255, 150, 80) }
 local function flowers(parent, pos, s, rng)
 	local m = Instance.new("Model")
 	m.Name = "Flowers"
@@ -451,7 +519,6 @@ local function stump(parent, pos, s, rng)
 	return m
 end
 
-local MUSH = { C(240, 70, 60), C(255, 170, 60), C(120, 150, 255) }
 local MUSH = { C(240, 70, 60), C(255, 170, 60), C(120, 150, 255) }
 local function mushroom(parent, pos, s, rng)
 	local m = Instance.new("Model")
@@ -1164,16 +1231,29 @@ local function terraceRun(parent, run, rng, tiers, capH, extA, extB)
 		-- до полосы следующего яруса (её чанки выступают на 2.4) и до угловых
 		-- массивов на концах пролёта
 		local start = a0 - u * ea
-		local ts = rng:NextNumber(30, 60)
-		while ts < len - 30 do
-			local sc = rng:NextNumber(1.2, 1.7)
-			local reach = 7.5 * sc + 2.5           -- крона капли: радиус 7.5·s плюс сдвиг ярусов
-			local far = T.fn - 3 - reach
-			if far > T.f + 3 then
-				local c = start + u * ts - n * rng:NextNumber(T.f + 3, far)
+		-- ГРУППАМИ, не строем (26 сентября 2026; владелец: «слишком симметрично
+		-- все деревья стоят»): по одному, два или три дерева вплотную, между
+		-- группами пустые куски от 38 до 125; масштаб 0.9–1.75, мелкое уходит
+		-- глубже к следующему ярусу, крупное — к краю полки: линия рвётся
+		local ts = rng:NextNumber(10, 45)
+		while ts < len - 24 do
+			local roll = rng:NextNumber()
+			local cnt = roll < 0.3 and 1 or (roll < 0.75 and 2 or 3)
+			local at = ts
+			for _ = 1, cnt do
+				if at > len - 24 then break end
+				local sc = rng:NextNumber(0.9, 1.75)
+				local reach = 7.5 * sc + 2.5           -- крона: радиус 7.5·s плюс сдвиг комьев
+				local far = T.fn - 3 - reach
+				if far < T.f + 3 then
+					sc = (T.fn - T.f - 8.5) / 7.5
+					far = T.f + 3
+				end
+				local c = start + u * at - n * rng:NextNumber(T.f + 3, far)
 				mixTree(m, V3(c.X, capTop - 0.6, c.Z), sc, rng)
+				at += rng:NextNumber(8, 15)
 			end
-			ts = ts + rng:NextNumber(55, 95)
+			ts = at + rng:NextNumber(38, 125)
 		end
 		local ss = rng:NextNumber(14, 30)
 		while ss < len - 14 do
@@ -1766,53 +1846,114 @@ function T.build(opts)
 		tr.Name = "Trees"
 		tr.Parent = model
 		local G = GROUND_TOP
-		local items = {
-			-- запад: роща у заднего угла, потом группами
-			{ "tree", -214, 70, 1.4 }, { "tree", -200, 92, 1.0 }, { "tree", -226, 104, 1.15 }, { "tree", -206, 56, 0.9 },
-			{ "bush", -206, 118, 1.1 }, { "stump", -196, 62, 1.0 }, { "mush", -222, 84, 1.1 }, { "flowers", -198, 108, 1.0 },
-			{ "tree", -216, 168, 1.25 }, { "tree", -200, 184, 1.0 }, { "flowers", -200, 150, 1.1 }, { "rock", -226, 190, 1.3 },
-			{ "tree", -206, 262, 0.95 }, { "bush", -222, 244, 1.0 }, { "bush", -196, 278, 0.9 }, { "tree", -224, 224, 1.3 },
-			{ "tree", -222, 330, 1.5 }, { "tree", -204, 312, 1.0 }, { "flowers", -204, 348, 1.0 }, { "mush", -212, 314, 0.9 },
-			{ "tree", -200, 396, 1.05 }, { "bush", -220, 384, 1.2 }, { "rock", -208, 412, 1.0 }, { "tree", -226, 404, 1.2 },
-			-- восток: пруд, деревья, цветы
-			{ "tree", 222, 58, 1.2 }, { "bush", 204, 76, 1.0 }, { "flowers", 214, 96, 1.2 }, { "tree", 204, 52, 0.95 },
-			{ "tree", 208, 144, 1.35 }, { "tree", 226, 124, 1.0 }, { "rock", 222, 162, 0.9 }, { "bush", 200, 170, 1.1 },
-			{ "pond", 204, 232, 11, 8 }, { "tree", 224, 262, 1.1 }, { "flowers", 196, 258, 1.0 }, { "tree", 226, 206, 1.2 },
-			{ "bush", 212, 300, 1.2 }, { "mush", 226, 296, 1.2 }, { "stump", 200, 322, 1.1 }, { "tree", 220, 338, 1.3 },
-			{ "tree", 216, 372, 1.3 }, { "bush", 200, 392, 0.9 }, { "flowers", 224, 408, 1.1 }, { "tree", 206, 420, 1.0 },
-			-- задняя стена: слева одно, справа два
-			{ "tree", -40, 50, 1.1 }, { "flowers", -22, 48, 0.9 }, { "signpost", -26, 60 },
-			{ "tree", 34, 52, 0.9 }, { "bush", 48, 50, 1.0 }, { "mush", 24, 46, 1.0 },
-			-- между рядами огородов: клумбы, скамейки, деревья
-			{ "bush", -30, 156, 1.2 }, { "flowers", -48, 150, 1.0 }, { "rock", -110, 154, 1.2 }, { "tree", -150, 152, 1.1 }, { "bench", -70, 152, 0 },
-			{ "flowers", 28, 152, 1.1 }, { "bush", 96, 158, 1.0 }, { "stump", 150, 150, 0.9 }, { "tree", 66, 150, 1.0 }, { "flowerbed", 126, 154, 0 },
-			{ "rock", -40, 292, 1.1 }, { "bush", -90, 288, 1.1 }, { "mush", -140, 296, 1.1 }, { "tree", -118, 290, 1.2 }, { "flowerbed", -60, 292, 0.3 },
-			{ "bush", 26, 294, 1.3 }, { "flowers", 70, 290, 1.2 }, { "rock", 130, 296, 1.0 }, { "bench", 100, 290, 3.14 }, { "tree", 160, 292, 1.15 },
-			-- у площади: указатель; одиночные деревья у площади сняты
-			-- (владелец: «убери это дерево, которое одно»)
-			{ "signpost", 40, 404 },
-		}
+		-- ПОСТОЯННОЕ стоит на своих местах: пруд, скамейки, клумбы, указатели,
+		-- изгороди, фонари. ЖИВОЕ — деревья, кусты, камни, цветы, грибы, пни —
+		-- ГРУППАМИ наугад по свободной земле (26 сентября 2026; владелец:
+		-- «вокруг огородов слишком симметрично все деревья стоят … чтобы не
+		-- казалось игроку, что всё одинаково, чтобы было более живое»).
+		-- Прежний ручной список держал деревья двумя столбиками вдоль боковых
+		-- стен — сверху это читалось аллеей из одинаковых капель.
+		local taken = {} -- { x, z, r }
+		local function take(x, z, r) table.insert(taken, { x, z, r }) end
+		pond(tr, V3(204, G, 232), 11, 8, rng) take(204, 232, 20)
+		bench(tr, V3(-70, G, 152), 0, rng) take(-70, 152, 7)
+		bench(tr, V3(100, G, 290), 3.14, rng) take(100, 290, 7)
+		flowerbed(tr, V3(126, G, 154), 0, rng) take(126, 154, 8)
+		flowerbed(tr, V3(-60, G, 292), 0.3, rng) take(-60, 292, 8)
+		signpost(tr, V3(-26, G, 60), rng) take(-26, 60, 4)
+		signpost(tr, V3(40, G, 404), rng) take(40, 404, 4)
 		-- изгороди за огородами (между огородом и стеной), не у всех: не зеркально
 		for _, h in ipairs({ { -186, 52, -186, 116 }, { 186, 190, 186, 254 }, { -186, 330, -186, 394 }, { 186, 56, 186, 110 } }) do
 			hedge(tr, V3(h[1], G, h[2]), V3(h[3], G, h[4]), rng)
+			for z = h[2], h[4], 8 do take(h[1], z, 4) end
 		end
 		-- клумбы и фонари вдоль аллеи вперемешку
 		for _, z in ipairs({ 86, 226, 364 }) do flowerbed(tr, V3(-22, G, z), 0, rng) end
 		for _, z in ipairs({ 150, 300, 400 }) do flowerbed(tr, V3(22, G, z), 0, rng) end
-		local count = 0
-		for _, it in ipairs(items) do
-			local kind, x, z = it[1], it[2], it[3]
-			local pos = V3(x, G, z)
-			if kind == "tree" then tree(tr, pos, it[4], rng) count += 1
-			elseif kind == "bush" then bush(tr, pos, it[4], rng)
-			elseif kind == "rock" then rock(tr, pos, it[4], rng)
-			elseif kind == "flowers" then flowers(tr, pos, it[4], rng)
-			elseif kind == "stump" then stump(tr, pos, it[4], rng)
-			elseif kind == "mush" then mushroom(tr, pos, it[4], rng)
-			elseif kind == "pond" then pond(tr, pos, it[4], it[5], rng)
-			elseif kind == "bench" then bench(tr, pos, it[4], rng)
-			elseif kind == "flowerbed" then flowerbed(tr, pos, it[4], rng)
-			elseif kind == "signpost" then signpost(tr, pos, rng)
+
+		local rects = {}
+		for _, p in ipairs(MAP.Plots:GetChildren()) do
+			local c = p:GetAttribute("Center")
+			local W, D = p:GetAttribute("Width") or 120, p:GetAttribute("Depth") or 72
+			if c then
+				table.insert(rects, { c.X - W / 2 - 8, c.X + W / 2 + 8, c.Z - D / 2 - 8, c.Z + D / 2 + 8 })
+				-- ветка дорожки от аллеи к калитке и крыльцо: перед калиткой пусто
+				local gx = c.X + (p:GetAttribute("Side") or 1) * W / 2
+				table.insert(rects, { math.min(0, gx) - 2, math.max(0, gx) + 2, c.Z - 15, c.Z + 15 })
+			end
+		end
+		local ZMAX = (L:GetAttribute("PlazaZ0") or 424) - 6
+		local function free(x, z, r, gap)
+			if math.abs(x) < 30 + r * 0.6 or math.abs(x) > HALF - 5 - r then return false end
+			if z < Z0 + 5 + r or z > ZMAX - r * 0.5 then return false end
+			for _, q in ipairs(rects) do
+				local dx = math.max(q[1] - x, 0, x - q[2])
+				local dz = math.max(q[3] - z, 0, z - q[4])
+				if (dx == 0 and dz == 0) or dx * dx + dz * dz < (r * 0.8) ^ 2 then return false end
+			end
+			for _, t in ipairs(taken) do
+				local need = (t[3] + r) * gap
+				if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < need * need then return false end
+			end
+			return true
+		end
+		-- порода: в основном луг (форма кроны своя у каждого), изредка сакура
+		-- и «осень» — пятна цвета, а не ряд
+		local SPECIES = { TREE_TH.meadow, TREE_TH.meadow, TREE_TH.meadow, TREE_TH.meadow, TREE_TH.meadow, TREE_TH.sakura, TREE_TH.autumn }
+		local R = { tree = 7.5, bush = 3.6, rock = 2.6, flowers = 3.2, stump = 2.6, mush = 2.2 }
+		-- состав группы: { вид, масштаб от, до, разлёт от центра, вероятность }
+		local KINDS = {
+			{ 4, { { "tree", 1.2, 1.6, 0, 1 }, { "tree", 0.9, 1.3, 14, 1 }, { "tree", 0.8, 1.1, 17, 0.6 }, { "bush", 0.9, 1.3, 12, 1 }, { "bush", 0.8, 1.1, 13, 0.7 }, { "mush", 0.9, 1.2, 10, 0.6 } } },
+			{ 3, { { "tree", 1.0, 1.4, 0, 1 }, { "tree", 0.85, 1.2, 12, 1 }, { "bush", 0.9, 1.2, 9, 1 }, { "rock", 0.9, 1.3, 11, 0.5 } } },
+			{ 2, { { "tree", 1.5, 1.9, 0, 1 }, { "flowers", 1.0, 1.3, 11, 1 }, { "flowers", 0.9, 1.2, 12, 0.7 }, { "stump", 0.9, 1.1, 12, 0.5 } } },
+			{ 3, { { "bush", 1.0, 1.3, 0, 1 }, { "bush", 0.9, 1.2, 7, 1 }, { "bush", 0.8, 1.1, 8, 0.7 }, { "rock", 1.0, 1.4, 8, 1 }, { "mush", 0.9, 1.2, 8, 0.6 }, { "flowers", 0.9, 1.2, 9, 0.6 } } },
+			{ 2, { { "flowers", 1.0, 1.3, 0, 1 }, { "flowers", 0.9, 1.2, 8, 1 }, { "stump", 0.9, 1.2, 9, 0.8 }, { "mush", 0.9, 1.2, 8, 1 }, { "rock", 0.8, 1.1, 9, 0.6 } } },
+		}
+		local KW = 0
+		for _, k in ipairs(KINDS) do KW += k[1] end
+		local srng = Random.new(4242)
+		local count, groups, tries = 0, 0, 0
+		while groups < 24 and tries < 3000 do
+			tries += 1
+			-- стороны по очереди, всё прочее наугад: поровну, но не зеркально
+			local side = (groups % 2 == 0) and -1 or 1
+			local x = side * srng:NextNumber(30, HALF - 8)
+			local z = srng:NextNumber(Z0 + 8, ZMAX)
+			if free(x, z, 9, 1.25) then
+				groups += 1
+				local r0 = srng:NextNumber(0, KW)
+				local kind = KINDS[1][2]
+				for _, k in ipairs(KINDS) do
+					r0 -= k[1]
+					if r0 <= 0 then kind = k[2] break end
+				end
+				local ang = srng:NextNumber(0, math.pi * 2)
+				for _, mb in ipairs(kind) do
+					if srng:NextNumber() <= mb[5] then
+						local what = mb[1]
+						local sc = srng:NextNumber(mb[2], mb[3])
+						local rr = R[what] * sc
+						for _ = 1, 14 do
+							ang += srng:NextNumber(0.9, 2.4)
+							local d = mb[4] * srng:NextNumber(0.7, 1.15)
+							local px, pz = x + math.cos(ang) * d, z + math.sin(ang) * d
+							if free(px, pz, rr, what == "tree" and 0.62 or 0.5) then
+								local pos = V3(px, G, pz)
+								if what == "tree" then
+									tree(tr, pos, sc, srng, SPECIES[srng:NextInteger(1, #SPECIES)])
+									count += 1
+								elseif what == "bush" then bush(tr, pos, sc, srng)
+								elseif what == "rock" then rock(tr, pos, sc, srng)
+								elseif what == "flowers" then flowers(tr, pos, sc, srng)
+								elseif what == "stump" then stump(tr, pos, sc, srng)
+								else mushroom(tr, pos, sc, srng)
+								end
+								take(px, pz, rr)
+								break
+							end
+						end
+					end
+				end
 			end
 		end
 		-- фонари вдоль аллеи: слева пять, справа четыре, шаг разный
@@ -1820,7 +1961,7 @@ function T.build(opts)
 		for _, z in ipairs({ 100, 176, 240, 318 }) do lamp(tr, V3(17, G, z), 1) end
 		-- крупного дерева у площади больше нет (владелец: «убери это дерево,
 		-- которое одно» — оно стояло на площади перед левой доской лидеров)
-		table.insert(report, string.format("убранство: %d деревьев, пруд, 9 фонарей, цветы/пни/грибы", count))
+		table.insert(report, string.format("убранство: %d групп, %d деревьев, пруд, 9 фонарей", groups, count))
 	end
 
 	CHS:SetWaypoint("cartoon base: after")

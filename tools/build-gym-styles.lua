@@ -470,6 +470,8 @@ end
 local function fromStore(m, s, name, cf)
 	local root = workspace:FindFirstChild(ROOT)
 	local dir = root and root:FindFirstChild(STORE_DIR)
+	-- площадка снесена (26 сентября 2026) — шаблоны лежат в ServerStorage
+	dir = dir or game:GetService("ServerStorage"):FindFirstChild("LiftStoreTemplates")
 	local tpl = dir and dir:FindFirstChild(name)
 	if not tpl then
 		warn("GymStyles: нет шаблона " .. name)
