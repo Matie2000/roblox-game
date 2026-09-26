@@ -1215,36 +1215,50 @@ local function buildHammer(m, s)
 end
 NEW_ITEMS[6] = { key = "N6", name = "МОЛОТ", tier = "предмет", tone = C(255, 120, 60), build = buildHammer }
 
--- N7 · КРИСТАЛЛ-КОЛОННА — гранёная призма в три яруса, блики по рёбрам
+-- N7 · КРИСТАЛЛ-КОЛОННА — ШЕСТИГРАННАЯ призма (грани смотрят НАРУЖУ радиусом,
+-- не крутятся вокруг своей же высокой оси — иначе читается «руками», а не
+-- кристаллом, см. правило харнесса про грани), три яруса убывающего калибра,
+-- спираль граней-бликов, шипастая корона на острие вместо круглого шара
 local function buildCrystalPillar(m, s)
 	local CRYS, CRYS_D, CRYS_L = C(140, 210, 255), C(90, 150, 210), C(210, 240, 255)
 	cylX(m, "Bar", 6.4 * s, 0.5 * s, CFrame.new(), C(90, 100, 120))
 	pad(m, s, C(120, 150, 190), CRYS_D)
 	for tier = 0, 2 do
-		local ty = (1.2 + tier * 2.0) * s
-		local td = (2.4 - tier * 0.55) * s
-		for k = 0, 2 do
-			mk(m, "Facet2", "block", V3(td, 2.0 * s, td * 0.58),
-				CFrame.new(0, ty, 0) * CFrame.Angles(0, 0, k * math.pi / 3), (tier % 2 == 0) and CRYS or CRYS_D)
+		local ty = (1.3 + tier * 2.1) * s
+		local h = 2.1 * s
+		local r = (1.55 - tier * 0.4) * s
+		local col1 = (tier % 2 == 0) and CRYS or CRYS_D
+		for k = 0, 5 do
+			local ang = rad(k * 60 + tier * 20)
+			mk(m, "Facet2", "block", V3(1.05 * s, h, 0.2 * s),
+				CFrame.new(0, ty, 0) * CFrame.Angles(0, ang, 0) * CFrame.new(0, 0, r), col1)
 		end
+		-- блик-жила по одной грани каждого яруса
+		local bang = rad(tier * 20)
+		mk(m, "Vein2", "block", V3(0.5 * s, h * 0.9, 0.06 * s),
+			CFrame.new(0, ty, 0) * CFrame.Angles(0, bang, 0) * CFrame.new(0, 0, r + 0.02 * s), CRYS_L, NEON)
 	end
-	local tip = blob(m, "Tip2", V3(1.3 * s, 1.8 * s, 1.3 * s), CFrame.new(0, 7.6 * s, 0), CRYS_L, NEON)
-	tip.Transparency = 0.15
-	for k = 0, 2 do
-		mk(m, "Edge2", "block", V3(0.16 * s, 6.0 * s, 0.16 * s), CFrame.new(0, 4.0 * s, 0) * CFrame.Angles(0, 0, k * math.pi / 3), CRYS_L, NEON)
+	-- шипастая корона на острие вместо круглого шара (тот читался головой)
+	for k = 0, 5 do
+		local ang = rad(k * 60 + 30)
+		mk(m, "Spire", "block", V3(0.34 * s, 2.3 * s, 0.34 * s),
+			CFrame.new(0, 7.3 * s, 0) * CFrame.Angles(rad(16), ang, 0) * CFrame.new(0, 1.05 * s, 0), CRYS_L, NEON)
 	end
-	blob(m, "Base2", V3(2.4 * s, 1.0 * s, 2.4 * s), CFrame.new(0, 0.4 * s, 0), C(110, 100, 96))
+	local core = blob(m, "TipCore", V3(0.7 * s, 0.7 * s, 0.7 * s), CFrame.new(0, 7.5 * s, 0), CRYS_L, NEON)
+	core.Transparency = 0.1
+	-- каменное основание, окатыши по кругу (низко, читаются как земля, не руки)
+	blob(m, "Base2", V3(2.2 * s, 0.7 * s, 2.2 * s), CFrame.new(0, 0.25 * s, 0), C(110, 100, 96))
 	for k = 0, 5 do
 		local a = rad(k * 60)
-		mk(m, "Shard2", "block", V3(0.4 * s, (0.7 + (k % 2) * 0.5) * s, 0.4 * s),
-			CFrame.new(math.cos(a) * 1.6 * s, 0.4 * s, math.sin(a) * 1.6 * s) * CFrame.Angles(rad(14), a, 0), CRYS)
+		blob(m, "Pebble2", V3(0.55 * s, 0.4 * s, 0.55 * s),
+			CFrame.new(math.cos(a) * 1.5 * s, 0.2 * s, math.sin(a) * 1.5 * s), (k % 2 == 0) and CRYS or C(110, 100, 96))
 	end
 	local b = m:FindFirstChild("Bar")
 	emit(att(b, CFrame.new(0, 5.0 * s, 0)), { tex = TX.twinkle, color = seqC(CRYS_L), size = seqN(0.7 * s, 0),
 		rate = 12, speed = 0.6, life = 1.3, le = 1, squash = seqN(-0.5, 0.5) })
 	emit(att(b, CFrame.new(0, 3.0 * s, 0)), { tex = TX.energy, color = seqC(CRYS), size = seqN(0.4 * s, 2.0 * s),
 		alpha = seqN(0.5, 1), rate = 3, speed = 0.2, life = 1.5, le = 0.8 })
-	lamp(tip, CRYS_L, 14, 1.1)
+	lamp(core, CRYS_L, 14, 1.1)
 end
 NEW_ITEMS[7] = { key = "N7", name = "КРИСТАЛЛ-КОЛОННА", tier = "на плече · предмет", tone = C(140, 210, 255), build = buildCrystalPillar }
 
