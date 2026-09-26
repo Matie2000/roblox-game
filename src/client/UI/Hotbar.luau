@@ -129,6 +129,17 @@ end
 -- Вещь гира во вьюпорте: клон её деталей (без невидимой ручки), камера
 -- по коробке, как у растений в Thumb. Дюжина деталей — дешевле картинки.
 local function gearThumb(parent: Instance, tool: Tool): ViewportFrame?
+	-- снаряд: деталей в Tool нет, картинка — шаблон из LiftMeshes
+	if tool:GetAttribute("Gear") == "lift" then
+		local dir = ReplicatedStorage:FindFirstChild("LiftMeshes")
+		local tpl = dir and dir:FindFirstChild(tool:GetAttribute("LiftKey") or "")
+		if not tpl then return nil end
+		local m = tpl:Clone()
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("PointLight") or d:IsA("Trail") then d:Destroy() end
+		end
+		return Thumb.fromModel(parent, m, { spin = false })
+	end
 	local model = Instance.new("Model")
 	local n = 0
 	for _, p in ipairs(tool:GetChildren()) do
@@ -366,7 +377,8 @@ end
 local function caption(s): (string, string, Color3, string, Color3)
 	if s.gear then
 		local spec = ShopList.gearSpec(s.gear)
-		local name = spec and spec.name or (s.gear == "bat" and ("Bat +" .. tostring(s.level or 0)) or tostring(s.gear))
+		local name = spec and spec.name or (s.gear == "bat" and ("Bat +" .. tostring(s.level or 0)))
+			or (s.gear == "lift" and "Lift") or tostring(s.gear)
 		return name, "", Theme.color.textDim, "", Theme.color.textDim
 	end
 	local name

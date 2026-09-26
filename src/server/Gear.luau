@@ -718,6 +718,8 @@ function Gear.use(player: Player, id: string, look: Vector3?): (boolean, string)
 	-- Руки заняты — ничего. Правило общее для семечка и краденого.
 	if Carry.holding(player) then return false, "Your hands are full" end
 
+	-- снаряд не «применяется»: приседание считает Lifts по такту
+	if id == "lift" then return false, "" end
 	local spec = id ~= "bat" and ShopList.gearSpec(id) or nil
 	if id ~= "bat" and not (spec and data.gear and data.gear[id]) then return false, "You do not own that" end
 	local handler = USE[id]
@@ -757,6 +759,21 @@ function Gear.tool(player: Player, id: string): Tool?
 end
 
 local function makeTool(player: Player, id: string, data): Tool
+	-- Снаряд (Lifts): Tool без деталей — в руках ничего не приваривается,
+	-- модель на плечах рисует клиент (Lifting.luau) по атрибутам персонажа
+	if id == "lift" then
+		local spec = ShopList.lift(data.lift or 0) or ShopList.lifts[1]
+		local tool = Instance.new("Tool")
+		tool.Name = spec.name
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
+		tool.ManualActivationOnly = true
+		tool.ToolTip = "Stand still on the base to squat"
+		tool:SetAttribute("Gear", "lift")
+		tool:SetAttribute("Lift", spec.id)
+		tool:SetAttribute("LiftKey", spec.key)
+		return tool
+	end
 	local spec = ShopList.gearSpec(id)
 	local tool = Instance.new("Tool")
 	tool.Name = id == "bat" and "Bat" or spec.name
@@ -784,7 +801,7 @@ function Gear.give(player: Player)
 	-- Убранное в быстрый рюкзак (gearStowed) Tool-ом не выдаётся: слот
 	-- свободен, вещь лежит в сетке рюкзака и вернётся переносом обратно.
 	local stowed = data.gearStowed or {}
-	local want = { bat = not stowed.bat }
+	local want = { bat = not stowed.bat, lift = not stowed.lift }
 	for _, g in ipairs(ShopList.gear) do
 		if data.gear and data.gear[g.id] and not stowed[g.id] then want[g.id] = true end
 	end
@@ -795,7 +812,8 @@ function Gear.give(player: Player)
 				local id = t:IsA("Tool") and t:GetAttribute("Gear")
 				if id then
 					-- Бита пересобирается на новом уровне: у неё меняется модель.
-					if not want[id] or (id == "bat" and t:GetAttribute("Level") ~= (data.batLevel or 0)) then
+					if not want[id] or (id == "bat" and t:GetAttribute("Level") ~= (data.batLevel or 0))
+						or (id == "lift" and t:GetAttribute("Lift") ~= (data.lift or 0)) then
 						t:Destroy()
 					else
 						have[id] = t
@@ -805,6 +823,7 @@ function Gear.give(player: Player)
 		end
 	end
 	if want.bat and not have.bat then makeTool(player, "bat", data).Parent = bag end
+	if want.lift and not have.lift then makeTool(player, "lift", data).Parent = bag end
 	for _, g in ipairs(ShopList.gear) do
 		if want[g.id] and not have[g.id] then
 			makeTool(player, g.id, data).Parent = bag
@@ -820,7 +839,7 @@ end
 function Gear.stow(player: Player, id: string, on: boolean): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
-	local owned = id == "bat" or (data.gear and data.gear[id])
+	local owned = id == "bat" or id == "lift" or (data.gear and data.gear[id])
 	if not owned then return false, "You don't own that" end
 	data.gearStowed = data.gearStowed or {}
 	if on then
@@ -841,7 +860,8 @@ function Gear.stow(player: Player, id: string, on: boolean): (boolean, string)
 	Gear.give(player)
 	Profile.push(player)
 	local spec = ShopList.gearSpec(id)
-	local name = spec and spec.name or (id == "bat" and "Bat" or id)
+	local liftSpec = id == "lift" and ShopList.lift(data.lift or 0) or nil
+	local name = spec and spec.name or liftSpec and liftSpec.name or (id == "bat" and "Bat" or id)
 	return true, on and (name .. " is in your backpack") or (name .. " is in your slots")
 end
 

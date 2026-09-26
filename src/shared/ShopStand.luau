@@ -58,9 +58,9 @@ local WARM = Color3.fromRGB(255, 226, 150)
 
 -- иконка вывески: у стендов гира и рынка в прайс-листе стоят смайлики,
 -- на вывеске нужна картинка из набора
-local GLYPH = { market = "money", upgrades = "bag", trails = "trail", bikes = "bike", gear = "bat", premium = "R$" }
+local GLYPH = { market = "money", upgrades = "bag", trails = "trail", lifts = "lift", gear = "bat", premium = "R$" }
 -- меловая табличка на фасаде: не повтор подзаголовка, а зазывалка
-local CHALK_TEXT = { market = "BEST PRICES!", upgrades = "MORE ROOM ↑", trails = "×1.2 … ×4.6", bikes = "TRAIN & EARN", gear = "BAT +1 · VS PLAYERS", premium = "BOOSTS · R$" }
+local CHALK_TEXT = { market = "BEST PRICES!", upgrades = "MORE ROOM ↑", trails = "×1.2 … ×4.6", lifts = "SQUAT & GROW", gear = "BAT +1 · VS PLAYERS", premium = "BOOSTS · R$" }
 
 local function lighten(c, k) return c:Lerp(Color3.new(1, 1, 1), k) end
 local function darken(c, k) return c:Lerp(INK, k) end
@@ -230,18 +230,27 @@ local function props(parent, y, id, accent)
 			b.CFrame = b.CFrame * UPRIGHT
 			part(parent, Vector3.new(0.6, 0.5, 0.6), y * CFrame.new(i * 1.8, 1.85, 0), INK, nil, Enum.PartType.Cylinder).CFrame = y * CFrame.new(i * 1.8, 1.85, 0) * UPRIGHT
 		end
-	elseif id == "bikes" then
-		-- колесо на подставке и насос
-		part(parent, Vector3.new(2.4, 0.4, 1.4), y * CFrame.new(0, 0.2, 0), WOOD_D, Enum.Material.Wood)
-		part(parent, Vector3.new(0.6, 4.4, 4.4), y * CFrame.new(0, 2.5, 0), Color3.fromRGB(34, 34, 40), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-		part(parent, Vector3.new(0.7, 3.2, 3.2), y * CFrame.new(0, 2.5, 0), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder)
-		part(parent, Vector3.new(0.9, 0.9, 0.9), y * CFrame.new(0, 2.5, 0), accent, nil, Enum.PartType.Cylinder)
-		for i = 0, 5 do
-			part(parent, Vector3.new(0.2, 3.0, 0.2), y * CFrame.new(0, 2.5, 0) * CFrame.Angles(i * math.pi / 6, 0, 0), STEEL, Enum.Material.Metal)
+	elseif id == "lifts" then
+		-- ГИРИ ВМЕСТО КОЛЕСА (26 сентября 2026; владелец: «переработать магазин,
+		-- чтобы там было не колесо, а гиря»): две гири разного размера — шар,
+		-- ручка дугой из трёх брусков, светлая полоса с числом, — и гантель
+		-- на стойке
+		local function kettle(at, r, col)
+			part(parent, Vector3.new(r * 2, r * 2, r * 2), at * CFrame.new(0, r, 0), col, nil, Enum.PartType.Ball)
+			part(parent, Vector3.new(r * 0.35, r * 2.02, r * 2.02), at * CFrame.new(0, r * 1.05, 0), lighten(col, 0.35), nil, Enum.PartType.Cylinder).CFrame = at * CFrame.new(0, r * 1.05, 0) * UPRIGHT
+			part(parent, Vector3.new(r * 0.32, r * 0.9, r * 0.32), at * CFrame.new(-r * 0.62, r * 2.1, 0), INK)
+			part(parent, Vector3.new(r * 0.32, r * 0.9, r * 0.32), at * CFrame.new(r * 0.62, r * 2.1, 0), INK)
+			part(parent, Vector3.new(r * 1.56, r * 0.32, r * 0.32), at * CFrame.new(0, r * 2.5, 0), INK)
 		end
-		part(parent, Vector3.new(0.5, 3.0, 0.5), y * CFrame.new(4.4, 1.5, 0), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder).CFrame = y * CFrame.new(4.4, 1.5, 0) * UPRIGHT
-		part(parent, Vector3.new(1.8, 0.3, 0.3), y * CFrame.new(4.4, 3.1, 0), INK)
-		part(parent, Vector3.new(1.6, 0.3, 0.8), y * CFrame.new(4.4, 0.15, 0), INK)
+		part(parent, Vector3.new(6.4, 0.4, 2.2), y * CFrame.new(0.8, 0.2, 0), WOOD_D, Enum.Material.Wood)
+		kettle(y * CFrame.new(-0.9, 0.4, 0), 1.2, accent)
+		kettle(y * CFrame.new(2.0, 0.4, 0), 0.8, Color3.fromRGB(236, 96, 80))
+		-- гантель на стойке справа
+		part(parent, Vector3.new(0.5, 2.6, 0.5), y * CFrame.new(4.6, 1.3, 0), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder).CFrame = y * CFrame.new(4.6, 1.3, 0) * UPRIGHT
+		part(parent, Vector3.new(3.2, 0.36, 0.36), y * CFrame.new(4.6, 2.8, 0), STEEL, Enum.Material.Metal, Enum.PartType.Cylinder)
+		for k = -1, 1, 2 do
+			part(parent, Vector3.new(0.5, 1.4, 1.4), y * CFrame.new(4.6 + k * 1.3, 2.8, 0), INK, nil, Enum.PartType.Cylinder)
+		end
 	end
 end
 

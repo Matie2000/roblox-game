@@ -16,7 +16,6 @@ local ShopStand = require(ReplicatedStorage.Shared.ShopStand)
 local Profile = require(script.Parent.Profile)
 local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
-local Bikes = require(script.Parent.Bikes)
 local Trails = require(script.Parent.Trails)
 local Gear = require(script.Parent.Gear)
 
@@ -308,12 +307,12 @@ function Shops.buySlot(player: Player)
 	notify(player, ("Garden: %d spots  (-$%s)"):format(data.slots, Seeds.cash(cost)), "good")
 end
 
-function Shops.buyBike(player: Player)
+function Shops.buyLift(player: Player)
 	local data = Profile.get(player)
 	if not data then return end
-	local next = ShopList.nextBike(data.bike)
+	local next = ShopList.nextLift(data.lift or 0)
 	if not next then
-		notify(player, "You own the best bike", "bad")
+		notify(player, "You own the best lift", "bad")
 		return
 	end
 	if data.money < next.cost then
@@ -321,11 +320,13 @@ function Shops.buyBike(player: Player)
 		return
 	end
 	data.money -= next.cost
-	data.bike = next.id
+	data.lift = next.id
 	Profile.push(player)
-	Bikes.give(player)
+	-- снаряд в слотах пересобирается под новую ступень (Gear.give сравнивает
+	-- атрибут Lift с профилем)
+	Gear.give(player)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Bought the %s"):format(next.name), "good")
+	notify(player, ("Bought the %s — hold it on the base and squat"):format(next.name), "good")
 end
 
 -- Промпт больше не покупает: он только открывает меню. Покупку делает
@@ -339,7 +340,7 @@ local HANDLERS = {
 	market = Shops.sellAll,
 	upgrades = { slots = Shops.buySlot, store = Shops.buyStore, bag = Shops.buyBag, lock = Shops.buyLock },
 	trails = Shops.buyTrail,
-	bikes = Shops.buyBike,
+	lifts = Shops.buyLift,
 	-- Гир: одна полка на всё — бита как «следующий уровень» (what = "up")
 	-- и по обработчику на каждую вещь из прайс-листа, тот же белый список,
 	-- что у UPGRADES. Отдельной мастерской биты больше нет.
@@ -354,7 +355,7 @@ local HANDLERS = {
 	-- (Robux.luau), ремоуту ShopBuy тут делать нечего.
 }
 local ACTION = {
-	market = "Browse", upgrades = "Browse", trails = "Browse", bikes = "Browse",
+	market = "Browse", upgrades = "Browse", trails = "Browse", lifts = "Browse",
 	gear = "Browse", premium = "Browse",
 }
 -- Проверка близости на сервере. Круг лежит в ZONE_OUT студах от прилавка

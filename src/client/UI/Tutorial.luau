@@ -60,9 +60,9 @@ local SLIDES = {
 		text = "Aim at your garden and click (or press F). Every plant pays money each second. Collect ripe plants and sell them at the SELL kiosk. Buy more garden slots to earn more!",
 	},
 	{
-		title = "GET FASTER", glyph = "speed", accent = Theme.tone.bike, picture = "bike",
-		head = "Speed points open deeper zones",
-		text = "Every seed you deliver gives SPEED POINTS. Deeper zones give way more — but you must be fast enough to make it back. Ride your bike by the gate to train while you're away, and trails from the TRAIL SHOP multiply it.",
+		title = "GET FASTER", glyph = "speed", accent = Theme.tone.bike, picture = "lift",
+		head = "Squat to get faster",
+		text = "Deeper zones need more speed to bring a seed back in time. Hold your lift anywhere on the base (not in your garden) and stand still — you squat and SPEED POINTS tick up, even while you're away. Better lifts at the LIFT SHOP, and trails from the TRAIL SHOP multiply it.",
 	},
 	{
 		title = "GEAR UP", glyph = "bat", accent = Theme.tone.bat, picture = "bat",
@@ -163,14 +163,14 @@ local function picture(parent: Instance, kind: string)
 	elseif kind == "seed" or kind == "plant" then
 		local vp = Thumb.make(parent, 1, 1, kind, { spin = true, zIndex = 3 })
 		if not vp then bigIcon(parent, kind == "seed" and "seed" or "leaf") end
-	elseif kind == "bike" then
-		local folder = ReplicatedStorage:FindFirstChild("BikeMeshes")
-		-- стартовый тренажёр: его новичок и увидит у калитки через минуту
-		local src = folder and (folder:FindFirstChild("bike0") or folder:FindFirstChild("bike1"))
+	elseif kind == "lift" then
+		local folder = ReplicatedStorage:FindFirstChild("LiftMeshes")
+		-- стартовый дубовый гриф: он у новичка в слотах с первой секунды
+		local src = folder and (folder:FindFirstChild("tree") or folder:FindFirstChild("pots"))
 		if src then
 			scene(parent, cleanClone(src), 16)
 		else
-			bigIcon(parent, "bike")
+			bigIcon(parent, "lift")
 		end
 	elseif kind == "bat" then
 		local folder = ReplicatedStorage:FindFirstChild("GearMeshes")

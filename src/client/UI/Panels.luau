@@ -1913,7 +1913,7 @@ local function boardSpec(id: string, snap)
 
 	if id == "trails" then
 		local owned = snap.trail or 0
-		local rate = ShopList.bike(snap.bike)
+		local rate = ShopList.lift(snap.lift or 0)
 		local cards = {}
 		for _, t in ipairs(ShopList.trails) do
 			local state
@@ -1924,13 +1924,13 @@ local function boardSpec(id: string, snap)
 				what = "", glyph = "trail", accent = t.color, picture = function() return trailPicture(t) end,
 				name = t.name:upper(), gain = ("x%.2f training"):format(t.mult),
 				-- Главное число на карточке — не икс, а итог: сколько очков
-				-- в секунду даст ЭТА связка с твоим нынешним велосипедом.
-				note = rate and ("%s pts/s with your bike"):format(Seeds.count(rate.rate * t.mult))
-					or "buy a bike first",
+				-- в секунду даст ЭТА связка с твоим нынешним снарядом.
+				note = rate and ("%s pts/s with your lift"):format(Seeds.count(rate.rate * t.mult))
+					or "buy a lift first",
 				cost = t.cost, state = state,
 				blurb = state == "owned" and "Already trailing behind you."
 					or state == "locked" and "Buy the one before it first."
-					or "Adds no speed by itself. Multiplies what the bike earns.",
+					or "Adds no speed by itself. Multiplies what your lift earns.",
 			})
 		end
 		return {
@@ -1941,38 +1941,37 @@ local function boardSpec(id: string, snap)
 		}
 	end
 
-	if id == "bikes" then
-		local owned = snap.bike or 0
+	-- СНАРЯДЫ вместо велосипедов (26 сентября 2026): та же лестница «видно
+	-- своё и следующий серым, дальше — ???», картинка — шаблон из
+	-- ReplicatedStorage.LiftMeshes.<key> (Lifts.start кладёт его туда)
+	if id == "lifts" then
+		local owned = snap.lift or 0
 		local trail = ShopList.trail(snap.trail)
 		local mult = trail and trail.mult or 1
 		local cards = {}
-		for _, b in ipairs(ShopList.bikes) do
+		for _, b in ipairs(ShopList.lifts) do
 			local state
 			if b.id <= owned then state = "owned"
 			elseif b.id > owned + 1 then state = "locked"
 			else state = cash >= b.cost and "buy" or "poor" end
-			-- ЧТО ВИДНО (владелец, 15 сентября 2026: «заранее видно все велики —
-			-- пусть видно только следующий, и то серым; купил — в цвете»):
-			-- свои — картинка в цвете, следующий — серый силуэт, дальше —
-			-- знак вопроса без имени и цифр.
 			local hidden = state == "locked"
 			table.insert(cards, {
-				what = "", glyph = "bike", accent = b.color,
-				model = (not hidden) and (b.template or ("bike" .. tostring(b.id))) or nil,
+				what = "", glyph = "lift", accent = b.color,
+				model = (not hidden) and ("lift:" .. b.key) or nil,
 				grey = state ~= "owned",
 				name = hidden and "???" or b.name:upper(),
 				gain = hidden and "" or ("+%s speed / s"):format(Seeds.count(b.rate)),
-				note = hidden and "Buy the previous bike to reveal" or ("%s pts/s with your trail"):format(Seeds.count(b.rate * mult)),
+				note = hidden and "Buy the previous lift to reveal" or ("%s pts/s with your trail"):format(Seeds.count(b.rate * mult)),
 				cost = b.cost, state = state,
 				blurb = (state == "owned" and b.cost == 0)
-						and "Yours from the start. Sit on it and speed ticks up."
-					or state == "owned" and "Parked outside your gate."
+						and "Yours from the start. Hold it on the base and squat."
+					or state == "owned" and "In your slots — hold it on the base and squat."
 					or state == "locked" and "Buy the one before it first."
-					or "Points tick up while you sit. Your trail multiplies them.",
+					or "Squat with it on the base (not in your garden). Your trail multiplies the points.",
 			})
 		end
 		return {
-			title = "BIKE SHOP", glyph = "bike", accent = Theme.color.index,
+			title = "LIFT SHOP", glyph = "lift", accent = Theme.color.index,
 			foot = ("Now %s pts/s  ·  you have $%s"):format(
 				Seeds.count(ShopList.trainGain(snap)), money(cash)),
 			cards = cards,
@@ -2062,8 +2061,14 @@ local VERB = { buy = "BUY", poor = "NOT ENOUGH", owned = "OWNED", locked = "LOCK
 -- заякорено. Шаблоны кладёт сервер в ReplicatedStorage.BikeMeshes
 -- (Bikes.start); нет папки — карточка остаётся с иконкой.
 local function pictureOf(name: string): Model?
-	local folder = ReplicatedStorage:FindFirstChild("BikeMeshes")
-	local tpl = folder and folder:FindFirstChild(name)
+	-- "lift:<key>" — снаряд из LiftMeshes; иначе — прежние BikeMeshes
+	local folder, key
+	if name:sub(1, 5) == "lift:" then
+		folder, key = ReplicatedStorage:FindFirstChild("LiftMeshes"), name:sub(6)
+	else
+		folder, key = ReplicatedStorage:FindFirstChild("BikeMeshes"), name
+	end
+	local tpl = folder and folder:FindFirstChild(key)
 	if not tpl then return nil end
 	local m = tpl:Clone()
 	for _, d in ipairs(m:GetDescendants()) do

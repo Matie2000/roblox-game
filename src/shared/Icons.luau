@@ -50,6 +50,9 @@ Icons.list = {
 	plot     = { id = "rbxassetid://125224853501878", color = Color3.fromRGB(255, 255, 255) },
 	trail    = { id = "rbxassetid://116874508210971", color = Color3.fromRGB(255, 255, 255) },
 	bike     = { id = "rbxassetid://83113950380721",  color = Color3.fromRGB( 79, 184, 240) },
+	-- гиря (game-icons.net, delapouite/weight, CC BY 3.0) — лавка и слот
+	-- снарядов вместо велосипеда (26 сентября 2026)
+	lift     = { id = "rbxassetid://105933944874821", color = Color3.fromRGB(255, 255, 255) },
 	leaf     = { id = "rbxassetid://123448319822173", color = Color3.fromRGB(255, 255, 255) },
 	lock     = { id = "rbxassetid://75201843163864",  color = Color3.fromRGB(255, 255, 255) },
 

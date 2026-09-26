@@ -13,7 +13,7 @@
 --   d:Invoke("seed", 8, 8, 5)         биом, слот, сколько штук в рюкзак
 --   d:Invoke("seed", 5, 8, 1, 5, "none")  … плюс размер норы 1..5 и мутация
 --   d:Invoke("speed", 12)             уровень скорости
---   d:Invoke("bike", 3)               выдать велосипед
+--   d:Invoke("lift", 3)               выдать снаряд этой ступени
 --   d:Invoke("grow")                  досрочно дорастить всё посаженное
 --   d:Invoke("age", 0.49)            выставить возраст долей от срока
 --   d:Invoke("home", 1)               встать в середину открытого яруса
@@ -34,7 +34,6 @@ local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Profile = require(script.Parent.Profile)
 local Items = require(script.Parent.Items)
 local Carry = require(script.Parent.Carry)
-local Bikes = require(script.Parent.Bikes)
 
 local Debug = {}
 
@@ -149,12 +148,12 @@ function COMMANDS.speed(player, level)
 	return ("очков скорости %d, ходьба %.1f"):format(data.speedPoints, Carry.speed(data, player))
 end
 
-function COMMANDS.bike(player, id)
+function COMMANDS.lift(player, id)
 	local data = Profile.get(player)
-	data.bike = tonumber(id) or 1
+	data.lift = math.clamp(tonumber(id) or 1, 0, 9)
 	Profile.push(player)
-	Bikes.give(player)
-	return ("велосипед %d выдан"):format(data.bike)
+	require(script.Parent.Gear).give(player)
+	return ("снаряд %d выдан"):format(data.lift)
 end
 
 -- Оборона. lock — закрыть (как кнопкой), open — открыть сразу,
@@ -600,8 +599,8 @@ function COMMANDS.buyspeed(player)
 	return COMMANDS.state(player)
 end
 
-function COMMANDS.buybike(player)
-	require(script.Parent.Shops).buyBike(player)
+function COMMANDS.buylift(player)
+	require(script.Parent.Shops).buyLift(player)
 	return COMMANDS.state(player)
 end
 
@@ -869,12 +868,12 @@ function COMMANDS.state(player)
 	end
 	local held = Carry.holding(player)
 	local Garden = require(script.Parent.Garden)
-	return ("деньги %d (за всё %d, +%.1f/с) | семечек %d/%d, растений %d/%d | в руках %s | сад %d/%d огород #%s | очков %d x%s ходьба %.1f | велосипед %d трейл %d"):format(
+	return ("деньги %d (за всё %d, +%.1f/с) | семечек %d/%d, растений %d/%d | в руках %s | сад %d/%d огород #%s | очков %d x%s ходьба %.1f | снаряд %d трейл %d"):format(
 		math.floor(data.money), math.floor(data.earned or 0), Garden.income(data),
 		seeds, data.bagSize, plants, data.storeSize,
 		held and ("%s биом %d слот %d размер %d"):format(held.kind or "seed", held.biome, held.slot, held.size or 1) or "пусто",
 		#data.garden, data.slots, tostring(data.plotIndex), math.floor(data.speedPoints or 0),
-		tostring(data.speedTier), Carry.speed(data, player), data.bike, data.trail or 0)
+		tostring(data.speedTier), Carry.speed(data, player), data.lift or 0, data.trail or 0)
 		.. ("\n открыто видов: %d из 63"):format((function()
 			local n = 0
 			for _ in pairs(data.known or {}) do n += 1 end

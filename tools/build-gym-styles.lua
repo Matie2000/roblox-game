@@ -616,6 +616,51 @@ local function buildStorm(m, s)
 			drop.Transparency = 0.25
 		end
 		blob(m, "Core", V3(1.6 * s, 1.6 * s, 1.6 * s), CFrame.new(cx, 0, 0), C(255, 246, 190), NEON)
+		-- ГРОЗА ПОДРОБНЕЕ (26 сентября 2026; владелец: «грозу доделать, ещё
+		-- больше деталей»): туча вторым ярусом клубов поверх и снаружи, тёмное
+		-- брюхо, вторая и третья молнии с ответвлениями, струи дождя, завитки
+		-- ветра и радуга-дужка сверху
+		for k = 0, 7 do
+			local a = rad(k * 45 + 22.5)
+			local r = 2.3 * s
+			blob(m, "PuffOuter", V3(1.7 * s, 1.5 * s, 1.7 * s),
+				CFrame.new(cx + side * 0.7 * s, math.cos(a) * r, math.sin(a) * r), (k % 3 == 0) and CLOUD_D or CLOUD)
+		end
+		for k = -1, 1 do
+			blob(m, "PuffTop", V3(2.2 * s, 1.6 * s, 1.9 * s), CFrame.new(cx + k * 0.9 * s, 2.6 * s, k * 0.6 * s), CLOUD)
+		end
+		blob(m, "Belly", V3(3.4 * s, 1.2 * s, 3.0 * s), CFrame.new(cx, -2.1 * s, 0), C(112, 124, 160))
+		local function bolt(ox, oz, pts2, w)
+			for q = 1, #pts2 - 1 do
+				local a1 = V3(cx + ox, 0, oz) + pts2[q] * s
+				local a2 = V3(cx + ox, 0, oz) + pts2[q + 1] * s
+				mk(m, "Bolt", "block", V3(w * s, (a2 - a1).Magnitude, w * s),
+					CFrame.new((a1 + a2) / 2) * CFrame.lookAt(V3(), a2 - a1).Rotation * CFrame.Angles(rad(90), 0, 0), BOLT, NEON)
+			end
+		end
+		bolt(-1.2 * s, -1.0 * s, { V3(0, -2.2, 0), V3(-0.6, -3.2, 0.2), V3(0.2, -4.0, 0.1), V3(-0.4, -5.2, 0.3) }, 0.4)
+		bolt(1.3 * s, 0.4 * s, { V3(0, -2.0, 0), V3(0.5, -2.8, -0.3), V3(-0.2, -3.5, -0.2) }, 0.32)
+		bolt(0.5 * s, 1.6 * s, { V3(0, -3.0, 0), V3(0.6, -3.6, 0.3) }, 0.26)
+		for k = 0, 5 do
+			local d = mk(m, "Rain", "block", V3(0.12 * s, 1.6 * s, 0.12 * s),
+				CFrame.new(cx + (k - 2.5) * 0.55 * s, -3.4 * s - (k % 2) * 0.9 * s, (k % 3 - 1) * 0.9 * s) * CFrame.Angles(0, 0, rad(10)), C(170, 214, 255), NEON)
+			d.Transparency = 0.35
+		end
+		for k = 0, 2 do
+			local a = rad(k * 120 + 30)
+			local w = mk(m, "Wind", "block", V3(0.18 * s, 0.18 * s, 1.8 * s),
+				CFrame.new(cx + side * 1.6 * s, math.cos(a) * 3.2 * s, math.sin(a) * 3.2 * s) * CFrame.Angles(a, 0, 0), C(236, 244, 255), NEON)
+			w.Transparency = 0.4
+		end
+		for i, col in ipairs({ C(255, 96, 96), C(255, 196, 80), C(120, 220, 120), C(96, 170, 255) }) do
+			local r = 1.3 + i * 0.28
+			for q = 0, 6 do
+				local a = rad(180 * q / 6)
+				local seg = mk(m, "Rainbow", "block", V3(0.22 * s, 0.2 * s, 0.5 * s),
+					CFrame.new(cx, 3.1 * s + math.sin(a) * r * s, math.cos(a) * r * s) * CFrame.Angles(-a, 0, 0), col)
+				seg.Transparency = 0.1
+			end
+		end
 	end
 	local b = m:FindFirstChild("Bar")
 	emit(att(b, CFrame.new(0, 0.4 * s, 0)), { tex = TX.fbBolt, color = seqC(C(210, 236, 255)),
@@ -2003,9 +2048,11 @@ local function buildGalaxy(m, s)
 		harness(m, s, side, { tube = C(86, 70, 134), ring = C(44, 36, 72), bush = VOID, lock = C(74, 62, 118),
 			plateBig = C(122, 96, 196), plateBigRim = RING_C, flangeD = 2.2 }, 1)
 		local cx = side * 7.5
-		-- плоскость галактики: локальная YZ рамы G, повёрнута к зрителю
-		-- локальная +X рамы (нормаль диска) у обеих сторон смотрит к зрителю
-		local G = K.at(cx, 0.35, 0) * CFrame.Angles(0, (side > 0) and rad(-58) or (rad(58) + PI), 0)
+		-- ДИСКИ СТРОГО ПОПЕРЁК ГРИФА (26 сентября 2026; владелец: «галактики
+		-- ровно под 90 градусов, а не развёрнуты»): плоскость галактики —
+		-- локальная YZ рамы G, нормаль (+X рамы) смотрит НАРУЖУ вдоль грифа,
+		-- центр диска на оси грифа, как у настоящего блина
+		local G = K.at(cx, 0, 0) * CFrame.Angles(0, (side > 0) and 0 or PI, 0)
 		local function gp(y, z, x)
 			return K.p(G, x or 0, y, z)
 		end
@@ -2095,8 +2142,28 @@ local function buildGalaxy(m, s)
 		local tb = att(bar, CFrame.new(cpos + (V3(0, -1, 0.3) + V3(side * 0.6, 0, 0)).Unit * 3.6 * s))
 		beam(ta, tb, { tex = TX.softBar, color = seqC(C(255, 255, 255), C(120, 200, 255)), w0 = 0.7 * s, w1 = 0.06 * s,
 			alpha = seqN(0.1, 1), le = 1, tspeed = 1.2 })
-
+		-- ЭФФЕКТЫ ДИСКА: бегущие кольца по кромке и посередине (в плоскости
+		-- диска: кольцо лежит в X и Z своей рамы, поворот на 90° вокруг Z
+		-- кладёт его в YZ рамы G), сияние ядра, звёздная пыль из центра,
+		-- вспышки звёзд по диску
+		local ringCf = G * CFrame.Angles(0, 0, rad(90))
+		ring(bar, ringCf, 4.9 * s, { tex = TX.energy, color = seqC(C(186, 150, 255), C(120, 200, 255)), w = 0.5 * s, tspeed = 1.4 })
+		ring(bar, ringCf, 3.1 * s, { tex = TX.lightning, color = seqC(C(255, 190, 240)), w = 0.35 * s, tspeed = -1.8, alpha = seqN(0.35) })
+		local ca = att(bar, G * CFrame.new(0.3 * s, 0, 0))
+		emit(ca, { tex = TX.shinyCore, color = seqC(C(255, 240, 210), C(210, 170, 255)), size = seqN(3.6 * s, 2.2 * s),
+			alpha = seqN(0.35, 1), rate = 3, speed = 0, life = 1.2, le = 1, orient = Enum.ParticleOrientation.FacingCamera })
+		emit(ca, { tex = TX.star4, color = seqC(C(255, 250, 230), C(150, 200, 255)), size = seqN(0.7 * s, 0),
+			rate = 14, speed = 2.2, life = 1.4, le = 1, spread = 180, accel = V3() })
+		emit(att(bar, G * CFrame.new(0.4 * s, 2.4 * s, -1.2 * s)), { tex = TX.twinkle, color = seqC(C(255, 255, 255)),
+			size = seqN(1.4 * s, 0), rate = 5, speed = 0, life = 0.7, le = 1, squash = seqN(-0.5, 0.5) })
+		emit(att(bar, G * CFrame.new(0.4 * s, -2.0 * s, 2.2 * s)), { tex = TX.twinkle, color = seqC(C(200, 220, 255)),
+			size = seqN(1.2 * s, 0), rate = 4, speed = 0, life = 0.8, le = 1, squash = seqN(-0.5, 0.5) })
 	end
+	-- поток звёзд по грифу от галактики к галактике
+	local sa = att(bar, CFrame.new(-6.4 * s, 0, 0))
+	local sb = att(bar, CFrame.new(6.4 * s, 0, 0))
+	beam(sa, sb, { tex = TX.energy, color = seqC(C(186, 140, 255), C(120, 200, 255)), w0 = 0.9 * s, w1 = 0.9 * s,
+		alpha = seqN(0.45), le = 1, tspeed = 2.4, c0 = 1.2 * s, c1 = -1.2 * s })
 	emit(att(bar, CFrame.new()), { tex = TX.starCartoon, color = seqC(C(226, 226, 255)), size = seqN(1.0 * s, 0),
 		rate = 18, speed = 1.4, life = 1.6, le = 1, spread = 90 })
 	emit(att(bar, CFrame.new(0, 0.6 * s, 0)), { tex = TX.twinkle, color = seqC(C(206, 170, 255)),
@@ -3614,6 +3681,61 @@ function T.shots(key)
 		front = { cam = V3(x, y + 7, z + 38), at = V3(x, y, z) },
 		threeq = { cam = V3(x + 28, y + 11, z + 28), at = V3(x, y, z) },
 	}
+end
+
+-- ВЫПЕЧКА В ИГРУ (26 сентября 2026; владелец выбрал десять снарядов —
+-- дерево, горшки, ульи, тыквы, бочку сидра, череп, грозу, НЛО, посох
+-- и галактику — и велел заменить ими велосипеды). Каждый строится в
+-- ИГРОВОМ размере (s = 1) в `ServerStorage.LiftMeshes.<key>`: ось грифа
+-- по X, центр (место на плечах) в нуле, PrimaryPart — деталь `Bar`,
+-- всё заякорено и прозрачно для физики и лучей. Сервер копирует папку
+-- в ReplicatedStorage, клиент клонирует шаблон на плечи тем, кто
+-- приседает (`src/client/Lifting.luau`), и в картинки лавки.
+T.LIFT_KEYS = { "tree", "pots", "hive", "pumpkin", "barrel", "skull", "storm", "ufo", "staff", "galaxy" }
+
+function T.bake(keys)
+	local SS = game:GetService("ServerStorage")
+	local dir = SS:FindFirstChild("LiftMeshes")
+	if not dir then
+		dir = Instance.new("Folder")
+		dir.Name = "LiftMeshes"
+		dir.Parent = SS
+	end
+	local out = {}
+	for _, key in ipairs(keys or T.LIFT_KEYS) do
+		local v = BY_KEY[key]
+		if v then
+			local old = dir:FindFirstChild(key)
+			if old then old:Destroy() end
+			local m = Instance.new("Model")
+			m.Name = key
+			m:SetAttribute("Kind", v.kind)
+			m.Parent = workspace
+			v.build(m, 1)
+			local bar
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+					d.CastShadow = false
+					d.Massless = true
+					if not bar and d.Name == "Bar" then bar = d end
+				elseif d:IsA("LuaSourceContainer") or d:IsA("Sound") then
+					d:Destroy()
+				end
+			end
+			if not bar then
+				bar = anchorBar(m, 1)
+				bar.Anchored, bar.CanCollide, bar.CanQuery, bar.CanTouch = true, false, false, false
+			end
+			m.PrimaryPart = bar
+			m.Parent = dir
+			table.insert(out, ("%s %d"):format(key, count(m)))
+		else
+			table.insert(out, key .. " НЕТ")
+		end
+	end
+	return table.concat(out, ", ")
 end
 
 function T.layout()

@@ -68,7 +68,8 @@ local function defaults()
 		speedTier = 0,      -- ступень за Robux, множитель
 		speedPoints = 0,    -- очки скорости: за доставку и за велосипед
 		pointsScale = 1000, -- в каком масштабе записаны очки; старые записи — в единицах
-		bike = 0,           -- какой велосипед куплен
+		bike = 0,           -- какой велосипед был куплен (история: велосипедов больше нет)
+		lift = 0,           -- лучший купленный снаряд (Shops.lifts), 0 — дубовый гриф
 		trail = 0,          -- какой трейл куплен: множитель к тренировке
 		-- Гир. Бита у всех с рождения и только прокачивается (batLevel);
 		-- остальное — словарь «куплено», по id из Shops.gear.
@@ -137,6 +138,7 @@ local function heal(data)
 	local hadDeepest = data.deepest ~= nil
 	local hadKnown = data.known ~= nil
 	local hadScale = data.pointsScale ~= nil
+	local hadLift = data.lift ~= nil
 	for key, value in pairs(base) do
 		if data[key] == nil then data[key] = value end
 	end
@@ -145,6 +147,11 @@ local function heal(data)
 	if not hadScale then
 		data.speedPoints = (tonumber(data.speedPoints) or 0) * 1000
 		data.pointsScale = 1000
+	end
+	-- Велосипеды заменены снарядами (26 сентября 2026): купленный велосипед
+	-- становится снарядом ТОЙ ЖЕ ступени — цены первых девяти те же.
+	if not hadLift then
+		data.lift = math.clamp(math.floor(tonumber(data.bike) or 0), 0, 9)
 	end
 	-- Рюкзак и склад разошлись в два поля. До этого bagSize был потолком
 	-- для ОБЕИХ куч, поэтому купленные места честнее отдать и складу тоже,
@@ -360,7 +367,7 @@ function Profile.snapshot(data)
 		speedTier = data.speedTier,
 		speedPoints = math.floor(data.speedPoints or 0),
 		walkSpeed = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier)),
-		bike = data.bike,
+		lift = data.lift or 0,
 		trail = data.trail,
 		batLevel = data.batLevel or 0,
 		gear = data.gear or {},
