@@ -584,97 +584,98 @@ local function buildTree(m, s)
 end
 
 local function buildStorm(m, s)
-	local CLOUD, CLOUD_D, BOLT = C(228, 236, 250), C(150, 164, 196), C(255, 232, 120)
-	cylX(m, "Bar", 13.6 * s, 0.5 * s, CFrame.new(), C(86, 96, 126))
-	pad(m, s, C(110, 124, 160), C(52, 58, 84))
-	for k = -1, 1, 2 do
-		local sp = cylX(m, "Spark", 0.5 * s, 0.9 * s, CFrame.new(k * 1.6 * s, 0, 0), BOLT, NEON)
-		sp.Transparency = 0.1
+	-- ГРОЗА ЗАНОВО (26 сентября 2026; владелец: «больше деталей для гири
+	-- с молниями — непонятно, что там по бокам сделано»). Каждый конец —
+	-- ГРОЗОВАЯ ТУЧА блином поперёк грифа: тёмное брюхо, пухлые клубы по
+	-- кругу в два тона и светлые макушки; на наружной грани — БОЛЬШАЯ
+	-- МОЛНИЯ-ЭМБЛЕМА (жёлтая зигзаг-пластина в тёмной обводке, белая
+	-- сердцевина), из брюха бьёт молния вниз с развилкой, льёт дождь,
+	-- вокруг тучи бегут разряды. Гриф — стальной с жёлтыми насечками-зигзагами.
+	local K = kit(m, s)
+	local CLOUD, CLOUD_M, CLOUD_D = C(222, 230, 246), C(166, 180, 210), C(92, 104, 140)
+	local BOLT, BOLT_W, INK = C(255, 214, 60), C(255, 250, 220), C(40, 44, 70)
+	local RAIN = C(150, 206, 255)
+	local bar = cylX(m, "Bar", 13.6 * s, 0.5 * s, CFrame.new(), C(86, 96, 126))
+	pad(m, s, C(62, 70, 104), C(40, 44, 66))
+	-- зигзаги на подушке: три светящиеся ломаные вокруг грифа
+	for k = 0, 2 do
+		local a = k * 2.1
+		local pts = {}
+		for q = 0, 4 do
+			local x = -1.1 + q * 0.55
+			local r = 0.45
+			local aa = a + ((q % 2 == 0) and 0.18 or -0.18)
+			table.insert(pts, K.v(x, math.cos(aa) * r, math.sin(aa) * r))
+		end
+		for q = 1, #pts - 1 do
+			K.seg("PadBolt", pts[q], pts[q + 1], 0.07, BOLT, NEON)
+		end
 	end
 	for side = -1, 1, 2 do
 		harness(m, s, side, { tube = C(86, 96, 126), ring = C(64, 72, 98), bush = C(52, 58, 84), lock = C(64, 72, 98),
-			plateBig = CLOUD, plateBigRim = CLOUD_D, plateSmall = BOLT, plateSmallRim = CLOUD_D })
-		local cx = side * 6.2 * s
+			plateBig = CLOUD_D, plateBigRim = INK, plateSmall = BOLT, plateSmallRim = INK })
+		local cx = side * 6.6
+		-- тёмное ядро тучи
+		K.ball("CloudCore", 3.4, K.at(cx, 0, 0), CLOUD_D)
+		-- кольцо клубов: снизу темнее, сверху светлее
+		for k = 0, 9 do
+			local a = k / 10 * PI * 2
+			local y, z = math.cos(a) * 2.25, math.sin(a) * 2.25
+			local col = (y < -0.6) and CLOUD_M or CLOUD
+			local d = 1.8 + ((k % 3) * 0.3)
+			K.ball("Puff", d, K.at(cx + side * 0.15, y, z), col)
+		end
+		-- второй слой снаружи: мелкие клубы и светлые макушки
 		for k = 0, 5 do
-			local a = rad(k * 60)
-			blob(m, "Puff", V3(2.0 * s, 2.0 * s, 2.0 * s),
-				CFrame.new(cx, math.cos(a) * 1.5 * s, math.sin(a) * 1.5 * s), (k % 2 == 0) and CLOUD or CLOUD_D)
+			local a = PI * (0.15 + k * 0.14)
+			K.ball("PuffTop", 1.5, K.at(cx - side * 0.2, math.sin(a) * 2.9, math.cos(a) * 2.9), C(242, 246, 255))
 		end
-		blob(m, "PuffMid", V3(2.6 * s, 2.6 * s, 2.6 * s), CFrame.new(cx, 0, 0), CLOUD)
-		local pts = { V3(0, -1.6, 1.2), V3(0.8, -2.8, 1.6), V3(-0.4, -3.6, 1.4), V3(0.5, -5.0, 1.8) }
-		for k = 1, #pts - 1 do
-			local a1, a2 = pts[k] * s, pts[k + 1] * s
-			local mid = (a1 + a2) / 2
-			local len = (a2 - a1).Magnitude
-			mk(m, "Bolt", "block", V3(0.5 * s, len, 0.5 * s),
-				CFrame.new(V3(cx, 0, 0) + mid) * CFrame.lookAt(V3(), a2 - a1).Rotation * CFrame.Angles(rad(90), 0, 0),
-				BOLT, NEON)
+		K.egg("Belly", 1.6, 1.1, 4.2, K.at(cx, -2.3, 0), CLOUD_D)
+		-- МОЛНИЯ-ЭМБЛЕМА на наружной грани тучи: зигзаг из трёх треугольников
+		-- (в плоскости YZ, нормаль наружу по X), под ней тёмная обводка
+		local fx = cx + side * 1.75
+		local function emblem(scale, dx, col, mat, thick)
+			local function P(z, y) return K.v(fx + side * dx, y * scale, z * scale) end
+			tri(m, "BoltEmblem", P(0.9, 2.0), P(-0.7, -0.1), P(0.3, -0.1), thick * s, col, mat)
+			tri(m, "BoltEmblem", P(0.9, 2.0), P(0.3, -0.1), P(1.5, 2.0), thick * s, col, mat)
+			tri(m, "BoltEmblem", P(-0.9, -2.2), P(-0.5, 0.4), P(0.9, 0.4), thick * s, col, mat)
 		end
-		for k = -2, 2 do
-			local drop = mk(m, "Drop", "block", V3(0.22 * s, 1.1 * s, 0.22 * s),
-				CFrame.new(cx + k * 0.7 * s, -2.6 * s - (k % 2) * 0.8 * s, -0.8 * s), C(160, 210, 255), NEON)
-			drop.Transparency = 0.25
+		emblem(1.12, 0, INK, nil, 0.22)
+		emblem(1.0, 0.13, BOLT, NEON, 0.2)
+		emblem(0.55, 0.26, BOLT_W, NEON, 0.12)
+		-- удар молнии из брюха вниз с развилкой: сердцевина и ореол
+		local strike = { V3(0, -2.8, 0.3), V3(0.35, -3.6, -0.2), V3(-0.25, -4.4, 0.25), V3(0.3, -5.3, -0.1), V3(0, -6.1, 0.15) }
+		for q = 1, #strike - 1 do
+			local a1 = K.v(cx, 0, 0) + strike[q] * s
+			local a2 = K.v(cx, 0, 0) + strike[q + 1] * s
+			K.seg("Strike", a1, a2, 0.34, BOLT, NEON)
+			K.seg("StrikeCore", a1, a2, 0.14, BOLT_W, NEON)
 		end
-		blob(m, "Core", V3(1.6 * s, 1.6 * s, 1.6 * s), CFrame.new(cx, 0, 0), C(255, 246, 190), NEON)
-		-- ГРОЗА ПОДРОБНЕЕ (26 сентября 2026; владелец: «грозу доделать, ещё
-		-- больше деталей»): туча вторым ярусом клубов поверх и снаружи, тёмное
-		-- брюхо, вторая и третья молнии с ответвлениями, струи дождя, завитки
-		-- ветра и радуга-дужка сверху
-		for k = 0, 7 do
-			local a = rad(k * 45 + 22.5)
-			local r = 2.3 * s
-			blob(m, "PuffOuter", V3(1.7 * s, 1.5 * s, 1.7 * s),
-				CFrame.new(cx + side * 0.7 * s, math.cos(a) * r, math.sin(a) * r), (k % 3 == 0) and CLOUD_D or CLOUD)
+		local fork = { V3(-0.25, -4.4, 0.25), V3(-0.8, -4.9, 0.6), V3(-1.0, -5.5, 0.4) }
+		for q = 1, #fork - 1 do
+			K.seg("StrikeFork", K.v(cx, 0, 0) + fork[q] * s, K.v(cx, 0, 0) + fork[q + 1] * s, 0.2, BOLT, NEON)
 		end
-		for k = -1, 1 do
-			blob(m, "PuffTop", V3(2.2 * s, 1.6 * s, 1.9 * s), CFrame.new(cx + k * 0.9 * s, 2.6 * s, k * 0.6 * s), CLOUD)
+		-- дождь косыми струями из-под тучи
+		for k = 0, 9 do
+			local z = -1.8 + (k % 5) * 0.9
+			local y = -2.9 - math.floor(k / 5) * 1.3
+			local d = K.box("Rain", 0.09, 1.1, 0.09, K.at(cx + ((k % 2 == 0) and 0.5 or -0.5), y, z) * CFrame.Angles(rad(12), 0, 0), RAIN, NEON)
+			d.Transparency = 0.3
 		end
-		blob(m, "Belly", V3(3.4 * s, 1.2 * s, 3.0 * s), CFrame.new(cx, -2.1 * s, 0), C(112, 124, 160))
-		local function bolt(ox, oz, pts2, w)
-			for q = 1, #pts2 - 1 do
-				local a1 = V3(cx + ox, 0, oz) + pts2[q] * s
-				local a2 = V3(cx + ox, 0, oz) + pts2[q + 1] * s
-				mk(m, "Bolt", "block", V3(w * s, (a2 - a1).Magnitude, w * s),
-					CFrame.new((a1 + a2) / 2) * CFrame.lookAt(V3(), a2 - a1).Rotation * CFrame.Angles(rad(90), 0, 0), BOLT, NEON)
-			end
-		end
-		bolt(-1.2 * s, -1.0 * s, { V3(0, -2.2, 0), V3(-0.6, -3.2, 0.2), V3(0.2, -4.0, 0.1), V3(-0.4, -5.2, 0.3) }, 0.4)
-		bolt(1.3 * s, 0.4 * s, { V3(0, -2.0, 0), V3(0.5, -2.8, -0.3), V3(-0.2, -3.5, -0.2) }, 0.32)
-		bolt(0.5 * s, 1.6 * s, { V3(0, -3.0, 0), V3(0.6, -3.6, 0.3) }, 0.26)
-		for k = 0, 5 do
-			local d = mk(m, "Rain", "block", V3(0.12 * s, 1.6 * s, 0.12 * s),
-				CFrame.new(cx + (k - 2.5) * 0.55 * s, -3.4 * s - (k % 2) * 0.9 * s, (k % 3 - 1) * 0.9 * s) * CFrame.Angles(0, 0, rad(10)), C(170, 214, 255), NEON)
-			d.Transparency = 0.35
-		end
-		for k = 0, 2 do
-			local a = rad(k * 120 + 30)
-			local w = mk(m, "Wind", "block", V3(0.18 * s, 0.18 * s, 1.8 * s),
-				CFrame.new(cx + side * 1.6 * s, math.cos(a) * 3.2 * s, math.sin(a) * 3.2 * s) * CFrame.Angles(a, 0, 0), C(236, 244, 255), NEON)
-			w.Transparency = 0.4
-		end
-		for i, col in ipairs({ C(255, 96, 96), C(255, 196, 80), C(120, 220, 120), C(96, 170, 255) }) do
-			local r = 1.3 + i * 0.28
-			for q = 0, 6 do
-				local a = rad(180 * q / 6)
-				local seg = mk(m, "Rainbow", "block", V3(0.22 * s, 0.2 * s, 0.5 * s),
-					CFrame.new(cx, 3.1 * s + math.sin(a) * r * s, math.cos(a) * r * s) * CFrame.Angles(-a, 0, 0), col)
-				seg.Transparency = 0.1
-			end
-		end
+		-- разряды по кругу тучи и ореол
+		ring(bar, CFrame.new(cx * s, 0, 0) * CFrame.Angles(0, 0, rad(90)), 3.3 * s,
+			{ tex = TX.lightning, color = seqC(C(255, 240, 160), C(170, 210, 255)), w = 0.7 * s, tspeed = 2.4 })
+		local ca = att(bar, CFrame.new(cx * s, 0, 0))
+		emit(ca, { tex = TX.fbBolt, color = seqC(C(210, 236, 255)), size = seqN(3.2 * s, 1 * s), alpha = seqN(0.1, 1),
+			rate = 4, speed = 0.5, life = 0.35, le = 1, flip = Enum.ParticleFlipbookLayout.Grid4x4, spread = 180, accel = V3() })
+		emit(att(bar, CFrame.new(cx * s, -2.6 * s, 0)), { tex = TX.residue, color = seqC(RAIN), size = seqN(0.35 * s, 0.2 * s),
+			rate = 30, speed = 8, life = 0.7, le = 0.6, accel = V3(0, -24, 0), spread = 18 })
+		emit(att(bar, CFrame.new(cx * s, -6.1 * s, 0)), { tex = TX.star4, color = seqC(BOLT_W), size = seqN(1.6 * s, 0),
+			rate = 6, speed = 3, life = 0.4, le = 1, spread = 90 })
 	end
-	local b = m:FindFirstChild("Bar")
-	emit(att(b, CFrame.new(0, 0.4 * s, 0)), { tex = TX.fbBolt, color = seqC(C(210, 236, 255)),
-		size = seqN(2.6 * s, 0.6 * s), alpha = seqN(0.1, 1), rate = 7, speed = 1, life = 0.5, le = 1,
-		flip = Enum.ParticleFlipbookLayout.Grid4x4, spread = 90 })
-	emit(att(b, CFrame.new(0, -0.8 * s, 0)), { tex = TX.residue, color = seqC(C(170, 214, 255)),
-		size = seqN(0.4 * s, 0.2 * s), rate = 26, speed = 9, life = 0.8, le = 0.7, accel = V3(0, -20, 0), spread = 22 })
-	emit(att(b, CFrame.new()), { tex = TX.star4, color = seqC(C(255, 244, 170)), size = seqN(1.2 * s, 0),
-		rate = 9, speed = 1.6, life = 1, le = 1, spread = 80 })
-	for k = -1, 1, 2 do
-		ring(b, CFrame.new(k * 6.2 * s, 0, 0) * CFrame.Angles(0, rad(90), 0), 3.1 * s,
-			{ tex = TX.lightning, color = seqC(C(255, 240, 160)), w = 0.8 * s, tspeed = 2.2 })
-	end
-	lamp(b, C(190, 220, 255), 18, 1.3)
+	emit(att(bar, CFrame.new()), { tex = TX.star4, color = seqC(C(255, 244, 170)), size = seqN(1.0 * s, 0),
+		rate = 8, speed = 1.6, life = 0.9, le = 1, spread = 80 })
+	lamp(bar, C(190, 220, 255), 18, 1.3)
 end
 
 local function buildLog(m, s)
