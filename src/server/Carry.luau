@@ -845,6 +845,15 @@ function Carry.incapacitated(character: Model?): boolean
 	return hum == nil or hum.Health <= 0
 end
 
+-- Снаряд в руках (Tool с Gear = "lift" внутри персонажа)
+function Carry.liftHeld(character: Model?): boolean
+	if not character then return false end
+	for _, t in ipairs(character:GetChildren()) do
+		if t:IsA("Tool") and t:GetAttribute("Gear") == "lift" then return true end
+	end
+	return false
+end
+
 function Carry.speed(data, player: Player?): number
 	-- Кривая живёт в общем модуле: то же число рисует счётчик в углу экрана,
 	-- а два места, считающих одно, разъезжаются.
@@ -869,6 +878,11 @@ function Carry.speed(data, player: Player?): number
 	if character then
 		local now = workspace:GetServerTimeNow()
 		if (character:GetAttribute("StunUntil") or 0) > now then return 0 end
+		-- СНАРЯД В РУКАХ — СТОИШЬ НА МЕСТЕ (26 сентября 2026; владелец: «чтобы
+		-- я не мог ходить, пока держу гирю; снял — могу двигаться»). Tool
+		-- с Gear = "lift" — ребёнок персонажа, пока он в руках; Lifts зовёт
+		-- refresh на взятии и снятии.
+		if Carry.liftHeld(character) then return 0 end
 		if (character:GetAttribute("SlowUntil") or 0) > now then
 			v *= 1 - math.clamp(character:GetAttribute("SlowMult") or 0, 0, 0.9)
 		end
@@ -886,7 +900,7 @@ function Carry.refresh(player: Player)
 	hum.WalkSpeed = Carry.speed(data, player)
 	-- Оглушённый и не прыгает: иначе стан обходится прыжками на месте,
 	-- а прыжок с толчка уносит дальше, чем задумано.
-	hum.JumpPower = Carry.stunned(character) and 0 or 50
+	hum.JumpPower = (Carry.stunned(character) or Carry.liftHeld(character)) and 0 or 50
 end
 
 ----------------------------------------------------------------

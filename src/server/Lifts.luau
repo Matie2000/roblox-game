@@ -20,7 +20,8 @@
 -- `Shops.trainGain` — ставка снаряда × трейл, глубже океана ÷1.6,
 -- событие POWER HOUR ×3.
 -- Снаряд в руках, но место не то — раз в несколько секунд тост с тем,
--- куда встать. `LiftHeld` на персонаже — какой снаряд в руках (клиенты
+-- куда встать. Пока снаряд в руках, ходить нельзя (Carry.speed → 0,
+-- прыжок тоже 0): взял — стоишь и приседаешь, снял — идёшь дальше. `LiftHeld` на персонаже — какой снаряд в руках (клиенты
 -- рисуют его на плечах и на ходу).
 
 local Players = game:GetService("Players")
@@ -69,11 +70,11 @@ end
 -- причину отказа — её же показывает тост.
 function Lifts.placeOk(player: Player, at: Vector3): (boolean, string?)
 	if at.Z >= Config.threshold then
-		return false, "Squat on the base — not out in the seed zones"
+		return false, "No squats in the seed zones — put the lift away to walk, then squat on the base"
 	end
 	local own = Plots.of(player)
 	if own and Defense.inside(own, at) then
-		return false, "Step out of your garden to squat"
+		return false, "No squats in your garden — put the lift away, step outside, then take it out"
 	end
 	return true, nil
 end
@@ -151,6 +152,24 @@ function Lifts.start()
 	elseif not store then
 		warn("[Lifts] нет ServerStorage.LiftMeshes — снаряды без моделей (выпечь tools/build-gym-styles.lua T.bake())")
 	end
+	-- взял снаряд — встал как вкопанный, снял — снова ходишь: скорость
+	-- считает Carry.speed (0, пока снаряд в руках), здесь только повод
+	-- пересчитать её в тот же кадр, а не на следующем такте
+	local function watch(player: Player, character: Model)
+		local function changed(child: Instance)
+			if child:IsA("Tool") and child:GetAttribute("Gear") == "lift" then
+				task.defer(Carry.refresh, player)
+			end
+		end
+		character.ChildAdded:Connect(changed)
+		character.ChildRemoved:Connect(changed)
+	end
+	local function hook(player: Player)
+		if player.Character then watch(player, player.Character) end
+		player.CharacterAdded:Connect(function(c) watch(player, c) end)
+	end
+	for _, p in ipairs(Players:GetPlayers()) do hook(p) end
+	Players.PlayerAdded:Connect(hook)
 	Players.PlayerRemoving:Connect(function(player)
 		lifting[player.UserId] = nil
 		pushedAt[player.UserId] = nil

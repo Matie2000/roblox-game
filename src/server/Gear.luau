@@ -768,7 +768,7 @@ local function makeTool(player: Player, id: string, data): Tool
 		tool.RequiresHandle = false
 		tool.CanBeDropped = false
 		tool.ManualActivationOnly = true
-		tool.ToolTip = "Stand still on the base to squat"
+		tool.ToolTip = "Hold it on the base to squat — you can't walk while holding it"
 		tool:SetAttribute("Gear", "lift")
 		tool:SetAttribute("Lift", spec.id)
 		tool:SetAttribute("LiftKey", spec.key)
