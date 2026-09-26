@@ -688,6 +688,25 @@ LAND.meadow = function(m, f, rng, th)
 	for i = 1, 7 do
 		mk(m, "Step", V3(7, 0.9, 2.6), f * CFrame.new(13 + i * 0.4, 3.6 + i * 2.5, 14.6 - i * 1.6), wood)
 	end
+	-- ПЕРИЛА ЛЕСТНИЦЫ (26 сентября 2026; владелец: «ступенечкам возле мельницы
+	-- добавить перила»): балясина на внешнем краю каждой ступени, поручень
+	-- по уклону звеньями и столбы с шарами внизу и наверху
+	local tops = {}
+	for i = 1, 7 do
+		local x = 13 + i * 0.4 + 3.1
+		local y = 3.6 + i * 2.5 + 0.45
+		local z = 14.6 - i * 1.6
+		mk(m, "StairBaluster", V3(0.6, 3.2, 0.6), f * CFrame.new(x, y + 1.6, z), wood)
+		table.insert(tops, V3(x, y + 3.4, z))
+	end
+	for i = 1, #tops - 1 do
+		limb(m, "StairRail", f, tops[i], tops[i + 1], 0.7, dark)
+	end
+	for _, i in ipairs({ 1, 7 }) do
+		local t = tops[i]
+		mk(m, "StairNewel", V3(1.2, 4.6, 1.2), f * CFrame.new(t.X, t.Y - 1.6, t.Z), dark)
+		blob(m, "StairNewelKnob", V3(1.4, 1.4, 1.4), f * CFrame.new(t.X, t.Y + 1.1, t.Z), th.emblem)
+	end
 	-- крыша черепицей и флюгер
 	blob(m, "Roof", V3(23, 13, 21), f * CFrame.new(0, h + 6, 8), th.accent)
 	blob(m, "RoofTop", V3(9, 5, 8), f * CFrame.new(0, h + 11, 8), th.accent)
