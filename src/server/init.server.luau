@@ -18,6 +18,9 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Shops = require(game:GetService("ReplicatedStorage").Shared.Shops)
 StarterPlayer.CharacterWalkSpeed = Shops.speedBase
 StarterPlayer.CharacterJumpPower = 50
+-- Shift Lock (16 сентября 2026, ночь; владелец: «добавь шифт лок»): с ним
+-- персонаж смотрит туда же, куда камера, и конус гира читается как прицел.
+StarterPlayer.EnableMouseLockOption = true
 
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 Net.init()
@@ -44,7 +47,9 @@ local Daily = require(script.Daily)
 local Codes = require(script.Codes)
 local Options = require(script.Options)
 local Zones = require(script.Zones)
+local Events = require(script.Events)
 local Masonry = require(script.Masonry)
+local Bounds = require(script.Bounds)
 local Board = require(script.Board)
 local Chests = require(script.Chests)
 local Debug = require(script.Debug)
@@ -67,6 +72,8 @@ Daily.start()
 Codes.start()
 Options.start()
 Masonry.start()
+Bounds.start()
+Events.start()
 Zones.start()
 Board.start()
 Chests.start()

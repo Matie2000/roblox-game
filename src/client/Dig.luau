@@ -50,11 +50,18 @@ function Dig.start()
 	-- Своя ли грядка — по атрибуту Owner на папке огорода, в которой лежит
 	-- маркер растения.
 	ProximityPromptService.PromptShown:Connect(function(prompt)
-		if prompt.Name ~= "Harvest" then return end
+		if prompt.Name ~= "Harvest" and prompt.Name ~= "Uproot" then return end
 		local plot = prompt:FindFirstAncestor("Plots") and prompt.Parent
 		while plot and plot.Parent and plot.Parent.Name ~= "Plots" do plot = plot.Parent end
 		local owner = plot and plot:GetAttribute("Owner")
 		local mine = owner == Players.LocalPlayer.UserId
+		if prompt.Name == "Uproot" then
+			-- «Выкопать» растущее — только хозяину; у чужих подсказка гаснет
+			-- локально (Enabled на клиенте не реплицируется), сервер всё
+			-- равно проверяет, кто зовёт
+			prompt.Enabled = mine
+			return
+		end
 		prompt.ActionText = mine and "Harvest" or "Steal"
 	end)
 end

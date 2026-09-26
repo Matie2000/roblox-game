@@ -23,6 +23,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local EventCatalog = require(ReplicatedStorage.Shared.EventCatalog)
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -85,7 +86,8 @@ function Daily.reward(data, day: number)
 	local seed = Config.daily.seed[day]
 	local out = { day = day }
 	if money then
-		out.money = math.floor(math.max(money.pol, Garden.income(data) * money.sec))
+		-- без множителя события: неделя наград < часа беготни держится и в GOLDEN HOUR
+		out.money = math.floor(math.max(money.pol, Garden.income(data) / EventCatalog.mult("money") * money.sec))
 	end
 	if points then
 		-- Множитель к очкам за ОДНУ МЕЛКУЮ доставку из своего глубочайшего
@@ -159,7 +161,7 @@ function Daily.claim(player: Player): (boolean, string)
 		table.insert(said, Seeds.count(prize.points) .. " SPEED")
 	end
 	if prize.seedBand then
-		local seed = Seeds.roll(data.deepest or 1, prize.seedBand, rng)
+		local seed = Seeds.roll(data.deepest or 1, prize.seedBand, rng, true)
 		seed.kind, seed.stored = "seed", true
 		local ok = Items.add(player, seed)
 		local info = Seeds.info(seed.biome, seed.slot, seed.mutation, seed.size)

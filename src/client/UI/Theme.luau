@@ -86,8 +86,14 @@ Theme.rarity = {
 	Rare = Color3.fromRGB(52, 122, 240),
 	Epic = Color3.fromRGB(178, 62, 224),
 	Legendary = Color3.fromRGB(240, 194, 30),
-	Secret = Color3.fromRGB(226, 60, 46),
+	-- секрет — ЧЁРНЫЙ (22 сентября 2026; владелец: «сделай её чёрной, а не
+	-- красной»): плитки, постаменты и свет норы — этим; ТЕКСТ на тёмных
+	-- плитах — Theme.rarityInk.Secret, иначе чёрное по чёрному
+	Secret = Color3.fromRGB(28, 26, 36),
 }
+-- цвет ТЕКСТА редкости на тёмной плите: у секрета плитка чёрная, а надпись
+-- графитово-серебряная, чтобы читалась (чёрный с чёрной обводкой невидим)
+Theme.rarityInk = setmetatable({ Secret = Color3.fromRGB(176, 170, 190) }, { __index = Theme.rarity })
 
 Theme.corner = 6
 Theme.stud = 26

@@ -11,3 +11,10 @@ sourcemap.json
 roblox.yml
 globalTypes.d.luau
 .DS_Store
+
+# Кадры и записи для промо (большие бинарники)
+/*.png
+/*.mp4
+/promo/in/
+/promo/out/
+__pycache__/

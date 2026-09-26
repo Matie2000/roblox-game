@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local EventCatalog = require(ReplicatedStorage.Shared.EventCatalog)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local Panels = require(script.Parent.Panels)
@@ -20,11 +21,12 @@ local Responsive = require(script.Parent.Responsive)
 local State = require(script.Parent.State)
 local Hotbar = require(script.Parent.Hotbar)
 local Tutorial = require(script.Parent.Tutorial)
+local DevicePrompt = require(script.Parent.DevicePrompt)
 local create = Widgets.create
 
 local Hud = {}
 
-local RESET_PERIOD = 300          -- five minutes between seed respawns
+local RESET_PERIOD = Config.zoneCycle  -- то же число, что у сервера (Config.zoneCycle) между раскладками
 
 local function formatLeft(seconds: number): string
 	local s = math.max(0, math.floor(seconds))
@@ -316,7 +318,7 @@ end
 -- Всплывающая строка обратной связи: выкопал, посадил, не влезло.
 -- Стопка под таймером, каждая гаснет сама.
 ----------------------------------------------------------------
-local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110), legendary = Color3.fromRGB(255, 200, 70), secret = Color3.fromRGB(255, 96, 120) }
+local TONE = { good = Color3.fromRGB(126, 220, 128), bad = Color3.fromRGB(238, 110, 110), legendary = Color3.fromRGB(255, 200, 70), secret = Color3.fromRGB(190, 184, 206) }
 
 local function makeToasts(parent: Instance): (text: string, tone: string?) -> ()
 	-- Выше рамки панелей (ZIndex 5): иначе объяснение отказа уезжает ПОД
@@ -360,6 +362,12 @@ end
 -- Объявление на весь сервер: широкая плита под таймером, держится
 -- N секунд и гаснет. Отдельно от тостов: тост — личная строка на две
 -- секунды, объявление — событие для всех, крупнее и дольше.
+-- ОЧЕРЕДЬ (17 сентября 2026, события): объявление легендарной норы идёт
+-- через 0.35 с после начала раскладки, объявление события — когда падают
+-- блоки, метеоры — каждые 14 с; прежний makeBanner сносил текущую плиту
+-- любым новым вызовом. Теперь плита держится не меньше MIN_SHOW, следующая
+-- ждёт в очереди (не длиннее двух: третья вытесняет самую старую).
+local BANNER_MIN_SHOW = 2.5
 local function makeBanner(parent: Instance): (text: string, seconds: number, tone: string?) -> ()
 	local slot = create("Frame", {
 		Name = "Banner", Size = UDim2.fromOffset(560, 64),
@@ -367,8 +375,16 @@ local function makeBanner(parent: Instance): (text: string, seconds: number, ton
 		BackgroundTransparency = 1, ZIndex = 21, Parent = parent,
 	})
 	local current: Frame? = nil
-	return function(text: string, seconds: number, tone: string?)
+	local shownAt = 0
+	local queue: { { text: string, seconds: number, tone: string? } } = {}
+	local show
+	local function next_()
+		local item = table.remove(queue, 1)
+		if item then show(item.text, item.seconds, item.tone) end
+	end
+	show = function(text: string, seconds: number, tone: string?)
 		if current then current:Destroy(); current = nil end
+		shownAt = os.clock()
 		local accent = TONE[tone or ""] or Theme.color.text
 		-- Полупрозрачная плита (владелец: «полупрозрачным, но не сильно»):
 		-- объявление лежит поверх мира и не должно закрывать его целиком.
@@ -398,7 +414,105 @@ local function makeBanner(parent: Instance): (text: string, seconds: number, ton
 			task.wait(0.55)
 			if current == card then current = nil end
 			card:Destroy()
+			next_()
 		end)
+	end
+	return function(text: string, seconds: number, tone: string?)
+		if current and os.clock() - shownAt < BANNER_MIN_SHOW then
+			table.insert(queue, { text = text, seconds = seconds, tone = tone })
+			while #queue > 2 do table.remove(queue, 1) end
+			return
+		end
+		show(text, seconds, tone)
+	end
+end
+
+----------------------------------------------------------------
+-- Чип события, справа сверху (17 сентября 2026)
+----------------------------------------------------------------
+-- Пока идёт событие: иконка, имя цветом события, отсчёт и строка «что
+-- делать» — ребёнок должен понять за секунду, зачем это. За `Config.events.reveal`
+-- секунд до следующего — «NEXT: RAIN SHOWER · 0:45». Всё читается из
+-- атрибутов EventState (EventCatalog), сервер ничего не шлёт по кадрам.
+local function makeEventChip(parent: Instance)
+	local bar = Widgets.card({
+		Name = "Event", Size = UDim2.fromOffset(262, 66),
+		Position = UDim2.new(1, -12, 0, 12), AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = Theme.color.panel, BackgroundTransparency = 0.15,
+		Visible = false, Parent = parent,
+	})
+	local stripe = create("Frame", {
+		Name = "Stripe", Size = UDim2.new(0, 7, 1, 0), BackgroundColor3 = Theme.color.index,
+		BorderSizePixel = 0, Parent = bar,
+	})
+	local well = Widgets.inset({
+		Name = "Icon", Glyph = "seed", MaxTextSize = 24,
+		Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 8), Parent = bar,
+	})
+	local name = Widgets.label({
+		Name = "Name", Text = "", Size = UDim2.new(1, -124, 0, 24), Position = UDim2.fromOffset(56, 6),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 18, Parent = bar,
+	})
+	local left = Widgets.label({
+		Name = "Left", Text = "", Size = UDim2.fromOffset(62, 24), Position = UDim2.new(1, -8, 0, 6),
+		AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right,
+		TextScaled = true, MaxTextSize = 20, Parent = bar,
+	})
+	local action = Widgets.label({
+		Name = "Action", Text = "", Size = UDim2.new(1, -66, 0, 22), Position = UDim2.fromOffset(56, 34),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 13,
+		TextColor3 = Theme.color.textDim, Parent = bar,
+	})
+	-- тот же множитель масштаба, что у таймера и замка (Responsive);
+	-- «выскок» при появлении — от 0.8 его к нему, а не к единице
+	local pop = Responsive.attach(bar)
+	local shownId: string? = nil
+	-- иконка — своим цветом (пак цветной, умножать его цветом события
+	-- значит красить купюры в оливковый); цвет события несут полоса и имя
+	local function paintIcon(glyph: string)
+		local g = well:FindFirstChild("Glyph")
+		if g then g:Destroy() end
+		local ic = Icons.get(glyph)
+		if ic then
+			create("ImageLabel", {
+				Name = "Glyph", Image = ic.id, ImageColor3 = ic.color, BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), Parent = well,
+			})
+		end
+	end
+	local function set(e, key: string, mode: string, seconds: number)
+		if shownId ~= key then
+			shownId = key
+			stripe.BackgroundColor3 = e.color
+			name.TextColor3 = e.color
+			paintIcon(e.glyph or "seed")
+			name.Text = mode == "next" and ("NEXT: " .. e.name) or e.name
+			action.Text = mode == "next" and "Get ready — starts when the burrows respawn" or e.action
+			bar.Visible = true
+			local target = pop.Scale
+			pop.Scale = target * 0.8
+			TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
+		end
+		local sec = math.max(0, math.floor(seconds))
+		left.Text = ("%d:%02d"):format(sec // 60, sec % 60)
+		left.TextColor3 = (mode == "on" and seconds <= 15) and Theme.color.danger or Theme.color.text
+	end
+	return function()
+		local now = workspace:GetServerTimeNow()
+		local e, untilT = EventCatalog.active()
+		if e and untilT then
+			set(e, "on:" .. e.id, "on", untilT - now)
+			return
+		end
+		local f = EventCatalog.state()
+		local nextId, nextAt = f and f:GetAttribute("NextId"), f and f:GetAttribute("NextAt")
+		local ne = EventCatalog.get(nextId)
+		local reveal = (Config.events and Config.events.reveal) or 60
+		if ne and type(nextAt) == "number" and nextAt - now <= reveal and nextAt - now > -1 then
+			set(ne, "next:" .. ne.id, "next", nextAt - now)
+			return
+		end
+		if bar.Visible then bar.Visible = false; shownId = nil end
 	end
 end
 
@@ -417,7 +531,31 @@ end
 -- цифры прямо на мире, но без плиты владелец увидел «бэкграунд слетел».
 local STAT_W, STAT_H = 262, 42
 
-local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame, TextButton?)
+local CHIP_W = 38
+local function chip(card: Instance, plus: boolean): Frame
+	local c = Widgets.card({
+		Name = "Mult", Visible = false, ZIndex = 3,
+		Size = UDim2.fromOffset(CHIP_W, 22), Position = UDim2.new(1, -(plus and 44 or 8), 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = Theme.color.speed, Outline = 2, Parent = card,
+	}, { Widgets.band() })
+	Widgets.label({
+		Name = "Text", Text = "x2", Size = UDim2.fromScale(1, 1), ZIndex = 4,
+		TextScaled = true, MaxTextSize = 16, TextColor3 = Theme.color.onColor, Parent = c,
+	})
+	return c
+end
+
+-- Показать множитель или спрятать; число под ним ужимается, чтобы
+-- пятнадцать знаков на потолке не заезжали под чип.
+local function setChip(c: Frame, value: TextLabel, plus: boolean, text: string?)
+	local lbl = c:FindFirstChild("Text") :: TextLabel?
+	if text and lbl then lbl.Text = text end
+	c.Visible = text ~= nil
+	local pad = (plus and 44 or 8) + (text and (CHIP_W + 6) or 0)
+	value.Size = UDim2.new(1, -(STAT_H + pad), 1, 0)
+end
+
+local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame, TextButton?, Frame, Frame)
 	local box = Widgets.studs({
 		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 24),
 		Position = UDim2.new(0, 12, 1, -12), AnchorPoint = Vector2.new(0, 1),
@@ -479,7 +617,13 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	-- Третья строка — ради чего всё: сколько сад приносит в секунду. Без неё
 	-- игрок сажает вслепую и не видит разницы между рядовым видом и редким.
 	local income = row(3, "income", "+$ 0 /s", Theme.color.growing)
-	return box, speed, money, income, slow, plusBtn
+	-- ЧИП МНОЖИТЕЛЯ (15 сентября 2026; владелец: «купил x2 скорости —
+	-- пишет x2; пусть так же пишет и 2x денег»): золотая плашка «x2» у правого
+	-- края строки — у скорости перед «+», у дохода у самого края. Пока
+	-- множителя нет, чипа нет, и строка занимает всю ширину.
+	local speedChip = chip(speed.Parent, true)
+	local incomeChip = chip(income.Parent, false)
+	return box, speed, money, income, slow, plusBtn, speedChip, incomeChip
 end
 
 ----------------------------------------------------------------
@@ -590,13 +734,14 @@ function Hud.start()
 	end
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
-	local statsBox, speedValue, moneyValue, incomeValue, slowStrip, speedPlus = makeStats(gui, "0")
+	local statsBox, speedValue, moneyValue, incomeValue, slowStrip, speedPlus, speedChip, incomeChip = makeStats(gui, "0")
 	-- «+» у счётчика скорости открывает книгу MENU на ступенях за Robux
 	if speedPlus then
 		speedPlus.Activated:Connect(function() hook:Invoke("MENU", 3) end)
 	end
 	local toast = makeToasts(gui)
 	local banner = makeBanner(gui)
+	local tickEventChip = makeEventChip(gui)
 
 	----------------------------------------------------------------
 	-- Меню прилавка
@@ -695,11 +840,18 @@ function Hud.start()
 	-- Живые данные
 	----------------------------------------------------------------
 	State.start()
-	-- Обучение на первом входе: ждёт первый слепок профиля и показывает
+	-- Выбор устройства на КАЖДОМ входе (DevicePrompt, ZIndex 40), следом
+	-- обучение на первом входе: ждёт первый слепок профиля и показывает
 	-- семь слайдов, если флага tutorialDone ещё нет. Поверх всего (ZIndex 30).
 	do
-		local ok2, err2 = pcall(Tutorial.start, gui)
-		if not ok2 then warn("[Hud] обучение: " .. tostring(err2)) end
+		local ok2, err2 = pcall(DevicePrompt.start, gui, function()
+			local ok3, err3 = pcall(Tutorial.start, gui)
+			if not ok3 then warn("[Hud] обучение: " .. tostring(err3)) end
+		end)
+		if not ok2 then
+			warn("[Hud] выбор устройства: " .. tostring(err2))
+			pcall(Tutorial.start, gui)
+		end
 	end
 	Net.event("Notify").OnClientEvent:Connect(function(text, tone)
 		-- Тон уведомления и есть звук. Десять строк озвучивают всю обратную
@@ -717,18 +869,22 @@ function Hud.start()
 		toast(tostring(text), tone)
 	end)
 	-- Объявление на весь сервер: легендарная нора и где она.
-	Net.event("Banner").OnClientEvent:Connect(function(text, seconds, tone)
-		-- фанфара доставки: событие на весь сервер, а не личный «динь»
-		Audio.play("deliver_big")
+	Net.event("Banner").OnClientEvent:Connect(function(text, seconds, tone, sound)
+		-- фанфара доставки: событие на весь сервер, а не личный «динь»;
+		-- четвёртый аргумент — своё имя звука или false (конец события — тихо)
+		if sound ~= false then Audio.play(type(sound) == "string" and sound or "deliver_big") end
 		banner(tostring(text), tonumber(seconds) or 5, tone)
 		-- и строкой в чат (владелец: «оповещение сверху и в чате»):
 		-- плита гаснет через пять секунд, чат помнит. Системное сообщение
 		-- в общий канал TextChatService; без канала (старый чат) — тихо.
+		-- в чат — только крупное (от пяти секунд на экране): начало события,
+		-- легендарная нора; конец события и каждый метеор чат не засоряют
+		if (tonumber(seconds) or 5) < 5 then return end
 		pcall(function()
 			local channels = TextChatService:FindFirstChild("TextChannels")
 			local general = channels and channels:FindFirstChild("RBXGeneral")
 			if general and general:IsA("TextChannel") then
-				local hex = tone == "secret" and "ff5c8a" or "ffc83d"
+				local hex = tone == "secret" and "beb8ce" or "ffc83d"
 				general:DisplaySystemMessage(('<font color="#%s">%s</font>'):format(hex, tostring(text)))
 			end
 		end)
@@ -780,6 +936,12 @@ function Hud.start()
 		-- значащих цифры, а Panels.money округлил бы первое выращенное
 		-- растение до честного нуля.
 		incomeValue.Text = "+$ " .. Seeds.rate(snap.income or 0) .. " /s"
+		-- Множители: у дохода — 2x MONEY (доход в слепке уже с ним, чип
+		-- объясняет число), у скорости — купленная ступень x2…x32.
+		local moneyMult = snap.moneyMult or 1
+		setChip(incomeChip, incomeValue, false, moneyMult > 1 and ("x%d"):format(moneyMult) or nil)
+		local tier = Theme.speedTiers[snap.speedTier or 0]
+		setChip(speedChip, speedValue, true, tier and ("x%d"):format(tier.mult) or nil)
 		paintSpeed()
 		-- Кнопка награды говорит, есть ли что забрать. Левая колонка задвинута
 		-- по умолчанию, поэтому одной подписи мало — при входе сервер шлёт
@@ -907,7 +1069,7 @@ function Hud.start()
 
 	-- One clock for everyone: server time modulo the period, no networking
 	--
-	-- Перераскладка каждые пять минут выносит всех из коридора домой, и до сих
+	-- Перераскладка (Config.zoneCycle) выносит всех из коридора домой, и до сих
 	-- пор это был беззвучный телепорт. Отсчёт звучит только ТАМ, где он что-то
 	-- значит: за порогом. На базе перераскладка ни на что не влияет, и звонить
 	-- там незачем.
@@ -917,6 +1079,7 @@ function Hud.start()
 			local left = RESET_PERIOD - (workspace:GetServerTimeNow() % RESET_PERIOD)
 			timerValue.Text = formatLeft(left)
 			timerValue.TextColor3 = (left <= 15) and Theme.color.danger or Theme.color.text
+			pcall(tickEventChip)
 
 			-- Своя калитка: три атрибута на папке огорода, которые ставит
 			-- Defense. Огород ищется по владельцу каждый такт — это шесть

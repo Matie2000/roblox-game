@@ -16,6 +16,13 @@
 -- всплывают от земли, мерцание, расходящиеся кольца, лиловый туман
 -- и лампа у корней. Мутация поверх остаётся своей: тень с авророй —
 -- самое редкое, что может стоять на грядке.
+--
+-- Чуть богаче (18 сентября 2026, паки владельца): у легендарки —
+-- четырёхлучевые «твинклы» по кроне (сжимаются Squash-ом, читаются
+-- с площади) и золотой НИМБ — зубчатое кольцо, крутящееся над макушкой;
+-- у секрета — РУНИЧЕСКИЙ КРУГ на земле под авророй и «святое» мерцание
+-- звёздочек-ядер у ствола. Всё по-прежнему в долях от S и ничего
+-- деталью выше макушки.
 
 local Rarity = {}
 
@@ -29,6 +36,11 @@ local TEX = {
 	puff = "rbxasset://textures/particles/smoke_main.dds",
 	plasma = "rbxassetid://14050886838",
 	waves = "rbxassetid://14050889274",
+	-- из паков владельца (те же id, что в FX.TEX)
+	twinkle = "rbxassetid://10598374841",    -- четырёхлучевая звезда-«твинкл»
+	halo = "rbxassetid://17086022111",       -- зубчатое кольцо-нимб (RNG-Aura-02)
+	rune = "rbxassetid://12781812529",       -- рунический круг (RNG-Aura-01)
+	holy = "rbxassetid://1084970835",        -- звёздочка-ядро, мигает Squash-ом (HOLINESS)
 }
 local GOLD, GOLD2 = C(255, 214, 110), C(255, 170, 40)
 local MAGENTA, CYAN, VIOLET = C(255, 90, 210), C(90, 240, 255), C(150, 80, 255)
@@ -74,10 +86,31 @@ local function emit(parent, spec, S, k, locked)
 	pe.Size = spec.sizeMid and seq(spec.size * S, spec.sizeMid * S, spec.size2 * S) or seq(spec.size * S, spec.size2 * S)
 	pe.Transparency = seq(spec.alpha or 0, spec.alpha2 or ((spec.alpha or 0) + 1) / 2, 1)
 	pe.Rotation = NumberRange.new(0, 360)
-	pe.RotSpeed = NumberRange.new(-(spec.spin or 0), spec.spin or 0)
+	pe.RotSpeed = spec.spinOne and NumberRange.new(spec.spin, spec.spin) or NumberRange.new(-(spec.spin or 0), spec.spin or 0)
 	if spec.flat then pe.Orientation = Enum.ParticleOrientation.VelocityPerpendicular end
+	if spec.squash then
+		pe.Squash = seq(spec.squash[1], spec.squash[2], spec.squash[3])
+	end
+	if spec.zoff then
+		pe.ZOffset = spec.zoff
+	end
+	if spec.bright then
+		pe.Brightness = spec.bright
+	end
 	pe.LockedToPart = locked == true
-	pe.Parent = parent
+	-- center: с ТОЧКИ в центре зоны, а не с её объёма (нимб, рунический
+	-- круг): круг в ширину подножия, рождённый у края диска, торчал бы
+	-- из-под дерева половиной; на аттачменте форма зоны не действует
+	local host = parent
+	if spec.center and parent:IsA("BasePart") then
+		host = parent:FindFirstChild("Center")
+		if not host then
+			host = Instance.new("Attachment")
+			host.Name = "Center"
+			host.Parent = parent
+		end
+	end
+	pe.Parent = host
 	return pe
 end
 
@@ -138,6 +171,16 @@ function Rarity.apply(model: Model, rarity: string?, opts: any?): Model
 		emit(crown, { name = "Rays", tex = "rays", color = GOLD, rate = 0.25, life = 2.4, speed = 0,
 			shape = Enum.ParticleEmitterShape.Box, style = Enum.ParticleEmitterShapeStyle.Volume,
 			size = 0.6, sizeMid = 1.3, size2 = 1.2, alpha = 0.75, alpha2 = 0.55, spin = 15 }, S, k, true)
+		-- «твинклы»: широкая звезда сжимается в высокую и гаснет — короткая,
+		-- но крупная, её видно с калитки
+		emit(crown, { name = "Twinkle", tex = "twinkle", color = C(255, 245, 200), color2 = GOLD, bright = 1.8, rate = 2.5, life = 0.4,
+			speed = 0, size = 0.15, size2 = 0.06, alpha = 0.5, alpha2 = 0.0, squash = { -0.8, 0.6, -0.8 }, zoff = 0.6 }, S, k, locked)
+		-- нимб: зубчатое кольцо крутится над макушкой (верхняя десятая
+		-- коробки — внутри габарита, деталью выше макушки ничего нет)
+		local halo = box(model, "RarityHalo", CFrame.new(cx, top - size.Y * 0.05, cz), Vector3.new(size.X * 0.3, size.Y * 0.08, size.Z * 0.3))
+		emit(halo, { name = "Halo", tex = "halo", color = GOLD, color2 = GOLD2, bright = 1.6, rate = 0.5, life = 2.0, speed = 0.002, spread = 0,
+			flat = true, center = true,
+			size = 0.3, sizeMid = 0.42, size2 = 0.3, alpha = 0.8, alpha2 = 0.2, spin = 120, spinOne = true, zoff = 0.4 }, S, k, true)
 		return model
 	end
 
@@ -156,7 +199,15 @@ function Rarity.apply(model: Model, rarity: string?, opts: any?): Model
 	emit(base, { name = "Twinkle", tex = "star", color = MAGENTA, color2 = CYAN, rate = 8, life = 1.1, speed = 0.01,
 		spread = 30, shape = Enum.ParticleEmitterShape.Disc, style = Enum.ParticleEmitterShapeStyle.Volume,
 		size = 0.025, sizeMid = 0.055, size2 = 0, alpha = 0.3, alpha2 = 0.4, spin = 90 }, S, k, locked)
+	-- «святое» мерцание у ствола: звёздочки-ядра мигают Squash-ом −1→1
+	emit(base, { name = "Holy", tex = "holy", color = C(255, 220, 255), color2 = CYAN, rate = 6, life = 0.4, speed = 0.02,
+		spread = 40, up = 0.02, shape = Enum.ParticleEmitterShape.Disc, style = Enum.ParticleEmitterShapeStyle.Volume,
+		size = 0.045, size2 = 0.045, alpha = 0.6, alpha2 = 0.1, squash = { -1, 0, 1 }, zoff = 0.3 }, S, k, locked)
 	if opts.pool ~= false then
+		-- рунический круг на земле: плоский, медленно крутится под авророй
+		emit(base, { name = "Runes", tex = "rune", color = VIOLET, color2 = MAGENTA, rate = 0.45, life = 3.2, speed = 0.001, spread = 0,
+			flat = true, center = true, glow = 0.9,
+			size = 0.9, size2 = 1.05, alpha = 0.75, alpha2 = 0.3, spin = 20, spinOne = true, zoff = 0.25 }, S, k, true)
 		emit(base, { name = "Rings", tex = "ring", color = MAGENTA, color2 = CYAN, rate = 0.8, life = 1.6, speed = 0,
 			shape = Enum.ParticleEmitterShape.Disc, style = Enum.ParticleEmitterShapeStyle.Volume, flat = true,
 			size = 0.5, size2 = 1.7, alpha = 0.25, alpha2 = 0.55 }, S, k, true)

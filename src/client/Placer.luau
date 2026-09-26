@@ -138,7 +138,7 @@ local function buildGhost(tool: Tool)
 	local visible = math.max(1, natural.Y - sink)
 	local scale
 	if asPlant then
-		local grow = Config.plantGrow[math.clamp(size, 1, #Config.plantGrow)] or 1
+		local grow = Config.growFor(size, biome, slot)
 		scale = Config.plantHeight * grow / visible
 	else
 		scale = math.min(SEED_SCALE, SPROUT_H / visible)

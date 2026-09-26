@@ -25,6 +25,7 @@ local Mutate = require(ReplicatedStorage.Shared.Plants.Mutate)
 local Rarity = require(ReplicatedStorage.Shared.Plants.Rarity)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local ShopList = require(ReplicatedStorage.Shared.Shops)
+local EventCatalog = require(ReplicatedStorage.Shared.EventCatalog)
 local Profile = require(script.Parent.Profile)
 local Plots = require(script.Parent.Plots)
 local Items = require(script.Parent.Items)
@@ -70,7 +71,7 @@ local PLANT_H = Config.plantHeight
 -- накрывает кроной полгрядки, и это задумано: «самое большое, чтобы прям
 -- было большое». Лестница лежит в Config: ноша в руках берёт ту же.
 local SIZE_GROW = Config.plantGrow
-local PLANT_DETAIL = 0.5    -- вдвое меньше долек в кроне, силуэт тот же
+local PLANT_DETAIL = Config.plantDetail or 0.5   -- меньше долек в кроне, силуэт тот же
 local SEED_FROM = 0.35      -- с какой доли начинает подрастать семечко
 local RIPE_FROM = 0.30      -- с какой доли разворачивается пересаженное взрослое
 local RIPE_GROW = 5         -- за сколько секунд оно разворачивается
@@ -262,14 +263,21 @@ end
 
 -- Что написано над растением. Выросло — только доход в секунду: слово READY
 -- и цена продажи оттуда убраны, цена живёт в подсказке сбора и на складе.
-local function tagText(info, ripe: boolean, left: number): (string, Color3)
+-- БУСТЫ ВИДНЫ НА САМОЙ ГРЯДКЕ (15 сентября 2026; владелец: «купил 2x
+-- денег — пусть пишет 2x денег, купил 2x роста — пусть стоит у каждого
+-- семечка»). Созревшее пишет доход УЖЕ с множителем денег — то число, что
+-- капает на самом деле; растущее — таймер и «×2», пока рост удвоен.
+local function tagText(info, ripe: boolean, left: number, data): (string, Color3)
 	if ripe then
-		return ("$%s /s"):format(Seeds.rate(info.income)), READY_COLOR
+		local mult = ShopList.boostMult(data, "money2x")
+		return ("$%s /s"):format(Seeds.rate(info.income * mult)), READY_COLOR
 	end
 	-- Пока растёт — ОДИН ТАЙМЕР, без имени. В земле лежит семечко, а его
 	-- породу вслух не называют нигде; писать «Seed» над проросшей сакурой
 	-- было бы враньём глазам. Число само по себе читается однозначно.
-	return Garden.clock(left), GROW_COLOR
+	local mult = Garden.growMult(data)
+	local fast = mult > 1 and ("  ×%d"):format(mult) or ""
+	return Garden.clock(left) .. fast, GROW_COLOR
 end
 
 -- Подсказка сбора. Вынесена из place, потому что на границе 100% модель
@@ -277,6 +285,9 @@ end
 -- цвет подписи. Лишняя пересборка стоила бы четырёх сотен деталей на ровном
 -- месте и мигала бы у игрока на глазах.
 local function harvestPrompt(player: Player, entry, anchor: BasePart, info)
+	-- на созревании подсказка «выкопать» уступает место сбору
+	local old = anchor:FindFirstChild("Uproot")
+	if old then old:Destroy() end
 	if anchor:FindFirstChildWhichIsA("ProximityPrompt") then return end
 	local prompt = Instance.new("ProximityPrompt")
 	-- Имя нужно клиенту: над чужой грядкой он подменяет «Harvest» на «Steal»
@@ -297,6 +308,30 @@ local function harvestPrompt(player: Player, entry, anchor: BasePart, info)
 		-- студов, поэтому «внутри ли он» решает сервер, а не сама подсказка.
 		local ok, msg = Garden.steal(who, player, entry.id)
 		if not ok and msg ~= "" then notify(who, msg, "bad") end
+	end)
+end
+
+-- ВЫКОПАТЬ РАСТУЩЕЕ (16 сентября 2026, ночь; владелец: «чтобы семечки тоже
+-- можно было снимать, как растения с плота, но только владелец, и время
+-- сохранялось, сколько осталось»). Подсказка на маркере растущей грядки;
+-- клиент прячет её у чужих (Dig.luau, PromptShown), сервер всё равно
+-- проверяет, что зовёт хозяин. Семечко уходит в рюкзак с полем `aged` —
+-- сколько секунд уже росло; посадка (Garden.plant) ставит planted = now − aged,
+-- и срок продолжается с того же места. Созрело — прежний сбор.
+local function uprootPrompt(player: Player, entry, anchor: BasePart, info)
+	if anchor:FindFirstChild("Uproot") then return end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Uproot"
+	prompt.ActionText = "Dig up"
+	prompt.ObjectText = "Growing seed"
+	prompt.HoldDuration = 0.6
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	prompt.Triggered:Connect(function(who)
+		if who ~= player then return end
+		local ok, msg = Garden.uproot(player, entry.id)
+		if not ok and msg ~= "" then notify(player, msg, "bad") end
 	end)
 end
 
@@ -355,8 +390,11 @@ local function place(player: Player, entry, stage: number): boolean
 	-- точно так же, как на деревьях»), только реже: оно в пять студов.
 	-- Частота идёт с размером норы: колоссальное дерево втрое выше,
 	-- и той же горстке искр в нём было бы пусто.
-	local grow = SIZE_GROW[math.clamp(entry.size or 1, 1, #SIZE_GROW)]
-	Mutate.apply(model, entry.mutation, { lights = true, rate = asPlant and grow or 0.5 })
+	local grow = Config.growFor(entry.size or 1, entry.biome, entry.slot)
+	-- Семечку в земле — только еле заметное мерцание (16 сентября 2026,
+	-- ночь; владелец: «чуть-чуть мерцало, еле заметно, что с мутацией»),
+	-- полный набор — с ростка.
+	Mutate.apply(model, entry.mutation, { lights = asPlant, rate = asPlant and grow or 0.5, subtle = not asPlant })
 	-- Редкость — свой слой поверх (Rarity.luau): золото у легендарки, аврора
 	-- у секрета; только на растении — семечко загадка.
 	if asPlant then Rarity.apply(model, Seeds.rarity[entry.slot], { lights = true, rate = grow }) end
@@ -456,12 +494,14 @@ local function place(player: Player, entry, stage: number): boolean
 	-- строки над свежей грядкой секунду болтается пустое место.
 	if info then
 		local left = info.grow - (os.time() - entry.planted)
-		label.Text, label.TextColor3 = tagText(info, stage >= 3, left)
+		label.Text, label.TextColor3 = tagText(info, stage >= 3, left, Profile.get(player))
 	end
 
 	if stage >= 3 then
 		harvestPrompt(player, entry, anchor, info)
 		anchor:SetAttribute("Income", info and info.income or 0)
+	else
+		uprootPrompt(player, entry, anchor, info)
 	end
 
 	grown[key] = {
@@ -501,8 +541,8 @@ function Garden.plant(player: Player, uid: number?, at: Vector3?): (boolean, str
 	if not item then
 		return false, uid and "That item is gone" or "Hold a seed, or press PLANT in your backpack"
 	end
-	if #data.garden >= data.slots then
-		return false, ("Garden full — %d/%d. Harvest something first"):format(#data.garden, data.slots)
+	if #data.garden >= Garden.slotsOf(data) then
+		return false, ("Garden full — %d/%d. Harvest something first"):format(#data.garden, Garden.slotsOf(data))
 	end
 
 	local plot = Plots.of(player)
@@ -543,8 +583,9 @@ function Garden.plant(player: Player, uid: number?, at: Vector3?): (boolean, str
 		size = taken.size or 1,
 		y = Plots.bounds(tier).soilTop,
 		-- пересаженное взрослое считается посаженным давно, иначе оно
-		-- начнёт расти заново и на минуту исчезнет из сада
-		planted = ripe and (now - (info and info.grow or 0) - 5) or now,
+		-- начнёт расти заново и на минуту исчезнет из сада; выкопанное
+		-- семечко (aged) продолжает с того места, где его сняли
+		planted = ripe and (now - (info and info.grow or 0) - 5) or (now - math.min(tonumber(taken.aged) or 0, (info and info.grow or 0))),
 		paidUntil = ripe and now or nil,
 	}
 	table.insert(data.garden, entry)
@@ -660,7 +701,7 @@ function Garden.returnStolen(fromUserId: number, entry): boolean
 	-- Хозяин мог занять освободившееся место — естественная реакция на кражу.
 	-- Тогда растение едет НА СКЛАД, а не в никуда; и только если и склад
 	-- полон, оно пропадает, и хозяину об этом говорят.
-	if #data.garden >= data.slots then
+	if #data.garden >= Garden.slotsOf(data) then
 		local ok = Items.add(owner, {
 			kind = "plant", biome = entry.biome, slot = entry.slot, mutation = entry.mutation,
 			size = entry.size or 1, stored = true,
@@ -700,7 +741,7 @@ end
 ----------------------------------------------------------------
 -- Сбор
 ----------------------------------------------------------------
-function Garden.harvest(player: Player, entryId: number): (boolean, string)
+function Garden.harvest(player: Player, entryId: number, quiet: boolean?): (boolean, string)
 	local data = Profile.get(player)
 	if not data then return false, "Loading" end
 	local char = player.Character
@@ -749,9 +790,177 @@ function Garden.harvest(player: Player, entryId: number): (boolean, string)
 						{ volume = 0.5 + Seeds.mutation(e.mutation).mult * 0.02 })
 				end
 			end
-			notify(player, ("Picked up %s — sell it or replant it"):format(info.label), "good")
-			gesture(player, "grab")
+			if not quiet then
+				notify(player, ("Picked up %s — sell it or replant it"):format(info.label), "good")
+				gesture(player, "grab")
+			end
 			return true, "Harvested"
+		end
+	end
+	return false, "Nothing there"
+end
+
+----------------------------------------------------------------
+-- Лучшее — на грядку
+----------------------------------------------------------------
+-- Случайная точка своего огорода: ярус по площади, поле от кромки
+-- в SPOT_MARGIN, из двух дюжин бросков берётся самая далёкая от уже
+-- посаженного (запретного круга нет, но сажать в одну точку незачем).
+local SPOT_MARGIN = 6
+local function randomSpot(plot: Instance, data): (number?, number?)
+	local tiers, total = {}, 0
+	for _, tier in ipairs(Plots.tiers(plot)) do
+		if tier:GetAttribute("Unlocked") then
+			local b = Plots.bounds(tier)
+			if b.minX and b.maxX and b.minZ and b.maxZ then
+				local w, d = (b.maxX - b.minX) - 2 * SPOT_MARGIN, (b.maxZ - b.minZ) - 2 * SPOT_MARGIN
+				if w > 0 and d > 0 then
+					table.insert(tiers, { b = b, area = w * d })
+					total += w * d
+				end
+			end
+		end
+	end
+	if total <= 0 then return nil, nil end
+	local rng = Random.new()
+	local bestX, bestZ, bestGap
+	for _ = 1, 24 do
+		local pick = rng:NextNumber() * total
+		local b = tiers[#tiers].b
+		for _, t in ipairs(tiers) do
+			pick -= t.area
+			if pick <= 0 then b = t.b break end
+		end
+		local x = rng:NextNumber(b.minX + SPOT_MARGIN, b.maxX - SPOT_MARGIN)
+		local z = rng:NextNumber(b.minZ + SPOT_MARGIN, b.maxZ - SPOT_MARGIN)
+		local gap = math.huge
+		for _, e in ipairs(data.garden) do
+			if e.dx then
+				local ex, ez = world(plot, e)
+				gap = math.min(gap, (Vector2.new(ex - x, ez - z)).Magnitude)
+			end
+		end
+		if not bestGap or gap > bestGap then bestX, bestZ, bestGap = x, z, gap end
+		if gap >= GRID_STEP then break end
+	end
+	return bestX, bestZ
+end
+
+-- EQUIP BEST (17 сентября 2026; владелец: «кнопка Equip Best, чтобы
+-- на огород автоматически размещались самые дорогие, самые приносящие
+-- деньги растения, и ставились рандомно на огороде»). Кандидаты — растения,
+-- лежащие на складе (взятое в слоты не трогаем: игрок взял его в руки сам),
+-- и СОЗРЕВШИЕ грядки; растущие семечки остаются, как есть — их пришлось бы
+-- выкапывать в рюкзак. Из кандидатов берётся верх по доходу в секунду
+-- (с размером норы и мутацией) на столько мест, сколько в саду не занято
+-- растущим. Сначала лучшее сажается в свободные места, потом меняется
+-- по одному: худшее созревшее снимается на склад (Garden.harvest, без
+-- тостов), лучшее со склада сажается Garden.plant в случайную точку —
+-- те же проверки и та же запись, что у посадки рукой. Склад полон и сад
+-- полон — обмен невозможен, и ответ это называет.
+function Garden.equipBest(player: Player): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	if Carry.incapacitated(player.Character) then return false, "You cannot move a finger" end
+	local plot = Plots.of(player)
+	if not plot then return false, "You have no garden" end
+	local now = os.time()
+	local function incomeOf(rec): number
+		local info = Seeds.info(rec.biome, rec.slot, rec.mutation, rec.size)
+		return info and info.income or 0
+	end
+	local ripe, growing = {}, 0
+	for _, e in ipairs(data.garden) do
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
+		if info and now - e.planted >= info.grow then table.insert(ripe, e) else growing += 1 end
+	end
+	local stored = {}
+	for _, it in ipairs(data.items) do
+		if it.kind == "plant" and it.stored ~= false then table.insert(stored, it) end
+	end
+	if #stored == 0 then return false, "No plants in storage to place" end
+	local room = Garden.slotsOf(data) - growing
+	if room <= 0 then return false, "Every garden slot is busy growing" end
+	-- верх по доходу; при равном доходе стоящее на грядке остаётся
+	local pool = {}
+	for _, e in ipairs(ripe) do table.insert(pool, { income = incomeOf(e), entry = e, id = e.id }) end
+	for _, it in ipairs(stored) do table.insert(pool, { income = incomeOf(it), item = it, id = it.uid or 0 }) end
+	table.sort(pool, function(a, b)
+		if a.income ~= b.income then return a.income > b.income end
+		local ea, eb = a.entry and 1 or 0, b.entry and 1 or 0
+		if ea ~= eb then return ea > eb end
+		return a.id > b.id
+	end)
+	local keep, toPlant = {}, {}
+	for i = 1, math.min(room, #pool) do
+		local c = pool[i]
+		if c.entry then keep[c.entry.id] = true else table.insert(toPlant, c.item) end
+	end
+	if #toPlant == 0 then return false, "Your best plants are already in the garden" end
+	local toHarvest = {}
+	for _, e in ipairs(ripe) do
+		if not keep[e.id] then table.insert(toHarvest, { income = incomeOf(e), id = e.id }) end
+	end
+	table.sort(toHarvest, function(a, b) return a.income < b.income end)
+
+	local planted, swapped, why = 0, 0, nil
+	for _, item in ipairs(toPlant) do
+		if #data.garden >= Garden.slotsOf(data) then
+			local worst = table.remove(toHarvest, 1)
+			if not worst then break end
+			local ok, msg = Garden.harvest(player, worst.id, true)
+			if not ok then why = msg break end
+			swapped += 1
+		end
+		local x, z = randomSpot(plot, data)
+		if not x then why = "No open soil in your garden" break end
+		local ok, msg = Garden.plant(player, item.uid, Vector3.new(x, 0, z))
+		if not ok then why = msg break end
+		planted += 1
+	end
+	if planted == 0 then return false, why or "Nothing to place" end
+	local text = swapped > 0
+		and ("Best plants placed: %d planted, %d swapped out to storage"):format(planted, swapped)
+		or ("Best plants placed: %d planted"):format(planted)
+	if why then text = text .. " · " .. why end
+	return true, text
+end
+
+-- Снять растущее семечко обратно в рюкзак, с накопленным сроком.
+function Garden.uproot(player: Player, entryId: number): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	if Carry.incapacitated(player.Character) then return false, "You cannot move a finger" end
+	for i, e in ipairs(data.garden) do
+		if e.id == entryId then
+			local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
+			if not info then return false, "Unknown plant" end
+			local now = os.time()
+			if now - e.planted >= info.grow then return Garden.harvest(player, entryId) end
+			if not Items.room(player, "seed") then
+				return false, ("Backpack full — %d/%d seeds"):format(Items.countKind(player, "seed"), Items.cap(data, "seed"))
+			end
+			local aged = math.clamp(now - e.planted, 0, info.grow)
+			-- сначала рюкзак, потом грядка: не взялось — грядка не тронута
+			local added = Items.add(player, {
+				kind = "seed", biome = e.biome, slot = e.slot, mutation = e.mutation,
+				size = e.size or 1, stored = true, aged = aged,
+			})
+			if not added then return false, "Backpack full" end
+			table.remove(data.garden, i)
+			local key = slotKey(player, entryId)
+			local slot = grown[key]
+			local at = slot and slot.anchor and slot.anchor.Position
+			if slot then
+				if slot.model then slot.model:Destroy() end
+				if slot.anchor then slot.anchor:Destroy() end
+			end
+			grown[key] = nil
+			Profile.push(player)
+			if at then Audio.world("harvest", at) end
+			notify(player, ("Seed dug up — %s of growing left"):format(Garden.clock(info.grow - aged)), "good")
+			gesture(player, "grab")
+			return true, "Dug up"
 		end
 	end
 	return false, "Nothing there"
@@ -760,9 +969,16 @@ end
 ----------------------------------------------------------------
 -- Восстановление после входа и такт роста
 ----------------------------------------------------------------
--- Табличка рекорда: самое редкое из выращенного. Считается по точному
--- шансу экземпляра (размер норы и мутация), пишется в профиль и на ряд
--- Rare таблички огорода. Возвращает true, если рекорд побит.
+-- Табличка редкости: САМОЕ РЕДКОЕ ИЗ ТОГО, ЧТО ЕСТЬ СЕЙЧАС — созревшее
+-- на грядке и растения на складе (16 сентября 2026; владелец: «ломается
+-- показатель самого редкого растения, которое у тебя есть в инвентаре или
+-- на огороде»). Раньше это был РЕКОРД: писался при созревании и только рос,
+-- и продав или потеряв растение, игрок видел на табличке то, чего у него
+-- уже нет, а после правки шансов — устаревшее «1 in …». Теперь `data.rarest`
+-- пересчитывается каждый такт из живых записей (Garden.refreshRare)
+-- по точному шансу экземпляра (размер норы и мутация); на табличку
+-- пишется только когда сменилось. Растущее не считается: порода
+-- открывается на созревании.
 local function rareText(r): (string, string)
 	local info = Seeds.info(r.biome, r.slot, r.mutation, r.size)
 	if not info then return "", "" end
@@ -776,15 +992,44 @@ local function rareText(r): (string, string)
 	return species, Seeds.oddsText(r.chance)
 end
 
-function Garden.recordRare(player: Player, data, e): boolean
-	if not (e and e.biome and e.slot) then return false end
-	local chance = Seeds.oddsExact(e.biome, e.slot, e.mutation, e.size or 1)
-	if chance <= 0 then return false end
-	local cur = data.rarest
-	if cur and cur.chance and cur.chance <= chance then return false end
-	data.rarest = { biome = e.biome, slot = e.slot, mutation = e.mutation, size = e.size or 1, chance = chance }
-	Garden.showRare(player, data)
-	return true
+local function rareKey(r): string
+	if not r then return "" end
+	return ("%d:%d:%s:%d"):format(r.biome, r.slot, tostring(r.mutation), r.size or 1)
+end
+
+-- Пересчёт из живого: созревшие грядки плюс растения в куче. Возвращает
+-- true, если самое редкое сменилось (тогда табличка переписана).
+function Garden.refreshRare(player: Player, data): boolean
+	local now = os.time()
+	local best, bestChance = nil, math.huge
+	local function consider(e)
+		if not (e and e.biome and e.slot) then return end
+		local chance = Seeds.oddsExact(e.biome, e.slot, e.mutation, e.size or 1)
+		if chance > 0 and chance < bestChance then
+			best, bestChance = e, chance
+		end
+	end
+	for _, e in ipairs(data.garden or {}) do
+		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
+		if info and now - e.planted >= info.grow then consider(e) end
+	end
+	for _, it in ipairs(data.items or {}) do
+		if it.kind == "plant" then consider(it) end
+	end
+	local was = rareKey(data.rarest)
+	if best then
+		data.rarest = { biome = best.biome, slot = best.slot, mutation = best.mutation, size = best.size or 1, chance = bestChance }
+	else
+		data.rarest = nil
+	end
+	local changed = rareKey(data.rarest) ~= was
+	if changed then Garden.showRare(player, data) end
+	return changed
+end
+
+-- Совместимость: прежний вход «запись созрела» — теперь просто пересчёт.
+function Garden.recordRare(player: Player, data, _e): boolean
+	return Garden.refreshRare(player, data)
 end
 
 function Garden.showRare(player: Player, data)
@@ -834,13 +1079,10 @@ function Garden.restore(player: Player)
 			-- После перезахода растение продолжает с той стадии, до которой
 			-- доросло без игрока.
 			place(player, e, stageOf(now - e.planted, info.grow))
-			if ripe then Garden.recordRare(player, data, e) end
 		end
 	end
-	-- Рекорд редкости добирается и со склада: старые профили его не писали.
-	for _, it in ipairs(data.items or {}) do
-		if it.kind == "plant" then Garden.recordRare(player, data, it) end
-	end
+	-- Самое редкое — из того, что есть: грядки и склад.
+	Garden.refreshRare(player, data)
 	Garden.showRare(player, data)
 	Profile.push(player)
 end
@@ -861,6 +1103,85 @@ end
 -- секунд состарить грядку сверх календаря.
 local lastTick: { [number]: number } = {}
 
+----------------------------------------------------------------
+-- Места в саду и награды за индекс
+----------------------------------------------------------------
+-- Мест в саду: купленные (data.slots — их считают лестницы UPGRADES
+-- и Robux) плюс добавленные наградами за индекс (data.bonusSlots).
+function Garden.slotsOf(data): number
+	return (data.slots or ShopList.slotStart) + (data.bonusSlots or 0)
+end
+
+-- НАГРАДА ЗА ИНДЕКС ЛОКАЦИИ (17 сентября 2026; владелец: «за индекс,
+-- чтобы открывалось больше мест на локации, и с каждой локацией награды
+-- лучше и лучше»). Все обычные породы локации открыты (Seeds.indexProgress)
+-- — во вкладке INDEX кнопка CLAIM: +1 место в саду, деньги и очки
+-- (Seeds.indexReward), один раз на локацию. Восьмая забранная локация
+-- сверху даёт СЕКРЕТНОЕ семечко случайной локации — ему нужно место
+-- в рюкзаке, и проверяется оно ДО отметки: полный рюкзак не съедает
+-- главный приз молча. Деньги идут в earned: это заработано игрой.
+local indexRng = Random.new()
+function Garden.claimIndex(player: Player, biome: number): (boolean, string)
+	local data = Profile.get(player)
+	if not data then return false, "Loading" end
+	local zone = Config.zoneById(biome)
+	if not zone then return false, "No such zone" end
+	data.indexClaimed = data.indexClaimed or {}
+	local key = tostring(biome)
+	if data.indexClaimed[key] then return false, ("%s reward already claimed"):format(zone.title) end
+	local found, total = Seeds.indexProgress(data.known, biome)
+	if found < total then
+		return false, ("%s index: %d of %d found — grow the rest first"):format(zone.title, found, total)
+	end
+	local claimedAll = true
+	for b = 1, Seeds.biomeCount do
+		if b ~= biome and not data.indexClaimed[tostring(b)] then claimedAll = false break end
+	end
+	if claimedAll and not Items.room(player, "seed") then
+		return false, "The full-index prize is a seed — make room in your backpack first"
+	end
+	local reward = Seeds.indexReward(biome)
+	data.indexClaimed[key] = os.time()
+	data.bonusSlots = (data.bonusSlots or 0) + reward.slots
+	data.money += reward.money
+	data.earned = (data.earned or 0) + reward.money
+	data.speedPoints = (data.speedPoints or 0) + reward.points
+	local said = ("%s index complete: +%d garden spot, $%s, %s speed"):format(
+		zone.title, reward.slots, Seeds.cash(reward.money), Seeds.count(reward.points))
+	if claimedAll then
+		local sb, ss = Seeds.rollAnySecret(indexRng)
+		local _, sizeIndex = Config.rollSpot(indexRng)
+		local seed = { biome = sb, slot = ss, mutation = Seeds.rollMutation(indexRng), size = sizeIndex,
+			kind = "seed", stored = true }
+		if Items.add(player, seed) then
+			said ..= " — and a SECRET seed for the whole index!"
+		end
+	end
+	Carry.refresh(player)
+	Profile.push(player)
+	Net.event("Sound"):FireClient(player, "buy")
+	return true, said
+end
+
+-- Общий множитель роста: 2x GROWTH за Robux и ×3, пока коридор накрыт
+-- на перераскладке (16 сентября 2026; владелец: «во время ресета локи
+-- рост семечек ×3»). Перераскладку узнаём по атрибуту ResetUntil на папке
+-- Map.ZoneBarriers — его ставит и снимает Zones.refillAll; так Garden
+-- не тянет Zones и наоборот.
+-- RAIN SHOWER (событие, EventCatalog: grow 3) — не произведение с блоком
+-- ×10, а max: под блоком и так ×10, дождь его не превращает в ×30.
+function Garden.growMult(data): number
+	local mult = ShopList.boostActive(data, "grow2x") and 2 or 1
+	local map = workspace:FindFirstChild("Map")
+	local bin = map and map:FindFirstChild("ZoneBarriers")
+	local untilT = bin and bin:GetAttribute("ResetUntil")
+	local block = 1
+	if typeof(untilT) == "number" and workspace:GetServerTimeNow() < untilT then
+		block = Config.resetGrowMult or 1
+	end
+	return mult * math.max(block, EventCatalog.mult("grow"))
+end
+
 local function tickPlayer(player: Player, now: number)
 	local data = Profile.get(player)
 	if not data then return end
@@ -869,14 +1190,26 @@ local function tickPlayer(player: Player, now: number)
 	-- Бусты за Robux (Shops.boostMult): доход ×2, рост ×2 — растущее
 	-- стареет на лишний dt каждый такт, календарь остаётся честным.
 	local moneyMult = ShopList.boostMult(data, "money2x")
-	local growFast = ShopList.boostActive(data, "grow2x")
+	-- GOLDEN HOUR множит только то, что накапало ПОСЛЕ его начала: доход
+	-- по отметке времени тянет до четырёх часов оффлайна, и вход ровно
+	-- в :00 удваивал бы всю ночь. baseMult — без события, evSince — его старт.
+	local baseMult = ShopList.boostActive(data, "money2x") and 2 or 1
+	local evSince = nil
+	if moneyMult > baseMult then
+		local f = EventCatalog.state()
+		local since = f and f:GetAttribute("Since")
+		evSince = type(since) == "number" and since or now
+	end
+	local growMult = Garden.growMult(data)
 	local dt = math.max(0, now - (lastTick[player.UserId] or now))
 	lastTick[player.UserId] = now
 	for _, e in ipairs(data.garden) do
 		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info then
-			if growFast and dt > 0 and now - e.planted < info.grow then
-				e.planted -= dt
+			-- растущее стареет на лишние (mult − 1)·dt каждый такт,
+			-- календарь остаётся честным
+			if growMult > 1 and dt > 0 and now - e.planted < info.grow then
+				e.planted -= dt * (growMult - 1)
 			end
 			local age = now - e.planted
 			local key = slotKey(player, e.id)
@@ -888,7 +1221,9 @@ local function tickPlayer(player: Player, now: number)
 				-- может опоздать, а деньги обязаны сойтись по часам.
 				local from = e.paidUntil or (e.planted + info.grow)
 				if now > from then
-					earned += info.income * (now - from) * moneyMult
+					local span = now - from
+					local boosted = evSince and math.max(0, now - math.max(from, evSince)) or 0
+					earned += info.income * ((span - boosted) * baseMult + boosted * moneyMult)
 					e.paidUntil = now
 				end
 			end
@@ -918,9 +1253,17 @@ local function tickPlayer(player: Player, now: number)
 					if data.known and not data.known[key] then
 						data.known[key] = true
 						structural = true
-						notify(player, ("New species: %s"):format(info.label), "good")
+						-- и сколько до награды за локацию: индекс — цель, а не список
+						local found, total = Seeds.indexProgress(data.known, e.biome)
+						local zone = Config.zoneById(e.biome)
+						if found >= total and total > 0 then
+							notify(player, ("New species: %s — %s index complete! Claim the reward in INDEX"):format(
+								info.label, zone and zone.title or "zone"), "good")
+						else
+							notify(player, ("New species: %s  ·  %s index %d/%d"):format(
+								info.label, zone and zone.title or "zone", found, total), "good")
+						end
 					end
-					if Garden.recordRare(player, data, e) then structural = true end
 					structural = true
 				end
 				-- Рост виден всё время: семечко подрастает первую половину,
@@ -937,11 +1280,14 @@ local function tickPlayer(player: Player, now: number)
 					end
 				end
 				if slot and slot.label then
-					slot.label.Text, slot.label.TextColor3 = tagText(info, ripe, info.grow - age)
+					slot.label.Text, slot.label.TextColor3 = tagText(info, ripe, info.grow - age, data)
 				end
 			end
 		end
 	end
+	-- Табличка редкости — из живого каждый такт (грядки и склад меняются
+	-- и без сада: продажа, кража, отладка); пишется только если сменилось.
+	if Garden.refreshRare(player, data) then structural = true end
 	if earned > 0 then
 		data.money += earned
 		-- Заработанное за всё время — то, по чему сортируется доска. Кошелёк
@@ -957,7 +1303,9 @@ local function tickPlayer(player: Player, now: number)
 end
 
 -- Сколько сад приносит в секунду. Нужна интерфейсу: без неё игрок не видит,
--- ради чего вообще сажал.
+-- ради чего вообще сажал. С множителем 2x MONEY — это то, что капает
+-- на самом деле (тот же ShopList.boostMult, что в такте начисления);
+-- Tab и дейлик считают от него же.
 function Garden.income(data): number
 	local now = os.time()
 	local sum = 0
@@ -965,7 +1313,7 @@ function Garden.income(data): number
 		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info and now - e.planted >= info.grow then sum += info.income end
 	end
-	return sum
+	return sum * ShopList.boostMult(data, "money2x")
 end
 
 function Garden.clock(seconds: number): string
@@ -994,6 +1342,23 @@ function Garden.start()
 	Net.fn("CollectPlant").OnServerInvoke = function(player, entryId)
 		if type(entryId) ~= "number" then return false, "bad request" end
 		return Garden.harvest(player, entryId)
+	end
+	-- EQUIP BEST: одна раскладка за раз на игрока, ответ — тостом
+	local lastBest: { [number]: number } = {}
+	Net.fn("EquipBest").OnServerInvoke = function(player)
+		local now = os.clock()
+		if now - (lastBest[player.UserId] or 0) < 1.5 then return false, "Too fast" end
+		lastBest[player.UserId] = now
+		local ok, msg = Garden.equipBest(player)
+		notify(player, msg, ok and "good" or "bad")
+		return ok, msg
+	end
+
+	Net.fn("ClaimIndex").OnServerInvoke = function(player, biome)
+		if type(biome) ~= "number" then return false, "bad request" end
+		local ok, msg = Garden.claimIndex(player, biome)
+		notify(player, msg, ok and "good" or "bad")
+		return ok, msg
 	end
 
 	local function hook(player: Player)

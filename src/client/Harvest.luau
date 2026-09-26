@@ -13,6 +13,11 @@
 -- и если каждое раз в секунду выбрасывает число, читать нельзя ничего.
 -- Поэтому три фильтра — свои, близкие, впереди — и общий пул на дюжину
 -- табличек. Фаза у каждого растения своя, чтобы числа не вылетали залпом.
+--
+-- Вместе с числом вылетает ЗВОН-БЛЕСК (18 сентября 2026): две золотые
+-- четырёхлучевые звёздочки над макушкой, сжимающиеся Squash-ом. Эмиттер
+-- один на маркер, живёт у этого клиента, Emit(2) — дешевле билборда,
+-- на LOW DETAIL не рисуется.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -20,6 +25,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local FX = require(ReplicatedStorage.Shared.FX)
 local Options = require(script.Parent.Options)
 
 local Harvest = {}
@@ -93,6 +99,25 @@ end
 -- marker -> когда над ним в последний раз вылетало число
 local last: { [BasePart]: number } = {}
 
+-- marker -> эмиттер блеска (свой у этого клиента, на аттачменте маркера)
+local sparks: { [BasePart]: ParticleEmitter } = {}
+local GOLD = Color3.fromRGB(255, 220, 90)
+
+local function sparkle(marker: BasePart)
+	local e = sparks[marker]
+	if not e or not e.Parent then
+		local a = marker:FindFirstChild("PopSpark") or FX.att(marker, "PopSpark", Vector3.new(0, 2.0, 0))
+		e = FX.emitter(a, {
+			Name = "Spark", Texture = FX.TEX.twinkle, Color = FX.cs(Color3.new(1, 1, 1), GOLD), Size = { 0, 0.5, 0.3, 1.3, 1, 0 },
+			Transparency = { 0, 0.3, 0.6, 0, 1, 1 }, LightEmission = 1, Brightness = 1.5, Lifetime = { 0.45, 0.7 },
+			Speed = { 1.5, 3 }, SpreadAngle = Vector2.new(60, 60), EmissionDirection = Enum.NormalId.Top,
+			Acceleration = Vector3.new(0, 3, 0), Squash = { 0, -0.6, 0.5, 0.5, 1, -0.6 }, RotSpeed = { -90, 90 }, ZOffset = 0.5,
+		})
+		sparks[marker] = e
+	end
+	e:Emit(2)
+end
+
 local function plots(): { Instance }
 	local map = workspace:FindFirstChild("Map")
 	local f = map and map:FindFirstChild("Plots")
@@ -128,6 +153,9 @@ local function step()
 						if not was or now - was >= EVERY then
 							last[marker] = now + phase * 0.001
 							pop(marker, ("+$%s"):format(Seeds.rate(income)))
+							if Options.detail() >= 0.5 then
+								sparkle(marker)
+							end
 						end
 					end
 				end
@@ -137,6 +165,11 @@ local function step()
 
 	for marker in pairs(last) do
 		if not marker.Parent then last[marker] = nil end
+	end
+	for marker in pairs(sparks) do
+		if not marker.Parent then
+			sparks[marker] = nil
+		end
 	end
 end
 

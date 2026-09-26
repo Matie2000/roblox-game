@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Скриншот сцены из Studio → обложка/реклама 1920×1080 со стикерами.
+
+    python3 promo/thumb-compose.py <screenshot> <x:y:w:h кадра 16:9> [out.png] [раскладка]
+
+Кадр режется из скриншота и растягивается на 1920×1080, чуть поднимаются
+насыщенность и резкость, поверх кладутся плоские 2D-стикеры в стиле HUD
+(ценники с чипом SECRET, стрелка с подписью) — как у соседей в ленте Roblox:
+настоящий рендер игры плюс пара наклеек. Текст и стрелки рисует Chrome
+headless (у ffmpeg нет drawtext). Стикеры — таблица STICKERS, координаты
+в долях кадра; PATCHES — прямоугольники, которые закрашиваются соседними
+пикселями (кубик «Front» Studio в углу).
+"""
+import os, subprocess, sys, tempfile, time
+
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+W, H = 1920, 1080
+
+# Раскладки стикеров: имя → список (html, left, top, width — доли кадра; поворот
+# в градусах). Какую брать — четвёртым аргументом (по умолчанию "ad").
+LAYOUTS = {
+    "ad": [
+        ("<div class='tag'><div class='name'>SKY WHALE <span class='chip'>SECRET</span></div>"
+         "<div class='val'>$7.8M<span class='per'>/s</span></div></div>", 0.02, 0.12, 0.26, -4),
+        ("<div class='tag'><div class='name'>GOLDEN DRAGON <span class='chip'>SECRET</span></div>"
+         "<div class='val'>$833K<span class='per'>/s</span></div></div>", 0.27, 0.37, 0.28, -5),
+        ("<div class='leg'>LEGENDARY SEED</div>", 0.60, 0.085, 0.2, -3),
+        ("<svg viewBox='0 0 140 170' width='140' height='170'>"
+         "<path d='M118 12 C 112 60, 96 100, 72 140' fill='none' stroke='#000' stroke-width='16' stroke-linecap='round'/>"
+         "<path d='M118 12 C 112 60, 96 100, 72 140' fill='none' stroke='#ffd23a' stroke-width='8' stroke-linecap='round'/>"
+         "<path d='M66 166 L50 126 L94 132 Z' fill='#ffd23a' stroke='#000' stroke-width='6' stroke-linejoin='round'/>"
+         "</svg>", 0.755, 0.11, 0.08, 0),
+    ],
+    # обложка 2: кража — плашка STEALING как в игре, заголовок справа сверху
+    "thumb2": [
+        ("<div class='title' style='font-size:112px'>STEAL...</div>"
+         "<div class='sub' style='font-size:50px;margin-left:72px'>or get stolen!</div>", 0.745, 0.03, 0.2, 3),
+        ("<div class='steal'>STEALING</div>", 0.57, 0.55, 0.14, -3),
+        ("<div class='price'>$16.8K/s</div>", 0.455, 0.265, 0.12, -4),
+    ],
+    # обложка 1: бег домой с семечком
+    "thumb1": [
+        ("<div class='title'>RUN HOME</div><div class='sub'>before it sprouts!</div>", 0.03, 0.05, 0.42, -4),
+        ("<div class='timer'>3s</div>", 0.785, 0.29, 0.07, 6),
+        ("<div class='bang'>!!</div>", 0.865, 0.33, 0.1, 8),
+    ],
+}
+# Заплатки по раскладкам (x, y, w, h в долях): прямоугольник закрывается копией
+# такого же куска, взятого левее на его ширину (точка фокуса камеры и т. п.).
+PATCHES = {
+    "ad": [(0.672, 0.418, 0.02, 0.035)],
+    "thumb1": [],
+    "thumb2": [],
+}
+# «Чистые» раскладки — тот же кадр, грейдинг и заплатки, но без единой наклейки:
+# это то, что отдаётся на перекраску под стиль топовых обложек (текст
+# он рисует сам или кладём поверх потом).
+for _name in list(LAYOUTS):
+    LAYOUTS[_name + "_clean"] = []
+    PATCHES[_name + "_clean"] = PATCHES.get(_name, [])
+
+CSS = """
+* { margin: 0; padding: 0; }
+html, body { width: %(w)dpx; height: %(h)dpx; background: transparent; overflow: hidden;
+  font-family: "Arial Black", Arial, sans-serif; }
+.st { position: absolute; }
+.tag { display: inline-block; white-space: nowrap; }
+.name { color: #fff; font-size: 30px; line-height: 1.1; letter-spacing: 1px;
+  -webkit-text-stroke: 6px #000; paint-order: stroke fill; }
+.chip { display: inline-block; color: #fff; background: #e6232a; border: 4px solid #000;
+  border-radius: 8px; padding: 0 10px; font-size: 24px; line-height: 34px; vertical-align: 4px;
+  -webkit-text-stroke: 0; margin-left: 6px; box-shadow: 3px 4px 0 rgba(0,0,0,.5); }
+.val { color: #ffd23a; font-size: 84px; line-height: 1; letter-spacing: -2px;
+  -webkit-text-stroke: 9px #000; paint-order: stroke fill; }
+.per { font-size: 44px; letter-spacing: 0; -webkit-text-stroke: 7px #000; }
+.title { color: #fff; font-size: 128px; line-height: 0.95; letter-spacing: -2px; white-space: nowrap;
+  -webkit-text-stroke: 12px #000; paint-order: stroke fill; }
+.sub { color: #ffd23a; font-size: 56px; line-height: 1.1; margin-top: 6px; margin-left: 8px; white-space: nowrap;
+  -webkit-text-stroke: 8px #000; paint-order: stroke fill; }
+.timer { display: inline-block; color: #fff; background: #e6232a; border: 5px solid #000; border-radius: 12px;
+  padding: 2px 16px; font-size: 54px; line-height: 64px; box-shadow: 4px 6px 0 rgba(0,0,0,.5); }
+.bang { color: #ff2a2a; font-size: 130px; line-height: 0.9;
+  -webkit-text-stroke: 10px #fff; paint-order: stroke fill;
+  filter: drop-shadow(5px 7px 0 rgba(0,0,0,.6)); }
+.steal { display: inline-block; color: #fff; background: #d81f26; border: 5px solid #000; border-radius: 10px;
+  padding: 4px 18px; font-size: 44px; line-height: 52px; letter-spacing: 2px; box-shadow: 4px 6px 0 rgba(0,0,0,.5); }
+.price { color: #ffd23a; font-size: 44px; line-height: 1; white-space: nowrap;
+  -webkit-text-stroke: 7px #000; paint-order: stroke fill; }
+.leg { color: #ffd23a; font-size: 34px; line-height: 1; letter-spacing: 1px; white-space: nowrap;
+  -webkit-text-stroke: 6px #000; paint-order: stroke fill; transform: rotate(-3deg); }
+"""
+
+
+def render(html_body, out_png):
+    page = os.path.join(tempfile.gettempdir(), "thumb_page.html")
+    with open(page, "w") as f:
+        f.write("<!doctype html><html><head><meta charset='utf-8'><style>%s</style></head><body>%s</body></html>"
+                % (CSS % {"w": W, "h": H}, html_body))
+    if os.path.exists(out_png):
+        os.remove(out_png)
+    proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                             "--user-data-dir=" + tempfile.mkdtemp(prefix="thumb_chrome_"),
+                             "--force-device-scale-factor=1", "--default-background-color=00000000",
+                             "--window-size=%d,%d" % (W, H), "--screenshot=" + out_png, "file://" + page],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline, size = time.time() + 40, -1
+    while time.time() < deadline and proc.poll() is None:
+        if os.path.exists(out_png):
+            now = os.path.getsize(out_png)
+            if now > 0 and now == size:
+                break
+            size = now
+        time.sleep(0.5)
+    if proc.poll() is None:
+        proc.kill(); proc.wait()
+    if not os.path.exists(out_png):
+        raise RuntimeError("Chrome не отдал " + out_png)
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    src, rect = sys.argv[1], sys.argv[2]
+    out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), "out", "thumb_1920.png")
+    layout = sys.argv[4] if len(sys.argv) > 4 else "ad"
+    stickers, patches = LAYOUTS[layout], PATCHES.get(layout, [])
+    x, y, w, h = map(int, rect.split(":"))
+    work = tempfile.mkdtemp(prefix="thumb_")
+
+    body = ""
+    for html, left, top, width, rot in stickers:
+        body += ("<div class='st' style='left:%dpx;top:%dpx;width:%dpx;transform:rotate(%ddeg)'>%s</div>"
+                 % (left * W, top * H, width * W, rot, html))
+    overlay = os.path.join(work, "overlay.png")
+    render(body, overlay)
+
+    fc = "[0:v]crop=%d:%d:%d:%d,scale=%d:%d:flags=lanczos[b0]" % (w, h, x, y, W, H)
+    last = "b0"
+    for i, (px, py, pw, ph) in enumerate(patches):
+        X, Y, PW, PH = int(px * W), int(py * H), int(pw * W), int(ph * H)
+        fc += ";[%s]split[s%d][t%d];[t%d]crop=%d:%d:%d:%d[p%d];[s%d][p%d]overlay=%d:%d[b%d]" % (
+            last, i, i, i, PW, PH, X - PW - 8, Y, i, i, i, X, Y, i + 1)
+        last = "b%d" % (i + 1)
+    fc += (";[%s]eq=saturation=1.15:contrast=1.05,unsharp=5:5:0.5,format=rgba[base];"
+           "[base][1:v]overlay=0:0,format=rgb24[out]" % last)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", overlay,
+                    "-filter_complex", fc, "-map", "[out]", "-frames:v", "1", out], check=True)
+    print("ok", out)
+
+
+if __name__ == "__main__":
+    main()

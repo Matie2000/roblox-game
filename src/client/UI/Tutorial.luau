@@ -47,7 +47,7 @@ local SLIDES = {
 	{
 		title = "DIG UP SEEDS", glyph = "shovel", accent = Theme.color.shop, picture = "burrow",
 		head = "Find a burrow, hold E",
-		text = "Run out through the gate into the zones. Glowing burrows hide seeds — hold E to dig one up. The bigger the burrow, the rarer the seed inside!",
+		text = "Run out through the gate into the zones. Glowing burrows hide seeds — hold E to dig one up. The glow color tells the rarity, the size of the burrow — how big the plant will grow!",
 	},
 	{
 		title = "BRING IT HOME", glyph = "timer", accent = Theme.color.speed, picture = "seed",
@@ -67,7 +67,7 @@ local SLIDES = {
 	{
 		title = "GEAR UP", glyph = "bat", accent = Theme.tone.bat, picture = "bat",
 		head = "Whack other players",
-		text = "Your bat knocks players away — upgrade it at the GEAR SHOP for more reach. Gadgets too: slow ray, glue trap, taser, grapple, invisibility cloak, thunder staff and time stop.",
+		text = "Your bat knocks players away — upgrade it at the GEAR SHOP for more reach. Gadgets too: slow ray, glue trap, taser, grapple, invisibility cloak, thunder staff and time stop. Each gadget costs money AND one plant of a certain kind — grow it, then bring it.",
 	},
 	{
 		title = "STEAL & DEFEND", glyph = "lock", accent = Theme.color.danger, picture = "gate",
@@ -77,7 +77,7 @@ local SLIDES = {
 	{
 		title = "MORE TO FIND", glyph = "index", accent = Theme.color.index, picture = "daily",
 		head = "Rewards, Index, secrets",
-		text = "Claim a reward every day. Fill the INDEX with plants from all 8 zones. Colossal burrows can hide glowing mutations worth up to x35 — and SECRET plants nobody has seen yet.",
+		text = "Claim a reward every day. Fill the INDEX with plants from all 10 zones. Any burrow can hide glowing mutations worth up to x25 — and SECRET plants nobody has seen yet.",
 	},
 }
 

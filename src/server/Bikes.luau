@@ -39,6 +39,18 @@ local STRETCH_BY = { [0] = 1.0, [1] = 1.65, [2] = 1.65 }
 -- У кого группы убранства позади корпуса подтягиваются к корме (самурай:
 -- сасимоно и бахрома стояли в шаблоне на студ позади меша).
 local ATTACH_REAR = { [1] = true }
+-- КОРПУС ВШИТ КРИВО (18 сентября 2026; владелец: «сидушка не сходится
+-- с моделькой велика»). Все шесть шаблонов лежат с корпусом, повёрнутым
+-- на −14.41° вокруг Y: у пяти генераторных — сам MeshPart, у тренажёра
+-- из Store — все 107 деталей корпуса. Промерено вершинами (EditableMesh):
+-- в осях меша корпус симметричен относительно x = 0 по всей длине, значит
+-- криво стоит ДЕТАЛЬ, а не меш. Седло, каретка, руль и всё убранство
+-- при этом стоят прямо, по носу: седок сидел на раме, уходившей от седла
+-- к рулю на полстуда вбок, и это читалось «сиденье не на месте».
+-- Ниже каждая деталь с этой ошибкой рыскания доворачивается вокруг оси
+-- шаблона; декор с нулевым рысканием (катана, сасимоно, коврик) не трогается.
+local BODY_YAW = -14.41
+local BODY_YAW_TOL = 0.5   -- кувагата самурая стоит на ±15.26 по замыслу — её не брать
 
 -- Педали для позы седока: два аттачмента на оси каретки, которую крутит
 -- клиент (`Pedals.luau`), поэтому у каждого клиента стопы едут по кругу
@@ -110,36 +122,53 @@ local REAR_Z, FRONT_Z = -3.0, 3.0
 -- Дуга из плоских сегментов вокруг оси колеса: крыло, а не кольцо целиком.
 -- Ось колеса лежит вдоль мировой X, поэтому сегмент поворачивается вокруг
 -- локальной X и отодвигается от центра по +Y.
-local function fender(m, base, z, from, to, count, radius, color)
+-- `radius` крыла и `hub` — высота оси: у низкого шасси (Phoenix, Comet,
+-- Seraph, см. LOW ниже) колёса меньше, ось ниже; без аргумента — прежние.
+local function fender(m, base, z, from, to, count, radius, color, hub)
+	hub = hub or HUB_Y
 	for i = 0, count do
 		local a = math.rad(from + (to - from) * i / count)
-		part(m, Vector3.new(1.15, 0.16, 1.05),
-			base * CFrame.new(0, HUB_Y, z) * CFrame.Angles(a, 0, 0) * CFrame.new(0, radius, 0),
+		local p = part(m, Vector3.new(1.15, 0.16, 1.05),
+			base * CFrame.new(0, hub, z) * CFrame.Angles(a, 0, 0) * CFrame.new(0, radius, 0),
 			color, Enum.Material.SmoothPlastic)
+		p.Name = "Fender"
 	end
 end
 
-local function wheel(m, base, z, spec)
+-- `r` — радиус колеса; ось стоит на той же высоте (у прежнего запасного
+-- велосипеда HUB_Y = WHEEL_R, у низкого шасси то же правило).
+local function wheel(m, base, z, spec, r)
+	local R = r or WHEEL_R
+	local H = r or HUB_Y
 	-- покрышка, обод, втулка
-	part(m, Vector3.new(0.62, WHEEL_R * 2, WHEEL_R * 2), base * CFrame.new(0, HUB_Y, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-	part(m, Vector3.new(0.66, WHEEL_R * 1.72, WHEEL_R * 1.72), base * CFrame.new(0, HUB_Y, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
-	part(m, Vector3.new(0.70, WHEEL_R * 1.52, WHEEL_R * 1.52), base * CFrame.new(0, HUB_Y, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-	part(m, Vector3.new(0.86, 0.9, 0.9), base * CFrame.new(0, HUB_Y, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)
+	part(m, Vector3.new(0.62, R * 2, R * 2), base * CFrame.new(0, H, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder).Name = "Tire"
+	part(m, Vector3.new(0.66, R * 1.72, R * 1.72), base * CFrame.new(0, H, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Rim"
+	part(m, Vector3.new(0.70, R * 1.52, R * 1.52), base * CFrame.new(0, H, z), RUBBER, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder).Name = "Rim"
+	part(m, Vector3.new(0.86, 0.9, 0.9), base * CFrame.new(0, H, z), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Hub"
 	-- спицы: пять полос через центр читаются десятью лучами
 	for k = 0, 4 do
 		local a = (k / 5) * math.pi
-		part(m, Vector3.new(0.26, 0.16, WHEEL_R * 1.66),
-			base * CFrame.new(0, HUB_Y, z) * CFrame.Angles(a, 0, 0), CHROME, Enum.Material.Metal)
+		part(m, Vector3.new(0.26, 0.16, R * 1.66),
+			base * CFrame.new(0, H, z) * CFrame.Angles(a, 0, 0), CHROME, Enum.Material.Metal).Name = "Spoke"
 	end
 	-- протектор: восемь колодок по ободу, чтобы покрышка не была гладким бубликом
 	for k = 0, 7 do
 		local a = (k / 8) * math.pi * 2
 		part(m, Vector3.new(0.74, 0.22, 0.5),
-			base * CFrame.new(0, HUB_Y, z) * CFrame.Angles(a, 0, 0) * CFrame.new(0, WHEEL_R - 0.08, 0),
-			Color3.fromRGB(20, 20, 24))
+			base * CFrame.new(0, H, z) * CFrame.Angles(a, 0, 0) * CFrame.new(0, R - 0.08, 0),
+			Color3.fromRGB(20, 20, 24)).Name = "Tread"
 	end
 	-- катафот в спицах
-	part(m, Vector3.new(0.5, 0.34, 0.34), base * CFrame.new(0.42, HUB_Y + 1.2, z), spec.color, Enum.Material.Neon)
+	part(m, Vector3.new(0.5, 0.34, 0.34), base * CFrame.new(0.42, H + R * 0.55, z), spec.color, Enum.Material.Neon).Name = "Reflector"
+end
+
+-- Цилиндр от a до b (в осях base); цилиндр лежит вдоль своей X.
+local function rodBetween(m, base: CFrame, a: Vector3, b: Vector3, d: number, color: Color3, material, name: string?)
+	local len = (b - a).Magnitude
+	local cf = base * (CFrame.lookAt(a, b) * CFrame.new(0, 0, -len / 2) * CFrame.Angles(0, math.pi / 2, 0))
+	local p = part(m, Vector3.new(len, d, d), cf, color, material or Enum.Material.Metal, Enum.PartType.Cylinder)
+	if name then p.Name = name end
+	return p
 end
 
 -- Табличка «чей велосипед» над седлом. Одна на оба пути постройки.
@@ -179,7 +208,9 @@ end
 -- прежний велосипед из деталей — запасной путь ниже.
 local function fromTemplate(spec, base: CFrame): Model?
 	local folder = ServerStorage:FindFirstChild("BikeMeshes")
-	local tpl = folder and folder:FindFirstChild("bike" .. tostring(spec.id))
+	-- имя шаблона — `spec.template` (скорпион теперь id 8, а его меш в месте
+	-- по-прежнему `bike5`), без него — «bike<id>», как раньше
+	local tpl = folder and folder:FindFirstChild(spec.template or ("bike" .. tostring(spec.id)))
 	if not tpl then return nil end
 	local m = tpl:Clone()
 	m.Name = "Bike"
@@ -200,6 +231,32 @@ local function fromTemplate(spec, base: CFrame): Model?
 	-- то, что лежит в пределах корпуса (меш `body_geom` или коробка
 	-- самой модели без Decor2); всё за его кромкой едет целиком на сдвиг
 	-- этой кромки и сохраняет свои расстояния.
+	-- Рыскание детали — по той её оси, что лежит ближе всего к горизонтали
+	-- (у стоячих цилиндров и консоли тренажёра LookVector почти вертикален,
+	-- и atan2 по нему шумит на градусы); ошибка берётся по модулю 90°,
+	-- чтобы деталь, повёрнутая на 90 + (−14.41), тоже узнавалась.
+	local function yawError(rel: CFrame): number
+		local axis, best = rel.LookVector, -1
+		for _, v in ipairs({ rel.RightVector, rel.UpVector, rel.LookVector }) do
+			local flat = math.sqrt(v.X * v.X + v.Z * v.Z)
+			if flat > best then
+				best, axis = flat, v
+			end
+		end
+		local yaw = math.deg(math.atan2(axis.X, axis.Z))
+		return ((yaw + 45) % 90) - 45
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and not d:GetAttribute("Decor2") then
+			local rel = base:ToObjectSpace(d.CFrame)
+			local err = yawError(rel)
+			if math.abs(err - BODY_YAW) < BODY_YAW_TOL then
+				-- вокруг оси шаблона, не вокруг своего центра: у тренажёра
+				-- консоль и площадки стоят в стороне от оси и едут по дуге
+				d.CFrame = base * CFrame.Angles(0, -math.rad(err), 0) * rel
+			end
+		end
+	end
 	local body = m:FindFirstChild("body_geom", true)
 	local zMin, zMax
 	if body then
@@ -376,9 +433,151 @@ local function fromTemplate(spec, base: CFrame): Model?
 	return m
 end
 
+-- ВЕЛОСИПЕДЫ ИЗ ДЕТАЛЕЙ (20 сентября 2026; владелец: «добавим ещё три
+-- велосипеда, дизайн покрасивее прошлых»). У Phoenix, Comet и Seraph
+-- (id 6–8) мешей-шаблонов нет и не будет — генератор Roblox из песочницы
+-- недоступен, — поэтому они целиком собираются кодом: НИЗКОЕ ШАССИ отсюда
+-- (рама, колёса, седло, привод, руль — в цвет спека) и убранство поверх
+-- из `BikeDecor.BUILD[id]`. Шасси намеренно не прежний запасной велосипед:
+-- у того седло на 5.5 (на него надо запрыгивать), а у мешей после выверки
+-- по вершинам седло стоит на 3.4–5.15, у скорпиона 3.85 — «на уровне
+-- груди, садится касанием». Седло здесь на 4.0, колёса меньше (R 1.75),
+-- каретка и руль — по тем же числам, что у шаблонов (каретка на 2.0 ниже
+-- и 0.8 впереди седла, кисти на 1.3 вперёд и 1.0 вверх): досягаемость ног
+-- и рук промерена там живьём, повторять нечего. Руль здесь настоящий,
+-- загнутый назад к седоку: концы рукояток стоят ровно там, куда IK кладёт
+-- кисти, а не в четырёх студах впереди, как у мешей.
+-- Все координаты — в осях base: нос по +Z, низ на y=0, левая нога
+-- седока — +X.
+local PART_BIKES = { [5] = true, [6] = true, [7] = true }   -- Phoenix, Comet, Seraph (скорпион — id 8, меш)
+local LOW = {
+	R = 1.75,                               -- радиус колеса, ось на той же высоте
+	seat = Vector3.new(0, 4.0, -1.3),       -- центр сиденья (толщина 0.5, верх на 4.25)
+	rear = Vector3.new(0, 1.75, -3.6),      -- втулки
+	front = Vector3.new(0, 1.75, 3.4),
+	bb = Vector3.new(0, 2.0, -0.5),         -- каретка = seat + (0, −2, +0.8)
+	cluster = Vector3.new(0, 3.35, -1.15),  -- верх подседельной трубы
+	headTop = Vector3.new(0, 4.3, 2.3),     -- рулевая колонка
+	headBot = Vector3.new(0, 3.0, 2.75),
+	bar = Vector3.new(0, 4.75, 1.9),        -- центр перекладины руля
+	grip = Vector3.new(0.8, 4.95, -0.25),   -- конец рукоятки (правая — −X); кисти IK на (±0.7, 5.0, 0.0) — на рукоятке, не за её торцом
+}
+Bikes.LOW = LOW
+
+local function fromParts(spec, base: CFrame): Model
+	local m = Instance.new("Model")
+	m.Name = "Bike"
+	local frame = spec.color
+	local dark = spec.color:Lerp(INK, 0.45)
+	local L = LOW
+	local R = L.R
+
+	wheel(m, base, L.rear.Z, spec, R)
+	wheel(m, base, L.front.Z, spec, R)
+	fender(m, base, L.rear.Z, -40, 66, 5, R + 0.4, dark, R)
+	fender(m, base, L.front.Z, -56, 36, 5, R + 0.4, dark, R)
+
+	-- рама: треугольник низко, задний треугольник к втулке, рулевая колонка
+	local function tube(a: Vector3, b: Vector3, d: number, color: Color3?, name: string?)
+		return rodBetween(m, base, a, b, d, color or frame, Enum.Material.Metal, name or "Tube")
+	end
+	tube(L.bb, L.headBot, 0.5)                                        -- нижняя труба
+	tube(L.cluster, L.headTop, 0.44)                                  -- верхняя труба
+	tube(L.bb, L.cluster, 0.48)                                       -- подседельная
+	tube(L.headBot + Vector3.new(0, -0.2, 0.07), L.headTop + Vector3.new(0, 0.25, -0.08), 0.6) -- рулевая колонка
+	for side = -1, 1, 2 do
+		tube(L.bb + Vector3.new(side * 0.42, 0, 0), L.rear + Vector3.new(side * 0.42, 0, 0), 0.28)      -- нижние перья
+		tube(L.cluster + Vector3.new(side * 0.36, 0, 0), L.rear + Vector3.new(side * 0.42, 0, 0), 0.26) -- подкосы
+		tube(L.headBot + Vector3.new(side * 0.45, 0, 0), L.front + Vector3.new(side * 0.45, 0, 0), 0.3, CHROME, "Fork") -- вилка
+	end
+	-- узлы: без утолщений трубы стыкуются в воздухе
+	for _, j in ipairs({ { L.bb, 0.7 }, { L.cluster, 0.62 }, { L.headBot, 0.72 }, { L.headTop, 0.68 } }) do
+		part(m, Vector3.new(j[2], j[2], j[2]), base * CFrame.new(j[1]), dark, Enum.Material.Metal, Enum.PartType.Ball).Name = "Joint"
+	end
+	part(m, Vector3.new(1.5, 0.36, 0.42), base * CFrame.new(L.headBot + Vector3.new(0, -0.05, 0.1)), CHROME, Enum.Material.Metal).Name = "Fork" -- корона вилки
+
+	-- руль: вынос от колонки, перекладина, дуги назад к седоку, рукоятки
+	tube(L.headTop, L.bar, 0.36, CHROME, "Stem")
+	part(m, Vector3.new(1.7, 0.34, 0.34), base * CFrame.new(L.bar), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Bar"
+	for side = -1, 1, 2 do
+		local m3 = Vector3.new(side, 1, 1)
+		local corner = Vector3.new(0.8, L.bar.Y, L.bar.Z) * m3
+		local tip = L.grip * m3
+		tube(corner, tip, 0.3, CHROME, "Bar")
+		part(m, Vector3.new(0.54, 0.54, 0.54), base * CFrame.new(corner), CHROME, Enum.Material.Metal, Enum.PartType.Ball).Name = "Bar"
+		-- рукоятка: последний студ дуги, толще и тёмная
+		rodBetween(m, base, corner:Lerp(tip, 0.42), tip, 0.5, INK, Enum.Material.SmoothPlastic, "Grip")
+		-- тормозная ручка
+		rodBetween(m, base, corner:Lerp(tip, 0.5) + Vector3.new(0, -0.15, 0), corner:Lerp(tip, 0.5) + Vector3.new(0, -0.35, 0.8), 0.14, CHROME, Enum.Material.Metal, "Lever")
+	end
+	-- фара на колонке: цилиндр лежит вдоль X, вперёд — поворот вокруг Y
+	local ahead = CFrame.Angles(0, math.rad(90), 0)
+	part(m, Vector3.new(0.7, 0.62, 0.62), base * CFrame.new(L.headTop + Vector3.new(0, -0.35, 0.55)) * ahead, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Lamp"
+	part(m, Vector3.new(0.2, 0.54, 0.54), base * CFrame.new(L.headTop + Vector3.new(0, -0.35, 0.92)) * ahead, Color3.fromRGB(255, 244, 200), Enum.Material.Neon, Enum.PartType.Cylinder).Name = "Lamp"
+
+	-- цепь и задняя звёздочка (справа от седока, −X), статичные
+	local cx = -0.42
+	part(m, Vector3.new(0.14, 1.0, 1.0), base * CFrame.new(L.rear + Vector3.new(cx, 0, 0)), CHROME, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Chain"
+	rodBetween(m, base, L.bb + Vector3.new(cx, 0.92, 0), L.rear + Vector3.new(cx, 0.48, 0), 0.16, Color3.fromRGB(28, 30, 36), Enum.Material.Metal, "Chain")
+	rodBetween(m, base, L.bb + Vector3.new(cx, -0.92, 0), L.rear + Vector3.new(cx, -0.48, 0), 0.16, Color3.fromRGB(28, 30, 36), Enum.Material.Metal, "Chain")
+
+	-- седло: сиденье невидимое (как у шаблонов), видимая подушка эллипсоидом
+	local seat = Instance.new("Seat")
+	seat.Name = "Saddle"
+	seat.Size = Vector3.new(1.7, 0.5, 2.2)
+	-- Разворот на 180 обязателен: гуманоид смотрит по МИНУС Z сиденья,
+	-- а велосипед построен носом по плюс Z.
+	seat.CFrame = base * CFrame.new(L.seat) * CFrame.Angles(0, math.pi, 0)
+	seat.Transparency = 1
+	seat.Anchored, seat.CanCollide = true, true
+	seat.Parent = m
+	m.PrimaryPart = seat
+	local function cushion(size: Vector3, at: Vector3, color: Color3)
+		local p = part(m, size, base * CFrame.new(at), color, Enum.Material.SmoothPlastic)
+		p.Name = "Saddle"
+		local sm = Instance.new("SpecialMesh"); sm.MeshType = Enum.MeshType.Sphere; sm.Parent = p
+		return p
+	end
+	cushion(Vector3.new(1.8, 0.56, 2.4), L.seat + Vector3.new(0, -0.02, 0), INK)
+	cushion(Vector3.new(0.95, 0.42, 1.6), L.seat + Vector3.new(0, -0.06, 1.0), INK)
+	tube(L.cluster, L.seat + Vector3.new(0, -0.15, 0), 0.34, CHROME, "SeatPost")
+
+	-- привод: ось каретки, педали и шатуны — крутит клиент (Pedals.luau)
+	local drive = Instance.new("Model")
+	drive.Name = "Drive"
+	local axle = part(drive, Vector3.new(0.4, 0.4, 0.4), base * CFrame.new(L.bb), INK)
+	axle.Name = "Axle"
+	axle.Transparency = 1
+	drive.PrimaryPart = axle
+	drive.Parent = m
+	pedals(axle, 0.6)
+	crank(drive, axle, spec, 0.6)
+
+	-- Убранство: птица, комета, серафим — BikeDecor.BUILD[id]; ему отдаются
+	-- ориентиры шасси (`low`), чтобы крылья и головы садились на трубы,
+	-- а не на числа, переписанные вторым разом. ДО ауры: аура ищет
+	-- аттачменты убранства по имени (гребень, глаза, ядро, нимб), как
+	-- жало скорпиона.
+	do
+		local BikeDecor = require(script.Parent.BikeDecor)
+		local bodyBox = {
+			zMin = L.rear.Z - R, zMax = L.front.Z + R,
+			center = Vector3.new(0, 2.5, 0), size = Vector3.new(1.4, 5.0, (L.front.Z + R) - (L.rear.Z - R)),
+			low = L,
+		}
+		BikeDecor.apply(spec, m, base, L.seat, bodyBox, part)
+	end
+
+	grips(seat, base, Vector3.new(0, L.seat.Y + 1.0, L.seat.Z + 1.3))
+	label(seat, spec)
+	FX.bikeAura(m, seat, spec)
+	return m
+end
+
 local function build(spec, base: CFrame): Model
 	local ready = fromTemplate(spec, base)
 	if ready then return ready end
+	if PART_BIKES[spec.id] then return fromParts(spec, base) end
 	local m = Instance.new("Model")
 	m.Name = "Bike"
 	local frame = spec.color
@@ -757,6 +956,40 @@ function Bikes.start()
 		local copy = store:Clone()
 		copy.Parent = ReplicatedStorage
 	end
+	-- Картинки Phoenix, Comet и Seraph для лавки (Panels.pictureOf берёт
+	-- ReplicatedStorage.BikeMeshes.bike<id>): шаблонов у них нет, поэтому
+	-- в ту же папку кладётся ВИДИМАЯ ЧАСТЬ велосипеда, построенного кодом
+	-- в нуле: без сиденья, таблички, аттачментов, эмиттеров и ламп —
+	-- во вьюпорте они не рисуются, а Seat в картинке лишний. Педали
+	-- (Drive) остаются. Папки нет вовсе (сборка одним `rojo build`) —
+	-- она создаётся ради этих трёх.
+	local pics = ReplicatedStorage:FindFirstChild("BikeMeshes")
+	if not pics then
+		pics = Instance.new("Folder")
+		pics.Name = "BikeMeshes"
+		pics.Parent = ReplicatedStorage
+	end
+	for id in pairs(PART_BIKES) do
+		local spec = ShopList.bike(id)
+		local name = spec and (spec.template or ("bike" .. tostring(id))) or ("bike" .. tostring(id))
+		if spec and not pics:FindFirstChild(name) then
+			local ok, m = pcall(build, spec, CFrame.new())
+			if ok and m then
+				m.Name = name
+				m.PrimaryPart = nil
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("Seat") or d:IsA("Attachment") or d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("PointLight") or d:IsA("Beam") then
+						d:Destroy()
+					elseif d:IsA("BasePart") then
+						d.Anchored, d.CanCollide = true, false
+					end
+				end
+				m.Parent = pics
+			else
+				warn("[Bikes] picture " .. name .. ": " .. tostring(m))
+			end
+		end
+	end
 	local function hook(player: Player)
 		task.spawn(function()
 			Profile.wait(player, 12)
@@ -779,5 +1012,13 @@ function Bikes.start()
 		end
 	end)
 end
+
+-- Служебный вход для превью в Edit (сёдла выверяются глазами на площадке:
+-- тот же строитель, что и на сервере, без раздачи, ремоутов и профиля).
+-- Побочных эффектов нет: модель возвращается без родителя.
+Bikes._fromTemplate = fromTemplate
+-- То же для велосипедов из деталей (Phoenix, Comet, Seraph): полный
+-- строитель, шаблон → детали, без раздачи.
+Bikes._build = build
 
 return Bikes

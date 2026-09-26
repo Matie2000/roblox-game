@@ -31,7 +31,7 @@ local GearModels = {}
 -- в месте, как карта, а строители ниже — запасной путь, если папки нет:
 -- сборка из файлов проекта (rojo build) без места должна подниматься.
 local TEMPLATES = {
-	bat = { "bat0", "bat1", "bat2", "bat3", "bat4", "bat4" },
+	bat = { "bat0", "bat1", "bat2", "bat3", "bat4" }, -- уровень 5 собирается из деталей, см. finalBat
 }
 
 -- Сервер берёт шаблон из ServerStorage, клиент — из копии, которую
@@ -122,14 +122,16 @@ local function fromTemplate(tool: Tool, key: string, turn: CFrame?): boolean
 end
 
 ----------------------------------------------------------------
--- Бита. Цвет ствола растёт с уровнем: дерево → тёмное дерево → сталь →
--- красная → золотая → неоновая. Уровень должен быть виден в чужих руках.
+-- Бита. Цвет ствола растёт с уровнем: дерево → тёмное дерево → красная →
+-- сталь → золотая → неоновая (в том же порядке, что меши в месте: bat2
+-- красная, bat3 стальная — эффекты FX.bat идут по этой лестнице).
+-- Уровень должен быть виден в чужих руках.
 ----------------------------------------------------------------
 local BAT_COLORS = {
 	{ WOOD, Enum.Material.Wood },
 	{ Color3.fromRGB(110, 72, 40), Enum.Material.Wood },
-	{ CHROME, Enum.Material.Metal },
 	{ Color3.fromRGB(214, 58, 58), Enum.Material.SmoothPlastic },
+	{ CHROME, Enum.Material.Metal },
 	{ Color3.fromRGB(240, 196, 60), Enum.Material.Metal },
 	{ Color3.fromRGB(186, 96, 255), Enum.Material.Neon },
 }
@@ -141,20 +143,40 @@ local BAT_COLORS = {
 -- классический меч. Хват двумя руками и замах — Pose.luau + BatPose.
 local BAT_UP = CFrame.Angles(math.rad(90), 0, 0)
 
--- ПОСЛЕДНЯЯ БИТА — ОБСИДИАН, ЗОЛОТО И МОЛНИИ (владелец, сентябрь 2026:
--- «последняя бита выглядит не супер, а игрок с ней дольше всего —
--- измени дизайн и добавь те эффекты, что пробовали»). Шестой модели
--- в месте нет, поэтому берётся золотой меш пятого уровня и одевается
--- кодом: текстура снята, тело чёрный металл, два золотых обруча
--- у рукояти и на сужении, фиолетовая неоновая лента по стволу, и
--- по древку ползут три ленты-молнии (Beam с картинкой молнии между
--- аттачментами на ручке, со сдвигом вокруг оси и разной скоростью —
--- приём с Testbed.GLOW_DEMO), на торце искры и лампа. Ленты, искры
--- и лампа — не детали: в сборку персонажа не входят.
-local LIGHTNING = "rbxassetid://115065503335017"
-local VOID = Color3.fromRGB(30, 28, 38)
-local GOLD = Color3.fromRGB(240, 196, 60)
-local VIOLET = Color3.fromRGB(190, 110, 255)
+-- ПОСЛЕДНЯЯ БИТА — ОБСИДИАН, ЗОЛОТО И ФИОЛЕТОВОЕ ЯДРО, СОБРАНА ИЗ ДЕТАЛЕЙ
+-- (сентябрь 2026; владелец: «измени модельку биты последней, потому что
+-- тоже выглядит так себе» и «хорошие эффекты на биту»). Первая версия
+-- одевала золотой меш bat4 обручами и молниями и читалась «так же, только
+-- с кольцами»: у bat4 тело — Part со SpecialMesh, и снятие TextureID
+-- с MeshPart его не касалось (бита оставалась золотой), а обручи считались
+-- от габарита КОРОБКИ (1.23 при видимом стволе 0.35) и парили вокруг.
+-- Теперь у последней биты свой силуэт, меш не нужен вовсе: кожаная
+-- рукоять (сама ручка — видимый блок), золотой самоцвет-набалдашник,
+-- золотая гарда ромбом, обсидиановая шейка, золотой воротник, ствол —
+-- четыре обсидиановые пластины вокруг НЕОНОВОГО ЯДРА (в швах между ними
+-- ядро светит наружу, по каждой пластине — трещина-молния декалью:
+-- декаль не деталь), золотой венец и неоновый кристалл-навершие. Ровно
+-- двенадцать деталей — потолок сборки персонажа, — все Massless,
+-- приварены к ручке. Пропорции: барабан 1.3 в диаметре при шейке 0.46,
+-- как у настоящей биты, длина от острия набалдашника до острия навершия
+-- 5.9. Эффекты (орбиты, искры, плазма, пульс навершия, слэш) — FX.bat
+-- по атрибутам ручки BarrelY0/BarrelY1/BarrelR и детали Core.
+--
+-- Что добыто: неон (96, 30, 200) на экране читается фиолетовым, а
+-- (138, 58, 245) — уже маджентой (неон выбеливает насыщенное, брать
+-- темнее, чем хочется — то же правило, что у порога калитки);
+-- ForceField на кристалле — бледно-голубая пелена, Glass — тусклый
+-- сиреневый, неон плоский, но светится: с ореолом частиц читается
+-- самоцветом. Куб вершиной вверх — поворот вокруг (−1, 0, 1) на
+-- acos(1/√3): пространственная диагональ ложится на вертикаль, и куб
+-- читается октаэдром-самоцветом.
+local OBSIDIAN = Color3.fromRGB(26, 22, 38)
+local GRIP_LEATHER = Color3.fromRGB(44, 36, 62)
+local GOLD = Color3.fromRGB(255, 200, 64)
+local VIOLET = Color3.fromRGB(96, 30, 200)         -- неон: на экране фиолетовый
+local VIOLET_LIGHT = Color3.fromRGB(190, 130, 255) -- декали и аддитивные ленты
+local CRACK = "rbxassetid://115065503335017"       -- своя молния 256×1024, белая на прозрачном
+local GEM = CFrame.fromAxisAngle(Vector3.new(-1, 0, 1).Unit, math.acos(1 / math.sqrt(3)))
 
 -- Габарит биты в осях ручки: бита лежит по +Y (BAT_UP), толщина по X/Z.
 -- Считается по углам коробок всех деталей, кроме ручки.
@@ -174,84 +196,60 @@ local function batBounds(tool: Tool, h: BasePart): (number, number, number)
 	return minY, maxY, thick
 end
 
-local function finalBat(tool: Tool, minY: number, maxY: number, thick: number)
-	local h = tool:FindFirstChild("Handle") :: Part
-	if not h then return end
-	for _, d in ipairs(tool:GetChildren()) do
-		if d:IsA("BasePart") and d ~= h then
-			if d:IsA("MeshPart") then d.TextureID = "" end
-			d.Color, d.Material = VOID, Enum.Material.Metal
-		end
+local function finalBat(tool: Tool)
+	-- ручка — и есть рукоять: видимый кожаный блок в ладони, ладонь в середине
+	local h = handle(tool, Vector3.new(0.42, 1.4, 0.42), GRIP_LEATHER, Enum.Material.Leather)
+	add(tool, h, Vector3.new(0.46, 0.46, 0.46), CFrame.new(0, -0.96, 0) * GEM, GOLD, Enum.Material.Metal).Name = "Pommel"
+	add(tool, h, Vector3.new(0.74, 0.16, 0.74), CFrame.new(0, 0.78, 0) * CFrame.Angles(0, math.rad(45), 0), GOLD, Enum.Material.Metal).Name = "Guard"
+	add(tool, h, Vector3.new(0.95, 0.46, 0.46), CFrame.new(0, 1.33, 0) * UPRIGHT, OBSIDIAN, nil, Enum.PartType.Cylinder).Name = "Neck"
+	add(tool, h, Vector3.new(0.2, 1.0, 1.0), CFrame.new(0, 1.82, 0) * UPRIGHT, GOLD, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Collar"
+	-- барабан: ядро чуть длиннее пластин, чтобы светить и в венце
+	local y0, y1, r = 1.9, 4.0, 0.63
+	local core = add(tool, h, Vector3.new(y1 - y0 + 0.3, 0.6, 0.6), CFrame.new(0, (y0 + y1) / 2 + 0.05, 0) * UPRIGHT, VIOLET, Enum.Material.Neon, Enum.PartType.Cylinder)
+	core.Name = "Core"
+	for i = 0, 3 do
+		-- пластина наклонена на 3.5°: верх ствола шире низа, как у биты
+		local slab = add(tool, h, Vector3.new(0.32, y1 - y0, 0.54),
+			CFrame.new(0, (y0 + y1) / 2, 0) * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0.45, 0, 0) * CFrame.Angles(0, 0, math.rad(-3.5)),
+			OBSIDIAN)
+		slab.Name = "Slab" .. i
+		local crack = Instance.new("Decal")
+		crack.Name = "Crack"
+		crack.Face = Enum.NormalId.Right -- наружная грань пластины (её +X смотрит от оси)
+		crack.Texture = CRACK
+		crack.Color3 = VIOLET_LIGHT
+		crack.Transparency = 0.05
+		crack.Parent = slab
 	end
-	local len = maxY - minY
-	-- обручи: золотой у рукояти и на сужении, фиолетовый неон по стволу
-	local function ring(y: number, d: number, w: number, color: Color3, material: Enum.Material)
-		return add(tool, h, Vector3.new(w, d, d), CFrame.new(0, y, 0) * UPRIGHT, color, material, Enum.PartType.Cylinder)
-	end
-	ring(minY + len * 0.22, thick * 1.35 + 0.1, 0.16, GOLD, Enum.Material.Metal)
-	ring(minY + len * 0.40, thick * 1.7 + 0.1, 0.14, GOLD, Enum.Material.Metal)
-	local band = ring(minY + len * 0.66, thick * 2.05 + 0.06, 0.34, VIOLET, Enum.Material.Neon)
-	band.Transparency = 0.15
-	ring(minY + len * 0.9, thick * 1.9 + 0.08, 0.12, GOLD, Enum.Material.Metal)
-	-- молнии по древку
-	local r = thick + 0.28
-	for i = 0, 2 do
-		local a = i * 2 * math.pi / 3
-		local dx, dz = math.cos(a) * r, math.sin(a) * r
-		local a0 = Instance.new("Attachment"); a0.Name = "Bolt" .. i .. "A"; a0.Position = Vector3.new(dx, minY + len * 0.3, dz); a0.Parent = h
-		local a1 = Instance.new("Attachment"); a1.Name = "Bolt" .. i .. "B"; a1.Position = Vector3.new(-dx * 0.6, maxY + 0.25, -dz * 0.6); a1.Parent = h
-		local beam = Instance.new("Beam")
-		beam.Name = "Lightning" .. i
-		beam.Attachment0, beam.Attachment1 = a0, a1
-		beam.Texture = LIGHTNING
-		beam.TextureMode = Enum.TextureMode.Wrap
-		beam.TextureLength = len * 0.55
-		beam.TextureSpeed = 0.8 + i * 0.5
-		beam.Width0, beam.Width1 = thick * 0.9 + 0.35, thick * 0.75 + 0.3
-		beam.ZOffset = r
-		beam.LightEmission = 1
-		beam.LightInfluence = 0
-		beam.Color = ColorSequence.new(VIOLET)
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.5, 0.05), NumberSequenceKeypoint.new(1, 0.4) })
-		beam.FaceCamera = true
-		beam.Segments = 12
-		beam.CurveSize0, beam.CurveSize1 = r * 0.7 * ((i % 2 == 0) and 1 or -1), -r * 0.7 * ((i % 2 == 0) and 1 or -1)
-		beam.Parent = h
-	end
-	-- искры и лампа на торце
-	local tip = Instance.new("Attachment"); tip.Name = "BatTip"; tip.Position = Vector3.new(0, maxY - 0.1, 0); tip.Parent = h
-	local pe = Instance.new("ParticleEmitter")
-	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	pe.Color = ColorSequence.new(VIOLET, Color3.new(1, 1, 1))
-	pe.LightEmission = 1
-	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
-	pe.Transparency = NumberSequence.new(0.1)
-	pe.Lifetime = NumberRange.new(0.25, 0.55)
-	pe.Rate = 10
-	pe.Speed = NumberRange.new(1.5, 3.5)
-	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.Acceleration = Vector3.new(0, -8, 0)
-	pe.Parent = tip
-	local light = Instance.new("PointLight")
-	light.Color = VIOLET; light.Range = 9; light.Brightness = 1.0; light.Parent = tip
+	add(tool, h, Vector3.new(0.16, 1.3, 1.3), CFrame.new(0, y1 + 0.02, 0) * UPRIGHT, GOLD, Enum.Material.Metal, Enum.PartType.Cylinder).Name = "Crown"
+	-- навершие темнее ядра: крупный неон вблизи уезжает в маджента, тёмный держит фиолет
+	add(tool, h, Vector3.new(0.52, 0.52, 0.52), CFrame.new(0, y1 + 0.44, 0) * GEM, Color3.fromRGB(80, 22, 185), Enum.Material.Neon).Name = "Tip"
+	-- FX.bat читает, где барабан: орбиты и плазма ложатся по нему, а не по габариту
+	h:SetAttribute("BarrelY0", y0)
+	h:SetAttribute("BarrelY1", y1)
+	h:SetAttribute("BarrelR", r)
 end
 
--- Слэш по стволу (Trail, выключен до замаха) и огонь на торце по уровню —
--- FX.bat; последняя бита сверху одевается в обсидиан и молнии.
+-- Слэш по стволу (Trail, выключен до замаха), огонь на торце по уровню
+-- и всё живое на последней бите — FX.bat.
 local function dressBat(tool: Tool, level: number)
 	local h = tool:FindFirstChild("Handle") :: Part
 	if not h then return end
 	local minY, maxY, thick = batBounds(tool, h)
 	if minY == math.huge then return end
-	if level >= 5 then finalBat(tool, minY, maxY, thick) end
 	FX.bat(tool, h, level, minY, maxY, thick)
 end
 
 function GearModels.bat(tool: Tool, level: number?)
+	if (level or 0) >= 5 then
+		-- Последняя ступень — свой силуэт из деталей, шаблон не нужен:
+		-- строится одинаково и на сервере, и на клиенте (миниатюра в хотбаре).
+		finalBat(tool)
+		dressBat(tool, 5)
+		return tool
+	end
 	local lvl = math.clamp((level or 0) + 1, 1, #TEMPLATES.bat)
 	if fromTemplate(tool, TEMPLATES.bat[lvl], BAT_UP) then
-		-- Пятый уровень — последняя ступень, обязана читаться в чужих руках:
-		-- обсидиан, золото и молнии поверх золотого меша.
 		dressBat(tool, level or 0)
 		return tool
 	end
@@ -353,6 +351,38 @@ function GearModels.cloak(tool: Tool)
 	orb.Transparency = 0.45
 	add(tool, h, Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0.62, -0.35), Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Ball)
 	add(tool, h, Vector3.new(0.12, 1.3, 1.3), CFrame.new(0, 0.62, -0.35) * ALONG_Z, violet, Enum.Material.Neon, Enum.PartType.Cylinder)
+	return tool
+end
+
+----------------------------------------------------------------
+-- Посох обмена: древко, обойма на конце, кольцо-портал с двумя шарами —
+-- синий и оранжевый, «ты» и «он», — и белая перекладина между ними.
+-- Шаблона в GearMeshes у него НЕТ (владелец не выбирал), поэтому в руке
+-- у всех — именно эта сборка, а не запасной путь.
+--
+-- ЦИЛИНДР ЛЕЖИТ ВДОЛЬ ЛОКАЛЬНОЙ X: под ALONG_Z длина — ПЕРВОЕ число
+-- Size, диаметр — два остальных. Первая версия писала (d, d, длина),
+-- и древко выходило шайбой в 0.3 студа, обойма — прутиком, а кольцо
+-- висело в трёх студах перед кулаком без древка под ним (снято в Edit
+-- на модели ×4). Тот же промах уже записан правилом в NOTES.md.
+----------------------------------------------------------------
+function GearModels.swap(tool: Tool)
+	if fromTemplate(tool, "swap") then return tool end
+	local blue = Color3.fromRGB(110, 180, 255)
+	local orange = Color3.fromRGB(255, 170, 70)
+	local h = handle(tool, Vector3.new(0.42, 0.42, 1.0), INK)
+	add(tool, h, Vector3.new(3.6, 0.3, 0.3), CFrame.new(0, 0, -0.6) * ALONG_Z, Color3.fromRGB(88, 62, 40), Enum.Material.Wood, Enum.PartType.Cylinder)  -- древко: z от −2.4 до +1.2
+	add(tool, h, Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, 0, 1.25), CHROME, Enum.Material.Metal, Enum.PartType.Ball)                                -- набалдашник
+	add(tool, h, Vector3.new(0.24, 0.5, 0.5), CFrame.new(0, 0, -2.3) * ALONG_Z, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)                    -- обойма
+	add(tool, h, Vector3.new(0.14, 1.6, 1.6), CFrame.new(0, 0, -3.0) * ALONG_Z, CHROME, Enum.Material.Metal, Enum.PartType.Cylinder)                   -- кольцо (диск)
+	local ringHole = add(tool, h, Vector3.new(0.2, 1.25, 1.25), CFrame.new(0, 0, -3.0) * ALONG_Z, INK, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	ringHole.Transparency = 0.15
+	add(tool, h, Vector3.new(0.55, 0.55, 0.55), CFrame.new(-0.4, 0.25, -3.0), blue, Enum.Material.Neon, Enum.PartType.Ball)     -- «ты»
+	add(tool, h, Vector3.new(0.55, 0.55, 0.55), CFrame.new(0.4, -0.25, -3.0), orange, Enum.Material.Neon, Enum.PartType.Ball)   -- «он»
+	-- перекладина от шара к шару: брус в плоскости кольца, наклон под
+	-- отрезок между их центрами (0.8 по X, −0.5 по Y — это −32°); толще
+	-- тёмного диска (0.2), иначе тонет в нём и не виден ни с одной стороны
+	add(tool, h, Vector3.new(0.9, 0.1, 0.26), CFrame.new(0, 0, -3.0) * CFrame.Angles(0, 0, math.rad(-32)), Color3.new(1, 1, 1), Enum.Material.Neon)
 	return tool
 end
 

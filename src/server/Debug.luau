@@ -23,6 +23,7 @@
 --   d:Invoke("stow")                 из рук обратно в панель
 --   d:Invoke("oldsave", 4)            откатить сад в старый формат и войти заново
 --   d:Invoke("state")                 сводка
+--   d:Invoke("swaptest")              посох обмена с манекеном, без второго игрока
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -91,13 +92,17 @@ end
 
 -- Взять семечко в руки, минуя нору: без этого проверять перенос можно только
 -- бегом до коридора, а семечко успевает прорасти между двумя командами.
-function COMMANDS.carry(player, biome, slot, size)
+-- `carry биом слот размер [падений]` — четвёртый аргумент: сколько раз
+-- семечко уже роняли (срок делится на Config.carryDrop^падений, как
+-- у поднятого с земли); без него — полный срок.
+function COMMANDS.carry(player, biome, slot, size, drops)
 	local Carry = require(script.Parent.Carry)
 	local ok, msg = Carry.pickUp(player, {
 		biome = tonumber(biome) or 1,
 		slot = tonumber(slot) or 1,
 		mutation = "none",
 		size = tonumber(size) or 1,
+		drops = tonumber(drops) or 0,
 	})
 	return ("%s — %s"):format(tostring(ok), tostring(msg))
 end
@@ -436,6 +441,70 @@ function COMMANDS.robux(player, _, id)
 	return ok and ("выдано: " .. tostring(id)) or ("нет такого товара: " .. tostring(id))
 end
 
+-- unboost <id> — снять буст (money2x / grow2x). «Навсегда» иначе не
+-- проверить, не оставив его владельцу в живом профиле: Studio пишет
+-- в тот же стор, что и живые серверы.
+function COMMANDS.unboost(player, _, id)
+	local data = Profile.get(player)
+	if data.boosts then data.boosts[tostring(id)] = nil end
+	Profile.push(player)
+	return "снято: " .. tostring(id)
+end
+
+-- unseed биом слот размер — снять из кучи ОДНО семечко этого вида
+-- и размера (последнее добавленное). Для уборки за пробами на живом
+-- профиле: `carry` на базе сразу кладёт семечко в рюкзак.
+function COMMANDS.unseed(player, biome, slot, size)
+	local Items = require(script.Parent.Items)
+	local data = Profile.get(player)
+	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
+	for i = #data.items, 1, -1 do
+		local it = data.items[i]
+		if it.kind == "seed" and it.biome == b and it.slot == sl and (not sz or (it.size or 1) == sz) then
+			Items.take(player, it.uid)
+			Profile.push(player)
+			return ("снято семечко %d/%d размер %s"):format(b, sl, tostring(it.size or 1))
+		end
+	end
+	return "такого семечка в куче нет"
+end
+
+-- Снять ОДНУ грядку на склад по биому/слоту/размеру (`harvestone 1 1 1`)
+-- и снять ОДНО растение из кучи (`unplant 1 1 1`) — пара к `sowone`
+-- и `unseed`, чтобы после пробы роста профиль владельца остался таким,
+-- каким был (16 сентября 2026: проверка роста ×3 на перераскладке).
+function COMMANDS.harvestone(player, biome, slot, size)
+	local Garden = require(script.Parent.Garden)
+	local data = Profile.get(player)
+	if not data then return "нет профиля" end
+	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
+	for _, e in ipairs(data.garden) do
+		if e.biome == b and e.slot == sl and (not sz or (e.size or 1) == sz) then
+			e.planted = os.time() - 100000
+			e.paidUntil = os.time()
+			task.wait(0.3)
+			local ok, msg = Garden.harvest(player, e.id)
+			return ("%s %s"):format(ok and "+" or "-", tostring(msg))
+		end
+	end
+	return "такой грядки нет"
+end
+
+function COMMANDS.unplant(player, biome, slot, size)
+	local Items = require(script.Parent.Items)
+	local data = Profile.get(player)
+	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
+	for i = #data.items, 1, -1 do
+		local it = data.items[i]
+		if it.kind == "plant" and it.biome == b and it.slot == sl and (not sz or (it.size or 1) == sz) then
+			Items.take(player, it.uid)
+			Profile.push(player)
+			return ("снято растение %d/%d размер %s"):format(b, sl, tostring(it.size or 1))
+		end
+	end
+	return "такого растения в куче нет"
+end
+
 function COMMANDS.grow(player)
 	local data = Profile.get(player)
 	local n = 0
@@ -453,6 +522,77 @@ end
 function COMMANDS.sell(player)
 	require(script.Parent.Shops).sellAll(player)
 	return COMMANDS.state(player)
+end
+
+-- EQUIP BEST тем же путём, что кнопка: лучшее со склада на грядку.
+function COMMANDS.equipbest(player)
+	local ok, msg = require(script.Parent.Garden).equipBest(player)
+	return ("%s %s | %s"):format(tostring(ok), tostring(msg), COMMANDS.state(player))
+end
+
+-- НАГРАДЫ ЗА ИНДЕКС: `knowall биом` — открыть все обычные породы локации
+-- (как будто выращены), `claimindex биом` — забрать награду тем же путём,
+-- что кнопка CLAIM, `unclaim биом` — забыть выдачу (место в саду и деньги
+-- не отнимает: это проба, а не бухгалтерия).
+function COMMANDS.knowall(player, biome)
+	local data = Profile.get(player)
+	if not data then return "no profile" end
+	biome = tonumber(biome) or 1
+	data.known = data.known or {}
+	local n = 0
+	for slot = 1, 8 do
+		if Seeds.info(biome, slot) then
+			data.known[("%d:%d"):format(biome, slot)] = true
+			n += 1
+		end
+	end
+	Profile.push(player)
+	return ("known %d species of biome %d"):format(n, biome)
+end
+
+function COMMANDS.claimindex(player, biome)
+	local ok, msg = require(script.Parent.Garden).claimIndex(player, tonumber(biome) or 1)
+	return ("%s %s | slots %s bonus %s"):format(tostring(ok), tostring(msg),
+		tostring(Profile.get(player).slots), tostring(Profile.get(player).bonusSlots))
+end
+
+-- СОБЫТИЯ: `event <игрок> storm` — шторм прямо сейчас до конца цикла
+-- (правки раскладки у такого не действуют); `event <игрок> storm next`
+-- — назначить на следующую раскладку, потом `refill`; `event <игрок> off`;
+-- `events` — расписание на 20 циклов вперёд. Строка первым аргументом —
+-- имя игрока (мост), поэтому id вещи идёт вторым.
+function COMMANDS.event(player, _, id, when)
+	return require(script.Parent.Events).force(tostring(id), when and tostring(when) or nil)
+end
+
+function COMMANDS.events(player, n)
+	return require(script.Parent.Events).schedule(tonumber(n) or 20)
+end
+
+function COMMANDS.unclaim(player, biome)
+	local data = Profile.get(player)
+	if not data then return "no profile" end
+	data.indexClaimed = data.indexClaimed or {}
+	data.indexClaimed[tostring(tonumber(biome) or 1)] = nil
+	Profile.push(player)
+	return "forgot claim of biome " .. tostring(biome)
+end
+
+-- Продать ОДНО семечко из кучи тем же путём, что кнопка SELL в окне рынка
+-- (Shops.sellPicked по номеру записи): `sellseed биом слот [размер]`.
+-- Семечки продаются только так — sellAll выше берёт одни растения.
+function COMMANDS.sellseed(player, biome, slot, size)
+	local data = Profile.get(player)
+	local b, sl, sz = tonumber(biome) or 1, tonumber(slot) or 1, tonumber(size)
+	for i = #data.items, 1, -1 do
+		local it = data.items[i]
+		if it.kind == "seed" and it.stored ~= false and it.biome == b and it.slot == sl
+			and (not sz or (it.size or 1) == sz) then
+			local ok, msg = require(script.Parent.Shops).sellPicked(player, { it.uid })
+			return ("%s %s | %s"):format(tostring(ok), tostring(msg), COMMANDS.state(player))
+		end
+	end
+	return "такого семечка в куче нет"
 end
 
 function COMMANDS.buyspeed(player)
@@ -496,6 +636,99 @@ function COMMANDS.gear(player, _, id)
 	for k in pairs(data.gear) do table.insert(names, k) end
 	table.sort(names)
 	return "гир: " .. table.concat(names, ", ")
+end
+
+-- Снять ОДНУ вещь гира (`ungear <имя> swap`): `gear <имя> none` сносит всё,
+-- а после пробы новой вещи на живом профиле владельца нужна точечная.
+-- Купить вещь гира тем же путём, что кнопка BUY (деньги + растение):
+-- `buygear <игрок> ray` — имя вещи вторым, строка первым — имя игрока
+function COMMANDS.buygear(player, _, id)
+	require(script.Parent.Gear).buy(player, tostring(id))
+	local data = Profile.get(player)
+	local plants = 0
+	for _, it in ipairs(data.items) do
+		if it.kind == "plant" then plants += 1 end
+	end
+	return ("gear %s: %s | money %s | plants %d"):format(tostring(id), tostring(data.gear and data.gear[tostring(id)]),
+		Seeds.cash(data.money), plants)
+end
+
+function COMMANDS.ungear(player, _, id)
+	local Gear = require(script.Parent.Gear)
+	local data = Profile.get(player)
+	if not (data and data.gear and data.gear[id]) then return "такой вещи у игрока нет: " .. tostring(id) end
+	data.gear[id] = nil
+	if data.gearStowed then data.gearStowed[id] = nil end
+	local tool = Gear.tool(player, id)
+	if tool then tool:Destroy() end
+	Profile.push(player)
+	local names = {}
+	for k in pairs(data.gear) do table.insert(names, k) end
+	table.sort(names)
+	return "гир: " .. table.concat(names, ", ")
+end
+
+-- ПРОВЕРКА ПОСОХА ОБМЕНА БЕЗ ВТОРОГО ИГРОКА: `swaptest` — в двадцати студах
+-- перед игроком встаёт манекен (Model с Humanoid и HumanoidRootPart), и
+-- через него гоняется ТОТ ЖЕ Gear.swapWith, что и у боевого USE.swap:
+-- стан, луч, вспышки, снятие столкновения, PivotTo обоих, повтор через
+-- четверть секунды. Ответ — где стоял каждый, куда должен был встать и где
+-- сервер видит игрока через 0.6 с (к этому времени клиент-владелец
+-- либо принял CFrame, либо отбросил — расстояние до цели это покажет).
+-- Манекен исчезает сам через четыре секунды. Второго игрока это не
+-- заменяет: у манекена нет своего клиента, и гонки репликации с ним нет.
+function COMMANDS.swaptest(player)
+	local Gear = require(script.Parent.Gear)
+	local ch = player.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not hrp then return "персонажа нет" end
+	local old = workspace:FindFirstChild("SwapDummy")
+	if old then
+		old:Destroy()
+	end
+	local look = hrp.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+	local at = hrp.Position + flat * 20
+	local dummy = Instance.new("Model")
+	dummy.Name = "SwapDummy"
+	local function block(name, size, cf, color)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cf
+		p.Anchored = true
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.Parent = dummy
+		return p
+	end
+	local face = CFrame.lookAt(at, Vector3.new(hrp.Position.X, at.Y, hrp.Position.Z))
+	local root = block("HumanoidRootPart", Vector3.new(2, 2, 1), face, Color3.fromRGB(255, 170, 70))
+	root.Transparency = 0.5
+	block("UpperTorso", Vector3.new(2, 1.6, 1), face * CFrame.new(0, 0.2, 0), Color3.fromRGB(255, 170, 70))
+	block("Head", Vector3.new(1.2, 1.2, 1.2), face * CFrame.new(0, 1.6, 0), Color3.fromRGB(255, 220, 160))
+	local hum = Instance.new("Humanoid")
+	hum.Parent = dummy
+	dummy.PrimaryPart = root
+	dummy.Parent = workspace
+	task.delay(4, function()
+		if dummy.Parent then
+			dummy:Destroy()
+		end
+	end)
+
+	local mine, its = hrp.Position, root.Position
+	local ok, why = Gear.swapWith(player, dummy, nil, 0.5)
+	if not ok then return ("отказ: %s"):format(why ~= "" and why or "нет цели/корня") end
+	local serverNow = hrp.Position
+	task.wait(0.6)
+	local after = hrp.Position
+	local slip = Vector3.new(after.X - its.X, 0, after.Z - its.Z).Magnitude
+	local dummySlip = Vector3.new(root.Position.X - mine.X, 0, root.Position.Z - mine.Z).Magnitude
+	return ("я был %s, манекен %s\nсразу после: сервер видит меня в %s\nчерез 0.6 с: я в %s — до цели по горизонтали %.2f (%s), манекен от моей старой точки %.2f"):format(
+		tostring(mine), tostring(its), tostring(serverNow), tostring(after), slip,
+		slip < 3 and "клиент принял телепорт" or "КЛИЕНТ НЕ ПРИНЯЛ — см. Gear.swapWith", dummySlip)
 end
 
 function COMMANDS.bat(player, level)

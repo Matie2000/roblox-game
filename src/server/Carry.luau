@@ -106,7 +106,8 @@ function Carry.sproutSeconds(biome: number, size: number?): number
 	-- семечко с дальнего края доносится впритык, медленнее — нет
 	local need = (zone and (zone.need or zone.ref)) or BASE_SPEED
 	local run = math.max(0, far - Config.threshold) / (need * (1 - Carry.drag(size)))
-	return run * Config.carrySlack + Config.carryFlat
+	-- у локации может быть свой множитель запаса (вулкан 0.871 — 28 с)
+	return run * Config.carrySlack * ((zone and zone.slack) or 1) + Config.carryFlat
 end
 
 ----------------------------------------------------------------
@@ -188,10 +189,23 @@ function Carry.pickUp(player: Player, seed): (boolean, string)
 			Items.countKind(player, "seed"), Items.cap(data, "seed"))
 	end
 
-	local life = Carry.sproutSeconds(seed.biome, seed.size)
+	-- ПОДНЯТОЕ С ЗЕМЛИ ЖИВЁТ КОРОЧЕ В 1.5 РАЗА ЗА КАЖДОЕ ПАДЕНИЕ — и только
+	-- (19 сентября 2026; владелец: «таймер, когда кто-то теряет семечко,
+	-- уменьшается не в 1.5 раза, а во много — пофикси»). Один день (17 сентября)
+	-- поднявший бежал с ОСТАТКОМ часов уронившего: это закрывало эстафету
+	-- «уронил — подобрал», но на деле после смерти на полпути следующему
+	-- доставались считанные секунды, и семечко пропадало для всех. Владелец
+	-- выбрал прежнее правило: срок заново, делённый на carryDrop^падений
+	-- (67 % → 44 % → 30 %). Цена — эстафета: за три хода семечко уезжает
+	-- до трёх дорог вместо одной (ряд 1/1.5 + 1/1.5² + … сходится к двум
+	-- лишним) — принято сознательно. `left` в записи не читается; в подсказке
+	-- на земле пишется срок, который получит поднявший.
+	local drops = seed.drops or 0
+	local full = Carry.sproutSeconds(seed.biome, seed.size)
+	local life = math.max(1, full / ((Config.carryDrop or 1.5) ^ drops))
 	local slot = {
 		kind = "seed", biome = seed.biome, slot = seed.slot, mutation = seed.mutation, size = seed.size,
-		life = life, sproutAt = workspace:GetServerTimeNow() + life,
+		life = life, sproutAt = workspace:GetServerTimeNow() + life, drops = drops,
 	}
 	carried[player.UserId] = slot
 	mark(player.Character, slot)
@@ -540,6 +554,67 @@ function Carry.clearLoose()
 	if f then f:ClearAllChildren() end
 end
 
+-- КУДА КЛАСТЬ УПАВШЕЕ (16 сентября 2026; владелец: «семечко при прорастании
+-- не всегда выпадает — бахается и пропадает»). Раньше точка бралась одним
+-- лучом в пяти студах от ног в случайную сторону: у стены она попадала
+-- внутрь стены (луч из толщи стены её не видит и уходит на пол под ней),
+-- у декора — внутрь камня или на крышу грибного домика, куда не дотянуться.
+-- Теперь перебираются восемь направлений на трёх радиусах, и точка годится,
+-- только если луч упёрся не в декор (мост — пол, вода не считается) и над
+-- ней нет ни стены, ни декора. Не нашлось — ложится ровно под ноги: там
+-- игрок стоял, значит место проходимое. Дерево гибели и сами упавшие
+-- семечки у луча не на пути: у них CanQuery снят.
+local function landing(near: Vector3): Vector3
+	local map = workspace:FindFirstChild("Map")
+	local scenery = map and map:FindFirstChild("Scenery")
+	local sea = scenery and scenery:FindFirstChild("Sea")
+	local bridge = sea and sea:FindFirstChild("Bridge")
+	local ray = RaycastParams.new()
+	ray.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	local root = looseRoot()
+	if root then table.insert(ignore, root) end
+	if sea then table.insert(ignore, sea) end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ignore, pl.Character) end
+	end
+	ray.FilterDescendantsInstances = ignore
+	local solid = {}
+	local walls = map and map:FindFirstChild("Walls")
+	if walls then table.insert(solid, walls) end
+	if scenery then
+		for _, zone in ipairs(scenery:GetChildren()) do
+			if zone ~= sea then table.insert(solid, zone) end
+		end
+	end
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = solid
+	for _, dist in ipairs({ 7, 4, 0 }) do
+		local n = dist > 0 and 8 or 1
+		local a0 = math.random() * math.pi * 2
+		for k = 0, n - 1 do
+			local a = a0 + k / n * math.pi * 2
+			local p = near + Vector3.new(math.cos(a), 0, math.sin(a)) * dist
+			local hit = workspace:Raycast(p + Vector3.new(0, 8, 0), Vector3.new(0, -40, 0), ray)
+			if hit then
+				local onDecor = scenery ~= nil and hit.Instance:IsDescendantOf(scenery)
+					and not (bridge ~= nil and hit.Instance:IsDescendantOf(bridge))
+				if not onDecor then
+					local at = hit.Position
+					local blocked = #solid > 0 and #workspace:GetPartBoundsInBox(
+						CFrame.new(at + Vector3.new(0, 1.6, 0)), Vector3.new(2.6, 3, 2.6), overlap) > 0
+					if not blocked then return at end
+				end
+			end
+		end
+	end
+	return near
+end
+
+-- Срок поднявшего считается от числа падений (Config.carryDrop^падений),
+-- одинаково для сброса, смерти, выхода и прорастания в руках; `left`
+-- на модели — этот срок в секундах, для подсказки и Debug.
 local function dropLoose(slot, near: Vector3)
 	local root = looseRoot()
 	local set = Plants.biomes[slot.biome]
@@ -579,21 +654,14 @@ local function dropLoose(slot, near: Vector3)
 		model:ScaleTo(model:GetScale() * k)
 	end
 
-	-- В стороне от дерева, на землю лучом: под самим стволом его не видно.
-	local a = math.random() * math.pi * 2
-	local side = Vector3.new(math.cos(a), 0, math.sin(a)) * 5
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ignore = { model, root }
-	local sea = workspace.Map:FindFirstChild("Scenery") and workspace.Map.Scenery:FindFirstChild("Sea")
-	if sea then table.insert(ignore, sea) end
-	for _, pl in ipairs(Players:GetPlayers()) do
-		if pl.Character then table.insert(ignore, pl.Character) end
-	end
-	params.FilterDescendantsInstances = ignore
-	local from = near + side + Vector3.new(0, 6, 0)
-	local hit = workspace:Raycast(from, Vector3.new(0, -30, 0), params)
-	local at = hit and hit.Position or (near + side)
+	-- В стороне от дерева, на проходимую землю (landing): под самим стволом
+	-- его не видно, в стене и в декоре — не достать.
+	local at = landing(near)
+	local drops = (slot.drops or 0) + 1
+	-- срок поднявшего: полный, делённый на 1.5 за каждое падение
+	local left = Carry.sproutSeconds(slot.biome, slot.size) / ((Config.carryDrop or 1.5) ^ drops)
+	-- меньше секунды подбирать нечего: семечко проросло бы в руках тут же
+	if left < 1 then model:Destroy() return end
 
 	local pivot, box = model:GetBoundingBox()
 	model:PivotTo(model:GetPivot() + Vector3.new(at.X - pivot.Position.X, at.Y - (pivot.Position.Y - box.Y / 2), at.Z - pivot.Position.Z))
@@ -601,6 +669,8 @@ local function dropLoose(slot, near: Vector3)
 	model:SetAttribute("Slot", slot.slot)
 	model:SetAttribute("Mutation", slot.mutation)
 	model:SetAttribute("Size", slot.size or 1)
+	model:SetAttribute("Drops", drops)
+	model:SetAttribute("Left", left)
 	model.Parent = root
 
 	-- Светящийся круг под ним: семечко в два студа на траве иначе не найти.
@@ -625,7 +695,9 @@ local function dropLoose(slot, near: Vector3)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PickUp"
 	prompt.ActionText = "Pick up"
-	prompt.ObjectText = (LOOSE_LABEL[slot.size or 1] or "Dropped") .. " Seed"
+	-- Сколько секунд осталось у поднявшего — прямо на подсказке
+	prompt.ObjectText = ("%s Seed · %ds left"):format(LOOSE_LABEL[slot.size or 1] or "Dropped",
+		math.floor(left + 0.5))
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
@@ -648,6 +720,7 @@ local function dropLoose(slot, near: Vector3)
 		prompt.Enabled = false
 		local ok, msg = Carry.pickUp(player, {
 			biome = slot.biome, slot = slot.slot, mutation = slot.mutation, size = slot.size or 1,
+			drops = drops, left = left,
 		})
 		if ok then
 			Audio.world("dig_pop", at, { pitch = 1.2, volume = 0.8, rolloff = 60 })
@@ -699,6 +772,8 @@ local function sprouted(player: Player, slot)
 	if hrp then
 		local foot = hrp.Position - Vector3.new(0, (hum.HipHeight or 2) + hrp.Size.Y / 2, 0)
 		task.spawn(wreck, slot, foot)
+		-- проросшее падает по общему правилу: поднявший получит срок ÷1.5
+		-- за каждое падение (см. dropLoose)
 		task.spawn(dropLoose, slot, foot)
 	end
 
@@ -709,6 +784,28 @@ local function sprouted(player: Player, slot)
 		if player.Character ~= character then return end
 		if hum.Health > 0 then hum.Health = 0 end
 	end)
+end
+
+-- НОША СНЯТА НЕ КОРНЯМИ — сброс персонажа, любая смерть, выход с сервера
+-- (16 сентября 2026; владелец: «если игрок ресетается, семечко тоже
+-- должно выпадать и лежать на земле, чтобы другой поднял — иначе оно
+-- просто пропадает»). Семечко ложится на землю там, где игрок стоял
+-- (последняя точка из такта, если персонажа уже нет), с тем же счётчиком
+-- падений — поднявший получит половину срока. Краденое растение, как
+-- и прежде, уезжает хозяину. До этого любая смерть кроме корней
+-- теряла семечко насовсем, и это читалось багом.
+local function shed(player: Player, slot)
+	if slot.kind == "plant" then return giveBack(slot) end
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+	local foot = slot.lastPos
+	if hrp then
+		foot = hrp.Position - Vector3.new(0, ((hum and hum.HipHeight) or 2) + hrp.Size.Y / 2, 0)
+	end
+	if not foot then return false end
+	task.spawn(dropLoose, slot, foot)
+	return true
 end
 
 ----------------------------------------------------------------
@@ -799,10 +896,16 @@ local function tick()
 		if slot then
 			local character = player.Character
 			local hum = character and character:FindFirstChildWhichIsA("Humanoid")
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp and hum then
+				-- последняя точка ног: если персонаж пропадёт без события смерти,
+				-- семечку есть куда упасть
+				slot.lastPos = hrp.Position - Vector3.new(0, (hum.HipHeight or 2) + hrp.Size.Y / 2, 0)
+			end
 			if not character or not hum or hum.Health <= 0 then
 				carried[player.UserId] = nil
 				mark(character, nil)
-				giveBack(slot)
+				shed(player, slot)
 			elseif crossed(player, slot) then
 				stow(player, slot)
 			elseif slot.kind ~= "plant" and workspace:GetServerTimeNow() >= slot.sproutAt then
@@ -821,7 +924,7 @@ function Carry.start()
 			local had = prev ~= nil
 			carried[player.UserId] = nil
 			mark(character, nil)
-			local backOnSpawn = prev ~= nil and giveBack(prev)
+			local backOnSpawn = prev ~= nil and shed(player, prev)
 			-- Скорость правим сразу, а не после паузы: иначе игрок успевает
 			-- сделать шаг на той, что пришла из настроек места.
 			Carry.refresh(player)
@@ -834,7 +937,14 @@ function Carry.start()
 					local prev = carried[player.UserId]
 					carried[player.UserId] = nil
 					mark(character, nil)
-					if prev then giveBack(prev) end
+					-- семечко падает там, где умер (сброс, лазеры, что угодно),
+					-- краденое уезжает хозяину
+					if prev then
+						local dropped = shed(player, prev)
+						if prev.kind ~= "plant" then
+							notify(player, dropped and "You died — the seed fell where you stood" or "You died — the seed was lost", "bad")
+						end
+					end
 				end)
 			end
 
@@ -853,10 +963,12 @@ function Carry.start()
 				rootedDeath[player.UserId] = nil
 				notify(player, "It rooted you where you stood. You woke up at your gate.", "bad")
 			elseif had then
+				-- Сюда попадает только ноша, которую не снял Died (персонаж
+				-- исчез без события): семечко уже упало через shed.
 				notify(player, prev and prev.kind == "plant"
 					and (backOnSpawn and "You dropped the plant — it went back to its owner"
 						or "You dropped the plant — it was lost")
-					or "You dropped the seed", "bad")
+					or (backOnSpawn and "The seed fell where you stood" or "The seed was lost"), "bad")
 			end
 		end)
 	end
@@ -866,7 +978,8 @@ function Carry.start()
 		local prev = carried[player.UserId]
 		carried[player.UserId] = nil
 		rootedDeath[player.UserId] = nil
-		if prev then giveBack(prev) end
+		-- вышел с семечком — оно остаётся лежать там, где он стоял
+		if prev then shed(player, prev) end
 	end)
 
 	task.spawn(function()

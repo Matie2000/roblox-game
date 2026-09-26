@@ -85,20 +85,6 @@ end
 ----------------------------------------------------------------
 -- Кто может пострадать
 ----------------------------------------------------------------
--- Внутри ли игрок СВОЕГО ЗАКРЫТОГО огорода. Закрытый огород — крепость:
--- снаружи в него не бьют, изнутри наружу не бьют. Иначе гром сквозь стекло
--- держал бы хозяина вдали от кнопки, пока срок замка не выйдет для
--- сообщника, а крюк из-за калитки тащил бы прохожих с аллеи прямо в поле
--- лазеров — на смерть, которой они не выбирали.
-local function fortress(player: Player): Instance?
-	local plot = Plots.of(player)
-	local hrp = hrpOf(player)
-	if plot and hrp and Defense.locked(plot) and Defense.inside(plot, hrp.Position) then
-		return plot
-	end
-	return nil
-end
-
 -- Живой, не оплетённый, не на велосипеде. Ноша в руках цели не мешает:
 -- несущего семечко толкают и глушат как всех, просто семечко из рук
 -- не выпадает. Сидящий неуязвим: бесплатная бита с откатом в секунду
@@ -110,27 +96,30 @@ local function vulnerable(victim: Player, attacker: Player?): boolean
 	if not ch or not hum or hum.Health <= 0 then return false end
 	if ch:GetAttribute("Rooted") then return false end
 	if hum.SeatPart ~= nil or hum.Sit then return false end
-	-- В своей крепости — неуязвим. Нападающий в СВОЕЙ крепости достаёт
-	-- только тех, кто внутри неё же (вор, вошедший до замка).
-	if fortress(victim) then return false end
-	if attacker then
-		local fort = fortress(attacker)
-		local hrp = hrpOf(victim)
-		if fort and not (hrp and Defense.inside(fort, hrp.Position)) then return false end
-	end
+	-- КРЕПОСТИ БОЛЬШЕ НЕТ (16 сентября 2026, ночь; владелец: «чтобы на игрока
+	-- на огороде, когда он стоит за лазерами, тоже работали гиры и оружия»).
+	-- Прежде хозяин за включёнными лазерами был неуязвим снаружи, а сам
+	-- доставал только вошедших к нему; цена снятия известна: крюк из-за
+	-- калитки тащит прохожего в поле лазеров, гром сквозь стекло достаёт
+	-- хозяина у кнопки. Владелец это выбрал. Ловушки, как и раньше, берут
+	-- только тех, кто внутри коробки огорода (placeTrap / такт ловушек).
 	return true
 end
 
 -- Ближайший подходящий в конусе перед собой. cone — половина угла в градусах.
-local function target(attacker: Player, range: number, cone: number): Player?
+-- Направление конуса — взгляд камеры стрелка, если клиент прислал (Gear.use
+-- кладёт его в aimDir на время вызова), иначе взгляд персонажа. Дальность
+-- всегда от корня персонажа: где стоит камера — не важно.
+local aimDir: { [number]: Vector3 } = {}
+local function target(attacker: Player, range: number, cone: number, extra: ((Player) -> boolean)?): Player?
 	local me = hrpOf(attacker)
 	if not me then return nil end
-	local look = me.CFrame.LookVector
+	local look = aimDir[attacker.UserId] or me.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
 	local best, bestD = nil, math.huge
 	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= attacker and vulnerable(other, attacker) then
+		if other ~= attacker and vulnerable(other, attacker) and (not extra or extra(other)) then
 			local hrp = hrpOf(other)
 			if hrp then
 				local d = hrp.Position - me.Position
@@ -261,11 +250,15 @@ end
 -- Вспышка на персонаже — атрибут HitFx «вид|цвет|время»: каждый клиент
 -- рисует её у себя по FX.burst (Emit() с сервера не реплицируется,
 -- а атрибут доезжает до всех один раз и не тратит ни одной детали).
+local function hitFxOn(ch: Model, kind: string, color: Color3?)
+	local c = color and ("%d,%d,%d"):format(color.R * 255, color.G * 255, color.B * 255) or ""
+	ch:SetAttribute("HitFx", ("%s|%s|%.3f"):format(kind, c, now()))
+end
+
 local function hitFx(victim: Player, kind: string, color: Color3?)
 	local ch = victim.Character
 	if not ch then return end
-	local c = color and ("%d,%d,%d"):format(color.R * 255, color.G * 255, color.B * 255) or ""
-	ch:SetAttribute("HitFx", ("%s|%s|%.3f"):format(kind, c, now()))
+	hitFxOn(ch, kind, color)
 end
 Gear.hitFx = hitFx
 
@@ -467,6 +460,201 @@ function USE.grapple(player: Player, data, spec)
 	return true, ("Hooked %s"):format(victim.DisplayName)
 end
 
+----------------------------------------------------------------
+-- Поменяться местами
+----------------------------------------------------------------
+-- Оба переезжают серверным PivotTo: персонажем владеет клиент, но
+-- CFrame, записанный сервером, он принимает — так ходят Plots.sendHome
+-- и кнопки SHOPS/GARDEN (Shops.teleport) на бегущем персонаже.
+--
+-- Что тут ломалось и чем закрыто (17 сентября 2026, владелец: «почини
+-- предмет, который свапает местами»):
+--   * СЕДОК. Gear.use не смотрит, сидит ли стрелок, а PivotTo тянет всё,
+--     что приварено к персонажу, — с велосипеда посох увозил бы тренажёр
+--     через полкарты (та же яма, что была у кнопки телепорта). Теперь
+--     с седла посох отвечает отказом.
+--   * СТОЛКНОВЕНИЕ В ТОЧКЕ НАЗНАЧЕНИЯ. У каждого клиента чужой персонаж
+--     рисуется по физике его хозяина с задержкой в пинг: на экране
+--     стрелка жертва ещё стоит там, куда стрелок только что приехал,
+--     и капсулы гуманоидов расталкивают его — на девфоруме это
+--     известная причина «PivotTo двух персонажей сработал криво»,
+--     лекарство то же: снять столкновение между ними. На время обмена
+--     детали обоих уходят в группу SWAP_GROUP, которая сама с собой
+--     не сталкивается; с миром и остальными — как прежде. Назад через
+--     SWAP_GHOST секунд.
+--   * ИНЕРЦИЯ. Телепорт CFrame скорость сборки не гасит: на 300 студах
+--     в секунду персонаж прибывает с полным ходом и до того, как
+--     гуманоид с WalkSpeed 0 его затормозит, уезжает от точки обмена.
+--     Настоящий тормоз — стан: оба получают WalkSpeed 0 ДО PivotTo,
+--     и гуманоид на земле гасит ход за кадр-два. Обнуление скорости
+--     с сервера — только для манекена и на всякий случай: персонажем
+--     владеет клиент, и серверная скорость до него не доезжает
+--     (правило проекта, см. «Толчок ставит КЛИЕНТ жертвы»).
+--   * МОЛЧАЛИВЫЙ ПРОМАХ. Промах гира молчит намеренно (табличка не должна
+--     закрывать экран), но у посоха есть отказ, который читается
+--     поломкой: цель стоит в конусе, а не берётся, потому что несёт
+--     семечко или краденое. Такой отказ называется вслух.
+--   * ВЫРОЖДЕННЫЙ lookAt: двое на одной вертикали дают NaN во всей
+--     раме. Ближе полустуда по горизонтали — поворот свой прежний.
+--   * ПОВТОР. Через SWAP_RECHECK сервер сверяет ПО ГОРИЗОНТАЛИ, стоит ли
+--     тело ТАМ, ГДЕ СТОЯЛО: ближе SWAP_SLIP к исходной точке и дальше
+--     SWAP_SLIP от цели (клиент отбросил CFrame — редкий, но описанный
+--     на девфоруме случай) — PivotTo кладётся ещё раз, один. Сверять
+--     «далеко ли от цели» нельзя: принявший телепорт прибывает с полным
+--     ходом (серверное обнуление скорости до владельца не доезжает), и на
+--     300 студах в секунду за четверть секунды по инерции уезжает от точки
+--     на 10–15 студов — такой повтор дёргал бы его назад. Сдвиг с исходной
+--     точки телепорт и выдаёт: стан (WalkSpeed 0) шагнуть не даёт.
+--     Вертикаль не сверяется — прибывший в воздух честно падает.
+--
+-- Движение — Gear.swapWith: одно на боевой USE.swap и на Debug `swaptest`
+-- с манекеном, чтобы путь PivotTo проверялся и без второго игрока.
+local SWAP_GROUP = "SwapGhost"
+local SWAP_GHOST = 0.6
+local SWAP_RECHECK = 0.25
+local SWAP_SLIP = 8
+local swapGroupReady = false
+
+local function registerSwapGroup()
+	local PhysicsService = game:GetService("PhysicsService")
+	local ok = pcall(function()
+		if not PhysicsService:IsCollisionGroupRegistered(SWAP_GROUP) then
+			PhysicsService:RegisterCollisionGroup(SWAP_GROUP)
+		end
+		PhysicsService:CollisionGroupSetCollidable(SWAP_GROUP, SWAP_GROUP, false)
+	end)
+	swapGroupReady = ok
+	if not ok then
+		warn("[Gear] collision group for swap not registered — swapping bodies will collide")
+	end
+end
+
+-- Детали обоих в группу без самостолкновения; назад — через срок,
+-- и только те, что трогали (в этом проекте у персонажа группа Default
+-- у всех, но чужую трогать всё равно нельзя).
+local function ghostPair(a: Model, b: Model)
+	if not swapGroupReady then return end
+	local touched = {}
+	for _, m in ipairs({ a, b }) do
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") and d.CollisionGroup == "Default" then
+				d.CollisionGroup = SWAP_GROUP
+				table.insert(touched, d)
+			end
+		end
+	end
+	task.delay(SWAP_GHOST, function()
+		for _, d in ipairs(touched) do
+			if d.Parent and d.CollisionGroup == SWAP_GROUP then
+				d.CollisionGroup = "Default"
+			end
+		end
+	end)
+end
+
+-- Рама «встать в at лицом к toward», горизонтально; двое на одной
+-- вертикали — поворот берётся из keep.
+local function standing(at: Vector3, toward: Vector3, keep: CFrame): CFrame
+	local d = Vector3.new(toward.X - at.X, 0, toward.Z - at.Z)
+	if d.Magnitude < 0.5 then return keep.Rotation + at end
+	return CFrame.lookAt(at, at + d)
+end
+
+-- Само перемещение: a встаёт туда, где стоял b, лицом к своему прежнему
+-- месту, b — наоборот. Возвращает, куда должен был встать каждый.
+local function swapPlaces(a: Model, b: Model): (CFrame?, CFrame?)
+	local ra = a:FindFirstChild("HumanoidRootPart")
+	local rb = b:FindFirstChild("HumanoidRootPart")
+	if not (ra and rb and ra:IsA("BasePart") and rb:IsA("BasePart")) then return nil, nil end
+	local ca, cb = ra.CFrame, rb.CFrame
+	local toA = standing(cb.Position, ca.Position, ca)
+	local toB = standing(ca.Position, cb.Position, cb)
+	ghostPair(a, b)
+	-- до клиента-владельца это не доедет (см. шапку раздела) — тормозит стан
+	ra.AssemblyLinearVelocity, rb.AssemblyLinearVelocity = Vector3.zero, Vector3.zero
+	a:PivotTo(toA)
+	b:PivotTo(toB)
+	local function flat(v: Vector3): number
+		return Vector3.new(v.X, 0, v.Z).Magnitude
+	end
+	task.delay(SWAP_RECHECK, function()
+		for _, q in ipairs({ { a, ra, ca.Position, toA }, { b, rb, cb.Position, toB } }) do
+			local model, root, from, to = q[1], q[2], q[3], q[4]
+			if root.Parent == model and model.Parent then
+				-- так и стоит на исходной точке и не у цели — клиент CFrame не принял;
+				-- уехавший от исходной точки телепорт принял, даже если по инерции
+				-- проскользил дальше SWAP_SLIP от цели — его не трогать
+				local stayed = flat(root.Position - from) < SWAP_SLIP
+				local arrived = flat(root.Position - to.Position) < SWAP_SLIP
+				if stayed and not arrived then
+					root.AssemblyLinearVelocity = Vector3.zero
+					model:PivotTo(to)
+				end
+			end
+		end
+	end)
+	return toA, toB
+end
+
+-- Стрелок в седле: PivotTo увёз бы велосипед вместе с ним.
+local function seated(player: Player): boolean
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildWhichIsA("Humanoid")
+	return hum ~= nil and (hum.SeatPart ~= nil or hum.Sit)
+end
+
+-- Обмен стрелка с чужим телом: стан, эффекты и перемещение. `other` —
+-- игрок-жертва (стан и тост ему), у манекена его нет.
+function Gear.swapWith(player: Player, body: Model, other: Player?, seconds: number?): (boolean, string)
+	local ch = player.Character
+	local hum = ch and ch:FindFirstChildWhichIsA("Humanoid")
+	if not (ch and hum and hrpOf(player)) then return false, "" end
+	if seated(player) then return false, "Not from the saddle" end
+	local vh = body:FindFirstChild("HumanoidRootPart")
+	if not vh or not vh:IsA("BasePart") then return false, "" end
+	local hold = seconds or 0.5
+	local at = ch:FindFirstChild("UpperTorso")
+	local bt = body:FindFirstChild("UpperTorso")
+	if at and bt and at:IsA("BasePart") and bt:IsA("BasePart") then
+		FX.link(at, bt, "swap")
+	end
+	Audio.world("gear_zap", vh.Position)
+	-- вспышка на обоих: порталы висят на торсах и переезжают с ними,
+	-- то есть загораются ровно в двух точках обмена
+	hitFxOn(body, "swap")
+	hitFxOn(ch, "swap")
+	if other then
+		Gear.stun(other, hold)
+	end
+	Gear.stun(player, hold)
+	local toA = swapPlaces(ch, body)
+	if not toA then return false, "" end
+	return true, ""
+end
+
+function USE.swap(player: Player, _, spec)
+	-- отказ с седла — ДО поиска цели: без цели промах молчит, и седок
+	-- не понял бы, почему посох не работает
+	if seated(player) then return false, "Not from the saddle" end
+	local victim = target(player, spec.range, spec.cone, function(other)
+		return Carry.holding(other) == nil
+	end)
+	if not victim then
+		-- в конусе есть кто-то, но с ношей: сказать, кто и почему, иначе
+		-- «нажал — ничего» читается сломанным посохом
+		local carrier = target(player, spec.range, spec.cone)
+		if carrier then
+			return false, ("%s is carrying something — no swap"):format(carrier.DisplayName)
+		end
+		return false, ""
+	end
+	if not victim.Character then return false, "" end
+	local ok, why = Gear.swapWith(player, victim.Character, victim, spec.seconds)
+	if not ok then return false, why end
+	notify(victim, ("%s swapped places with you"):format(player.DisplayName), "bad")
+	return true, ("Swapped with %s"):format(victim.DisplayName)
+end
+
 function USE.cloak(player: Player, data, spec)
 	local ch = player.Character
 	if not ch then return false, "" end
@@ -501,6 +689,9 @@ function USE.timestop(player: Player, data, spec)
 			local hrp = hrpOf(other)
 			if hrp and (hrp.Position - me.Position).Magnitude <= spec.range then
 				Gear.stun(other, spec.seconds)
+				-- у каждого накрытого свой часовой круг под ногами (FX.HITS.frozen);
+				-- купол и ударная волна — на заклинателе
+				hitFx(other, "frozen")
 				Net.event("Frozen"):FireClient(other, spec.seconds)
 				notify(other, ("%s stopped time"):format(player.DisplayName), "bad")
 				n += 1
@@ -510,9 +701,16 @@ function USE.timestop(player: Player, data, spec)
 	return true, n > 0 and ("Time stopped for %d"):format(n) or "Time stopped — nobody around"
 end
 
-function Gear.use(player: Player, id: string): (boolean, string)
+function Gear.use(player: Player, id: string, look: Vector3?): (boolean, string)
 	local data = Profile.get(player)
 	if type(id) ~= "string" or not data then return false, "bad request" end
+	-- взгляд камеры с клиента: только направление, только конус; подделка
+	-- даёт лишь «прицелиться не поворачиваясь» — дальность она не трогает
+	if typeof(look) == "Vector3" and look.Magnitude > 0.5 and look.Magnitude < 2 and look == look then
+		aimDir[player.UserId] = look.Unit
+	else
+		aimDir[player.UserId] = nil
+	end
 	local ch = player.Character
 	local hum = ch and ch:FindFirstChildWhichIsA("Humanoid")
 	if not ch or not hum or hum.Health <= 0 then return false, "" end
@@ -671,6 +869,28 @@ function Gear.buyBat(player: Player)
 	notify(player, ("Bat level %d  ·  reach %d, knock %d"):format(data.batLevel, st.range, st.knock), "good")
 end
 
+-- Растение в уплату (17 сентября 2026; владелец: «на гиры требовало ещё
+-- определённое растение, оно убирается из инвентаря, как и деньги»):
+-- порода из spec.plant, мутация и размер любые. Берётся самый дешёвый
+-- экземпляр — сначала со склада, из слотов только если на складе нет.
+local function plantFor(player: Player, spec)
+	local need = spec.plant
+	if not need then return nil, nil end
+	local data = Profile.get(player)
+	local best, bestKey
+	for _, item in ipairs(data and data.items or {}) do
+		if item.kind == "plant" and item.biome == need[1] and item.slot == need[2] then
+			local key = Seeds.sellValue(item.biome, item.slot, item.mutation, item.size)
+				+ (item.stored == false and 1e15 or 0)
+			if not best or key < bestKey then
+				best, bestKey = item, key
+			end
+		end
+	end
+	local info = Seeds.info(need[1], need[2])
+	return best, info and info.label or "plant"
+end
+
 function Gear.buy(player: Player, id: string)
 	local data = Profile.get(player)
 	local spec = ShopList.gearSpec(id)
@@ -680,20 +900,38 @@ function Gear.buy(player: Player, id: string)
 		notify(player, ("You already own the %s"):format(spec.name), "bad")
 		return
 	end
+	local plant, plantName = plantFor(player, spec)
 	if data.money < spec.cost then
 		notify(player, ("Need $%s for the %s"):format(Seeds.cash(spec.cost), spec.name), "bad")
 		return
+	end
+	if spec.plant and not plant then
+		notify(player, ("The %s also costs a %s — grow one and bring it here"):format(spec.name, plantName), "bad")
+		return
+	end
+	-- сначала растение: Items.take сам синхронизирует Tool-ы и шлёт слепок
+	if plant then
+		local took = Items.take(player, plant.uid)
+		if not took then
+			notify(player, ("That %s is gone"):format(plantName), "bad")
+			return
+		end
 	end
 	data.money -= spec.cost
 	data.gear[id] = true
 	Profile.push(player)
 	Gear.give(player)
 	Net.event("Sound"):FireClient(player, "buy")
-	notify(player, ("Bought the %s"):format(spec.name), "good")
+	if plant then
+		notify(player, ("Bought the %s for $%s and a %s"):format(spec.name, Seeds.cash(spec.cost), plantName), "good")
+	else
+		notify(player, ("Bought the %s"):format(spec.name), "good")
+	end
 end
 
 ----------------------------------------------------------------
 function Gear.start()
+	registerSwapGroup()
 	-- Шаблоны гира клиенту тоже нужны — для миниатюр убранного в рюкзак:
 	-- Tool-а у такой вещи нет, а рисовать её надо той же моделью.
 	local store = ServerStorage:FindFirstChild("GearMeshes")
@@ -707,8 +945,8 @@ function Gear.start()
 		notify(player, msg, ok and "good" or "bad")
 		return ok, msg
 	end
-	Net.fn("GearUse").OnServerInvoke = function(player, id)
-		local ok, res, msg = pcall(Gear.use, player, id)
+	Net.fn("GearUse").OnServerInvoke = function(player, id, look)
+		local ok, res, msg = pcall(Gear.use, player, id, look)
 		if not ok then
 			warn("[Gear] " .. tostring(res))
 			return false, "Something went wrong"
@@ -748,6 +986,7 @@ function Gear.start()
 		cool[player.UserId] = nil
 		charges[player.UserId] = nil
 		trapped[player.UserId] = nil
+		aimDir[player.UserId] = nil
 	end)
 
 	task.spawn(function()

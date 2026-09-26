@@ -122,8 +122,10 @@ end
 -- which does scale on all three axes. Uniform balls stay real balls, since
 -- those are cheaper and need no mesh.
 -- A true triangular wedge. Stacking blocks of falling height to fake a taper
--- builds a staircase; the engine has a real wedge, so use it. The slope runs
--- down along +Z, the tall edge sits at -Z.
+-- builds a staircase; the engine has a real wedge, so use it. Measured with
+-- rays (Sept 2026): the tall edge sits at +Z and the slope runs down towards
+-- -Z, with the right angle in the (-Y, +Z) corner. The earlier comment here
+-- said the opposite, and one kite builder trusted it.
 function Common.wedge(m, size, cf, color, mat)
 	local p = Instance.new("WedgePart")
 	p.Size, p.CFrame, p.Color = size, cf, lift(color)

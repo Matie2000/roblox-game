@@ -13,6 +13,7 @@ local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Burrow = require(ReplicatedStorage.Shared.Burrow)
+local GearModels = require(ReplicatedStorage.Shared.GearModels)
 local SpotSizes = require(ReplicatedStorage.Shared.Config).spotSizes
 local DailyPlan = require(ReplicatedStorage.Shared.Config).daily
 local Theme = require(script.Parent.Theme)
@@ -31,10 +32,11 @@ local Panels = {}
 -- Коралл 🪸 в шрифте Roblox не рисуется вовсе — вкладка океана выходила
 -- пустой. Проверять любой новый эмодзи надо глазами, а не по таблице
 -- Unicode: наличие символа в стандарте ничего не обещает про шрифт.
-local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🌊", "🌸", "🍄", "💎", "🌋" }
+local BIOME_GLYPH = { "🌾", "🌴", "🌿", "🌊", "🌸", "🍄", "💎", "🌋", "🌌", "☁️" }
 -- Редкость: и цвет подписи, и цвет плитки в индексе (референс красит
 -- клетку питомца по редкости: серая, зелёная, синяя, лиловая, жёлтая).
 local RARITY_COLOR = Theme.rarity
+local RARITY_INK = Theme.rarityInk   -- текст редкости на тёмном (секрет — не чёрным)
 
 -- Названо ли то, что лежит перед игроком. Семечко — НИКОГДА, растение —
 -- всегда.
@@ -350,6 +352,7 @@ end
 -- Строятся только восемь видимых карточек одного биома, см. Thumb.
 local IDX_MIN = Vector2.new(660, 400)
 local IDX_TABS = 122
+local IDX_TAB_H = 30 -- высота закладки индекса: двенадцать штук в 400 по высоте
 
 function Panels.index(): Frame
 	local root, body = shell("INDEX", "index", Theme.color.index, true, IDX_MIN)
@@ -358,19 +361,62 @@ function Panels.index(): Frame
 	local tabs = create("Frame", {
 		Name = "Biomes", Size = UDim2.new(0, IDX_TABS, 1, 0), BackgroundTransparency = 1, Parent = body,
 	}, {
-		-- десять закладок (восемь локаций + SIZES + MUTATIONS) в 400 по высоте
-		create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+		-- двенадцать закладок (десять локаций + SIZES + MUTATIONS) в 400
+		-- по высоте: 12 × 30 + 11 × 3 = 393 (при восьми были 36 и зазор 4)
+		create("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
 	local gridHost = create("Frame", {
 		Name = "Grid", Size = UDim2.new(1, -(IDX_TABS + 10), 1, 0),
 		Position = UDim2.fromOffset(IDX_TABS + 10, 0), BackgroundTransparency = 1, Parent = body,
 	})
-	local grid = scroller(gridHost)
+	-- НАГРАДА ЗА ИНДЕКС (17 сентября 2026): полоса под сеткой локации —
+	-- сколько пород открыто, что даст полный индекс, кнопка CLAIM.
+	-- Награда видна ДО того, как заработана: это и делает индекс целью.
+	local STRIP = 46
+	local grid = scroller(gridHost, { Size = UDim2.new(1, 0, 1, -(STRIP + 6)) })
 	create("UIGridLayout", {
 		CellSize = UDim2.new(0.242, -6, 0, 186), CellPadding = UDim2.new(0.01, 0, 0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid,
 	})
+	local strip = Widgets.card({
+		Name = "Reward", Size = UDim2.new(1, 0, 0, STRIP), Position = UDim2.new(0, 0, 1, -STRIP),
+		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = gridHost,
+	}, { Widgets.edge(2) })
+	local stripProgress = Widgets.label({
+		Text = "", Size = UDim2.new(0, 150, 1, -8), Position = UDim2.fromOffset(10, 4),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 16,
+		TextColor3 = Theme.color.text, Parent = strip,
+	})
+	local stripReward = Widgets.label({
+		Text = "", Size = UDim2.new(1, -290, 1, -8), Position = UDim2.fromOffset(164, 4),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14,
+		TextColor3 = Theme.color.money, Parent = strip,
+	})
+	-- Кнопка пересоздаётся на каждую перестройку: Widgets.button решает
+	-- «погашена или нет» при создании, переключателя у неё нет.
+	local stripBtn: TextButton? = nil
+	local claiming = false
+	local function stripButton(text: string, can: boolean, biomeId: number)
+		local old = stripBtn
+		if old then old:Destroy() end
+		stripBtn = Widgets.button({
+			Text = text, Enabled = can, Size = UDim2.fromOffset(108, 36), Position = UDim2.new(1, -8, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5), MaxTextSize = 16, Accent = Theme.color.money, Parent = strip,
+		})
+		local btn = stripBtn
+		if can and btn then
+			btn.Activated:Connect(function()
+				if claiming then return end
+				claiming = true
+				task.spawn(function()
+					pcall(function() Net.fn("ClaimIndex"):InvokeServer(biomeId) end)
+					task.wait(0.3)
+					claiming = false
+				end)
+			end)
+		end
+	end
 
 	local biome = 1
 	-- Что показывает сетка: локация (biome) или справочник —
@@ -381,8 +427,6 @@ function Panels.index(): Frame
 	local cells: { Instance } = {}
 	local tabBtns: { [any]: TextButton } = {}
 	local rebuild
-
-	local SIZE_RARITY = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 
 	-- Справочная плитка: цветная, заголовок, гнездо с моделью или знаком,
 	-- две строки чисел и подпись шанса внизу.
@@ -421,18 +465,28 @@ function Panels.index(): Frame
 		else return ("%.2f%%"):format(x * 100) end
 	end
 
-	-- РАЗМЕРЫ НОР: пять плиток цвета редкости, в гнезде настоящая нора
-	-- того размера (Burrow.build, венец луга), под ней — во сколько раз
-	-- растение выше и какая редкость семечка, справа шанс норы.
+	-- РАЗМЕРЫ НОР: пять плиток, в гнезде настоящая нора того размера
+	-- (Burrow.build, венец луга), под ней — множитель денег и во сколько
+	-- раз растение выше, справа шанс норы. Редкости здесь больше нет:
+	-- размер и редкость — независимые броски (Seeds.rarityWeights),
+	-- любой размер может нести любое семечко; редкость показывает цвет
+	-- света в норе, и он на карте, а не на этой плитке. Плитки одного
+	-- цвета, свечение белое — как у обычного семечка.
+	-- Множители теперь дробные (×1.5, ×2.5 — 16 сентября 2026): «%d»
+	-- на 1.5 в Luau падает («number has no integer representation»),
+	-- пишем «x1.5» / «x3» через %.3g.
+	local function xmult(m: number): string
+		return "x" .. ("%.3g"):format(m)
+	end
 	local function buildSizes()
 		local totalW = 0
 		for _, sp in ipairs(Config.spotSizes) do totalW += sp.weight end
 		for i, sp in ipairs(Config.spotSizes) do
-			local rarity = SIZE_RARITY[i] or "Legendary"
 			local mult = Config.sizeMult and Config.sizeMult[i] or 1
-			local well = infoTile(i, RARITY_COLOR[rarity] or Theme.color.tile,
-				sp.label:sub(1, 1):upper() .. sp.label:sub(2), ("money x%d  ·  %s seeds"):format(mult, rarity),
-				("x%d"):format(mult), sp.pct or pct(sp.weight / totalW))
+			local grow = Config.plantGrow and Config.plantGrow[i] or 1
+			local well = infoTile(i, Theme.color.tile,
+				sp.label:sub(1, 1):upper() .. sp.label:sub(2), ("money %s  ·  plant x%.2g"):format(xmult(mult), grow),
+				xmult(mult), sp.pct or pct(sp.weight / totalW))
 			local ok, model = pcall(Burrow.build, sp.r, 7, Config.themeSoil.meadow, true, "meadow_mole")
 			if ok and model then
 				for _, d in ipairs(model:GetDescendants()) do
@@ -447,10 +501,10 @@ function Panels.index(): Frame
 	local function buildMutations()
 		for i, mu in ipairs(Seeds.mutations) do
 			local chance = mu.weight / Seeds.mutationTotal
-			local well = infoTile(i, mu.color, mu.label, mu.id == "none" and "no mutation" or ("money x%d"):format(mu.mult),
+			local well = infoTile(i, mu.color, mu.label, mu.id == "none" and "no mutation" or ("money %s"):format(xmult(mu.mult)),
 				"", pct(chance))
 			Widgets.label({
-				Text = ("x%d"):format(mu.mult), Size = UDim2.fromScale(1, 1),
+				Text = xmult(mu.mult), Size = UDim2.fromScale(1, 1),
 				TextScaled = true, MaxTextSize = 52, TextColor3 = mu.color:Lerp(Color3.new(1, 1, 1), 0.35), Parent = well,
 			})
 		end
@@ -480,10 +534,35 @@ function Panels.index(): Frame
 			on.BackgroundColor3 = Theme.color.index
 			on.TextColor3 = Theme.color.onColor
 		end
+		strip.Visible = mode == "biome"
+		grid.Size = UDim2.new(1, 0, 1, mode == "biome" and -(STRIP + 6) or 0)
 		if mode == "sizes" then buildSizes(); return end
 		if mode == "mutations" then buildMutations(); return end
 
-		-- слоты 9 и 10 — секреты (есть с джунглей), их клетки красные
+		-- полоса награды этой локации
+		do
+			local found, total = Seeds.indexProgress(owned, biome)
+			local reward = Seeds.indexReward(biome)
+			local claimed = type(snap.indexClaimed) == "table" and snap.indexClaimed[tostring(biome)] ~= nil
+			local zone = Config.zones[biome]
+			stripProgress.Text = ("%s  ·  %d / %d"):format((zone and zone.title or biomeName(biome)):upper(), found, total)
+			stripProgress.TextColor3 = found >= total and Theme.color.money or Theme.color.text
+			local allButThis = true
+			for b = 1, Seeds.biomeCount do
+				if b ~= biome and not (type(snap.indexClaimed) == "table" and snap.indexClaimed[tostring(b)]) then
+					allButThis = false
+					break
+				end
+			end
+			stripReward.Text = ("Reward: +%d garden spot  ·  $%s  ·  %s speed%s"):format(
+				reward.slots, money(reward.money), Seeds.count(reward.points),
+				(allButThis and not claimed) and "  ·  + a SECRET seed for the full index" or "")
+			stripReward.TextColor3 = claimed and Theme.color.textDim or Theme.color.money
+			local can = found >= total and not claimed
+			stripButton(claimed and "CLAIMED" or (can and "CLAIM" or "LOCKED"), can, biome)
+		end
+
+		-- слоты 9 и 10 — секреты (есть с джунглей), их клетки чёрные
 		for slot = 1, 10 do
 			local info = Seeds.info(biome, slot)
 			if not info then continue end
@@ -557,12 +636,12 @@ function Panels.index(): Frame
 		end
 	end
 
-	for i = 1, 8 do
+	for i = 1, Seeds.biomeCount do
 		-- закладка локации: своя иконка слева (Icons.biomeN), имя справа
 		local ic = Icons.get("biome" .. i)
 		local btn = Widgets.button({
 			Name = "Biome" .. i, LayoutOrder = i, Text = biomeName(i),
-			Size = UDim2.new(1, 0, 0, 36), MaxTextSize = 14,
+			Size = UDim2.new(1, 0, 0, IDX_TAB_H), MaxTextSize = 14,
 			Icon = ic and ic.id or nil, IconColor = ic and ic.color or nil,
 			Accent = Theme.color.index, Parent = tabs,
 		})
@@ -577,8 +656,8 @@ function Panels.index(): Frame
 	for j, ref in ipairs({ { key = "sizes", text = "SIZES", glyph = "seed" }, { key = "mutations", text = "MUTATIONS", glyph = "speedup" } }) do
 		local ic = Icons.get(ref.glyph)
 		local btn = Widgets.button({
-			Name = "Tab_" .. ref.key, LayoutOrder = 8 + j, Text = ref.text,
-			Size = UDim2.new(1, 0, 0, 36), MaxTextSize = 14,
+			Name = "Tab_" .. ref.key, LayoutOrder = Seeds.biomeCount + j, Text = ref.text,
+			Size = UDim2.new(1, 0, 0, IDX_TAB_H), MaxTextSize = 14,
 			Icon = ic and ic.id or nil, IconColor = ic and ic.color or nil,
 			Accent = Theme.color.index, Parent = tabs,
 		})
@@ -847,6 +926,9 @@ function Panels.settings(): Frame
 	toggle(row(4, "SHADOWS"), "shadows", Theme.color.speed)
 	toggle(row(5, "PLAYER NAMES"), "names", Theme.color.garden)
 	toggle(row(6, "PLOT TAGS", "Owner signs above gardens"), "plotTags", Theme.color.storage)
+	-- Телефонный пресет (17 сентября 2026): то, что ставит выбор устройства
+	-- при входе; здесь его можно включить и выключить руками.
+	toggle(row(7, "LITE GRAPHICS", "Phone preset: no bloom, no far effects"), "lite", Theme.color.index)
 
 	----------------------------------------------------------------
 	-- Коды: секция ВНИЗУ того же списка, а не вкладка
@@ -1113,22 +1195,33 @@ local function itemPanel(cfg: { [string]: any }): Frame
 		Name = "Hotbar", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34),
 		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
+	-- подпись SLOTS берёт всё, что остаётся слева от кнопок (RIGHT ниже:
+	-- CLEAR SLOTS + три сортировки; у растений ещё EQUIP BEST)
 	local stripText = Widgets.label({
-		Text = "", Size = UDim2.new(1, -420, 1, 0), Position = UDim2.fromOffset(10, 0),
+		Text = "", Size = UDim2.new(1, -(118 + 84 * 3 + 16 + (cfg.equipBest and 108 or 0)), 1, 0),
+		Position = UDim2.fromOffset(10, 0),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = true, MaxTextSize = 17, Parent = strip,
 	})
 	-- СОРТИРОВКА (владелец: «неудобно смотреть семечки — кнопка сортировки
-	-- по редкости и по дате»): две кнопки в полосе, активная — цветом
+	-- по редкости и по дате»): кнопки в полосе, активная — цветом
 	-- панели. По редкости — редкие сверху, при равной — мутация дороже
-	-- выше; по дате — новые сверху (номер записи растёт со временем).
+	-- выше; по дате — новые сверху (номер записи растёт со временем);
+	-- VALUE (17 сентября 2026; владелец: «сортировка — растение, которое
+	-- приносит больше всего денег, так же как Rarest и Newest») — по доходу
+	-- в секунду с размером норы и мутацией, дороже сверху.
 	local sortMode = "date"
 	local sortBtns = {}
 	local rebuildRef
-	for i, mode in ipairs({ { id = "date", text = "NEWEST" }, { id = "rarity", text = "RAREST" } }) do
+	local MODES = { { id = "date", text = "NEWEST" }, { id = "value", text = "VALUE" }, { id = "rarity", text = "RAREST" } }
+	-- Все кнопки полосы — ОТ ПРАВОГО КРАЯ (17 сентября 2026): EQUIP BEST
+	-- стоял от левого, и на телефоне (полоса 620–680) ложился под NEWEST.
+	local SORT_W, SORT_STEP = 78, 84
+	local RIGHT = 118 + SORT_STEP * #MODES   -- CLEAR SLOTS + три сортировки
+	for i, mode in ipairs(MODES) do
 		local b = Widgets.button({
-			Name = "Sort_" .. mode.id, Text = mode.text, Size = UDim2.fromOffset(88, 26),
-			Position = UDim2.new(1, -142 - 96 * (3 - i), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			Name = "Sort_" .. mode.id, Text = mode.text, Size = UDim2.fromOffset(SORT_W, 26),
+			Position = UDim2.new(1, -118 - SORT_STEP * (#MODES + 1 - i), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 			MaxTextSize = 13, Accent = cfg.accent, Parent = strip,
 		})
 		sortBtns[mode.id] = b
@@ -1137,12 +1230,33 @@ local function itemPanel(cfg: { [string]: any }): Frame
 			if rebuildRef then rebuildRef() end
 		end)
 	end
+	-- EQUIP BEST — только у растений (владелец: «чтобы автоматически на
+	-- огород размещались самые дорогие растения, и ставились рандомно»):
+	-- сервер (Garden.equipBest) сам выбирает верх по доходу и точки.
+	if cfg.equipBest then
+		local best = Widgets.button({
+			Name = "EquipBest", Text = "EQUIP BEST", Size = UDim2.fromOffset(100, 26),
+			Position = UDim2.new(1, -(RIGHT + 8 + 100), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
+			MaxTextSize = 13, Accent = Theme.color.growing, Parent = strip,
+		})
+		local busyBest = false
+		best.Activated:Connect(function()
+			if busyBest then return end
+			busyBest = true
+			Audio.play("ui_click")
+			task.spawn(function()
+				pcall(function() Net.fn("EquipBest"):InvokeServer() end)
+				task.wait(0.5)
+				busyBest = false
+			end)
+		end)
+	end
 	-- Убрать всё разом. Без этой кнопки игрок с полным хотбаром обязан
 	-- экипировать по одному и десять раз нажать G: механика есть,
 	-- а пользоваться ей невозможно.
 	local stowAll = Widgets.button({
 		Name = "StowAll", Text = "CLEAR SLOTS",
-		Size = UDim2.fromOffset(134, 26), Position = UDim2.new(1, -142, 0.5, 0),
+		Size = UDim2.fromOffset(110, 26), Position = UDim2.new(1, -118, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 14,
 		Accent = Theme.color.danger, Parent = strip,
 	})
@@ -1177,7 +1291,13 @@ local function itemPanel(cfg: { [string]: any }): Frame
 	local RANK = { Legendary = 5, Epic = 4, Rare = 3, Uncommon = 2, Common = 1 }
 	local function sorted(items)
 		local out = table.clone(items)
-		if sortMode == "rarity" then
+		if sortMode == "value" then
+			table.sort(out, function(a, b)
+				local ia, ib = a.income or a.sell or 0, b.income or b.sell or 0
+				if ia ~= ib then return ia > ib end
+				return (a.uid or 0) > (b.uid or 0)
+			end)
+		elseif sortMode == "rarity" then
 			table.sort(out, function(a, b)
 				local ra, rb = RANK[a.rarity] or 0, RANK[b.rarity] or 0
 				if ra ~= rb then return ra > rb end
@@ -1258,6 +1378,11 @@ local function itemPanel(cfg: { [string]: any }): Frame
 			local function tint(text, color)
 				return ('<font color="#%s">%s</font>'):format(color:ToHex(), text)
 			end
+			-- Размер норы рядом с редкостью, как в быстром рюкзаке — «Epic
+			-- (tiny)» (владелец, 17 сентября 2026: «чтобы рядом с Legendary,
+			-- Epic показывало ещё размер вместе с мутацией»).
+			local spot = SpotSizes[math.clamp(s.size or 1, 1, #SpotSizes)]
+			local sizeTag = spot and (" (" .. spot.label .. ")") or ""
 			if slotted then
 				sub = "IN YOUR SLOTS"
 			elseif not open then
@@ -1267,10 +1392,12 @@ local function itemPanel(cfg: { [string]: any }): Frame
 				-- локации семечко», «писать редкость») породу не выдают:
 				-- редкость и так читается по размеру норы.
 				local zone = Config.zones[s.biome] and Config.zones[s.biome].title or "?"
-				local rare = tint(s.rarity or "?", RARITY_COLOR[s.rarity] or Theme.color.textDim)
+				local rare = tint((s.rarity or "?") .. sizeTag, RARITY_INK[s.rarity] or Theme.color.textDim)
 				sub = zone .. " · " .. rare .. (mut and (" · " .. tint(mut.label, mut.color)) or "")
+				-- выкопанное с грядки — с остатком срока роста
+				if s.left and s.left > 0 then sub = sub .. (" · %ds left"):format(s.left) end
 			else
-				local rare = tint(s.rarity, RARITY_COLOR[s.rarity] or Theme.color.textDim)
+				local rare = tint(s.rarity .. sizeTag, RARITY_INK[s.rarity] or Theme.color.textDim)
 				sub = mut and (rare .. " · " .. tint(mut.label, mut.color)) or rare
 			end
 			Widgets.label({ Text = sub, RichText = true, Size = UDim2.new(1, -6, 0, 16), Position = UDim2.fromOffset(3, 87),
@@ -1368,6 +1495,7 @@ function Panels.storage(): Frame
 				snap.storeUsed or 0, snap.storeSize or 0, money(snap.storageWorth or 0))
 		end,
 		list = function(snap) return snap.storage end,
+		equipBest = true,
 		empty = "Nothing harvested yet.\nGrow something, then sell it at SELL on the plaza.",
 	})
 end
@@ -1467,16 +1595,20 @@ function Panels.garden(): Frame
 			if mutInfo then title = title .. ('  <font color="#%s">%s</font>'):format(mutInfo.color:ToHex(), mutInfo.label) end
 			Widgets.label({ Text = title, RichText = true, Size = UDim2.new(1, -240, 0, 24), Position = UDim2.fromOffset(72, 9),
 				TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20, Parent = row })
+			-- «×2» у каждого растущего, пока куплен 2x GROWTH (владелец:
+			-- «купил 2x роста — пусть стоит у каждого семечка»); доход
+			-- созревшего в слепке уже с множителем 2x MONEY.
+			local fast = (snap.growMult or 1) > 1 and ("  ×%d"):format(snap.growMult) or ""
 			local function subText(): string
 				if ripe then return ("$%s/s"):format(Seeds.rate(g.income or 0)) end
 				local left = math.max(0, math.floor((g.grow or 0) - State.age(g)))
-				return left >= 60 and ("grows in %dm %02ds"):format(left // 60, left % 60)
-					or ("grows in %ds"):format(left)
+				return (left >= 60 and ("grows in %dm %02ds"):format(left // 60, left % 60)
+					or ("grows in %ds"):format(left)) .. fast
 			end
 			local sub = Widgets.label({ Text = subText(), Size = UDim2.new(1, -240, 0, 20),
 				Position = UDim2.fromOffset(72, 38), TextXAlignment = Enum.TextXAlignment.Left,
 				TextScaled = true, MaxTextSize = 16,
-				TextColor3 = ripe and Theme.color.money or (RARITY_COLOR[g.rarity] or Theme.color.textDim), Parent = row })
+				TextColor3 = ripe and Theme.color.money or (RARITY_INK[g.rarity] or Theme.color.textDim), Parent = row })
 			local btn = Widgets.button({ Text = ripe and "COLLECT" or "GROWING", Size = UDim2.fromOffset(96, 32),
 				Position = UDim2.new(1, -102, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
 				MaxTextSize = 15, Accent = Theme.color.growing, Enabled = ripe, Parent = row })
@@ -1531,6 +1663,15 @@ end
 local BOARD_MIN = Vector2.new(560, 350)
 local BOARD_MAX = Vector2.new(980, 460)
 local BOARD_FOOT = 46
+
+-- Ряд листается вбок (владелец, сентябрь 2026: «добавим ещё три
+-- велосипеда и три трейла — чтобы можно было листать, вправо небольшой
+-- ползунок»). Карточка ФИКСИРОВАННОЙ ширины: на минимуме плиты (560)
+-- в строку входит четыре целиком, на максимуме (980) — семь; меньше —
+-- ряд по центру без полосы, больше — полоса снизу и прокрутка.
+local BOARD_CARD_W = 120
+local BOARD_GAP = 8
+local BOARD_SCROLL_RESERVE = 14 -- снизу под ползунок, чтобы не лез на BUY
 
 -- Что показывает прилавок. Цены берутся из общего прайс-листа, остатки —
 -- из слепка профиля: два источника, оба уже есть, и ни одного нового
@@ -1587,8 +1728,19 @@ local function trailPicture(spec): Model
 			part(Vector3.new(s, s, s), CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(236, 250, 255), Enum.Material.Neon)
 		elseif spec.id == 4 then
 			part(Vector3.new(s, s * 1.4, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 90, 40), Enum.Material.Neon, Enum.PartType.Ball)
-		else
+		elseif spec.id == 5 then
 			part(Vector3.new(s, s, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(60, 20, 90) or Color3.fromRGB(220, 170, 255), Enum.Material.Neon, Enum.PartType.Ball)
+		elseif spec.id == 6 then
+			-- феникс: огненные перья — вытянутые пластинки под углом, золото и красное
+			part(Vector3.new(s * 2.2, s * 0.6, 0.12), CFrame.new(x, y, z) * CFrame.Angles(0, 0, r:NextNumber(-0.9, 0.9)),
+				(k % 2 == 0) and Color3.fromRGB(255, 200, 70) or Color3.fromRGB(240, 70, 30), Enum.Material.Neon, Enum.PartType.Block).Transparency = 0.15
+		elseif spec.id == 7 then
+			-- комета: ледяная крошка и звёздная пыль, бело-бирюзовая с лиловым
+			part(Vector3.new(s, s, s), CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(45)),
+				(k % 3 == 0) and Color3.fromRGB(200, 160, 255) or Color3.fromRGB(230, 250, 255), Enum.Material.Neon, Enum.PartType.Block)
+		else
+			-- нимб: золотые звёздочки и кремовые искры
+			part(Vector3.new(s, s, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(255, 200, 70) or Color3.fromRGB(255, 244, 210), Enum.Material.Neon, Enum.PartType.Ball)
 		end
 	end
 	if spec.id == 5 then
@@ -1599,6 +1751,39 @@ local function trailPicture(spec): Model
 			local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t)
 			part(Vector3.new(0.5, 0.7 * (1 - 0.6 * t), 0.2), CFrame.new(x, y, 0.1), Color3.fromRGB(40, 12, 70), Enum.Material.Neon).Transparency = 0.2 + 0.5 * t
 		end
+	elseif spec.id == 6 then
+		-- феникс: пылающее тело за спиной и два крыла-клина, взмахнувшие
+		-- вверх-назад (камера смотрит с +Z: бегун в профиль, крылья видны
+		-- в плоскости XY; клин повёрнут на 90° по Y — высокая грань к плечу,
+		-- остриё назад)
+		part(Vector3.new(1.8, 1.8, 1.8), CFrame.new(2.0, 2.1, 0.3), Color3.fromRGB(255, 150, 40), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.45
+		for i, tilt in ipairs({ 32, 12 }) do
+			local w = Instance.new("WedgePart")
+			w.Size = Vector3.new(0.14, 1.5 - 0.3 * i, 3.0 - 0.5 * i)
+			w.CFrame = CFrame.new(1.0, 2.5 + 0.5 * (2 - i), 0.25 - 0.5 * i) * CFrame.Angles(0, 0, math.rad(tilt)) * CFrame.Angles(0, math.rad(90), 0)
+			w.Color, w.Material = (i == 1) and Color3.fromRGB(255, 130, 30) or Color3.fromRGB(240, 70, 30), Enum.Material.Neon
+			w.Transparency = 0.3
+			w.Anchored, w.CanCollide, w.CastShadow = true, false, false
+			w.Parent = m
+		end
+	elseif spec.id == 7 then
+		-- комета: светящаяся голова за спиной и лиловая кайма под лентой
+		part(Vector3.new(1.7, 1.7, 1.7), CFrame.new(2.0, 2.0, 0.3), Color3.fromRGB(235, 250, 255), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.3
+		part(Vector3.new(2.6, 2.6, 2.6), CFrame.new(2.0, 2.0, 0.5), Color3.fromRGB(180, 140, 255), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.75
+		for i = 0, 8 do
+			local t = i / 8
+			local x = 2.0 - t * 9
+			local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t) - 0.9
+			part(Vector3.new(0.9, 0.5 * (1 - 0.5 * t), 0.2), CFrame.new(x, y, 0.15), Color3.fromRGB(150, 110, 240), Enum.Material.Neon, Enum.PartType.Block).Transparency = 0.35 + 0.5 * t
+		end
+	elseif spec.id == 8 then
+		-- нимб над головой: кольцо из неоновых бусин и полупрозрачный диск
+		for i = 0, 11 do
+			local a = i / 12 * math.pi * 2
+			part(Vector3.new(0.22, 0.22, 0.22), CFrame.new(3.2 + math.cos(a) * 0.75, 4.15, math.sin(a) * 0.75), Color3.fromRGB(255, 220, 110), Enum.Material.Neon, Enum.PartType.Ball)
+		end
+		part(Vector3.new(0.06, 1.5, 1.5), CFrame.new(3.2, 4.15, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 232, 150), Enum.Material.Neon, Enum.PartType.Cylinder).Transparency = 0.6
+		part(Vector3.new(2.4, 2.4, 2.4), CFrame.new(2.0, 2.0, 0.4), Color3.fromRGB(255, 232, 150), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.7
 	end
 	m.WorldPivot = CFrame.new()
 	local box = m:GetBoundingBox()
@@ -1606,11 +1791,77 @@ local function trailPicture(spec): Model
 	return m
 end
 
+-- Запас кадра для гира: плитка узкая, а вещь длинная и крутится —
+-- см. opts.fit у Thumb.fromModel.
+local GEAR_FIT = 1.4
+-- Габарит модели ПО МИРОВЫМ осям, по углам коробок деталей. Ни
+-- GetBoundingBox, ни GetExtentsSize так не умеют: обе берут ориентацию
+-- пивота или какой-то детали, и бита, стоящая в мире стоймя, отдавала
+-- длину по Z — по оси своего меша.
+local function worldExtents(model: Model): Vector3
+	local lo, hi
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local cf, h = d.CFrame, d.Size * 0.5
+			for sx = -1, 1, 2 do
+				for sy = -1, 1, 2 do
+					for sz = -1, 1, 2 do
+						local c = cf:PointToWorldSpace(Vector3.new(h.X * sx, h.Y * sy, h.Z * sz))
+						lo = lo and Vector3.new(math.min(lo.X, c.X), math.min(lo.Y, c.Y), math.min(lo.Z, c.Z)) or c
+						hi = hi and Vector3.new(math.max(hi.X, c.X), math.max(hi.Y, c.Y), math.max(hi.Z, c.Z)) or c
+					end
+				end
+			end
+		end
+	end
+	if not lo then return Vector3.zero end
+	return hi - lo
+end
+
+-- КАРТИНКА ВЕЩИ ГИРА (владелец, 18 сентября 2026: «в гир шопе пофоткай
+-- предметы наши и вставь туда картинку, как в магазине великов»): не
+-- снимок, а ТА ЖЕ модель, что ложится в руку, — GearModels строит Tool
+-- по шаблону из ReplicatedStorage.GearMeshes (копию с ServerStorage кладёт
+-- Gear.start; без папки — запасная сборка из деталей, та же, что и в игре),
+-- Thumb.toolModel снимает с него видимые детали. Тот же путь, что
+-- у миниатюры убранного гира в хотбаре: поправил модель — витрина
+-- поправилась сама. Бита — того уровня, который покупаешь (level).
+-- Все вещи в цвете: гир — не лестница, серый силуэт «следующего» тут
+-- ни к чему.
+local function gearPicture(id: string, level: number?): Model?
+	local build = (GearModels :: any)[id]
+	if type(build) ~= "function" then return nil end
+	local tool = Instance.new("Tool")
+	tool.Name = id
+	local ok, err = pcall(build, tool, level)
+	if not ok then
+		warn("[Panels] gear picture " .. id .. ": " .. tostring(err))
+	end
+	local model = ok and Thumb.toolModel(tool) or nil
+	tool:Destroy()
+	-- Плоское поперёк руки — пистолеты и посохи, у которых профиль лежит
+	-- в плоскости YZ (−Z ручки — вперёд), — кладётся ПРОФИЛЕМ к камере:
+	-- та смотрит с +Z, и ствол глядел бы прямо в неё — луч, тазер и крюк
+	-- читались комком с торца. Признак — тоньше всего по X. Бите стоймя
+	-- поворот безразличен, коробчатое (плащ, часы) остаётся как есть.
+	-- Картинка крутится, это только первый кадр — но по нему и узнают вещь.
+	if model then
+		local size = worldExtents(model)
+		if size.X < 0.55 * math.max(size.Y, size.Z) then
+			-- поворот В МИРЕ, слева от пивота: у модели без PrimaryPart пивот
+			-- повёрнут как одна из деталей, и голый PivotTo(Angles) клал
+			-- вертикальную биту набок
+			model:PivotTo(CFrame.Angles(0, math.rad(-90), 0) * model:GetPivot())
+		end
+	end
+	return model
+end
+
 local function boardSpec(id: string, snap)
 	local cash = snap.money or 0
 
 	if id == "upgrades" then
-		local slots = snap.slots or ShopList.slotStart
+		local slots = snap.slotsBought or snap.slots or ShopList.slotStart
 		local store = snap.storeSize or ShopList.storeStart
 		local bag = snap.bagSize or ShopList.bagStart
 		local function step(cost: number, maxed: boolean)
@@ -1707,7 +1958,7 @@ local function boardSpec(id: string, snap)
 			local hidden = state == "locked"
 			table.insert(cards, {
 				what = "", glyph = "bike", accent = b.color,
-				model = (not hidden) and ("bike" .. tostring(b.id)) or nil,
+				model = (not hidden) and (b.template or ("bike" .. tostring(b.id))) or nil,
 				grey = state ~= "owned",
 				name = hidden and "???" or b.name:upper(),
 				gain = hidden and "" or ("+%s speed / s"):format(Seeds.count(b.rate)),
@@ -1735,7 +1986,9 @@ local function boardSpec(id: string, snap)
 	if id == "gear" then
 		local owned = snap.gear or {}
 		local level = snap.batLevel or 0
-		local cards = {}
+		-- форма карточки гира своя (need, fit, picture с возможным nil):
+		-- строгий вывод не сводит её с карточками других прилавков
+		local cards: { any } = {}
 		local maxLevel = #ShopList.bat.costs
 		local nextL = math.min(level + 1, maxLevel)
 		local st = ShopList.batStats(nextL)
@@ -1745,6 +1998,9 @@ local function boardSpec(id: string, snap)
 		else batState = cash >= cost and "buy" or "poor" end
 		table.insert(cards, {
 			what = "up", glyph = "bat", accent = Theme.color.storage,
+			-- на карточке та бита, что получишь: следующий уровень, у потолка — последняя
+			picture = function() return gearPicture("bat", nextL) end,
+			fit = GEAR_FIT,
 			name = level >= maxLevel and "BAT +5" or ("BAT +%d"):format(nextL),
 			gain = level >= maxLevel and ("reach %d  ·  knock %d"):format(ShopList.batStats(level).range, ShopList.batStats(level).knock)
 				or ("reach %d  ·  knock %d"):format(st.range, st.knock),
@@ -1756,15 +2012,35 @@ local function boardSpec(id: string, snap)
 				or nextL == 5 and "The last one glows. Nobody carrying your plant gets out of the garden."
 				or "Longer reach, harder shove. A hit knocks a stolen plant out of the thief's hands.",
 		})
+		-- РАСТЕНИЕ В УПЛАТУ (17 сентября 2026): у вещи есть порода
+		-- (Shops.gear[].plant), без неё кнопка гаснет в NEED PLANT, строка
+		-- под ценой красит породу зелёным, если такая лежит на складе или
+		-- в слотах, красным — если нет. Мутация и размер любые.
+		local function havePlant(need): boolean
+			for _, s in ipairs(snap.storage or {}) do
+				if s.kind == "plant" and s.biome == need[1] and s.slot == need[2] then return true end
+			end
+			return false
+		end
 		for _, g in ipairs(ShopList.gear) do
 			local state
+			local need = nil
+			if g.plant then
+				local info = Seeds.info(g.plant[1], g.plant[2])
+				need = { label = info and info.label or "?", rarity = info and info.rarity, have = havePlant(g.plant) }
+			end
 			if owned[g.id] then state = "owned"
-			else state = cash >= g.cost and "buy" or "poor" end
+			elseif cash < g.cost then state = "poor"
+			elseif need and not need.have then state = "plant"
+			else state = "buy" end
+			local gid = g.id
 			table.insert(cards, {
 				what = g.id, glyph = g.glyph, accent = g.color,
+				picture = function() return gearPicture(gid) end,
+				fit = GEAR_FIT,
 				name = g.name:upper(), gain = g.gain,
 				note = g.charges and ("%d charges"):format(g.charges) or ("cooldown %d s"):format(g.cooldown),
-				cost = g.cost, state = state,
+				cost = g.cost, state = state, need = need,
 				blurb = g.blurb,
 			})
 		end
@@ -1779,7 +2055,7 @@ local function boardSpec(id: string, snap)
 	return nil
 end
 
-local VERB = { buy = "BUY", poor = "NOT ENOUGH", owned = "OWNED", locked = "LOCKED", maxed = "MAXED" }
+local VERB = { buy = "BUY", poor = "NOT ENOUGH", owned = "OWNED", locked = "LOCKED", maxed = "MAXED", plant = "NEED PLANT" }
 
 -- Возвращает окно и две ручки: показать по имени прилавка и убрать.
 -- Клон шаблона для картинки в лавке: скрипты и подсказки вон, всё
@@ -1798,6 +2074,20 @@ local function pictureOf(name: string): Model?
 		end
 	end
 	return m
+end
+
+-- Какую карточку показать при открытии/смене прилавка: первую, которую
+-- можно купить прямо сейчас или почти можно (buy/poor) — это и есть
+-- следующая покупка. Не нашлось (всё owned) — первую непогашенную;
+-- всё погашено (потолок) — первую.
+local function boardTargetIndex(cards: { any }): number
+	for i, card in ipairs(cards) do
+		if card.state == "buy" or card.state == "poor" then return i end
+	end
+	for i, card in ipairs(cards) do
+		if card.state ~= "owned" and card.state ~= "locked" then return i end
+	end
+	return 1
 end
 
 function Panels.board(): (Frame, (string) -> (), () -> ())
@@ -1835,16 +2125,32 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		BackgroundTransparency = 1, Parent = root,
 	}, { Widgets.padding(6) })
 
-	local row = create("Frame", {
-		Name = "Row", Size = UDim2.new(1, 0, 1, -BOARD_FOOT - 6),
-		BackgroundTransparency = 1, Parent = body,
-	}, {
-		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		}),
+	-- Строка листается вбок, а не растягивает карточки под своё число:
+	-- гир (девять вещей) иначе резал бы каждую до полоски. Карточки
+	-- фиксированной ширины, ряд по центру, пока их немного, и по левому
+	-- краю с полосой прокрутки снизу, как только они перестают влезать.
+	local rowLayout = create("UIListLayout", {
+		Name = "Layout",
+		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, BOARD_GAP),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Top,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	})
+	local row = create("ScrollingFrame", {
+		Name = "Row", Size = UDim2.new(1, 0, 1, -BOARD_FOOT - 6),
+		BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(),
+		ElasticBehavior = Enum.ElasticBehavior.Always,
+		ScrollingEnabled = true,
+		ScrollBarThickness = 10,
+		HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+		-- полоса в стиле «студы»: тёмный акцент плиты, лёгкая прозрачность
+		ScrollBarImageColor3 = Theme.color.studLine,
+		ScrollBarImageTransparency = 0.2,
+		Parent = body,
+	}, { rowLayout })
 	local foot = Widgets.card({
 		Name = "Foot", Size = UDim2.new(1, 0, 0, BOARD_FOOT), Position = UDim2.new(0, 0, 1, -BOARD_FOOT),
 		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
@@ -1858,6 +2164,12 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 	local current: string? = nil
 	local busy = false
 	local cells: { Instance } = {}
+	-- Прилавок, для которого уже наведён скролл. Слепок перерисовывает
+	-- карточки на каждую покупку (State.changed), и дёргать прокрутку
+	-- на каждой из них нельзя — игрок листает, а его отбрасывает назад.
+	-- Прыгаем к следующей покупке только когда прилавок ДЕЙСТВИТЕЛЬНО
+	-- сменился; на том же прилавке CanvasPosition остаётся как есть.
+	local scrollId: string? = nil
 
 	local function hide()
 		current = nil
@@ -1880,18 +2192,23 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		table.clear(cells)
 
 		local n = math.max(1, #spec.cards)
-		for i, card in ipairs(spec.cards) do
+		-- Карточки четырёх прилавков — таблицы разной формы (need у гира,
+		-- model/grey у велосипедов, fit у гира); строгий вывод их в один
+		-- тип не сводит, поэтому здесь они читаются как есть.
+		for i, card in ipairs(spec.cards :: { any }) do
 			local dead = card.state == "locked" or card.state == "owned" or card.state == "maxed"
 			-- плитка референса: синяя с лучами и студами, погашенная — серая
 			local cell = Widgets.tile({
 				LayoutOrder = i,
-				Size = UDim2.new(1 / n, -8, 1, 0),
+				Size = UDim2.new(0, BOARD_CARD_W, 1, -BOARD_SCROLL_RESERVE),
 				BackgroundColor3 = dead and Theme.color.panelLight or Theme.color.tile,
 				Outline = card.state == "buy" and 4 or 3, Parent = row,
 			})
 			-- КАРТИНКА ТОВАРА, если у него есть модель (велосипеды: владелец —
-			-- «в магазин картинки, как выглядит велик, без них некрасиво»):
-			-- гнездо выше, в нём настоящий шаблон из ReplicatedStorage.BikeMeshes
+			-- «в магазин картинки, как выглядит велик, без них некрасиво»;
+			-- гир: «пофоткай предметы наши и вставь туда картинку, как
+			-- в магазине великов»): гнездо выше, в нём настоящая модель —
+			-- шаблон из ReplicatedStorage.BikeMeshes или вещь из GearModels —
 			-- через Thumb.fromModel, крутится. Без модели — иконка, как было.
 			local pic = (card.model and pictureOf(card.model)) or (card.picture and card.picture())
 			local wellH = pic and 96 or 56
@@ -1903,8 +2220,11 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 				-- гнездо её бы топило: жёлтая молния в жёлтом гнезде.
 				-- Студы: иконка белая прямо на плитке, без гнезда
 				IconColor = Theme.color.onColor,
-				Size = pic and UDim2.new(1, -34, 0, wellH) or UDim2.fromOffset(wellH, wellH),
-				Position = pic and UDim2.fromOffset(17, 12) or UDim2.new(0.5, 0, 0, 12),
+				-- Гнездо картинки во всю ширину плитки минус кромка: угол
+				-- обзора вьюпорта вертикальный, и в узкой плитке (гир —
+				-- девять в ряд) длинная вещь поперёк вылезала бы за края.
+				Size = pic and UDim2.new(1, -12, 0, wellH) or UDim2.fromOffset(wellH, wellH),
+				Position = pic and UDim2.fromOffset(6, 12) or UDim2.new(0.5, 0, 0, 12),
 				AnchorPoint = pic and Vector2.new(0, 0) or Vector2.new(0.5, 0), Parent = cell,
 			})
 			if pic then
@@ -1923,7 +2243,7 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 						end
 					end
 				end
-				local vp = Thumb.fromModel(well, pic, { spin = true, zIndex = 3 })
+				local vp = Thumb.fromModel(well, pic, { spin = true, zIndex = 3, fit = card.fit })
 				if vp and dead then vp.ImageTransparency = 0.45 end
 			end
 			local y0 = 16 + wellH
@@ -1953,11 +2273,23 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 			-- нет — её заняла картинка.
 			if card.blurb and not pic then
 				Widgets.label({
-					Text = card.blurb, Size = UDim2.new(1, -20, 1, -(y0 + 180)),
+					Text = card.blurb, Size = UDim2.new(1, -20, 1, -(y0 + 180 + (card.need and 20 or 0))),
 					Position = UDim2.fromOffset(10, y0 + 84),
 					TextWrapped = true, TextSize = 14, TextScaled = false,
 					TextYAlignment = Enum.TextYAlignment.Top,
 					TextColor3 = Theme.color.textDim, Parent = cell,
+				})
+			end
+			-- строка «+ порода» над ценой: растение в уплату за гир
+			if card.need then
+				local have = card.need.have or card.state == "owned"
+				Widgets.label({
+					Text = "+ " .. card.need.label,
+					Size = UDim2.new(1, -20, 0, 18), Position = UDim2.new(0, 10, 1, -112),
+					TextScaled = true, MaxTextSize = 14,
+					TextColor3 = dead and Theme.color.textDim
+						or (have and Theme.color.money or Theme.color.danger),
+					Parent = cell,
 				})
 			end
 			local plate2 = Widgets.card({
@@ -1993,6 +2325,30 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 				end)
 			end
 			table.insert(cells, cell)
+		end
+
+		-- Влезли все целиком — ряд по центру, как раньше и без полосы
+		-- (CanvasSize короче окна, Roblox сам не рисует ползунок). Не
+		-- влезли — по левому краю, и вот тогда виден и сам ползунок.
+		local total = n * BOARD_CARD_W + math.max(0, n - 1) * BOARD_GAP
+		local avail = row.AbsoluteSize.X
+		rowLayout.HorizontalAlignment = (total <= avail)
+			and Enum.HorizontalAlignment.Center
+			or Enum.HorizontalAlignment.Left
+
+		-- Прилавок сменился (не просто перерисовался тем же слепком) —
+		-- подвинуть ряд так, чтобы в кадре была следующая покупка.
+		-- Считаем сами, по номеру карточки: ждать, пока Roblox досчитает
+		-- AbsoluteContentSize/CanvasSize после AutomaticCanvasSize, не
+		-- надо — всё нужное (ширина карточки, зазор, число карточек) уже
+		-- известно нам самим в момент постройки.
+		if id ~= scrollId then
+			scrollId = id
+			local idx = boardTargetIndex(spec.cards)
+			local maxScroll = math.max(0, total - avail)
+			local cardX = (idx - 1) * (BOARD_CARD_W + BOARD_GAP)
+			local target = cardX - (avail - BOARD_CARD_W) / 2
+			row.CanvasPosition = Vector2.new(math.clamp(target, 0, maxScroll), 0)
 		end
 	end
 
@@ -2238,7 +2594,7 @@ function Panels.market(): (Frame, () -> (), () -> ())
 		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
 	})
 	Widgets.label({
-		Text = "SELL", Size = UDim2.new(1, -130, 1, -6), Position = UDim2.fromOffset(62, 0),
+		Text = "SELL", Size = UDim2.new(1, -300, 1, -6), Position = UDim2.fromOffset(62, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
 		TextColor3 = Theme.color.onColor, Parent = header,
 	})
@@ -2308,19 +2664,29 @@ function Panels.market(): (Frame, () -> (), () -> ())
 	})
 
 	----------------------------------------------------------------
-	-- Вкладки снаружи справа
+	-- Вкладки SEEDS / PLANTS — В ШАПКЕ, между заголовком и крестиком
 	----------------------------------------------------------------
+	-- Первая версия вешала их СНАРУЖИ панели справа (Position 1, +10),
+	-- а плита в студах режет всё за своей рамкой (Widgets.studs ставит
+	-- ClipsDescendants): вкладок не видел никто, окно всегда открывалось
+	-- на растениях, и семечки было «нельзя продать» (владелец, 16 сентября
+	-- 2026: «сделай так, чтобы семечки можно было продавать»). Всё, что
+	-- должно быть видно, лежит ВНУТРИ плиты.
 	local tabs = create("Frame", {
-		Name = "Tabs", Size = UDim2.fromOffset(96, 176), Position = UDim2.new(1, 10, 0, 64),
-		BackgroundTransparency = 1, Parent = root,
+		Name = "Tabs", Size = UDim2.fromOffset(2 * 104 + 8, 40),
+		Position = UDim2.new(1, -64, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1, Parent = header,
 	}, {
-		create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		create("UIListLayout", {
+			Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+			FillDirection = Enum.FillDirection.Horizontal,
+		}),
 	})
 	local tabBtns: { [string]: TextButton } = {}
-	local function tabButton(order: number, key: string, label: string, glyph: string)
+	local function tabButton(order: number, key: string, label: string)
 		local btn = Widgets.button({
-			Name = key, Text = ("%s\n%s"):format(glyph, label), LayoutOrder = order,
-			Size = UDim2.new(1, 0, 0, 82), MaxTextSize = 18,
+			Name = key, Text = label, LayoutOrder = order,
+			Size = UDim2.fromOffset(104, 40), MaxTextSize = 18,
 			Accent = Theme.color.storage, Parent = tabs,
 		})
 		btn.Activated:Connect(function()
@@ -2331,8 +2697,8 @@ function Panels.market(): (Frame, () -> (), () -> ())
 		end)
 		tabBtns[key] = btn
 	end
-	tabButton(1, "seed", "Seeds", "🌱")
-	tabButton(2, "plant", "Plants", "🌿")
+	tabButton(1, "seed", "SEEDS")
+	tabButton(2, "plant", "PLANTS")
 
 	----------------------------------------------------------------
 	-- Сетка

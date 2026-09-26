@@ -53,7 +53,15 @@ local function wire(tool: Tool)
 			if ready then Gear.swing(player.Character, true) end
 		end
 		task.spawn(function()
-			pcall(function() Net.fn("GearUse"):InvokeServer(id) end)
+			-- Куда смотрит КАМЕРА (16 сентября 2026, ночь; владелец: «ренж
+			-- каждого оружия не от камеры, а от игрока, и чтобы отдалённая
+			-- камера не играла роли»): дальность сервер и так меряет от
+			-- персонажа, а вот конус раньше брал взгляд ПЕРСОНАЖА — тот
+			-- смотрит, куда бежит, не куда камера. Теперь конус — по камере;
+			-- расстояние камеры до персонажа не значит ничего.
+			local cam = workspace.CurrentCamera
+			local look = cam and cam.CFrame.LookVector or nil
+			pcall(function() Net.fn("GearUse"):InvokeServer(id, look) end)
 			task.wait(0.15)
 			busy = false
 		end)

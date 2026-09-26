@@ -262,23 +262,40 @@ local function buildDock(gui: ScreenGui)
 	})
 	Widgets.inset({ Glyph = "bag", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(0, 6), ZIndex = 11, Parent = header })
 	local title = Widgets.label({
-		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(150, HEAD), Position = UDim2.fromOffset(36, 0),
+		Name = "Title", Text = "SEEDS", Size = UDim2.fromOffset(110, HEAD), Position = UDim2.fromOffset(36, 0),
 		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 20,
 		TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
+	-- Строка заголовка справа налево: CLEAR SLOTS, счётчик слотов, SORT,
+	-- EQUIP BEST (только у растений); подсказке по наведению остаётся
+	-- полоска между заголовком и кнопками.
 	local hint = Widgets.label({
-		Name = "Hint", Text = "", Size = UDim2.new(1, -440, 0, HEAD), Position = UDim2.fromOffset(190, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 14, RichText = true,
+		Name = "Hint", Text = "", Size = UDim2.new(1, -566, 0, HEAD), Position = UDim2.fromOffset(150, 0),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 13, RichText = true,
 		TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local counter = Widgets.label({
-		Name = "Count", Text = "", Size = UDim2.fromOffset(110, HEAD), Position = UDim2.new(1, -244, 0, 0),
+		Name = "Count", Text = "", Size = UDim2.fromOffset(68, HEAD), Position = UDim2.new(1, -184, 0, 0),
 		TextScaled = true, MaxTextSize = 15, TextColor3 = Theme.color.onColor, ZIndex = 11, Parent = header,
 	})
 	local clearBtn = Widgets.button({
-		Name = "Clear", Text = "CLEAR SLOTS", Size = UDim2.fromOffset(124, 26),
-		Position = UDim2.new(1, -124, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 13,
+		Name = "Clear", Text = "CLEAR SLOTS", Size = UDim2.fromOffset(110, 26),
+		Position = UDim2.new(1, -110, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 12,
 		Accent = Theme.color.danger, ZIndex = 11, Parent = header,
+	})
+	-- СОРТИРОВКА (17 сентября 2026; владелец по скрину: «безобразно
+	-- раскиданы — кнопка сортировать сверху, где CLEAR SLOTS: по самым
+	-- дорогим и по самым новым»): одна кнопка, по кругу NEWEST → VALUE →
+	-- RAREST, те же правила, что у книги GARDEN.
+	local sortBtn = Widgets.button({
+		Name = "Sort", Text = "SORT: NEWEST", Size = UDim2.fromOffset(106, 26),
+		Position = UDim2.new(1, -296, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 12,
+		Accent = Theme.color.index, ZIndex = 11, Parent = header,
+	})
+	local bestBtn = Widgets.button({
+		Name = "Best", Text = "EQUIP BEST", Size = UDim2.fromOffset(106, 26),
+		Position = UDim2.new(1, -408, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 12,
+		Accent = Theme.color.growing, ZIndex = 11, Visible = false, Parent = header,
 	})
 	-- Закладки: столбик плиток слева, подпись над каждой, активная —
 	-- цветом своей закладки (как Pets / Eggs / Gear на референсе)
@@ -323,7 +340,8 @@ local function buildDock(gui: ScreenGui)
 	})
 	return {
 		dock = dock, slots = slots, bagBtn = bagBtn, bagHit = bagHit, panel = panel, header = header, title = title,
-		hint = hint, counter = counter, clearBtn = clearBtn, grid = grid, emptyLabel = emptyLabel, tabs = tabs,
+		hint = hint, counter = counter, clearBtn = clearBtn, sortBtn = sortBtn, bestBtn = bestBtn,
+		grid = grid, emptyLabel = emptyLabel, tabs = tabs,
 	}
 end
 
@@ -362,7 +380,9 @@ local function caption(s): (string, string, Color3, string, Color3)
 	local sz = Config.spotSizes[s.size or 1]
 	local rare = s.rarity or ""
 	local sub = rare .. (sz and (" (" .. sz.label .. ")") or "")
-	return name, sub, Theme.rarity[rare] or Theme.color.textDim, mut and mut.label or "", mut and mut.color or Theme.color.textDim
+	-- выкопанное с грядки семечко несёт остаток срока (Garden.uproot)
+	if s.left and s.left > 0 then sub = sub .. (" · %ds left"):format(s.left) end
+	return name, sub, Theme.rarityInk[rare] or Theme.color.textDim, mut and mut.label or "", mut and mut.color or Theme.color.textDim
 end
 
 local function makeCell(grid: Instance, i: number, s): (Frame, TextButton)
@@ -435,9 +455,46 @@ function Hotbar.start(gui: ScreenGui)
 	local dock, slots, bagHit, panel = ui.dock, ui.slots, ui.bagHit, ui.panel
 	local hint, counter, clearBtn, grid, emptyLabel = ui.hint, ui.counter, ui.clearBtn, ui.grid, ui.emptyLabel
 	local tabs, title = ui.tabs, ui.title
+	local sortBtn, bestBtn = ui.sortBtn, ui.bestBtn
 	local tab = "seed"       -- активная закладка сетки
 	clearBtn.Activated:Connect(function()
 		task.spawn(function() pcall(function() Net.fn("StowItem"):InvokeServer("all") end) end)
+	end)
+	-- порядок карточек: новые сверху / дороже сверху / реже сверху
+	local SORTS = { { id = "date", text = "SORT: NEWEST" }, { id = "value", text = "SORT: VALUE" }, { id = "rarity", text = "SORT: RAREST" } }
+	local sortIdx = 1
+	local RANK = { Legendary = 5, Epic = 4, Rare = 3, Uncommon = 2, Common = 1 }
+	local function sortItems(list)
+		local mode = SORTS[sortIdx].id
+		if mode == "value" then
+			table.sort(list, function(a, b)
+				local ia, ib = a.income or a.sell or 0, b.income or b.sell or 0
+				if ia ~= ib then return ia > ib end
+				return (a.uid or 0) > (b.uid or 0)
+			end)
+		elseif mode == "rarity" then
+			table.sort(list, function(a, b)
+				local ra, rb = RANK[a.rarity] or 0, RANK[b.rarity] or 0
+				if ra ~= rb then return ra > rb end
+				local ma = (Seeds.mutation(a.mutation) or {}).mult or 1
+				local mb = (Seeds.mutation(b.mutation) or {}).mult or 1
+				if ma ~= mb then return ma > mb end
+				return (a.uid or 0) > (b.uid or 0)
+			end)
+		else
+			table.sort(list, function(a, b) return (a.uid or 0) > (b.uid or 0) end)
+		end
+	end
+	local busyBest = false
+	bestBtn.Activated:Connect(function()
+		if busyBest then return end
+		busyBest = true
+		Audio.play("ui_click")
+		task.spawn(function()
+			pcall(function() Net.fn("EquipBest"):InvokeServer() end)
+			task.wait(0.5)
+			busyBest = false
+		end)
 	end)
 
 	local beginDrag   -- объявлен ниже, сетка зовёт его из своих ячеек
@@ -482,8 +539,10 @@ function Hotbar.start(gui: ScreenGui)
 		local list = {}
 		if tab == "seed" then
 			for _, s in ipairs(snap.backpack or {}) do if s.stored ~= false then table.insert(list, s) end end
+			sortItems(list)
 		elseif tab == "plant" then
 			for _, s in ipairs(snap.storage or {}) do if s.stored ~= false then table.insert(list, s) end end
+			sortItems(list)
 		else
 			local ids = {}
 			for id in pairs(snap.gearStowed or {}) do table.insert(ids, id) end
@@ -499,6 +558,9 @@ function Hotbar.start(gui: ScreenGui)
 			if on then title.Text = t.spec.label:upper() end
 		end
 		counter.Text = ("%d / %d"):format(snap.hotbarUsed or 0, snap.hotbarMax or N)
+		sortBtn.Text = SORTS[sortIdx].text
+		sortBtn.Visible = tab ~= "gear"
+		bestBtn.Visible = tab == "plant"
 		emptyLabel.Visible = #list == 0
 		emptyLabel.Text = EMPTY[tab] or ""
 		local keep = {}
@@ -549,6 +611,11 @@ function Hotbar.start(gui: ScreenGui)
 			end
 		end)
 	end
+	sortBtn.Activated:Connect(function()
+		sortIdx = sortIdx % #SORTS + 1
+		Audio.play("ui_click")
+		rebuildGrid()
+	end)
 
 	----------------------------------------------------------------
 	-- Порядок и отрисовка слотов

@@ -113,6 +113,9 @@ end
 -- едет вместе с ней: срок читается с соседнего огорода, не со всей базы.
 -- Клиент гасит все PlotTag у себя, если выключено в настройках (plotTags).
 local TAG_DISTANCE = 300
+-- 42 → 84 (16 сентября 2026, ночь; владелец: «подними надпись над базой
+-- игроков в 2 раза от того, что сейчас») → 100 («и ещё чуть-чуть подними»)
+local TAG_RAISE = 100   -- высота якоря над грядкой, студов
 function Plots.tag(plot: Instance): BillboardGui?
 	local anchor = plot:FindFirstChild("PlotTagAnchor")
 	return anchor and anchor:FindFirstChild("PlotTag") :: BillboardGui?
@@ -121,16 +124,20 @@ end
 local function label(plot: Instance, text: string?)
 	local anchor = plot:FindFirstChild("PlotTagAnchor")
 	if not anchor then
-		local c = Plots.center(plot)
-		local top = (tonumber(plot:GetAttribute("SoilTop")) or 3) + 24
 		anchor = Instance.new("Part")
 		anchor.Name = "PlotTagAnchor"
 		anchor.Size = Vector3.new(1, 1, 1)
 		anchor.Transparency = 1
 		anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
-		anchor.CFrame = CFrame.new(c.X, top, c.Z)
 		anchor.Parent = plot
 	end
+	-- Высота ставится КАЖДЫЙ раз, а не только при создании: якорь мог остаться
+	-- в месте от прошлого запуска, и новая высота иначе не доехала бы.
+	-- +42 над грядкой (было +24 — табличка сидела прямо на колпаках стоек;
+	-- владелец, 15 сентября 2026: «надпись, чей это огород, подними выше»).
+	local c = Plots.center(plot)
+	local top = (tonumber(plot:GetAttribute("SoilTop")) or 3) + TAG_RAISE
+	anchor.CFrame = CFrame.new(c.X, top, c.Z)
 	local old = anchor:FindFirstChild("PlotTag")
 	if old then old:Destroy() end
 	if not text then return end

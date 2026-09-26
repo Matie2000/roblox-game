@@ -14,14 +14,17 @@ local Plants = require(ReplicatedStorage.Shared.Plants)
 local Seeds = {}
 
 ----------------------------------------------------------------
--- Что выпадает из норы какого размера
+-- Что выпадает из норы
 ----------------------------------------------------------------
--- Размер норы и есть редкость: крошечная — Common (слоты 1–2), малая —
--- Uncommon (3–4), средняя — Rare (5–6), крупная — Epic (7), колоссальная —
--- Legendary (8). Полосы НЕ перекрываются: владелец задал одну лестницу
--- на редкость и на размер (62.4 / 25 / 10 / 2.5 / 0.1 %), и при
--- перекрытии она не сходилась бы. Прежние полосы 1–3 / 2–5 / 4–6 / 6–7
--- давали «мелкая нора изредка радует» — снято.
+-- До 15 сентября 2026 размер норы и был редкостью: крошечная — Common
+-- (слоты 1–2), малая — Uncommon (3–4), средняя — Rare (5–6), крупная —
+-- Epic (7), колоссальная — Legendary (8), одна лестница на обе таблицы.
+-- Теперь редкость и размер — независимые броски (Seeds.rarityWeights
+-- ниже), а полосы остались только призам.
+-- ПОЛОСЫ РАЗМЕР → РЕДКОСТЬ — ТОЛЬКО ДЛЯ ПРИЗОВ (дейлик, коды): там награда
+-- задана размером, и «семечко из средней норы» обязано значить Rare, иначе
+-- седьмой день недели отдавал бы яблоню. НОРЫ НА КАРТЕ по ним больше
+-- не бросаются — см. Seeds.rarityWeights ниже.
 Seeds.bands = {
 	[1] = { 1, 2 },   -- tiny     -> Common
 	[2] = { 3, 4 },   -- small    -> Uncommon
@@ -36,13 +39,103 @@ Seeds.rarity = {
 	[9] = "Secret", [10] = "Secret",
 }
 
--- СЕКРЕТЫ — слоты 9 и 10, только из колоссальной норы и из легендарного
+-- РЕДКОСТЬ, РАЗМЕР И МУТАЦИЯ — ТРИ НЕЗАВИСИМЫХ БРОСКА (15 сентября 2026,
+-- после выпуска; владелец: «у каждого семечка свой шанс на размер и свой
+-- на мутацию; не должно быть такого, что редкое — обязательно большое;
+-- шансы не меняй»). Раньше размер норы и был редкостью (крошечная — только
+-- обычные, колоссальная — легендарка), и редкое всегда выходило огромным.
+-- Теперь редкость бросается своими весами — ТЕМИ ЖЕ числами, что стоят
+-- у размеров в Config.spotSizes, поэтому итоговые шансы редкостей не
+-- сдвинулись ни на долю: Common 64.5 %, Uncommon 25 %, Rare 10 %, Epic
+-- 0.5 %, Legendary 0.1 % (внутри — секрет по secretShare там, где он
+-- есть). Размер — своим броском (Config.rollSpot), мутация — своим.
+-- Обычное семечко бывает колоссальным, легендарное — крошечным; цвет
+-- света в норе говорит редкость, размер норы — величину и множитель.
+-- Epic 0.5 % → 2 % (16 сентября 2026, ночь; владелец: «увеличь шансы на епик,
+-- очень редко спавнится, но не урезай шанс на легу и секрет»): вес 500 →
+-- 2 000 за счёт Common (64.5 % → 63 %), Legendary 100 и доля секрета в ней
+-- не тронуты — сумма та же, 100 100.
+-- Epic 2 % → 3.5 %, Legendary 0.1 % → 0.14 % (17 сентября 2026; владелец:
+-- «повысь шанс на епик, чуть-чуть на легу и немного на секрет»): веса
+-- 3 500 и 140 за счёт Common (63 % → 61.46 %), сумма та же; секрет —
+-- доля в легендарке secretShare 0.20 → 0.24, итого секрет на нору
+-- 0.02 % → 0.034 %, чистая легендарка 0.08 % → 0.106 %.
+Seeds.rarityWeights = {
+	{ tier = "Common",    weight = 61460 },
+	{ tier = "Uncommon",  weight = 25000 },
+	{ tier = "Rare",      weight = 10000 },
+	{ tier = "Epic",      weight = 3500 },
+	{ tier = "Legendary", weight = 140 },
+}
+Seeds.rarityTotal = 100100
+-- Слоты каждой редкости (секреты — 9 и 10 — идут через Legendary и secretShare).
+Seeds.tierSlots = {
+	Common = { 1, 2 }, Uncommon = { 3, 4 }, Rare = { 5, 6 }, Epic = { 7, 7 }, Legendary = { 8, 8 },
+}
+
+-- mods — правки события (EventCatalog.scatterMods): { Epic = 2, Legendary = 3 }
+-- множат веса этих редкостей, остальное нормируется само
+function Seeds.rollRarity(rng: Random, mods): string
+	local weights = Seeds.rarityWeights
+	local total = Seeds.rarityTotal
+	if type(mods) == "table" then
+		total = 0
+		for _, r in ipairs(weights) do total += r.weight * (mods[r.tier] or 1) end
+	end
+	local roll = rng:NextNumber(0, total)
+	local acc = 0
+	for _, r in ipairs(weights) do
+		acc += r.weight * (type(mods) == "table" and (mods[r.tier] or 1) or 1)
+		if roll <= acc then return r.tier end
+	end
+	return "Common"
+end
+
+function Seeds.rarityChance(tier: string): number
+	for _, r in ipairs(Seeds.rarityWeights) do
+		if r.tier == tier then return r.weight / Seeds.rarityTotal end
+	end
+	return 0
+end
+
+-- СВЕЧЕНИЕ НОРЫ — В ЦВЕТ РЕДКОСТИ (15 сентября 2026; владелец: «если
+-- семечко редкое — синим, обычное — белым, и каждое своим цветом, чтобы
+-- игрок заранее знал, что там за семечко»). Обычная светится белым, как
+-- светились все норы до этого; остальные — теми же цветами редкости, что
+-- в индексе и рюкзаке (Theme.rarity), чтобы цвет читался одинаково везде.
+-- Мутацию свечение по-прежнему НЕ выдаёт: её узнают, выкопав.
+Seeds.rarityGlow = {
+	Common = Color3.fromRGB(255, 255, 252),
+	Uncommon = Color3.fromRGB(78, 204, 60),
+	Rare = Color3.fromRGB(52, 122, 240),
+	Epic = Color3.fromRGB(178, 62, 224),
+	Legendary = Color3.fromRGB(240, 194, 30),
+	-- секрет — ЧЁРНЫЙ (22 сентября 2026; владелец: «сделай её чёрной,
+	-- а не красной»): тёмное пятно в жерле и чёрный столб без эмиссии
+	Secret = Color3.fromRGB(22, 20, 28),
+}
+
+function Seeds.glowFor(slot: number): Color3
+	return Seeds.rarityGlow[Seeds.rarity[slot] or "Common"] or Seeds.rarityGlow.Common
+end
+
+-- СЕКРЕТЫ — слоты 9 и 10, только вместо легендарки: из броска редкости
+-- (любой размер норы), из колоссального приза и из легендарного
 -- события; сначала были «в пять раз реже легендарок» (1/6), с 15 сентября
 -- 2026 по слову владельца — «когда прокает легендарка, с шансом 10 %
 -- секретка, с 90 % легендарка»: второй бросок внутри события. Где секрета
 -- два (кристаллы, вулкан), эта доля делится 2:1 — второй слот реже
 -- первого. На лугу и в пустыне секретов нет, там всегда легендарка.
-Seeds.secretShare = 0.10
+-- 0.10 → 0.20 (16 сентября 2026, ночь; владелец: «шанс того, что вместо
+-- леги секретка заспавнится при обновлении локи, — 20 процентов»).
+-- 0.20 → 0.24 (17 сентября 2026; владелец: «немного на секрет»).
+-- 0.24 → 0.27 в обычном броске и 0.34 у события раскладки (22 сентября
+-- 2026; владелец: «чуть больше шанс на секретку с обновлением локации
+-- и совсем чуть-чуть поднял как обычный спавн»): доли разведены —
+-- rollTop (событие) берёт secretEventShare, бросок редкости и колоссальный
+-- приз — secretShare.
+Seeds.secretShare = 0.27
+Seeds.secretEventShare = 0.34
 Seeds.secretWeights = { 2, 1 }
 
 -- Мутация решается при раскладке норы и больше не меняется. Множитель
@@ -57,16 +150,28 @@ Seeds.secretWeights = { 2, 1 }
 -- в прежних пропорциях (золото 51.5 % мутаций, алмаз 25.8, плазма 11.9,
 -- расплав 6.0, радиация 2.8, тень 2.0). Было 25.2 %, потом 20 %; владелец
 -- (сентябрь 2026): «шанс мутации уменьшаем с 20 до 10 процентов».
+-- МНОЖИТЕЛИ ВДВОЕ (16 сентября 2026, вечер; владелец: «очень быстро
+-- проходишь игру — с мутацией и размером»; выбрал «джекпот вдвое»):
+-- ×2 / 4 / 6 / 10 / 20 / 35 → ×1.5 / 3 / 4 / 6 / 10 / 15, вместе
+-- с Config.sizeMult 1…15 → 1…6. Шансы не тронуты.
+-- ШАНС МУТАЦИИ 10 % → 45 % (16 сентября 2026, ночь; владелец: «увеличь шанс
+-- появления мутации на семечки до 45 процентов»): веса шести мутаций
+-- умножены на 4.5477 (в сумме 90 000 из 200 000), пропорции между ними
+-- те же: золото 23.4 % всех семечек, алмаз 11.7, плазма 5.4, расплав 2.7,
+-- радиация 1.3, тень 0.46 %.
 Seeds.mutations = {
-	{ id = "none",        label = "None",        weight = 180210, mult = 1,  color = Color3.fromRGB(196, 202, 214) },
-	{ id = "golden",      label = "Golden",      weight =  10300, mult = 2,  color = Color3.fromRGB(250, 190,  56) },
-	{ id = "diamond",     label = "Diamond",     weight =   5160, mult = 4,  color = Color3.fromRGB( 96, 210, 250) },
-	{ id = "plasma",      label = "Plasma",      weight =   2380, mult = 6,  color = Color3.fromRGB(226,  86, 226) },
-	{ id = "molten",      label = "Molten",      weight =   1190, mult = 10, color = Color3.fromRGB(250, 104,  52) },
-	{ id = "radioactive", label = "Radioactive", weight =    560, mult = 20, color = Color3.fromRGB(186, 246,  74) },
+	-- шанс мутации 45 % → 30 % (19 сентября 2026; владелец: «поменяй 45
+	-- на 30»): none 110 000 → 140 000, шесть мутаций ×2/3, пропорции те же
+	{ id = "none",        label = "None",        weight = 140000, mult = 1,   color = Color3.fromRGB(196, 202, 214) },
+	{ id = "golden",      label = "Golden",      weight =  31227, mult = 1.5, color = Color3.fromRGB(250, 190,  56) },
+	{ id = "diamond",     label = "Diamond",     weight =  15644, mult = 3,   color = Color3.fromRGB( 96, 210, 250) },
+	{ id = "plasma",      label = "Plasma",      weight =   7216, mult = 4,   color = Color3.fromRGB(226,  86, 226) },
+	{ id = "molten",      label = "Molten",      weight =   3608, mult = 6,   color = Color3.fromRGB(250, 104,  52) },
+	{ id = "radioactive", label = "Radioactive", weight =   1698, mult = 10,  color = Color3.fromRGB(186, 246,  74) },
 	-- тень 0.205 % → 0.10 % (15 сентября 2026, владелец: «Shadow 0.21, а
 	-- радиоактивная 0.28 — пусть тень 0.1»); разница ушла в none
-	{ id = "shadow",      label = "Shadow",      weight =    200, mult = 35, color = Color3.fromRGB( 92,  84, 132) },
+	-- тень ×15 → ×25 (16 сентября 2026, ночь; владелец: «чтобы шадоу давала x25»)
+	{ id = "shadow",      label = "Shadow",      weight =    607, mult = 25,  color = Color3.fromRGB( 92,  84, 132) },
 }
 Seeds.mutationTotal = 200000
 
@@ -92,7 +197,8 @@ for biome, set in pairs(Plants.biomes) do
 	table.sort(slotsOf[biome])
 end
 
-Seeds.biomeCount = 8
+-- 10 с 20 сентября 2026: космос (9) и небесные острова (10)
+Seeds.biomeCount = 10
 
 -- Человеческое имя вида берётся из имени модели растения: KapokTree -> Kapok Tree.
 local function pretty(name: string): string
@@ -155,8 +261,22 @@ Seeds.growTiers = {
 -- 0.55 → 1.65 (15 сентября 2026; владелец: «с начальных деревьев по 0.5–0.6
 -- в секунду — очень мало, денег очень мало, сделаем просто больше»): весь
 -- ряд ×3, цены лестниц не тронуты — экономика едет втрое быстрее целиком.
+--
+-- ШАГ ЛОКАЦИИ 5.75 → 4 (16 сентября 2026; владелец: «деревья со следующих
+-- локаций пусть дают не так много денег — с мутацией и размером игра
+-- проходится очень быстро»). Луг не тронут (его только что поднимали
+-- втрое), дальше каждая локация богаче предыдущей вчетверо, а не в 5.75:
+-- пустыня ×0.70 от прежнего, джунгли ×0.48, океан ×0.34, сакура ×0.23,
+-- грибы ×0.16, пещера ×0.11, вулкан ×0.08 — коммон вулкана 27 034/с
+-- вместо 342 955, сердце огня 257 600/с вместо 3.27M. Правило сверху
+-- смягчилось, но держится: коммон новой локации на 10 % выше ПЕРВОГО
+-- Rare старой (слот 5, ×3.63), а второе Rare (слот 6, ×5.0), Epic
+-- и Legendary старой остаются дороже — за дальней норой бежать есть
+-- зачем. Множители размера (×1…15) и мутации (×2…35) не тронуты: они
+-- и есть джекпот, а вот лестница локаций перестала возводить их
+-- в двухмиллионный размах — весь размах игры теперь ×156 140.
 Seeds.incomeScale = 1.65   -- денег в секунду у самого первого вида
-Seeds.incomeBiome = 5.75   -- во столько раз дороже каждая следующая локация
+Seeds.incomeBiome = 4      -- во столько раз дороже каждая следующая локация (было 5.75)
 Seeds.incomeSlot = 1.38    -- и каждый следующий слот внутри локации
 
 -- Сколько секунд дохода стоит собранное растение.
@@ -176,14 +296,18 @@ Seeds.incomeSlot = 1.38    -- и каждый следующий слот вну
 Seeds.sellSeconds = 300
 
 Seeds.meadowGrowMult = 0.5   -- луг: срок роста вдвое короче
+-- Все сроки ÷1.5 (16 сентября 2026, ночь; владелец: «уменьши время
+-- вылупления всех семечек в 1.5 раза»): яблоня 30 → 20 с, сердце огня
+-- 57 → 38 мин, секреты 60–80 мин.
+Seeds.growScale = 1 / 1.5
 
 function Seeds.growSeconds(biome: number, slot: number): number
 	local rarity = Seeds.rarity[slot] or "Common"
 	local tier = Seeds.growTiers[rarity] or Seeds.growTiers.Common
 	-- второй слот тира (2, 4, 6) — верх по слоту; одиночные тиры — середина
 	local inTier = (slot == 7 or slot == 8) and 0.5 or ((slot % 2 == 0) and 1 or 0)
-	local u = 0.7 * (math.clamp(biome, 1, 8) - 1) / 7 + 0.3 * inTier
-	local seconds = tier[1] + (tier[2] - tier[1]) * u
+	local u = 0.7 * (math.clamp(biome, 1, Seeds.biomeCount) - 1) / (Seeds.biomeCount - 1) + 0.3 * inTier
+	local seconds = (tier[1] + (tier[2] - tier[1]) * u) * (Seeds.growScale or 1)
 	-- ЛУГ РАСТЁТ ВДВОЕ БЫСТРЕЕ (15 сентября 2026; владелец: «с первой
 	-- локации семечки в два раза быстрее, чтобы игрок без растений долго
 	-- не сидел — завлечение»): яблоня 60 → 30 с, подсолнух 40 → 20 мин.
@@ -341,28 +465,27 @@ local function secretsOf(biome: number): { number }
 	return out
 end
 
-function Seeds.rollSlot(biome: number, sizeIndex: number, rng: Random): number
-	local band = Seeds.bands[math.clamp(sizeIndex, 1, 5)]
-	-- колоссальная нора: сначала бросок «секрет или легендарка»
-	if sizeIndex >= 5 then
-		local secrets = secretsOf(biome)
-		if #secrets > 0 and rng:NextNumber() < Seeds.secretShare then
-			local total = 0
-			for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
-			local pick = rng:NextNumber() * total
-			for i, slot in ipairs(secrets) do
-				pick -= Seeds.secretWeights[i] or 1
-				if pick <= 0 then return slot end
-			end
-			return secrets[#secrets]
-		end
+-- Секрет вместо легендарки: secretShare, между двумя секретами — 2:1.
+local function rollSecret(biome: number, rng: Random): number?
+	local secrets = secretsOf(biome)
+	if #secrets == 0 or rng:NextNumber() >= Seeds.secretShare then return nil end
+	local total = 0
+	for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
+	local pick = rng:NextNumber() * total
+	for i, slot in ipairs(secrets) do
+		pick -= Seeds.secretWeights[i] or 1
+		if pick <= 0 then return slot end
 	end
+	return secrets[#secrets]
+end
+
+-- Случайный заполненный слот полосы; пустая полоса — ближайший снизу.
+local function slotInBand(biome: number, band: { number }, rng: Random): number
 	local pool = {}
 	for _, slot in ipairs(slotsOf[biome] or {}) do
 		if slot >= band[1] and slot <= band[2] then table.insert(pool, slot) end
 	end
 	if #pool == 0 then
-		-- полоса пустая: берём ближайший заполненный слот снизу
 		local best = slotsOf[biome][1]
 		for _, slot in ipairs(slotsOf[biome]) do
 			if slot <= band[2] then best = slot end
@@ -372,59 +495,74 @@ function Seeds.rollSlot(biome: number, sizeIndex: number, rng: Random): number
 	return pool[rng:NextInteger(1, #pool)]
 end
 
+-- Слот для НОРЫ: редкость своим броском, от размера не зависит.
+function Seeds.rollSlot(biome: number, rng: Random, rarityMods): number
+	local tier = Seeds.rollRarity(rng, rarityMods)
+	if tier == "Legendary" then
+		local secret = rollSecret(biome, rng)
+		if secret then return secret end
+	end
+	return slotInBand(biome, Seeds.tierSlots[tier] or Seeds.tierSlots.Common, rng)
+end
+
+-- Слот для ПРИЗА по размеру награды (дейлик, коды): прежняя лестница
+-- размер → редкость, колоссальный приз — легендарка или секрет.
+function Seeds.rollSlotForSize(biome: number, sizeIndex: number, rng: Random): number
+	local band = Seeds.bands[math.clamp(sizeIndex, 1, 5)]
+	if sizeIndex >= 5 then
+		local secret = rollSecret(biome, rng)
+		if secret then return secret end
+	end
+	return slotInBand(biome, band, rng)
+end
+
 ----------------------------------------------------------------
 -- Шансы
 ----------------------------------------------------------------
--- Полосы размеров ПЕРЕКРЫВАЮТСЯ: слот 2 отдаёт и крошечная нора, и малая,
--- слот 6 — сразу три размера. Поэтому шанс вида это СУММА по всем размерам,
--- которые его дают, а не один множитель. Внутри полосы слоты равновероятны,
--- и делить надо на число заполненных слотов биома в этой полосе — у луга
--- пятый слот пуст, и без этого арифметика врёт.
+-- Три броска независимы, и шанс экземпляра — произведение: P(редкость) /
+-- число заполненных слотов этой редкости в биоме × P(размер) × P(мутация).
+-- Легендарка в биоме с секретами делит свой вес с ними по secretShare.
+-- Событие раскладки (Config.legendary) в шанс не входит — оно объявляется
+-- отдельно и на карточку «1 из N» не давит, как и раньше.
+local function slotShare(biome: number, slot: number): number
+	local tier = Seeds.rarity[slot]
+	if not tier then return 0 end
+	local secrets = secretsOf(biome)
+	if tier == "Secret" then
+		local total, mine = 0, 0
+		for k, s in ipairs(secrets) do
+			local w = Seeds.secretWeights[k] or 1
+			total += w
+			if s == slot then mine = w end
+		end
+		if mine == 0 then return 0 end
+		return Seeds.rarityChance("Legendary") * Seeds.secretShare * mine / total
+	end
+	local band = Seeds.tierSlots[tier]
+	local pool = 0
+	for _, s in ipairs(slotsOf[biome] or {}) do
+		if s >= band[1] and s <= band[2] then pool += 1 end
+	end
+	if pool == 0 then return 0 end
+	local per = Seeds.rarityChance(tier)
+	if tier == "Legendary" and #secrets > 0 then per *= (1 - Seeds.secretShare) end
+	return per / pool
+end
+
+-- Шанс вида по размерам норы: каждая строка — размер и шанс «этот вид
+-- в норе этого размера». Сумма строк — шанс вида вообще.
 function Seeds.sizeOdds(biome: number, slot: number): { { size: number, chance: number } }
 	local rows = {}
-	local secrets = secretsOf(biome)
+	local share = slotShare(biome, slot)
 	for i, spec in ipairs(Config.spotSizes) do
-		local band = Seeds.bands[i]
-		local pool = 0
-		local inside = false
-		for _, s in ipairs(slotsOf[biome] or {}) do
-			if s >= band[1] and s <= band[2] then
-				pool += 1
-				if s == slot then inside = true end
-			end
-		end
-		-- Колоссальная — событие, а не бросок: её вес ноль, а шанс
-		-- на ОДНУ нору считается от шанса события, делённого на среднее
-		-- число нор раскладки — так карточка честно пишет «1 из N».
-		local per = spec.weight / Config.spotTotalWeight
-		if spec.weight == 0 and Config.legendary then
-			local avg = 0
-			for _, z in ipairs(Config.zones) do avg += (z.spots[1] + z.spots[2]) / 2 end
-			per = Config.legendary.chance / math.max(1, avg)
-		end
-		if inside and pool > 0 then
-			-- из колоссальной легендарка выпадает, только если не выпал секрет
-			if i == 5 and #secrets > 0 then per *= (1 - Seeds.secretShare) end
-			table.insert(rows, { size = i, chance = per / pool })
-		elseif i == 5 and slot >= 9 then
-			local total, mine = 0, 0
-			for k, s in ipairs(secrets) do
-				local w = Seeds.secretWeights[k] or 1
-				total += w
-				if s == slot then mine = w end
-			end
-			if mine > 0 then
-				table.insert(rows, { size = 5, chance = per * Seeds.secretShare * mine / total })
-			end
-		end
+		table.insert(rows, { size = i, chance = share * spec.weight / Config.spotTotalWeight })
 	end
 	return rows
 end
 
 -- Итоговый шанс вида, при желании с конкретной мутацией.
 function Seeds.odds(biome: number, slot: number, mutation: string?): number
-	local total = 0
-	for _, row in ipairs(Seeds.sizeOdds(biome, slot)) do total += row.chance end
+	local total = slotShare(biome, slot)
 	if mutation then
 		local m = Seeds.mutation(mutation)
 		total *= (m and m.weight or 0) / Seeds.mutationTotal
@@ -434,15 +572,11 @@ end
 
 -- Шанс РОВНО ТАКОГО экземпляра: вид, размер норы и мутация вместе. Для
 -- карточки на складе (владелец: «чтобы процент рассчитывался вместе
--- с мутацией и с размером»). Размер, который этот слот не даёт (старые
--- записи), считается по всем размерам.
+-- с мутацией и с размером»). Без размера — по всем размерам.
 function Seeds.oddsExact(biome: number, slot: number, mutation: string?, size: number?): number
-	local total, exact = 0, nil
-	for _, row in ipairs(Seeds.sizeOdds(biome, slot)) do
-		total += row.chance
-		if row.size == size then exact = row.chance end
-	end
-	local chance = exact or total
+	local chance = slotShare(biome, slot)
+	local spec = size and Config.spotSizes[size]
+	if spec then chance *= spec.weight / Config.spotTotalWeight end
 	local m = Seeds.mutation(mutation)
 	return chance * ((m and m.weight or 0) / Seeds.mutationTotal)
 end
@@ -457,7 +591,25 @@ function Seeds.oddsText(chance: number): string
 	return "1 in " .. (out:gsub("^,", ""))
 end
 
-function Seeds.rollMutation(rng: Random): string
+-- noneShare — доля БЕЗ мутации на это событие (шторм: 0.55 → 0.20).
+-- Тень НЕ растёт: её вес заморожен, пять обычных мутаций делят остаток
+-- в прежних пропорциях — джекпот остаётся джекпотом.
+function Seeds.rollMutation(rng: Random, noneShare: number?): string
+	if type(noneShare) == "number" then
+		local T = Seeds.mutationTotal
+		local shadow = Seeds.mutation("shadow").weight
+		local none = Seeds.mutation("none").weight
+		local noneW = math.clamp(noneShare, 0, 1) * T
+		local scale = (T - noneW - shadow) / math.max(1, T - none - shadow)
+		local roll = rng:NextNumber(0, T)
+		local acc = 0
+		for _, m in ipairs(Seeds.mutations) do
+			local w = m.id == "none" and noneW or (m.id == "shadow" and shadow or m.weight * scale)
+			acc += w
+			if roll <= acc then return m.id end
+		end
+		return "none"
+	end
 	local roll = rng:NextInteger(1, Seeds.mutationTotal)
 	local acc = 0
 	for _, m in ipairs(Seeds.mutations) do
@@ -476,7 +628,7 @@ end
 -- а редкость семечка внутри держится этим броском, а не размером.
 function Seeds.rollTop(biome: number, rng: Random): number
 	local secrets = secretsOf(biome)
-	if #secrets > 0 and rng:NextNumber() < Seeds.secretShare then
+	if #secrets > 0 and rng:NextNumber() < Seeds.secretEventShare then
 		local total = 0
 		for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
 		local pick = rng:NextNumber() * total
@@ -491,6 +643,68 @@ function Seeds.rollTop(biome: number, rng: Random): number
 		if slot <= 8 then best = math.max(best, slot) end
 	end
 	return best
+end
+
+-- НАГРАДЫ ЗА ИНДЕКС (17 сентября 2026; владелец: «за индекс, чтобы
+-- открывалось больше мест, и с каждой локацией награды лучше и лучше»).
+-- Собрал все обычные породы локации (слоты 1–8, секреты не считаются —
+-- они отдельная охота) — забираешь во вкладке локации в INDEX: +1 место
+-- в саду (поверх купленных: `bonusSlots`), деньги — час полного сада
+-- из второго Rare этой локации (×8, ×3600), очки скорости — 200k × 3
+-- за локацию. Собрал все восемь — сверху СЕКРЕТНОЕ семечко случайной
+-- локации (Seeds.rollAnySecret). Числа считаются здесь, чтобы карточка
+-- и выдача (Garden.claimIndex) никогда не разошлись.
+Seeds.indexSlots = 1
+Seeds.indexPointsBase = 200000
+Seeds.indexPointsGrowth = 3
+
+local function round2(n: number): number
+	if n <= 0 then return 0 end
+	local mag = 10 ^ (math.floor(math.log10(n)) - 1)
+	return math.floor(n / mag + 0.5) * mag
+end
+
+function Seeds.indexReward(biome: number)
+	return {
+		slots = Seeds.indexSlots,
+		money = round2(Seeds.income(biome, 6) * 8 * 3600),
+		points = math.floor(Seeds.indexPointsBase * Seeds.indexPointsGrowth ^ (biome - 1)),
+	}
+end
+
+-- Сколько обычных пород локации открыто: found, total (у луга 7 — пятый
+-- слот пуст). known — словарь «биом:слот» из профиля.
+function Seeds.indexProgress(known, biome: number): (number, number)
+	local found, total = 0, 0
+	for _, slot in ipairs(slotsOf[biome] or {}) do
+		if slot <= 8 then
+			total += 1
+			if type(known) == "table" and known[("%d:%d"):format(biome, slot)] then found += 1 end
+		end
+	end
+	return found, total
+end
+
+-- СЛУЧАЙНЫЙ СЕКРЕТ ИЗ СЛУЧАЙНОЙ ЛОКАЦИИ — под код (16 сентября 2026;
+-- владелец: «код на рандомную секретку из рандомной локи»). Локация —
+-- поровну между теми, где секрет вообще есть (джунгли, океан, сакура,
+-- грибы, пещера, вулкан; луг и пустыня без секретов), слот внутри —
+-- как у события, 2:1 в пользу первого. Возвращает биом и слот.
+function Seeds.rollAnySecret(rng: Random): (number, number)
+	local biomes = {}
+	for biome = 1, Seeds.biomeCount do
+		if #secretsOf(biome) > 0 then table.insert(biomes, biome) end
+	end
+	local biome = biomes[rng:NextInteger(1, #biomes)]
+	local secrets = secretsOf(biome)
+	local total = 0
+	for i in ipairs(secrets) do total += Seeds.secretWeights[i] or 1 end
+	local pick = rng:NextNumber() * total
+	for i, slot in ipairs(secrets) do
+		pick -= Seeds.secretWeights[i] or 1
+		if pick <= 0 then return biome, slot end
+	end
+	return biome, secrets[#secrets]
 end
 
 -- Шансы LUCKY SEED (то же, что бросает rollTop) для локации: список
@@ -515,12 +729,16 @@ function Seeds.luckyOdds(biome: number): { { slot: number, rarity: string, share
 	return list
 end
 
-function Seeds.roll(biome: number, sizeIndex: number, rng: Random)
-	local slot = Seeds.rollSlot(biome, sizeIndex, rng)
+-- bySize = true — приз: редкость идёт за размером награды (дейлик, коды).
+-- Без флага — нора: редкость своим броском, размер лишь записывается.
+-- mods — правки события раскладки: { noneShare, rarity } (EventCatalog).
+function Seeds.roll(biome: number, sizeIndex: number, rng: Random, bySize: boolean?, mods)
+	local slot = bySize and Seeds.rollSlotForSize(biome, sizeIndex, rng)
+		or Seeds.rollSlot(biome, rng, type(mods) == "table" and mods.rarity or nil)
 	return {
 		biome = biome,
 		slot = slot,
-		mutation = Seeds.rollMutation(rng),
+		mutation = Seeds.rollMutation(rng, type(mods) == "table" and mods.noneShare or nil),
 		size = sizeIndex,
 	}
 end

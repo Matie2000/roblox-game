@@ -168,6 +168,19 @@ local function spin()
 	end
 end
 
+-- Кадровый цикл заводится один раз — первой миниатюрой, которой он нужен,
+-- всё равно какой: растению (make) или готовой модели (fromModel). Раньше
+-- его заводил только make, и витрина, открытая раньше первого растения
+-- на экране, стояла бы без вращения.
+local function ensureSpin()
+	if started then return end
+	started = true
+	RunService.RenderStepped:Connect(function()
+		local ok, err = pcall(spin)
+		if not ok then warn("[Thumb] " .. tostring(err)) end
+	end)
+end
+
 -- Построить миниатюру. Возвращает ViewportFrame, уже вложенный в parent,
 -- или nil, если вида нет в реестре.
 -- opts: { spin = boolean, small = boolean }
@@ -212,19 +225,49 @@ function Thumb.make(parent: Instance, biome: number, slot: number, kind: string,
 	vp.CurrentCamera = cam
 
 	live[vp] = { cam = cam, at = cf.Position, dist = dist, spin = opts.spin == true }
-	if not started then
-		started = true
-		RunService.RenderStepped:Connect(function()
-			local ok, err = pcall(spin)
-			if not ok then warn("[Thumb] " .. tostring(err)) end
-		end)
-	end
+	ensureSpin()
 	return vp
+end
+
+-- Модель вещи гира из её Tool-а — для вьюпорта (витрина GEAR SHOP;
+-- хотбар делает то же у себя в gearThumb). Клон видимых деталей без
+-- невидимой ручки, без сварок, аттачментов и эффектов — вьюпорт их
+-- всё равно не рисует, а сварка тянула бы за собой ручку. Всё заякорено.
+-- Клон увеличен вчетверо: кадр (frame) не берёт детали мельче полутора
+-- студов — мошкару крон, — а вещь гира вся из таких, и без масштаба
+-- камера кадрировала бы пустоту. Вьюпорту масштаб безразличен.
+local GEAR_SCALE = 4
+function Thumb.toolModel(tool: Tool): Model?
+	local model = Instance.new("Model")
+	model.Name = tool.Name ~= "" and tool.Name or "Gear"
+	local n = 0
+	for _, p in ipairs(tool:GetChildren()) do
+		if p:IsA("BasePart") and p.Transparency < 0.99 then
+			local c = p:Clone()
+			for _, d in ipairs(c:GetChildren()) do
+				if not (d:IsA("SpecialMesh") or d:IsA("Decal") or d:IsA("Texture")) then
+					d:Destroy()
+				end
+			end
+			c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow = true, false, false, false, false
+			c.Parent = model
+			n += 1
+		end
+	end
+	if n == 0 then
+		model:Destroy()
+		return nil
+	end
+	model:ScaleTo(GEAR_SCALE)
+	return model
 end
 
 -- Миниатюра ПРОИЗВОЛЬНОЙ модели, уже готовой (гир в хотбаре: дюжина
 -- деталей вещи из руки). Модель забирается внутрь вьюпорта как есть,
 -- кадр и камера те же, что у растений.
+-- opts.fit — свой запас кадра вместо FIT: узкому гнезду (витрина гира,
+-- девять карточек в ряд) длинная вещь, повернувшись поперёк, вылезала
+-- бы за края — угол обзора вьюпорта вертикальный, по ширине его меньше.
 function Thumb.fromModel(parent: Instance, model: Model, opts: any?): ViewportFrame?
 	opts = opts or {}
 	local vp = Instance.new("ViewportFrame")
@@ -243,7 +286,7 @@ function Thumb.fromModel(parent: Instance, model: Model, opts: any?): ViewportFr
 
 	local cf, size = frame(model)
 	local big = math.max(size.X, size.Y, size.Z, 0.5)
-	local dist = (big * 0.5) / math.tan(math.rad(FOV / 2)) * FIT
+	local dist = (big * 0.5) / math.tan(math.rad(FOV / 2)) * (opts.fit or FIT)
 
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = FOV
@@ -251,6 +294,7 @@ function Thumb.fromModel(parent: Instance, model: Model, opts: any?): ViewportFr
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	live[vp] = { cam = cam, at = cf.Position, dist = dist, spin = opts.spin == true }
+	ensureSpin()
 	return vp
 end
 

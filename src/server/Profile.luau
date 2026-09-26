@@ -13,6 +13,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local EventCatalog = require(ReplicatedStorage.Shared.EventCatalog)
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
@@ -98,7 +99,7 @@ local function defaults()
 		-- Настройки. Клиентского хранилища в Roblox нет вообще, третьего
 		-- пути не существует: либо профиль, либо настройки не переживают
 		-- перезаход.
-		options = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false },
+		options = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false, lite = false },
 		-- Введённые коды. Словарь, а не массив: поиск без перебора, дубль
 		-- невозможен по построению. Значение — когда ввели.
 		codes = {},
@@ -115,6 +116,11 @@ local function defaults()
 		rarest = nil,
 		-- Бусты за Robux: id → unix-время конца (Robux.luau, Shops.boostActive).
 		boosts = {},
+		-- НАГРАДЫ ЗА ИНДЕКС: какие локации забраны («1» … «8», строкой —
+		-- DataStore словарь с числовыми ключами хранит криво) и сколько
+		-- мест в саду добавлено поверх купленных (Garden.slotsOf).
+		indexClaimed = {},
+		bonusSlots = 0,
 	}
 end
 
@@ -163,6 +169,8 @@ local function heal(data)
 	if type(data.chests) ~= "table" then data.chests = {} end
 	if type(data.known) ~= "table" then data.known = {} end
 	if type(data.boosts) ~= "table" then data.boosts = {} end
+	if type(data.indexClaimed) ~= "table" then data.indexClaimed = {} end
+	if type(data.bonusSlots) ~= "number" then data.bonusSlots = 0 end
 	if type(data.options) ~= "table" then data.options = {} end
 	for key, value in pairs(base.options) do
 		if data.options[key] == nil then data.options[key] = value end
@@ -296,6 +304,8 @@ function Profile.snapshot(data)
 				uid = s.uid, kind = s.kind, biome = s.biome, slot = s.slot, mutation = s.mutation,
 				stored = s.stored ~= false, size = s.size or 1,
 				label = info.label, rarity = info.rarity, sell = info.sell,
+				-- выкопанное семечко: сколько секунд роста осталось (Garden.uproot)
+				left = (s.kind ~= "plant" and tonumber(s.aged)) and math.max(0, info.grow - s.aged) or nil,
 				-- Доход нужен карточке на рынке: там рядом с ценой стоит
 				-- строка «$X/s», и без него она показывала честный ноль.
 				income = info.income,
@@ -305,6 +315,12 @@ function Profile.snapshot(data)
 	local garden = {}
 	local income = 0
 	local now = os.time()
+	-- Доход в слепке — с множителем 2x MONEY: интерфейс показывает то,
+	-- что капает на самом деле, а рядом с числом рисует «x2» (moneyMult).
+	-- Рост ×2 идёт через planted (Garden.tick), таймеры и так бегут вдвое
+	-- быстрее; growMult нужен только подписи «×2» у каждого семечка.
+	local moneyMult = Shops.boostMult(data, "money2x")
+	local growMult = (Shops.boostActive(data, "grow2x") and 2 or 1) * EventCatalog.mult("grow")
 	for i, e in ipairs(data.garden) do
 		local info = Seeds.info(e.biome, e.slot, e.mutation, e.size)
 		if info then
@@ -314,9 +330,9 @@ function Profile.snapshot(data)
 				label = info.label, rarity = info.rarity,
 				grow = info.grow, age = age,
 				ready = age >= info.grow,
-				income = info.income, sell = info.sell,
+				income = info.income * moneyMult, sell = info.sell,
 			})
-			if age >= info.grow then income += info.income end
+			if age >= info.grow then income += info.income * moneyMult end
 		end
 	end
 	-- Стоимость склада считается только по лежащему: то, что игрок взял в руки,
@@ -335,7 +351,12 @@ function Profile.snapshot(data)
 		storeUsed = #store,
 		hotbarUsed = hotbarUsed,
 		hotbarMax = HOTBAR,
-		slots = data.slots,
+		-- мест в саду: купленные плюс награды за индекс; купленные отдельно —
+		-- по ним витрина UPGRADES считает цену и «Now N of 8»
+		slots = data.slots + (data.bonusSlots or 0),
+		slotsBought = data.slots,
+		bonusSlots = data.bonusSlots or 0,
+		indexClaimed = data.indexClaimed or {},
 		speedTier = data.speedTier,
 		speedPoints = math.floor(data.speedPoints or 0),
 		walkSpeed = Shops.walkSpeed(data.speedPoints, Shops.tierMult(data.speedTier)),
@@ -349,6 +370,8 @@ function Profile.snapshot(data)
 		storageWorth = worth,
 		garden = garden,
 		income = income,
+		moneyMult = moneyMult,
+		growMult = growMult,
 		options = data.options,
 		-- Открытые виды: по ним карточки семечек решают, писать название
 		-- или «???», а индекс — рисовать вид или тёмный силуэт.
@@ -423,8 +446,35 @@ function Profile.load(player: Player)
 		-- сторы нет вовсе: это Studio без доступа к API, играть можно
 		data = heal(nil)
 	end
+	Profile.applyGrants(player, data)
 	live[player.UserId] = data
 	return data
+end
+
+-- ПОДАРКИ ПО СПИСКУ (16 сентября 2026; владелец по скринам двух игроков:
+-- «сделай ему x2 к скорости получаемой — и ему»). Прямая запись в DataStore
+-- живому игроку бесполезна: его сервер перезапишет профиль автосейвом.
+-- Поэтому подарок лежит в коде и выдаётся ОДИН РАЗ при загрузке профиля
+-- (отметка в data.granted), как только игрок зайдёт на сервер с этой
+-- версией. speedTier — та же ступень x2, что покупается за Robux;
+-- если ступень уже выше, ничего не трогаем.
+-- 11011001011t следом получил x16 («этому игроку выдай пас на 16x скорости»)
+-- — ступень 4 в Shops.tiers; ключ новый, чтобы выдалось поверх x2.
+Profile.GRANTS = {
+	[8465076147] = { key = "x2_2026_09_16", speedTier = 1 },    -- 11011001011k_alt13
+	[4108208186] = { key = "x16_2026_09_16", speedTier = 4 },   -- 11011001011t
+}
+
+function Profile.applyGrants(player: Player, data)
+	local grant = Profile.GRANTS[player.UserId]
+	if not grant then return end
+	if type(data.granted) ~= "table" then data.granted = {} end
+	if data.granted[grant.key] then return end
+	if grant.speedTier and (data.speedTier or 0) < grant.speedTier then
+		data.speedTier = grant.speedTier
+	end
+	data.granted[grant.key] = os.time()
+	print(("[Profile] подарок %s выдан %s"):format(grant.key, player.Name))
 end
 
 function Profile.save(player: Player)

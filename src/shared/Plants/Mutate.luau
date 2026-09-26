@@ -12,20 +12,29 @@
 -- и круче, чтобы тень была прям вау». Поэтому это ЛЕСТНИЦА: у каждой
 -- следующей мутации своё движение и на слой больше.
 --
---   golden      ×2   тёплые звёзды ВВЕРХ и золотые блики          2 слоя
---   diamond     ×4   снег-глиттер ВНИЗ, стелющийся иней, вспышки
---                    кристаллов, искрящееся кольцо у подножия      4 слоя
+--   golden      ×2   тёплые звёзды ВВЕРХ, золотые блики,
+--                    четырёхлучевые «твинклы»                        3 слоя
+--   diamond     ×4   СНЕЖИНКИ ВНИЗ, стелющийся иней, вспышки
+--                    кристаллов, мерцающие звёзды, искрящееся
+--                    кольцо у подножия                              5 слоёв
 --   plasma      ×6   фиолетовые языки огня по кроне, дуги-искры,
---                    пульсирующие шары плазмы, контур, лампа        5 слоёв
+--                    cel-РАЗРЯДЫ, пульсирующие шары плазмы,
+--                    контур, лампа                                   6 слоёв
 --   molten      ×10  угли вверх, дым, СЕРЫЙ ПЕПЕЛ падает, капли
---                    лавы вниз, жар у подножия, контур, лампа       7 слоёв
+--                    лавы вниз, жар у подножия, ЛАВОВАЯ ТРЕЩИНА
+--                    в земле, контур, лампа                          8 слоёв
 --   radioactive ×20  МИГАЮЩИЕ зелёные звёзды, споры, ядовитый
---                    туман, ПУЛЬС радиации из сердцевины, кольцо
---                    у подножия, контур, лампа                      8 слоёв
+--                    туман и тёмный ГАЗ, ПУЛЬС радиации из
+--                    сердцевины, кольцо у подножия, контур, лампа    9 слоёв
 --   shadow      ×35  дым, ВТЯГИВАЕМЫЙ в крону, чёрное пламя,
---                    фиолетовые огоньки, СТОЛБ ФИОЛЕТОВОГО СВЕТА
---                    в небо, звёзды, падающие с неба, искры бездны
---                    у подножия, контур, лампа                      10 слоёв
+--                    фиолетовые огоньки, ЧЁРНЫЕ ПРЯДИ вверх,
+--                    АККРЕЦИОННЫЙ ДИСК над кроной, СТОЛБ
+--                    ФИОЛЕТОВОГО СВЕТА в небо, звёзды, падающие
+--                    с неба, искры бездны у подножия, контур, лампа 12 слоёв
+--
+-- Слои с большой буквы в скобках — из паков владельца (18 сентября 2026,
+-- те же id, что в FX.TEX): снежинки вместо синего глиттера, cel-разряды,
+-- лавовая трещина, ядовитый дым-флипбук, аккреционный диск и пряди тени.
 --
 -- Под каждым — лужа тумана в цвет мутации: её видно с другого конца сада.
 -- Размеры и скорости считаются от коробки модели, поэтому одно описание
@@ -41,6 +50,14 @@ local TEX = {
 	flame = "rbxasset://textures/particles/fire_main.dds",       -- язык огня
 	orb = "rbxasset://textures/particles/explosion01_implosion_main.dds", -- мягкий шарик
 	core = "rbxasset://textures/particles/explosion01_core_main.dds",     -- горящий комок
+	-- из паков владельца (18 сентября 2026; те же id лежат в FX.TEX)
+	snowflake = "rbxassetid://12389944487",  -- резная снежинка (алмаз)
+	twinkle = "rbxassetid://10598374841",    -- четырёхлучевая звезда, мигает Squash-ом (золото)
+	bolt = "rbxassetid://16664675233",       -- cel-разряд 4×4 (плазма)
+	crack = "rbxassetid://17067057050",      -- лавовая трещина (расплав)
+	gas = "rbxassetid://10034873151",        -- ядовитый дым 8×8 loop (радиация)
+	disc = "rbxassetid://5726444189",        -- аккреционный диск чёрной дыры (тень)
+	void = "rbxassetid://11372606236",       -- чёрные размашистые пряди 4×4 (тень)
 }
 
 local SPHERE, DISC, BOX = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShape.Box
@@ -56,7 +73,12 @@ local SURFACE, VOLUME = Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmi
 -- модели S (sizeMid — середина жизни, для мигания); drag — торможение;
 -- alpha/alpha2 — прозрачность в начале и середине жизни; spin — вращение;
 -- inward — лететь внутрь, а не наружу; down — направление вниз (для
--- "top"/"sky"); flat — плоскость частицы поперёк скорости (лужа).
+-- "top"/"sky"); flat — плоскость частицы поперёк скорости (лужа);
+-- center — с точки в центре зоны, а не с её объёма (кольцо, трещина);
+-- fb/fbLoop/fbRate — флипбук (сетка 2/4/8, петля или один проход,
+-- кадров в секунду); squash — {начало, середина, конец} растяжения
+-- по вертикали (−1…1 — «твинкл»); spinOne — вращение в одну сторону;
+-- zoff — ZOffset, к камере (плоское над листвой).
 --
 -- Всё летит С ПОВЕРХНОСТИ кроны наружу, а не из её объёма: внутри кроны
 -- частицу съедает листва, и первая версия с объёмными эмиттерами
@@ -71,6 +93,11 @@ local LOOK = {
 				size = 0.09, size2 = 0.03, alpha = 0.0, alpha2 = 0.3, spin = 80 },
 			{ name = "Glints", tex = "spark", color = C(255, 236, 120), bright = 2.0,
 				rate = 1.6, life = 0.7, speed = 0.0, size = 0.13, size2 = 0.0, alpha = 0.0, spin = 0 },
+			-- четырёхлучевые «твинклы»: сжимаются Squash-ом из широкого в высокий
+			-- и гаснут — читаются с другого конца сада (vfx pack, Blue #5)
+			{ name = "Twinkle", tex = "twinkle", color = C(255, 240, 170), bright = 1.8,
+				rate = 3, life = 0.4, speed = 0.0, size = 0.14, size2 = 0.05, alpha = 0.5, alpha2 = 0.0,
+				squash = { -0.8, 0.6, -0.8 }, spin = 0, zoff = 0.6 },
 		},
 		pool = { color = C(255, 196, 60) },
 		-- без лампы и контура: золото и алмаз частые, лампы им не по бюджету
@@ -81,9 +108,16 @@ local LOOK = {
 			-- Поэтому алмаз — не свет, а ЦВЕТ: насыщенно-синие звёзды и голубая
 			-- дымка с малым свечением, они кроются поверх неба, а не складываются
 			-- с ним. Глиттер ПАДАЕТ, как снег: движение противоположно золоту
-			{ name = "Snow", tex = "spark", color = C(110, 175, 255), color2 = C(50, 110, 255), glow = 0.5, bright = 1.2,
+			-- (18 сентября 2026: снежинки вместо звёзд — «снег» стал снегом)
+			{ name = "Snow", tex = "snowflake", color = C(150, 200, 255), color2 = C(60, 120, 255), glow = 0.5, bright = 1.2,
 				rate = 22, life = 3.0, speed = 0.03, up = -0.03, drag = 1.0, spread = 30,
-				size = 0.11, size2 = 0.03, alpha = 0.0, alpha2 = 0.25, spin = 120 },
+				size = 0.1, size2 = 0.04, alpha = 0.0, alpha2 = 0.25, spin = 120 },
+			-- мерцающие звёзды: твинкл, сжимающийся Squash-ом из широкого
+			-- в высокий (флипбук «моргающей звезды» 8733226116 — пиксельный
+			-- крест, проверено на плите; в гладком проекте ему места нет)
+			{ name = "Blink", tex = "twinkle", color = C(200, 230, 255), bright = 1.6,
+				rate = 5, life = 0.6, speed = 0.0, size = 0.1, size2 = 0.04, alpha = 0.3, alpha2 = 0.0,
+				squash = { -0.8, 0.6, -0.8 }, spin = 0, zoff = 0.4 },
 			-- иней стелется ВНИЗ по кроне и оседает к земле: холодный воздух тяжёлый
 			{ name = "Frost", tex = "puff", color = C(120, 180, 255), glow = 0.3,
 				rate = 3.5, life = 3.6, speed = 0.02, up = -0.012, spread = 40,
@@ -110,6 +144,10 @@ local LOOK = {
 			{ name = "Orbs", tex = "orb", color = C(255, 140, 255), color2 = C(170, 70, 255), bright = 2.2,
 				rate = 3, life = 2.6, speed = 0.03, up = 0.02, drag = 0.4, spread = 30,
 				size = 0.05, sizeMid = 0.13, size2 = 0.04, alpha = 0.0, alpha2 = 0.1, spin = 30 },
+			-- cel-разряды по кроне: ветвистая молния-флипбук вспыхивает и гаснет
+			{ name = "Bolts", tex = "bolt", fb = 4, color = C(255, 200, 255), color2 = C(200, 90, 255), bright = 2.4,
+				rate = 5, life = 0.5, speed = 0.08, drag = 3, spread = 40,
+				size = 0.0, size2 = 0.18, alpha = 0.0, alpha2 = 0.2, spin = 0, zoff = 1 },
 		},
 		pool = { color = C(210, 90, 255) },
 		outline = { color = C(230, 110, 255), alpha = 0.35 },
@@ -135,6 +173,10 @@ local LOOK = {
 			{ name = "Heat", zone = "base", tex = "puff", color = C(255, 150, 60), glow = 0.9,
 				rate = 3, life = 2.2, speed = 0.03, up = 0.02, spread = 15,
 				size = 0.12, size2 = 0.3, alpha = 0.6, alpha2 = 0.75, spin = 10 },
+			-- лавовая трещина в земле под деревом: плоская, вспыхивает и гаснет
+			{ name = "Cracks", zone = "base", flat = true, center = true, tex = "crack", color = C(255, 70, 10), color2 = C(255, 40, 5), bright = 1.8,
+				rate = 0.5, life = 2.4, speed = 0.001, spread = 0,
+				size = 0.62, size2 = 0.72, alpha = 0.85, alpha2 = 0.15, spin = 0, zoff = 0.3 },
 		},
 		pool = { color = C(255, 110, 20), glow = 0.7 },
 		outline = { color = C(255, 130, 40), alpha = 0.25 },
@@ -151,6 +193,10 @@ local LOOK = {
 			{ name = "Fog", tex = "puff", color = C(110, 230, 60), glow = 0.5,
 				rate = 4, life = 4.2, speed = 0.015, spread = 40,
 				size = 0.24, size2 = 0.42, alpha = 0.6, alpha2 = 0.7, spin = 8 },
+			-- тёмный ядовитый газ: дым-флипбук клубится по кроне, тяжёлый, вниз
+			{ name = "Gas", tex = "gas", fb = 8, fbLoop = true, fbRate = 25, color = C(50, 120, 30), color2 = C(20, 60, 15), glow = 0.3,
+				rate = 2.5, life = 3.0, speed = 0.02, up = -0.006, spread = 30,
+				size = 0.22, size2 = 0.36, alpha = 0.55, alpha2 = 0.65, spin = 20 },
 			-- пульс радиации: шар из сердцевины кроны расходится и тает
 			{ name = "Pulse", zone = "core", tex = "orb", color = C(150, 255, 80), glow = 0.8,
 				rate = 0.6, life = 1.5, speed = 0.0, size = 0.15, size2 = 1.1, alpha = 0.5, alpha2 = 0.7, spin = 0 },
@@ -180,6 +226,15 @@ local LOOK = {
 			{ name = "Wisps", tex = "spark", color = C(160, 90, 255), bright = 1.8,
 				rate = 6, life = 2.6, speed = 0.04, drag = 0.6, spread = 45,
 				size = 0.08, size2 = 0.02, alpha = 0.0, alpha2 = 0.3, spin = 40 },
+			-- чёрные размашистые пряди рвутся из кроны вверх и растворяются
+			{ name = "Void", tex = "void", fb = 4, color = C(10, 4, 18), glow = 0, lit = 0,
+				rate = 3, life = 1.2, speed = 0.06, up = 0.04, spread = 30,
+				size = 0.12, size2 = 0.32, alpha = 0.1, alpha2 = 0.3, spin = 60, zoff = 0.5 },
+			-- аккреционный диск чёрной дыры: плоское кольцо над кроной, крутится
+			-- в одну сторону — то самое «дыра», что видно и с площади
+			{ name = "Disc", zone = "top", flat = true, center = true, tex = "disc", color = C(150, 70, 255), color2 = C(90, 30, 200), glow = 0.9, bright = 1.4,
+				rate = 0.6, life = 2.4, speed = 0.001, spread = 0,
+				size = 0.5, size2 = 0.62, alpha = 0.6, alpha2 = 0.25, spin = 150, spinOne = true, zoff = 0.5 },
 			-- звёзды, падающие с неба
 			{ name = "Rain", zone = "sky", down = true, tex = "spark", color = C(190, 120, 255), color2 = C(120, 60, 255), bright = 2.0,
 				rate = 10, life = 3.0, speed = 0.05, up = -0.02, spread = 20,
@@ -250,13 +305,37 @@ local function emit(parent, spec, S, k, locked)
 	end
 	pe.Transparency = seq(spec.alpha or 0, spec.alpha2 or ((spec.alpha or 0) + 1) / 2, 1)
 	pe.Rotation = NumberRange.new(0, 360)
-	pe.RotSpeed = NumberRange.new(-(spec.spin or 0), spec.spin or 0)
+	pe.RotSpeed = spec.spinOne and NumberRange.new(spec.spin, spec.spin) or NumberRange.new(-(spec.spin or 0), spec.spin or 0)
 	-- flat: плоскость частицы поперёк её скорости — летящий вверх клуб
 	-- лежит на земле блином, а не стоит билбордом, который пол режет
 	-- пополам ровной линией
 	if spec.flat then pe.Orientation = Enum.ParticleOrientation.VelocityPerpendicular end
+	if spec.fb then
+		pe.FlipbookLayout = spec.fb == 8 and Enum.ParticleFlipbookLayout.Grid8x8
+			or (spec.fb == 2 and Enum.ParticleFlipbookLayout.Grid2x2 or Enum.ParticleFlipbookLayout.Grid4x4)
+		pe.FlipbookMode = spec.fbLoop and Enum.ParticleFlipbookMode.Loop or Enum.ParticleFlipbookMode.OneShot
+		pe.FlipbookFramerate = NumberRange.new(spec.fbRate or 16, spec.fbRate or 16)
+	end
+	if spec.squash then
+		pe.Squash = seq(spec.squash[1], spec.squash[2], spec.squash[3])
+	end
+	if spec.zoff then
+		pe.ZOffset = spec.zoff
+	end
 	pe.LockedToPart = locked == true
-	pe.Parent = parent
+	-- center: с ТОЧКИ в центре зоны, а не с её объёма. Плоское кольцо
+	-- или трещина во всю ширину дерева, рождённые у края коробки, торчали
+	-- бы из-под кроны половиной; на аттачменте форма зоны не действует
+	local host = parent
+	if spec.center and parent:IsA("BasePart") then
+		host = parent:FindFirstChild("Center")
+		if not host then
+			host = Instance.new("Attachment")
+			host.Name = "Center"
+			host.Parent = parent
+		end
+	end
+	pe.Parent = host
 	return pe
 end
 
@@ -311,6 +390,37 @@ end
 -- множитель частоты (колоссальное дерево втрое выше, искр ему нужно
 -- больше); opts.locked — частицы едут вместе с моделью (ноша в руках);
 -- opts.pool = false — без лужи у подножия.
+-- ЕЛЕ ЗАМЕТНОЕ МЕРЦАНИЕ (opts.subtle; 16 сентября 2026, ночь; владелец:
+-- «если семечко в земле с мутацией — чтобы чуть-чуть мерцало и было еле
+-- заметно, что семечко с мутацией под землёй»). Ни лужи, ни лампы, ни
+-- контура: одна редкая искра в цвет мутации над макушкой, полупрозрачная.
+-- Цвет берётся у первого слоя мутации — он и есть её тон.
+local function glint(model: Model, look, S: number, cx: number, top: number, cz: number)
+	local first = look.fx and look.fx[1]
+	local color = (look.pool and look.pool.color) or (first and first.color) or Color3.new(1, 1, 1)
+	local p = box(model, "MutationGlint", CFrame.new(cx, top - S * 0.15, cz), Vector3.new(S * 0.6, S * 0.3, S * 0.6))
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "Glint"
+	pe.Texture = TEX.spark
+	pe.Color = ColorSequence.new(color)
+	pe.LightEmission = 0.8
+	pe.LightInfluence = 0
+	pe.Brightness = 1.2
+	pe.Rate = 1.6
+	pe.Lifetime = NumberRange.new(0.9, 1.4)
+	pe.Speed = NumberRange.new(S * 0.05, S * 0.12)
+	pe.SpreadAngle = Vector2.new(40, 40)
+	pe.Acceleration = Vector3.new(0, S * 0.04, 0)
+	pe.Shape = SPHERE
+	pe.ShapeStyle = SURFACE
+	pe.Size = seq(S * 0.05, S * 0.16, 0)
+	pe.Transparency = seq(0.55, 0.35, 1)
+	pe.Rotation = NumberRange.new(0, 360)
+	pe.RotSpeed = NumberRange.new(-120, 120)
+	pe.Parent = p
+	return p
+end
+
 function Mutate.apply(model: Model, id: string?, opts: any?): Model
 	local look = id and LOOK[id]
 	if not look then return model end
@@ -320,6 +430,10 @@ function Mutate.apply(model: Model, id: string?, opts: any?): Model
 	local cf, size = model:GetBoundingBox()
 	if size.Magnitude < 0.01 then return model end
 	local S = math.max(size.X, size.Y, size.Z)
+	if opts.subtle then
+		glint(model, look, S, cf.Position.X, cf.Position.Y + size.Y / 2, cf.Position.Z)
+		return model
+	end
 	local k = opts.rate or 1
 	local locked = opts.locked == true
 	local bottom = cf.Position.Y - size.Y / 2

@@ -80,7 +80,10 @@ local function buildStand(parent: Folder, spec)
 	model.Parent = parent
 
 	local y = groundY(spec.x, spec.z)
-	local face = CFrame.new(spec.x, y, spec.z)
+	-- Shops.faceBase — ряд стоит у передней стены и смотрит в базу: рама
+	-- повёрнута на 180°, покупатель и круг с стороны огородов (−Z)
+	local dir = ShopList.faceBase and -1 or 1
+	local face = CFrame.new(spec.x, y, spec.z) * (ShopList.faceBase and CFrame.Angles(0, math.pi, 0) or CFrame.new())
 	local subLabel = ShopStand.build(model, spec, face)
 
 	local anchor = Instance.new("Part")
@@ -104,7 +107,7 @@ local function buildStand(parent: Folder, spec)
 	-- Высота круга берётся ЛУЧОМ, а не от постамента: круг лежит на тринадцать
 	-- студов дальше, уже на плитке площади, и у неё свой уровень. От постамента
 	-- он утопал в пол и был не виден вовсе.
-	local ringZ = spec.z + ZONE_OUT
+	local ringZ = spec.z + dir * ZONE_OUT
 	local ringY = groundY(spec.x, ringZ) + 0.12
 	local ringCF = CFrame.new(spec.x, ringY, ringZ) * CFrame.Angles(0, 0, math.rad(90))
 	for i, layer in ipairs({
@@ -371,6 +374,10 @@ end
 function Shops.start()
 	local old = map:FindFirstChild("Shops")
 	if old then old:Destroy() end
+	-- превью киосков, построенное в Edit, чтобы владелец их видел без Play:
+	-- сервер ставит свои, копия из места сносится
+	local preview = workspace:FindFirstChild("KioskPreview")
+	if preview then preview:Destroy() end
 	local folder = Instance.new("Folder")
 	folder.Name = "Shops"
 	folder.Parent = map
@@ -424,7 +431,8 @@ function Shops.start()
 			Net.event("Sound"):FireClient(player, "ui_open")
 			return true, ""
 		end
-		local x, z = 0, ShopList.slotZ + 24
+		-- перед рядом киосков, лицом к ним (ряд у стены смотрит в базу)
+		local x, z = 0, ShopList.faceBase and (ShopList.slotZ - 44) or (ShopList.slotZ + 24)
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { character, map:FindFirstChild("Scenery") or map, map:FindFirstChild("Shops") or map }

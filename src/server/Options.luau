@@ -38,6 +38,7 @@ local KIND = {
 	names = "flag",
 	plotTags = "flag",       -- таблички над чужими огородами
 	tutorialDone = "flag",   -- обучение на входе показано и закрыто
+	lite = "flag",           -- «телефонный» режим графики (выбор устройства при входе)
 }
 
 function Options.set(player: Player, name: any, value: any): boolean

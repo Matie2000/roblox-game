@@ -1,8 +1,11 @@
 --!nonstrict
 -- Эффекты, которые рисует КАЖДЫЙ клиент у себя по атрибутам персонажей:
---   HitFx     — вспышка удара («вид|цвет|время», ставит сервер на жертву)
---   StunUntil — звёзды над головой, пока стан идёт
---   SlowUntil — иней и холодный туман, пока замедлен
+--   HitFx     — вспышка удара («вид|цвет|время», ставит сервер на жертву):
+--               bat, taser, ray, grapple, swap, thunder, timestop, frozen,
+--               laser, trap, cloak — все рецепты в FX.HITS, все гибнут сами
+--               (Debris), новых видов клиент не знает и рисовать не пытается
+--   StunUntil — звёзды по орбите над головой, пока стан идёт
+--   SlowUntil — снег, кристаллы льда и морозный пар у ног, пока замедлен
 --   TrailFx   — пыль, туман и огонь «из-под ног» трейла включаются только
 --               на бегу: стоя у прилавка пылить незачем
 -- Всё это — Attachment + ParticleEmitter, ни одной детали, живёт только
@@ -14,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FX = require(ReplicatedStorage.Shared.FX)
+local Options = require(script.Parent.Options)
 
 local Fx = {}
 
@@ -22,7 +26,8 @@ local function now(): number
 end
 
 local function torsoOf(character: Model): BasePart?
-	return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	local t = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	return t :: any
 end
 
 ----------------------------------------------------------------
@@ -41,7 +46,15 @@ local function onHit(character: Model)
 		if r then color = Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b)) end
 	end
 	local torso = torsoOf(character)
-	if torso then FX.burst(torso, kind, color) end
+	if not torso then
+		return
+	end
+	-- Вспышка своя у каждого клиента, поэтому и падение — своё: чужой
+	-- рецепт с битой текстурой не должен ронять весь обработчик атрибута.
+	local ok, err = pcall(FX.burst, torso, kind, color)
+	if not ok then
+		warn("[Fx] burst " .. tostring(kind) .. ": " .. tostring(err))
+	end
 end
 
 ----------------------------------------------------------------
@@ -94,12 +107,16 @@ local function tickRun(character: Model)
 	if not folder then runState[character] = nil; return end
 	local moving = hum ~= nil and root ~= nil and hum.Health > 0 and not hum.Sit
 		and flat > RUN_SPEED and hum.FloorMaterial ~= Enum.Material.Air
-	if runState[character] == moving then return end
-	runState[character] = moving
+	-- LITE (Options «lite»): у ЧУЖИХ пыль из-под ног не включается вовсе —
+	-- остальной трейл чужого там гасит Options, а Run-эмиттеры ведёт этот
+	-- такт, и без проверки он включал бы их обратно на каждом старте бега
+	local want = moving and not (Options.get("lite") == true and character ~= Players.LocalPlayer.Character)
+	if runState[character] == want then return end
+	runState[character] = want
 	for _, a in ipairs(torso:GetChildren()) do
 		if a:IsA("Attachment") and a:GetAttribute("TrailFx") then
 			for _, e in ipairs(a:GetChildren()) do
-				if e:IsA("ParticleEmitter") and e:GetAttribute("Run") then e.Enabled = moving end
+				if e:IsA("ParticleEmitter") and e:GetAttribute("Run") then e.Enabled = want end
 			end
 		end
 	end

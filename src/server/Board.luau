@@ -16,10 +16,12 @@
 -- GetSortedAsync тратит бюджет List, а не Read.
 --
 -- STUDIO НЕ ПИШЕТ В БОЕВУЮ ТАБЛИЦУ. Разведено не проверкой в коде, а именем
--- стора: в Studio это LB_*_v1_dev. Глухое `if IsStudio then return end`
+-- стора: в Studio это LB_*_v2_dev. Глухое `if IsStudio then return end`
 -- в записи убило бы возможность проверить доску вообще — своей строки
 -- не увидишь, ни сортировки, ни того, что SetAsync проходит. Имена
--- версионные: сбросить таблицу можно только бампом на _v2.
+-- версионные: сбросить таблицу можно только бампом версии. _v1 → _v2
+-- 15 сентября 2026: профили снесены перед выпуском (wipeall), а доски —
+-- отдельные OrderedDataStore, и тестовые строки в них пережили чистку.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -47,11 +49,13 @@ local DIM = Color3.fromRGB(126, 138, 158)
 local MONEY = Color3.fromRGB(120, 232, 120)
 local SPEED = Color3.fromRGB(250, 196, 72)
 
--- Доски стоят на плитке площади перед проёмом: за четырнадцать студов
--- до порога (Config.threshold), лицом на минус Z, то есть на площадь.
--- От порога, а не числом: база выросла, и порог переехал с 510 на 720.
-local BOARD_X = 74   -- ×0.8 с картой (было 92)
-local BOARD_Z = Config.threshold - 11   -- ×0.8 с картой (было 14)
+-- Доски стояли на плитке площади перед проёмом (±74, порог − 11, лицом
+-- на площадь). С 21 сентября 2026 — У БОКОВЫХ СТЕН ПЛОЩАДИ, лицом внутрь
+-- (владелец: «баннеры с топ-игроками слева и справа возле крайних
+-- стенок»; у передней стены теперь ряд киосков): x ±222 — на верхней
+-- плите площади (она до ±224), середина площади по Z, поворот на ±90°.
+local BOARD_X = 222
+local BOARD_Z = 472   -- середина площади 424…520
 local BOARD_W, BOARD_H = 38, 28
 -- Верх не выше g+34 намеренно: стена коридора 45 студов, и доска повыше
 -- превратилась бы в ступеньку, по которой игрок выпрыгивает за карту.
@@ -59,8 +63,8 @@ local BOARD_W, BOARD_H = 38, 28
 local BOARD_MID = 20
 
 local KINDS = {
-	{ key = "earned", store = "LB_Earned_v1", title = "TOP EARNED",  accent = MONEY, side = -1, glyph = "💰" },
-	{ key = "speed",  store = "LB_Speed_v1",  title = "TOP SPEED",   accent = SPEED, side = 1,  glyph = "⚡" },
+	{ key = "earned", store = "LB_Earned_v2", title = "TOP EARNED",  accent = MONEY, side = -1, glyph = "💰" },
+	{ key = "speed",  store = "LB_Speed_v2",  title = "TOP SPEED",   accent = SPEED, side = 1,  glyph = "⚡" },
 }
 
 local stores: { [string]: OrderedDataStore } = {}
@@ -312,9 +316,9 @@ local function buildBoard(parent: Instance, kind)
 	model.Name = "Board_" .. kind.key
 	model.Parent = parent
 
-	local mid = CFrame.new(x, g + BOARD_MID, BOARD_Z)
-	-- Без поворота: грань Front смотрит по локальному минус Z, значит
-	-- и SurfaceGui на ней смотрит на площадь, а не в коридор.
+	-- Грань Front смотрит по локальному минус Z; поворот на ±90° кладёт
+	-- её внутрь площади: западная доска смотрит на +X, восточная на −X.
+	local mid = CFrame.new(x, g + BOARD_MID, BOARD_Z) * CFrame.Angles(0, kind.side * math.pi / 2, 0)
 	local frame = slab(model, Vector3.new(BOARD_W + 2.4, BOARD_H + 2.4, 0.5),
 		mid * CFrame.new(0, 0, 0.6), kind.accent)
 	frame.Material = Enum.Material.SmoothPlastic
@@ -322,7 +326,7 @@ local function buildBoard(parent: Instance, kind)
 	slab(model, Vector3.new(BOARD_W + 2.4, 1.6, 2.4), mid * CFrame.new(0, BOARD_H / 2 + 1.6, 0.6), INK)
 	for _, sx in ipairs({ -16, 16 }) do
 		slab(model, Vector3.new(2.2, BOARD_MID - 3, 2.2),
-			CFrame.new(x + sx, g + (BOARD_MID - 3) / 2, BOARD_Z + 1.4), INK)
+			mid * CFrame.new(sx, -BOARD_MID + (BOARD_MID - 3) / 2, 1.4), INK)
 	end
 	faces[kind.key] = face(panel, kind)
 end
@@ -401,6 +405,10 @@ function Board.preview(parent: Instance?)
 end
 
 function Board.start()
+	-- превью досок из Edit (Board.preview → workspace.Boards) сносится,
+	-- сервер ставит свои
+	local preview = workspace:FindFirstChild("Boards")
+	if preview then preview:Destroy() end
 	for _, kind in ipairs(KINDS) do
 		local ok, store = pcall(function()
 			return DataStoreService:GetOrderedDataStore(kind.store .. SUFFIX)

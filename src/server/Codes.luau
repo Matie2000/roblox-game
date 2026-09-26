@@ -39,14 +39,33 @@ local Codes = {}
 --            (самая глубокая локация, из которой игрок ДОНОСИЛ): так подарок
 --            растёт вместе с игроком и не перепрыгивает локацию
 --   boost  — { id = "money2x", minutes = N }: тот же буст, что за Robux
+--   secret — true: секретное семечко случайной локации (Seeds.rollAnySecret),
+--            размер норы — обычным броском (Config.rollSpot: чаще крошечная),
+--            мутация — обычным
 local CODES = {
 	-- старт: половина первого велосипеда и одно редкое семечко луга
-	welcome   = { label = "WELCOME",   money = 15000, points = 150000 },   -- 15 сентября 2026: было 8 000 без очков
+	-- 15 сентября 2026: было 8 000 без очков; очки 150k → 40k 16 сентября
+	-- (пересчёт под кривую 3.7e5/0.30: те же 22 → 33 студа в секунду)
+	welcome   = { label = "WELCOME",   money = 15000, points = 40000 },
 	firstseed = { label = "FIRSTSEED", seed = { size = 3, biome = 1 } },
 	-- дальше: растут вместе с игроком — доход сада ×2 на двадцать минут
 	-- и крупное семечко из самой глубокой пройденной локации
 	fortress  = { label = "FORTRESS",  boost = { id = "money2x", minutes = 20 } },
 	deepdig   = { label = "DEEPDIG",   seed = { size = 4, biome = "deepest" } },
+	-- MILLIONS ($10 000 000, 16 сентября 2026) заведён и в тот же день снят
+	-- владельцем («удали код на миллионы»).
+	-- 16 сентября 2026, владелец: «код на рандомную секретку из рандомной
+	-- локи», вечером переименован SECRET → SECRET2495 («поменяй код
+	-- на сикрет на сикрет2495»). Один раз на профиль; порода — «???»,
+	-- как у любого семечка, секрет узнаётся только на грядке.
+	secret2495 = { label = "SECRET2495", secret = true },
+	-- REDDIT (17 сентября 2026; первый пост на Reddit): деньги, очки
+	-- и редкое семечко луга — как WELCOME + FIRSTSEED одним кодом,
+	-- чтобы в посте было что дать за заход
+	reddit    = { label = "REDDIT",    money = 25000, points = 40000, seed = { size = 3, biome = 1 } },
+	-- 16 сентября 2026, ночь; владелец: «сделай код на 55б» — $55 000 000 000,
+	-- один раз на профиль, в earned не идёт. Имя рабочее, меняется здесь.
+	["55b"]    = { label = "55B",        money = 55000000000 },
 }
 
 -- Полсекунды мало: у кода, в отличие от лавки, нет второй опоры вроде
@@ -129,7 +148,7 @@ function Codes.redeem(player: Player, raw: any): (boolean, string)
 	end
 	-- Место под семечко проверяется ДО отметки, как у дейлика: иначе код
 	-- съеден, а семечко не влезло. Отказ называет числа.
-	if spec.seed and not Items.room(player, "seed") then
+	if (spec.seed or spec.secret) and not Items.room(player, "seed") then
 		return false, ("Backpack full — %d/%d seeds — make room first"):format(
 			Items.countKind(player, "seed"), Items.cap(data, "seed"))
 	end
@@ -145,10 +164,19 @@ function Codes.redeem(player: Player, raw: any): (boolean, string)
 	end
 	if spec.seed then
 		local biome = spec.seed.biome == "deepest" and (data.deepest or 1) or (spec.seed.biome or 1)
-		local seed = Seeds.roll(biome, spec.seed.size or 1, rng)
+		local seed = Seeds.roll(biome, spec.seed.size or 1, rng, true)
 		seed.kind, seed.stored = "seed", true
 		if Items.add(player, seed) then
 			table.insert(said, "a seed from the " .. (Config.zones[biome] and Config.zones[biome].title or "corridor"))
+		end
+	end
+	if spec.secret then
+		local biome, slot = Seeds.rollAnySecret(rng)
+		local _, sizeIndex = Config.rollSpot(rng)
+		local seed = { biome = biome, slot = slot, mutation = Seeds.rollMutation(rng), size = sizeIndex,
+			kind = "seed", stored = true }
+		if Items.add(player, seed) then
+			table.insert(said, "a SECRET seed from the " .. (Config.zones[biome] and Config.zones[biome].title or "corridor"))
 		end
 	end
 	if spec.boost then

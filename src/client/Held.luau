@@ -56,9 +56,8 @@ local ITEM_SIZE = { seed = 2.8, plant = 6.5 }
 -- Та же лестница, что у сада: 24 / 30 / 36 / 58 / 72 по размеру норы.
 -- Прежняя формула `min(0.44 × natural, 24)` была садовой ДО лестницы
 -- размеров и молча отстала: колоссальная сакура на грядке 72, а в руках 24.
-local function plantHeight(index: number?): number
-	local grow = Config.plantGrow[math.clamp(tonumber(index) or 1, 1, #Config.plantGrow)] or 1
-	return Config.plantHeight * grow
+local function plantHeight(index: number?, biome: number?, slot: number?): number
+	return Config.plantHeight * Config.growFor(index, biome, slot)
 end
 -- Собранное растение размера не наследует: оно уже выросло, и его величина
 -- решается видом, а не тем, из какой ямы вынули семечко.
@@ -76,7 +75,7 @@ end
 -- клиенте, — поэтому цена её только рендерная: один PivotTo на модель
 -- в кадр, у колоссального дерева это семь сотен деталей, и это терпимо
 -- (ноша одна на игрока, а не сад из сорока восьми растений).
-local DETAIL_PLANT = 0.5     -- как Garden.PLANT_DETAIL
+local DETAIL_PLANT = Config.plantDetail or 0.5     -- как Garden.PLANT_DETAIL
 local DETAIL_SEED = 1        -- как семечко в земле
 -- Ноша лежит НА ПОДНЯТОЙ ЛАДОНИ над плечом, а не перед грудью. Так носят
 -- в тех играх, на которые смотрим: предмет над головой, вторая рука
@@ -179,7 +178,7 @@ local function build(kind: string, biome: number, slot: number, size: number, mu
 	-- ОТ ОРИГИНАЛА, а не от нынешнего состояния, и строители растений
 	-- кое-где уже применили его сами.
 	local target = size
-	if kind == "plant" then target = plantHeight(index) end
+	if kind == "plant" then target = plantHeight(index, biome, slot) end
 	for _ = 1, 4 do
 		local _, box = model:GetBoundingBox()
 		if box.Y < 0.01 then break end

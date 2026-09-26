@@ -25,6 +25,8 @@ local FUNCTIONS = {
 	"PlantSeed",        -- client -> server: посадить: без аргумента то, что в руках,
 	                    -- с uid — предмет прямо из панели
 	"CollectPlant",     -- client -> server: take a mature plant to storage
+	"EquipBest",        -- client -> server: лучшее со склада — на грядку, без аргументов
+	"ClaimIndex",       -- client -> server: забрать награду за индекс локации (номер локации)
 	"EquipItem",        -- client -> server: из панели в нижние слоты
 	"StowItem",         -- client -> server: из слотов обратно в панель
 	"ShopBuy",          -- client -> server: купить у прилавка, возле которого стою
