@@ -400,4 +400,236 @@ function T.curl(m, cf, r, turns, d, col, n)
 	part(m, BALL, V3(d, d, d), last, col)
 end
 
+----------------------------------------------------------------
+-- ДЕТАЛИ ПЕРВОГО РЯДА (26 сентября 2026; владелец: «добавь больше деталей
+-- всем первым растениям с первой локации, чтобы игрок сразу чувствовал,
+-- что игра интересная и качественная — проработай ствол вишни, и манго
+-- со второй локации»). Новые кирпичики; прежние выше не тронуты.
+----------------------------------------------------------------
+
+-- lookAt без вырождения: вдоль вертикали «верх» берётся по Z
+function T.look(at, dir)
+	local up = (math.abs(dir.Unit.Y) > 0.92) and Vector3.zAxis or Vector3.yAxis
+	return CFrame.lookAt(at, at + dir, up)
+end
+
+-- рама отрезка a→b: +Y вдоль отрезка, +Z по возможности к зрителю (+Z мира)
+function T.segFrame(a, b)
+	local u = (b - a).Unit
+	local ref = (math.abs(u.X) < 0.9) and Vector3.xAxis or Vector3.zAxis
+	local x = (ref - u * u:Dot(ref)).Unit
+	return CFrame.fromMatrix(a, x, u)
+end
+
+-- точка на коже цилиндра рамы F (ось +Y) на угле th (th = 90° — к +Z):
+-- +X рамы — наружу по радиусу, +Y — вдоль оси, +Z — по касательной
+function T.surf(F, r, h, th)
+	return F * CFrame.new(math.cos(th) * r, h, math.sin(th) * r) * CFrame.Angles(0, -th, 0)
+end
+
+-- цилиндр a→b без lookAt (вертикаль не вырождается)
+function T.rod(m, a, b, d, col, extra, mat)
+	local F = T.segFrame(a, b)
+	local len = (b - a).Magnitude + (extra or 0)
+	return part(m, CYL, V3(len, d, d), CFrame.new(a:Lerp(b, 0.5)) * F.Rotation * CFrame.Angles(0, 0, rad(90)), col, mat)
+end
+
+-- сужающаяся трубка по точкам: цилиндры с шаром в каждом стыке
+function T.taper(m, pts, d0, d1, col, colJ)
+	local n = #pts
+	for i = 1, n - 1 do
+		local da = d0 + (d1 - d0) * (i - 1) / (n - 1)
+		local db = d0 + (d1 - d0) * i / (n - 1)
+		T.rod(m, pts[i], pts[i + 1], (da + db) / 2, col, da * 0.3)
+		if i < n - 1 then
+			part(m, BALL, V3(db * 1.04, db * 1.04, db * 1.04), CFrame.new(pts[i + 1]), colJ or col)
+		end
+	end
+end
+
+-- СТВОЛ С КОРОЙ по осевой pts (снизу вверх), толщина d0 → d1. Корни веером
+-- уходят в насыпь, по коже — продольные пластины коры (plates на пояс) или
+-- поперечные чечевички (dashes, как у вишни), наплывы-сучки и дупло лицом
+-- к зрителю. o: col, colD, colL, roots, rootReach, bands, plates, dashes,
+-- knots, hole (доля высоты), moss (цвет — мох у комля).
+-- Отдаёт at(t) → рама на оси (+Y вдоль ствола) и толщина на доле t.
+function T.barkTrunk(m, pts, d0, d1, o)
+	local n = #pts
+	local col, colD, colL = o.col, o.colD or o.col, o.colL or o.col
+	T.taper(m, pts, d0, d1, col)
+	local cum = { 0 }
+	for i = 2, n do
+		cum[i] = cum[i - 1] + (pts[i] - pts[i - 1]).Magnitude
+	end
+	local L = cum[n]
+	local function at(t)
+		local s = math.clamp(t, 0, 1) * L
+		for i = 1, n - 1 do
+			if s <= cum[i + 1] or i == n - 1 then
+				local f = (s - cum[i]) / math.max(0.001, cum[i + 1] - cum[i])
+				local F = T.segFrame(pts[i], pts[i + 1])
+				return CFrame.new(pts[i]:Lerp(pts[i + 1], f)) * F.Rotation, d0 + (d1 - d0) * t
+			end
+		end
+	end
+	-- корни: от комля наружу и вниз, в насыпь
+	local base = pts[1]
+	local nr = many(o.roots or 5, 3)
+	for k = 1, nr do
+		-- по умолчанию два корня симметрично по бокам от +Z, ни один не смотрит
+		-- прямо на зрителя (в лоб корень читается вбитым колом)
+		local a = (k - 1) / nr * math.pi * 2 + (o.rootTwist or (math.pi / 2 + math.pi / nr))
+		local dir = V3(math.cos(a), 0, math.sin(a))
+		local reach = (o.rootReach or d0 * 1.1) * (0.8 + (k % 3) * 0.16)
+		-- низко и плашмя: корень, смотрящий на зрителя, иначе читается колом
+		local s0 = base + V3(0, d0 * 0.5, 0) + dir * d0 * 0.25
+		local s1 = base + V3(0, 1.0 + d0 * 0.05, 0) + dir * (d0 * 0.6 + reach * 0.45)
+		local s2 = base + V3(0, -0.7, 0) + dir * (d0 * 0.5 + reach)
+		T.taper(m, { s0, s1, s2 }, d0 * 0.52, d0 * 0.2, (k % 2 == 0) and col or colD)
+	end
+	-- пояса коры
+	local bands = o.bands or 6
+	for j = 1, bands do
+		local t = 0.07 + 0.86 * (j - 0.5) / bands
+		local F, d = at(t)
+		local bandLen = L / bands
+		local np = o.plates and many(o.plates, math.max(2, math.floor(o.plates * 0.45))) or 0
+		for k = 1, np do
+			local th = k / np * math.pi * 2 + j * 0.62
+			local hj = ((k * 7 + j * 3) % 5 - 2) * bandLen * 0.06
+			-- продольные гребни коры: узкие и длинные (круглые пластины
+			-- читались пятнами жирафа)
+			part(m, BALL, V3(d * 0.14, bandLen * (1.0 + (k % 3) * 0.16), d * 0.15), T.surf(F, d * 0.475, hj, th), (k % 3 == 0) and colL or colD)
+		end
+		local nd = o.dashes and many(o.dashes, math.max(2, math.floor(o.dashes * 0.45))) or 0
+		for k = 1, nd do
+			local th = k / nd * math.pi * 2 + j * 0.9
+			local hj = ((k * 5 + j) % 3 - 1) * bandLen * 0.22
+			part(m, BALL, V3(d * 0.12, d * 0.09, d * (0.26 + (k % 2) * 0.12)), T.surf(F, d * 0.48, hj, th), (k % 3 == 0) and colD or colL)
+		end
+	end
+	-- сучки: бугор и тёмный глазок
+	for k = 1, many(o.knots or 0, 1) do
+		local F, d = at(0.28 + 0.24 * k)
+		local th = rad(40 + k * 150)
+		part(m, BALL, V3(d * 0.3, d * 0.34, d * 0.34), T.surf(F, d * 0.44, 0, th), colD)
+		part(m, BALL, V3(d * 0.12, d * 0.14, d * 0.14), T.surf(F, d * 0.58, 0, th), T.INK)
+	end
+	-- дупло лицом к зрителю: тёмная глубина и губы коры вокруг
+	if o.hole then
+		local F, d = at(o.hole)
+		local th = rad(o.holeAngle or 90)
+		part(m, BALL, V3(d * 0.2, d * 0.46, d * 0.3), T.surf(F, d * 0.42, 0, th), C(52, 34, 26))
+		for k = 0, 3 do
+			local a = k * math.pi / 2
+			part(m, BALL, V3(d * 0.2, d * (0.3 - (k % 2) * 0.18), d * (0.12 + (k % 2) * 0.16)), T.surf(F, d * 0.46, math.sin(a) * d * 0.25, th + math.cos(a) * 0.34), colL)
+		end
+	end
+	-- мох у комля с теневой стороны
+	if o.moss then
+		for k = 1, many(4, 2) do
+			local F, d = at(0.02 + k * 0.035)
+			part(m, BALL, V3(d * 0.2, d * 0.3, d * 0.42), T.surf(F, d * 0.46, 0, rad(210 + k * 28)), (k % 2 == 0) and o.moss or o.moss:Lerp(C(255, 255, 255), 0.18))
+		end
+	end
+	return at
+end
+
+-- ВЕТКА: трубка с сужением и парой пластин коры на отрезок
+function T.branch(m, pts, d0, d1, col, colD)
+	T.taper(m, pts, d0, d1, col)
+	if colD then
+		for i = 1, #pts - 1 do
+			local F = T.segFrame(pts[i], pts[i + 1])
+			local len = (pts[i + 1] - pts[i]).Magnitude
+			local d = d0 + (d1 - d0) * (i - 0.5) / (#pts - 1)
+			part(m, BALL, V3(d * 0.2, len * 0.55, d * 0.34), T.surf(F, d * 0.45, len * 0.5, rad(80 + i * 110)), colD)
+		end
+	end
+end
+
+-- ЛИСТ С ЗУБЦАМИ И ЖИЛКАМИ: рама lf (−Z — вдоль листа, +Y — нормаль);
+-- colV — средняя и боковые жилки (veins пар), teeth — зубцов на сторону
+function T.leafy(m, lf, len, wid, col, colV, teeth, veins)
+	local th = 0.5 + len * 0.035
+	part(m, BALL, V3(wid, th, len), lf * CFrame.new(0, 0, -len * 0.5), col)
+	if colV then
+		part(m, BALL, V3(math.max(0.28, wid * 0.08), th * 0.8, len * 0.84), lf * CFrame.new(0, th * 0.32, -len * 0.5), colV)
+		local nv = (veins and veins > 0) and many(veins, 1) or 0
+		for k = 1, nv do
+			local s = 0.3 + 0.42 * (k - 0.5) / nv
+			for sd = -1, 1, 2 do
+				part(m, BALL, V3(wid * 0.34, th * 0.7, math.max(0.24, wid * 0.05)),
+					lf * CFrame.new(sd * wid * 0.17, th * 0.3, -len * s) * CFrame.Angles(0, sd * rad(35), 0), colV)
+			end
+		end
+	end
+	local nt = (teeth and teeth > 0) and many(teeth, 2) or 0
+	for k = 1, nt do
+		local s = 0.2 + 0.64 * (k - 0.5) / nt
+		local u = 2 * s - 1
+		local xe = wid * 0.5 * math.sqrt(math.max(0, 1 - u * u))
+		for sd = -1, 1, 2 do
+			part(m, BALL, V3(wid * 0.16, th * 0.7, len * 0.17),
+				lf * CFrame.new(sd * xe * 0.93, 0, -len * s) * CFrame.Angles(0, -sd * rad(44), 0), col)
+		end
+	end
+end
+
+-- ВЕТОЧКА ЛИСТЬЕВ на коже кроны: n листьев веером наружу по dir, с жилкой
+function T.spray(m, at, dir, n, len, wid, colA, colB, colV, seed)
+	local r = Random.new(seed or 1)
+	local base = T.look(at, dir) * CFrame.Angles(0, 0, r:NextNumber(0, math.pi))
+	local nn = many(n, math.max(2, n - 2))
+	for i = 1, nn do
+		local yaw = (i - (nn + 1) / 2) * rad(40) + r:NextNumber(-0.12, 0.12)
+		local lf = base * CFrame.Angles(0, yaw, 0) * CFrame.Angles(rad(r:NextNumber(-18, 6)), 0, 0)
+		local l = len * (0.85 + r:NextNumber(0, 0.3))
+		part(m, BALL, V3(wid, 0.5 + l * 0.04, l), lf * CFrame.new(0, 0, -l * 0.45), (i % 2 == 0) and colA or (colB or colA))
+		if colV then
+			part(m, BALL, V3(math.max(0.25, wid * 0.1), 0.45 + l * 0.03, l * 0.75), lf * CFrame.new(0, 0.16 + l * 0.01, -l * 0.45), colV)
+		end
+	end
+end
+
+-- ПУЧОК ТРАВЫ: травинки веером наружу из одной точки, каждая — узкий
+-- эллипсоид с наклоном от центра (прежние tufts сбоку читались кеглями)
+function T.grass(m, at, n, h, col, colL, seed)
+	local r = Random.new(seed or 1)
+	local nn = many(n, math.max(3, n - 2))
+	for i = 1, nn do
+		local a = i / nn * math.pi * 2 + r:NextNumber(-0.35, 0.35)
+		local hh = h * (0.7 + r:NextNumber(0, 0.5))
+		local lean = rad(12 + r:NextNumber(0, 22))
+		part(m, BALL, V3(0.4, hh, 0.95),
+			CFrame.new(at) * CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, -lean) * CFrame.new(0, hh * 0.42, 0),
+			(i % 2 == 0) and col or (colL or col))
+	end
+end
+
+-- кольцо пучков травы у подножия по G
+function T.grassRing(m, G, n, r0, r1, col, colL, seed)
+	T.scatter(m, G, n, r0, r1, function(at, _, i)
+		T.grass(m, at, 5, 3.4, col, colL, i * 13 + math.floor((seed or 0) * 10))
+	end, seed)
+end
+
+-- ШАР ЦВЕТОЧКОВ (клевер): точки Фибоначчи по верхним трём четвертям
+-- сферы, каждый цветочек — капля по нормали; сверху colTop, книзу colBot
+function T.florets(m, at, r, n, colTop, colBot, colMid)
+	local nn = many(n, math.max(8, math.floor(n * 0.4)))
+	local ga = math.pi * (3 - math.sqrt(5))
+	for i = 0, nn - 1 do
+		local y = 1 - (i + 0.5) / nn * 1.55
+		local rr = math.sqrt(math.max(0, 1 - y * y))
+		local a = i * ga
+		local dir = V3(math.cos(a) * rr, y, math.sin(a) * rr)
+		local p = at + dir * r * 0.72
+		local t = (1 - y) / 1.55
+		local col = (t < 0.4) and colTop or ((t < 0.72) and (colMid or colTop) or colBot)
+		part(m, BALL, V3(r * 0.34, r * 0.34, r * 0.62), T.look(p, dir), col)
+	end
+	part(m, BALL, V3(r * 1.5, r * 1.4, r * 1.5), CFrame.new(at), colTop)
+end
+
 return T

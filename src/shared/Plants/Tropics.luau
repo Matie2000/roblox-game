@@ -252,15 +252,51 @@ function Tropics.plants.CoconutPalm(m)
 	end, 2.3)
 end
 
+-- МАНГО — третий проход (26 сентября 2026; владелец: «и манговое дерево
+-- со второй локации проработай»): ствол с продольными пластинами коры,
+-- корнями веером в песок, сучками и дуплом к зрителю; пять суков с
+-- веточками видны под кроной; крона — тёмное подбрюшье и светлые макушки,
+-- по коже — ПУЧКИ длинных глянцевых листьев со светлой жилкой, свисающих
+-- наружу (так манго и растёт), часть пучков — молодая бронзовая листва;
+-- плоды на длинных плодоножках по одному-два: жёлтое тело, оранжевый низ,
+-- КРАСНЫЙ БОЧОК наружу, зелёное плечо у плодоножки, «носик» и блик;
+-- на макушке кремово-розовые метёлки цветов; под деревом падалица
+-- (одно манго разрезано — «ёжиком»), листья, камешки, бабочки.
 function Tropics.plants.MangoTree(m)
 	local G = T.mound(m, 9.5, SAND, SAND_D)
-	local base = CFrame.new(0, G - 1, 0) * CFrame.Angles(rad(2), 0, rad(-3))
-	local top = T.trunk(m, base, 22, 6, BARK, BARK_D, 5)
-	for _, s in ipairs({ { 1, 0.3 }, { -0.9, -0.6 }, { 0.2, 1 }, { -0.4, 0.9 } }) do
-		T.limb(m, top - V3(0, 2, 0), top + V3(s[1] * 8, 7, s[2] * 8), 2.6, BARK_D)
+	local BK, BK_D, BK_L = C(150, 108, 72), C(112, 78, 50), C(188, 148, 106)
+	-- масса кроны темнее листвы: яркие пучки листьев читаются поверх тени
+	local MG, MG_D, MG_L, MG_DD = C(50, 146, 58), C(40, 124, 50), C(68, 164, 64), C(32, 104, 46)
+	local LV, LV_D, LV_V = C(90, 198, 72), C(66, 174, 62), C(176, 238, 146)
+	local BRONZE, BRONZE_V = C(206, 118, 70), C(240, 176, 120)
+	local M_Y, M_O, M_R, M_G, M_HI = C(255, 204, 64), C(255, 156, 50), C(250, 112, 70), C(186, 212, 70), C(255, 244, 200)
+	local b = V3(0, G - 1, 0)
+	T.barkTrunk(m, {
+		b, b + V3(0.7, 7, 0.3), b + V3(-0.4, 14, -0.2), b + V3(0.3, 20.5, 0.1),
+	}, 7.0, 5.0, {
+		col = BARK, colD = BK_D, colL = BK_L, roots = 6, rootReach = 6.5,
+		bands = 6, plates = 9, knots = 2, hole = 0.4, moss = C(120, 180, 80),
+	})
+	local top = b + V3(0.3, 19.5, 0.1)
+	local limbs = {
+		{ top, top + V3(6, 4, 1.5), top + V3(12, 8.5, 2.5) },
+		{ top, top + V3(-6, 4.5, -1.5), top + V3(-12, 8.5, -3) },
+		{ top, top + V3(1.5, 4.5, -6), top + V3(2.5, 9, -11) },
+		{ top, top + V3(-2, 4, 5.5), top + V3(-3.5, 8.5, 10) },
+		{ top, top + V3(0.3, 6, 0.3), top + V3(0.5, 12, 0) },
+	}
+	for i, L in ipairs(limbs) do
+		T.branch(m, L, 3.6, 1.9, BARK, BK_D)
+		local d = (L[3] - L[2]).Unit
+		local side = V3(-d.Z, 0, d.X)
+		for k = -1, 1, 2 do
+			if k == 1 or many(2, 1) > 1 then
+				T.branch(m, { L[2], L[2] + side * k * 3.5 + V3(0, 4, 0), L[2] + side * k * 5.5 + V3(0, 7.5, 0) }, 1.6, 0.9, BARK)
+			end
+		end
 	end
-	local cc = top + V3(0, 10, 0)
-	local MG, MG_D, MG_L = C(64, 170, 66), C(44, 136, 54), C(104, 206, 84)
+
+	local cc = top + V3(0, 13, 0)
 	local skin = T.crown(m, cc, {
 		{ 0, 0, 0, 32, 20, 30, MG },
 		{ 10, 3, 7, 22, 15, 20, MG_L },
@@ -268,29 +304,119 @@ function Tropics.plants.MangoTree(m)
 		{ 2, -3, -12, 20, 13, 18, MG },
 		{ -2, 8, 3, 20, 12, 18, MG_L },
 		{ 8, -2, 11, 18, 12, 16, MG_D },
-	}, 34, 5.2, MG_L, MG_D, 12)
-	local n = many(11, 6)
-	for i = 1, n do
-		local a = i / n * math.pi * 2 + 0.4
-		local dir = T.dir(a, -0.5 + (i % 2) * 0.15)
-		local at = T.hangFruit(m, cc, skin, dir, 4.5, 4.6, (i % 3 == 0) and C(255, 170, 60) or C(240, 90, 60), C(255, 210, 110), BARK_D)
-		part(m, BALL, V3(2.4, 0.6, 1.4), CFrame.new(at + V3(1.4, 2.4, 0)) * CFrame.Angles(0, a, rad(30)), MG_L)
+		{ -8, -3, 9, 17, 11, 15, MG },
+		{ 0, -7, 1, 26, 8, 24, MG_DD },
+	}, 0, 0, MG, MG)
+
+	-- по коже кроны — длинные листья плашмя: масса читается листвой, а не шаром
+	local rng = Random.new(52)
+	local ns = many(48, 16)
+	for i = 1, ns do
+		local a = (i * 2.39996) % (math.pi * 2)
+		local dir = T.dir(a, math.asin(-0.5 + 1.45 * ((i - 0.5) / ns)))
+		local p = cc + dir * (skin(dir) + 0.05)
+		local f = CFrame.lookAt(p, p + dir) * CFrame.Angles(rad(-90), 0, 0) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+		part(m, BALL, V3(2.0, 0.6, 5.8), f, (i % 3 == 0) and C(112, 212, 86) or ((i % 3 == 1) and LV or LV_D))
 	end
-	-- цветочные метёлки на макушке
-	for i = 1, many(4, 2) do
-		local a = i * 1.6
-		local dir = T.dir(a, 1.0)
-		local at = cc + dir * (skin(dir) - 0.5)
-		for k = 1, 5 do
-			part(m, BALL, V3(1.0, 1.0, 1.0), CFrame.new(at + V3(math.cos(k * 1.26) * 1.4, k * 0.6, math.sin(k * 1.26) * 1.4)), C(255, 236, 170))
+
+	-- пучки длинных листьев наружу и вниз; каждый пятый — бронзовый
+	local nw = many(30, 12)
+	for i = 1, nw do
+		local a = (i * 2.39996) % (math.pi * 2)
+		local e = math.asin(-0.26 + 1.2 * ((i - 0.5) / nw))
+		local dir = T.dir(a + rng:NextNumber(-0.15, 0.15), e)
+		local at = cc + dir * (skin(dir) - 0.9)
+		local bronze = (i % 5 == 0)
+		-- листья пучка расходятся веером и свисают: направление — наружу
+		-- по коже, в сторону по кругу и вниз (звездой вверх — колючка агавы)
+		local o = V3(dir.X, 0, dir.Z)
+		o = (o.Magnitude > 0.05) and o.Unit or V3(0, 0, 1)
+		local side = V3(-o.Z, 0, o.X)
+		local nl = many(6, 4)
+		for k = 1, nl do
+			local t = (k - 0.5) / nl * 2 - 1
+			local ld = (o * 0.9 + side * t * 0.8 + V3(0, dir.Y * 0.62 - 0.3 - math.abs(t) * 0.15, 0)).Unit
+			local lf = T.look(at, ld) * CFrame.Angles(0, 0, rad(t * 25))
+			T.leafy(m, lf, 6.6 + (k % 3) * 0.6, 2.1, bronze and BRONZE or ((k % 2 == 0) and LV or LV_D), bronze and BRONZE_V or LV_V)
 		end
 	end
-	T.scatter(m, G, 4, 5, 7.5, function(at, _, i)
-		part(m, BALL, V3(3.4, 3.4, 3.4), CFrame.new(at + V3(0, 1.4, 0)), (i % 2 == 0) and C(240, 90, 60) or C(255, 170, 60))
-		part(m, BALL, V3(1.2, 0.7, 1.2), CFrame.new(at + V3(-0.7, 2.6, -0.7)), C(255, 210, 110))
-	end, 1.4)
+
+	-- плод: тело, оранжевый низ, красный бочок наружу, зелёное плечо,
+	-- носик, блик; ось вдоль плодоножки
+	local function mango(at, s, out, hang)
+		local up = hang or V3(0, 1, 0)
+		local f = T.segFrame(at - up, at)
+		local o = (out - up * out:Dot(up))
+		o = (o.Magnitude > 0.01) and o.Unit or V3(0, 0, 1)
+		local fo = CFrame.fromMatrix(at, up:Cross(o), up)
+		-- тело чуть завалено вбок — у манго «почка», а не лимон
+		fo = fo * CFrame.Angles(0, 0, rad(12))
+		part(m, BALL, V3(3.5 * s, 4.8 * s, 3.1 * s), fo, M_Y)
+		part(m, BALL, V3(3.4 * s, 2.8 * s, 3.0 * s), fo * CFrame.new(0, -1.05 * s, 0), M_O)
+		-- румянец: большой мягкий колпак наружу, край уходит в тело
+		part(m, BALL, V3(3.0 * s, 3.8 * s, 2.0 * s), fo * CFrame.new(0, 0.15 * s, 0.62 * s), M_R)
+		part(m, BALL, V3(1.9 * s, 1.1 * s, 1.8 * s), fo * CFrame.new(0, 2.05 * s, 0), M_G)
+		part(m, BALL, V3(1.4 * s, 1.8 * s, 1.3 * s), fo * CFrame.new(0.7 * s, -1.85 * s, 0.1 * s), M_O)
+		part(m, BALL, V3(0.7 * s, 1.3 * s, 0.4 * s), fo * CFrame.new(-0.9 * s, 0.9 * s, 1.2 * s), M_HI)
+		part(m, BALL, V3(0.7 * s, 0.6 * s, 0.7 * s), fo * CFrame.new(0, 2.6 * s, 0), BK_D)
+		return f
+	end
+	local n = many(9, 5)
+	for i = 1, n do
+		local a = i / n * math.pi * 2 + 0.4
+		local dir = T.dir(a, -0.52 + (i % 2) * 0.12)
+		local root = cc + dir * (skin(dir) - 1.0)
+		local drop = 4.5 + (i % 3) * 1.2
+		local knee = root + V3(dir.X * 1.2, -drop, dir.Z * 1.2)
+		T.rod(m, root, knee, 0.45, BK_D, 0.2)
+		local o = V3(dir.X, 0, dir.Z)
+		local two = (i % 3 == 0)
+		for k = 1, two and 2 or 1 do
+			local side = two and V3(-o.Z, 0, o.X) * ((k == 1) and 1.6 or -1.6) or V3()
+			local at = knee + side - V3(0, 2.8, 0)
+			T.rod(m, knee, at + V3(0, 2.2, 0), 0.35, BK_D, 0.2)
+			mango(at, 1.0 - (k - 1) * 0.12, o, (V3(0, 1, 0) - side * 0.12).Unit)
+		end
+	end
+
+	-- метёлки цветов на макушке: стержень и ярусы цветочков
+	for i = 1, many(5, 2) do
+		local a = i * 1.26 + 0.3
+		local dir = T.dir(a, 0.95 + (i % 2) * 0.25)
+		local at = cc + dir * (skin(dir) - 1.0)
+		local up = (V3(0, 1, 0) + dir * 0.35).Unit
+		T.rod(m, at, at + up * 6, 0.5, C(200, 150, 110))
+		for j = 1, 3 do
+			local c = at + up * (1.4 + j * 1.35)
+			local rr = 1.9 - j * 0.45
+			local nn = many(5, 3)
+			for k = 1, nn do
+				local ka = k / nn * math.pi * 2 + j
+				part(m, BALL, V3(1.0, 1.0, 1.0), CFrame.new(c + V3(math.cos(ka) * rr, 0, math.sin(ka) * rr)), ((k + j) % 3 == 0) and C(255, 190, 170) or C(255, 238, 176))
+			end
+		end
+		part(m, BALL, V3(0.9, 0.9, 0.9), CFrame.new(at + up * 6.3), C(255, 238, 176))
+	end
+
+	-- падалица: два целых, одно разрезано «ёжиком»
+	T.scatter(m, G, 2, 6, 7.5, function(at, a, i)
+		local o = V3(math.cos(a), 0, math.sin(a))
+		mango(at + V3(0, 1.5, 0), 0.8, o, (V3(0, 0.35, 0) + V3(-o.Z, 0, o.X)).Unit)
+	end, 1.9)
+	do
+		local at = V3(2.8, G + 0.6, 7.6)
+		part(m, BALL, V3(3.6, 1.4, 2.6), CFrame.new(at) * CFrame.Angles(0, 0.3, 0), M_O)
+		for k = 1, many(6, 4) do
+			local ka = k / 6 * math.pi * 2
+			part(m, BALL, V3(0.9, 0.8, 0.9), CFrame.new(at + V3(math.cos(ka) * 1.0, 0.6, math.sin(ka) * 0.7)), M_Y)
+		end
+		part(m, BALL, V3(3.8, 1.2, 2.8), CFrame.new(at - V3(0, 0.3, 0)) * CFrame.Angles(0, 0.3, 0), M_R)
+	end
+	T.litter(m, G + 0.05, 10, 4.5, 8.5, { LV, C(220, 200, 80), BRONZE }, 0.6, 3.2)
 	T.pebbles(m, G, 5, 6, 8, PEB, 0.3)
-	T.butterfly(m, cc + V3(-14, 8, 10), rad(40), C(255, 200, 60), C(255, 140, 60))
+	T.grassRing(m, G, 4, 7, 8.5, C(150, 200, 84), C(196, 222, 110), 2.2)
+	T.butterfly(m, cc + V3(-15, 7, 9), rad(40), C(255, 200, 60), C(255, 140, 60))
+	T.butterfly(m, cc + V3(14, -6, 8), rad(-50), C(120, 200, 255), C(80, 140, 240))
 end
 
 function Tropics.plants.Pineapple(m)
