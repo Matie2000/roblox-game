@@ -23,8 +23,20 @@ local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local out = {}
 
+-- прежняя сцена сначала ВОЗВРАЩАЕТ свет: иначе повторный запуск запоминал
+-- уже съёмочные значения как исходные, и CLEAR возвращал не тот свет
+-- (26 сентября 2026: исходные Ambient 134,136,148 / Outdoor 168,172,184 /
+-- тени вкл пришлось доставать из слепка backup/)
 for _, n in ipairs({ "IconStage", "AdStage" }) do
-	local o = workspace:FindFirstChild(n); if o then o:Destroy() end
+	local o = workspace:FindFirstChild(n)
+	if o then
+		if o:GetAttribute("L_Ambient") then
+			Lighting.GlobalShadows = o:GetAttribute("L_Shadows")
+			Lighting.Ambient = o:GetAttribute("L_Ambient")
+			Lighting.OutdoorAmbient = o:GetAttribute("L_Outdoor")
+		end
+		o:Destroy()
+	end
 end
 local stage = Instance.new("Folder"); stage.Name = "IconStage"; stage.Parent = workspace
 
@@ -83,6 +95,11 @@ end
 local function makeRig(desc, name)
 	local rig = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	rig.Name = name
+	-- гуманоид пересобирает суставы уже ПОСЛЕ парентинга (26 сентября 2026:
+	-- поза, выставленная сразу, стиралась — герой стоял столбом); сначала
+	-- в мир и дать пересобраться, потом переводить и позировать
+	rig.Parent = stage
+	task.wait(0.6)
 	for _, d in ipairs(rig:GetDescendants()) do
 		if d:IsA("LuaSourceContainer") then d:Destroy() end
 	end
@@ -138,7 +155,7 @@ for _, a in ipairs(hero:GetChildren()) do
 	end
 end
 setrot(hero, "Waist", -0.25, -0.1, 0)
-setrot(hero, "RightShoulder", 2.75, 0, 0.1)
+setrot(hero, "RightShoulder", 2.8, 0, 0.6)
 setrot(hero, "RightElbow", 0.15, 0, 0)
 setrot(hero, "LeftShoulder", -0.8, 0, -0.15)
 setrot(hero, "LeftElbow", 1.1, 0, 0)
@@ -279,7 +296,9 @@ do
 	local specs = {
 		{ 12, 24, 6.0, Color3.fromRGB(240, 194, 30) },
 		{ -13, 42, 4.4, Color3.fromRGB(255, 255, 255) },
-		{ 20, 64, 8.7, Color3.fromRGB(90, 140, 255) },
+		{ -20, 64, 8.7, Color3.fromRGB(90, 140, 255) },
+		{ 24, 78, 12, Color3.fromRGB(190, 90, 255) },
+		{ -32, 96, 16, Color3.fromRGB(240, 194, 30) },
 	}
 	for i, sp in ipairs(specs) do
 		local x, z = P.X + sp[1], P.Z + sp[2]
@@ -287,17 +306,18 @@ do
 		m.Parent = burrows
 		Burrow.move(m, 0, 0, x, groundAt(x, z), z, i * 1.1)
 		pcall(Burrow.glow, m, sp[4]); pcall(Burrow.tint, m, sp[4], false)
+		if i == 3 or i == 5 then pcall(Burrow.mark, m) end -- радуга мутации
 		for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then d.Anchored = true; d.CanCollide = false end end
 	end
 end
 
 -- КАМЕРА: низко и близко, спереди-справа, герой на правой трети, коридор уходит в точку
 local cam = workspace.CurrentCamera
-local pos = P + Vector3.new(3.0, 3.0, -9.0)
-local look = P + Vector3.new(-1.2, 4.8, 8)
+local pos = P + Vector3.new(4.5, 3.2, -13.5)
+local look = P + Vector3.new(-1.5, 7.0, 8)
 local roll = math.rad(-5)
 cam.CameraType = Enum.CameraType.Fixed
-cam.FieldOfView = 70
+cam.FieldOfView = 62
 cam.CFrame = CFrame.lookAt(pos, look) * CFrame.Angles(0, 0, roll)
 cam.Focus = CFrame.new(look)
 stage:SetAttribute("CamPos", pos); stage:SetAttribute("CamLook", look); stage:SetAttribute("CamRoll", roll)

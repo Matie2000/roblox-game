@@ -38,6 +38,19 @@ LAYOUTS = {
         ("<div class='steal'>STEALING</div>", 0.57, 0.55, 0.14, -3),
         ("<div class='price'>$16.8K/s</div>", 0.455, 0.265, 0.12, -4),
     ],
+    # 26 сентября 2026, мультяшная карта — бег домой с семечком (scene-run-home.lua)
+    "run2": [
+        ("<div class='title'>RUN HOME</div><div class='sub'>before it sprouts!</div>", 0.025, 0.045, 0.42, -4),
+        ("<div class='timer'>3s</div>", 0.60, 0.13, 0.07, 8),
+        ("<div class='bang'>!!</div>", 0.655, 0.07, 0.1, 10),
+    ],
+    # 26 сентября 2026 — колоссальная золотая сакура в огороде (scene-grow-giant.lua)
+    "grow": [
+        ("<div class='title' style='font-size:118px'>GROW GIANT</div>"
+         "<div class='title' style='font-size:118px;color:#ffd23a;margin-left:40px'>PLANTS!</div>", 0.50, 0.05, 0.46, 3),
+        ("<div class='tag'><div class='name'>GOLDEN SAKURA <span class='chip'>COLOSSAL</span></div>"
+         "<div class='val'>$36K<span class='per'>/s</span></div></div>", 0.03, 0.30, 0.3, -5),
+    ],
     # обложка 1: бег домой с семечком
     "thumb1": [
         ("<div class='title'>RUN HOME</div><div class='sub'>before it sprouts!</div>", 0.03, 0.05, 0.42, -4),
@@ -51,6 +64,9 @@ PATCHES = {
     "ad": [(0.672, 0.418, 0.02, 0.035)],
     "thumb1": [],
     "thumb2": [],
+    "run2": [],
+    # кубик вида Studio в правом верхнем углу кадра — закрыть небом левее
+    "grow": [(0.905, 0.0, 0.085, 0.135)],
 }
 # «Чистые» раскладки — тот же кадр, грейдинг и заплатки, но без единой наклейки:
 # это то, что отдаётся на перекраску под стиль топовых обложек (текст
@@ -91,11 +107,14 @@ html, body { width: %(w)dpx; height: %(h)dpx; background: transparent; overflow:
 """
 
 
-def render(html_body, out_png):
+def render(html_body, out_png, bg="transparent"):
+    # Chrome headless (new) отдаёт непрозрачный фон, поэтому наклейки
+    # рисуются ДВАЖДЫ — на белом и на чёрном, а прозрачность восстанавливается
+    # по разнице в ffmpeg (см. main): out = база·(Б−Ч)/255 + Ч.
     page = os.path.join(tempfile.gettempdir(), "thumb_page.html")
     with open(page, "w") as f:
-        f.write("<!doctype html><html><head><meta charset='utf-8'><style>%s</style></head><body>%s</body></html>"
-                % (CSS % {"w": W, "h": H}, html_body))
+        f.write("<!doctype html><html><head><meta charset='utf-8'><style>%s html,body{background:%s !important}</style></head><body>%s</body></html>"
+                % (CSS % {"w": W, "h": H}, bg, html_body))
     if os.path.exists(out_png):
         os.remove(out_png)
     proc = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
@@ -131,8 +150,10 @@ def main():
     for html, left, top, width, rot in stickers:
         body += ("<div class='st' style='left:%dpx;top:%dpx;width:%dpx;transform:rotate(%ddeg)'>%s</div>"
                  % (left * W, top * H, width * W, rot, html))
-    overlay = os.path.join(work, "overlay.png")
-    render(body, overlay)
+    over_w = os.path.join(work, "over_w.png")
+    over_k = os.path.join(work, "over_k.png")
+    render(body, over_w, "#ffffff")
+    render(body, over_k, "#000000")
 
     fc = "[0:v]crop=%d:%d:%d:%d,scale=%d:%d:flags=lanczos[b0]" % (w, h, x, y, W, H)
     last = "b0"
@@ -141,9 +162,10 @@ def main():
         fc += ";[%s]split[s%d][t%d];[t%d]crop=%d:%d:%d:%d[p%d];[s%d][p%d]overlay=%d:%d[b%d]" % (
             last, i, i, i, PW, PH, X - PW - 8, Y, i, i, i, X, Y, i + 1)
         last = "b%d" % (i + 1)
-    fc += (";[%s]eq=saturation=1.15:contrast=1.05,unsharp=5:5:0.5,format=rgba[base];"
-           "[base][1:v]overlay=0:0,format=rgb24[out]" % last)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", overlay,
+    fc += (";[%s]eq=saturation=1.15:contrast=1.05,unsharp=5:5:0.5,format=gbrp[base];"
+           "[1:v]format=gbrp[w];[2:v]format=gbrp,split[k1][k2];[w][k1]blend=all_mode=difference[d];"
+           "[base][d]blend=all_mode=multiply[m];[m][k2]blend=all_mode=addition,format=rgb24[out]" % last)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", over_w, "-i", over_k,
                     "-filter_complex", fc, "-map", "[out]", "-frames:v", "1", out], check=True)
     print("ok", out)
 
