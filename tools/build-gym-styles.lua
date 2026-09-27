@@ -645,18 +645,38 @@ local function buildStorm(m, s)
 		emblem(1.12, 0, INK, nil, 0.22)
 		emblem(1.0, 0.13, BOLT, NEON, 0.2)
 		emblem(0.55, 0.26, BOLT_W, NEON, 0.12)
-		-- удар молнии из брюха вниз с развилкой: сердцевина и ореол
-		local strike = { V3(0, -2.8, 0.3), V3(0.35, -3.6, -0.2), V3(-0.25, -4.4, 0.25), V3(0.3, -5.3, -0.1), V3(0, -6.1, 0.15) }
-		for q = 1, #strike - 1 do
-			local a1 = K.v(cx, 0, 0) + strike[q] * s
-			local a2 = K.v(cx, 0, 0) + strike[q + 1] * s
-			K.seg("Strike", a1, a2, 0.34, BOLT, NEON)
-			K.seg("StrikeCore", a1, a2, 0.14, BOLT_W, NEON)
+		-- МОЛНИИ ИЗ БРЮХА — классический мультяшный зигзаг ⚡ (27 сентября
+		-- 2026; владелец: «молнии на грифе не смотрятся — сделай как
+		-- настоящие»): плоская фигура из пяти треугольников, тёмная обводка
+		-- позади, жёлтая заливка, светлый блик. Прежние цепочки цилиндров
+		-- неоном читались палками. Две молнии на тучу, в плоскости XY —
+		-- видно со спины игрока; вторая меньше и зеркальная.
+		local function hangBolt(x0, zoff, sc, mirror)
+			local mx = mirror and -1 or 1
+			local function Q(px, py, dz) return K.v(cx + x0 + mx * px * sc, -2.4 + py * sc, zoff + (dz or 0)) end
+			local poly = {
+				{ { -0.2, 0 }, { 0.9, 0 }, { 0.35, -1.5 } },
+				{ { -0.2, 0 }, { 0.35, -1.5 }, { -0.486, -1.5 } },
+				{ { -0.486, -1.5 }, { 1.0, -1.5 }, { 0.616, -2.1 } },
+				{ { -0.486, -1.5 }, { 0.616, -2.1 }, { -0.6, -2.1 } },
+				{ { 0.0, -2.1 }, { 0.616, -2.1 }, { -0.6, -4.0 } },
+			}
+			local function layer(name, grow, dz, col, thick)
+				for _, t in ipairs(poly) do
+					local c = { 0.2, -1.8 }
+					local function G(pt) return Q(c[1] + (pt[1] - c[1]) * grow, c[2] + (pt[2] - c[2]) * grow, dz) end
+					tri(m, name, G(t[1]), G(t[2]), G(t[3]), thick * s, col)
+				end
+			end
+			-- слои по центру: заливка толще обводки и видна с обеих сторон,
+			-- блики — по обе стороны
+			layer("BoltInk", 1.16, 0, INK, 0.2)
+			layer("Bolt", 1.0, 0, BOLT, 0.3)
+			layer("BoltLight", 0.5, 0.15, BOLT_W, 0.05)
+			layer("BoltLight", 0.5, -0.15, BOLT_W, 0.05)
 		end
-		local fork = { V3(-0.25, -4.4, 0.25), V3(-0.8, -4.9, 0.6), V3(-1.0, -5.5, 0.4) }
-		for q = 1, #fork - 1 do
-			K.seg("StrikeFork", K.v(cx, 0, 0) + fork[q] * s, K.v(cx, 0, 0) + fork[q + 1] * s, 0.2, BOLT, NEON)
-		end
+		hangBolt(0.1, 0, 1.0, false)
+		hangBolt(side * -1.4, 0.4, 0.65, true)
 		-- дождь косыми струями из-под тучи
 		for k = 0, 9 do
 			local z = -1.8 + (k % 5) * 0.9
@@ -664,16 +684,10 @@ local function buildStorm(m, s)
 			local d = K.box("Rain", 0.09, 1.1, 0.09, K.at(cx + ((k % 2 == 0) and 0.5 or -0.5), y, z) * CFrame.Angles(rad(12), 0, 0), RAIN, NEON)
 			d.Transparency = 0.3
 		end
-		-- разряды по кругу тучи и ореол
-		ring(bar, CFrame.new(cx * s, 0, 0) * CFrame.Angles(0, 0, rad(90)), 3.3 * s,
-			{ tex = TX.lightning, color = seqC(C(255, 240, 160), C(170, 210, 255)), w = 0.7 * s, tspeed = 2.4 })
-		local ca = att(bar, CFrame.new(cx * s, 0, 0))
-		emit(ca, { tex = TX.fbBolt, color = seqC(C(210, 236, 255)), size = seqN(3.2 * s, 1 * s), alpha = seqN(0.1, 1),
-			rate = 4, speed = 0.5, life = 0.35, le = 1, flip = Enum.ParticleFlipbookLayout.Grid4x4, spread = 180, accel = V3() })
+		-- (разряды-ленты по кругу и мигающие флипбук-молнии сняты: без
+		-- свечения читались кашей рядом с настоящими молниями)
 		emit(att(bar, CFrame.new(cx * s, -2.6 * s, 0)), { tex = TX.residue, color = seqC(RAIN), size = seqN(0.35 * s, 0.2 * s),
 			rate = 30, speed = 8, life = 0.7, le = 0.6, accel = V3(0, -24, 0), spread = 18 })
-		emit(att(bar, CFrame.new(cx * s, -6.1 * s, 0)), { tex = TX.star4, color = seqC(BOLT_W), size = seqN(1.6 * s, 0),
-			rate = 6, speed = 3, life = 0.4, le = 1, spread = 90 })
 	end
 	emit(att(bar, CFrame.new()), { tex = TX.star4, color = seqC(C(255, 244, 170)), size = seqN(1.0 * s, 0),
 		rate = 8, speed = 1.6, life = 0.9, le = 1, spread = 80 })
@@ -2174,6 +2188,21 @@ local function buildGalaxy(m, s)
 	emit(att(bar, CFrame.new(0, -0.6 * s, 0)), { tex = TX.smoke, color = seqC(C(96, 70, 160)),
 		size = seqN(2.4 * s, 5.4 * s), alpha = seqN(0.72, 1), rate = 5, speed = 1, life = 2.2, le = 0.4 })
 	lamp(bar, C(186, 140, 255), 24, 1.4)
+	-- ТЁМНОЕ (27 сентября 2026; владелец: «на гриф с галактиками — какие-то
+	-- чёрные спецэффекты, чтобы не светилась, как всё остальное»): у каждого
+	-- диска клубится чёрный дым с фиолетовой каймой, летят тёмные крупинки,
+	-- медленно крутится тёмная воронка; вдоль грифа стелется чёрная дымка
+	for side = -1, 1, 2 do
+		local da = att(bar, CFrame.new(side * 7.5 * s, 0, 0))
+		emit(da, { tex = TX.smoke, color = seqC(C(8, 6, 16), C(46, 24, 80)), size = seqN(2.2 * s, 4.2 * s),
+			alpha = seqN(0.25, 1), rate = 12, speed = 0.7, life = 1.8, le = 0, spread = 180, accel = V3(0, 0.4, 0) })
+		emit(da, { tex = TX.star4, color = seqC(C(20, 14, 34)), size = seqN(0.5 * s, 0),
+			alpha = seqN(0, 1), rate = 10, speed = 2.2, life = 1.0, le = 0, spread = 180 })
+		emit(da, { tex = TX.cloudSoft, color = seqC(C(4, 2, 10), C(60, 30, 110)), size = seqN(4.6 * s, 3.2 * s),
+			alpha = seqN(0.35, 1), rate = 3, speed = 0, life = 2.4, le = 0, spread = 0 })
+	end
+	emit(att(bar, CFrame.new()), { tex = TX.smoke, color = seqC(C(10, 8, 18)), size = seqN(1.0 * s, 2.0 * s),
+		alpha = seqN(0.4, 1), rate = 8, speed = 0.4, life = 1.4, le = 0, spread = 180 })
 end
 
 ----------------------------------------------------------------
@@ -3696,6 +3725,35 @@ end
 -- приседает (`src/client/Lifting.luau`), и в картинки лавки.
 T.LIFT_KEYS = { "tree", "pots", "hive", "pumpkin", "barrel", "skull", "storm", "ufo", "staff", "galaxy" }
 
+-- БЕЗ СВЕЧЕНИЯ (27 сентября 2026; владелец: «грифы слишком сильно светятся —
+-- не видно, что за гриф и кто светится, я или он; чтобы не светилось
+-- вообще»): неон — обычный пластик того же цвета, ламп и контуров нет,
+-- частицы и ленты не складываются со светом, крупные ореолы (shinyCore,
+-- сундучные лучи, линии лучей) сняты. Площадка выбора остаётся как была:
+-- проход только для шаблонов в игру.
+local GLOW_TEX = { [TX.shinyCore] = true, [TX.treasureRays] = true, [TX.rayLine] = true }
+local function noGlow(m)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Material == Enum.Material.Neon then d.Material = Enum.Material.SmoothPlastic end
+		elseif d:IsA("Light") or d:IsA("Highlight") then
+			d:Destroy()
+		elseif d:IsA("ParticleEmitter") then
+			if GLOW_TEX[d.Texture] then
+				d:Destroy()
+			else
+				d.LightEmission = 0
+				d.LightInfluence = 1
+				d.Brightness = 1
+			end
+		elseif d:IsA("Beam") or d:IsA("Trail") then
+			d.LightEmission = 0
+			d.LightInfluence = 1
+			d.Brightness = 1
+		end
+	end
+end
+
 function T.bake(keys)
 	local SS = game:GetService("ServerStorage")
 	local dir = SS:FindFirstChild("LiftMeshes")
@@ -3715,6 +3773,7 @@ function T.bake(keys)
 			m:SetAttribute("Kind", v.kind)
 			m.Parent = workspace
 			v.build(m, 1)
+			noGlow(m)
 			local bar
 			for _, d in ipairs(m:GetDescendants()) do
 				if d:IsA("BasePart") then

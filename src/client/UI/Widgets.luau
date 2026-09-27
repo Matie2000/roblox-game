@@ -92,6 +92,15 @@ function Widgets.textStroke(thickness: number?): UIStroke
 	})
 end
 
+-- Толщина обводки ПО РАЗМЕРУ ШРИФТА (27 сентября 2026; владелец: «в буквах
+-- белые вставки — "your gate is open" и везде»): на светлых плитах белая
+-- буква с тонкой обводкой показывает плиту в своих кружках (О, 9, 6, А).
+-- Обводка в 0.18 кегля закрывает кружки у Fredoka (замерено на цифрах
+-- слева: 28 px — 3.4 мало, 5 хватает).
+function Widgets.strokeFor(size: number?): number
+	return math.clamp((size or 18) * 0.18, 2.4, 6)
+end
+
 local FACET = { Fill = true, Shade = true, Lip = true, Studs = true, Rays = true, Gloss = true, Bevel = true, Edge = true }
 
 local function rounded(frame: GuiObject, radius: number?)
@@ -291,9 +300,10 @@ function Widgets.label(props: { [string]: any }): TextLabel
 	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Center
 	if shadow == nil then shadow = true end
 
+	local textSize = props.TextSize
 	local lbl = create("TextLabel", props)
 	if shadow then
-		Widgets.textStroke().Parent = lbl
+		Widgets.textStroke(Widgets.strokeFor(maxSize or textSize)).Parent = lbl
 	end
 	if props.TextScaled and maxSize then
 		create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 10, Parent = lbl })
@@ -396,7 +406,7 @@ function Widgets.button(props: { [string]: any }): TextButton
 	props.BorderSizePixel = 0
 	props.TextScaled = props.TextScaled ~= false
 
-	local kids = { Widgets.band(), Widgets.outline(2.5), Widgets.textStroke(Theme.textStroke * 0.85) }
+	local kids = { Widgets.band(), Widgets.outline(2.5), Widgets.textStroke(Widgets.strokeFor(maxSize) * 0.9) }
 	table.insert(kids, create("UITextSizeConstraint", { MaxTextSize = maxSize, MinTextSize = 9 }))
 	table.insert(kids, create("UIPadding", {
 		PaddingBottom = UDim.new(Theme.band, 0), PaddingTop = UDim.new(0, 2),
