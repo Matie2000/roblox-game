@@ -19,6 +19,7 @@ local Props = require(script.Ambience.Props)
 local Sway = require(script.Sway)
 local Glow = require(script.Glow)
 local Emotes = require(script.Emotes)
+local GateArrow = require(script.GateArrow)
 local Hud = require(script.UI.Hud)
 
 Options.start()
@@ -40,6 +41,7 @@ Props.start() -- живые предметы: перекати-поле, све�
 Sway.start()
 Glow.start() -- светящиеся части растений дышат, как кристаллы у зверей в видео
 Emotes.start()
+GateArrow.start() -- красная стрелка над кнопкой замка, пока своя калитка открыта
 require(script.Overhead).start() -- декорации над локациями: кольца крутятся, медузы всплывают
 
 -- Предзагрузка звука после HUD, а не до: без неё первое выкапывание проходит

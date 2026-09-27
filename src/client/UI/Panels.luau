@@ -20,6 +20,7 @@ local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
 local Thumb = require(script.Parent.Thumb)
+local Responsive = require(script.Parent.Responsive)
 local ClientOptions = require(script.Parent.Parent.Options)
 local Tutorial = require(script.Parent.Tutorial)
 local create = Widgets.create
@@ -218,6 +219,50 @@ local function luckyText(): string
 		parts[#parts + 1] = ("%s %s%%"):format(o.rarity, p >= 99.5 and "100" or (p % 1 < 0.05 and ("%d"):format(p) or ("%.1f"):format(p)))
 	end
 	return ("%s · %s · large 50%% / colossal 50%% · mutation odds: INDEX › MUTATIONS"):format(zone, table.concat(parts, " · "))
+end
+
+-- ОКНА ЛАВОК В БАЗОВЫХ ПИКСЕЛЯХ HUD (27 сентября 2026; владелец: «меню
+-- оптимизировал в целом, а менюшки в магазинах нет»). Тот же приём, что у
+-- книги в Hud: UIScale от Responsive (один множитель на экран), размер —
+-- в пикселях базы 1280×720, окно помещается между кнопками сверху и слотами
+-- снизу. Прежние доли экрана с UISizeConstraint на телефоне вылезали за
+-- край и ложились под хотбар.
+local function fitWindow(root: GuiObject, maxW: number, maxH: number)
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("UISizeConstraint") then c:Destroy() end
+	end
+	local fit = Responsive.attach(root)
+	local TOP, BOTTOM = 96, 96
+	local function layout()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local f = math.max(0.3, fit.Scale)
+		local bw, bh = vp.X / f, vp.Y / f
+		local w = math.clamp(bw - 60, 520, maxW)
+		local h = math.clamp(bh - TOP - BOTTOM, 300, maxH)
+		root.AnchorPoint = Vector2.new(0.5, 0.5)
+		root.Size = UDim2.fromOffset(w, h)
+		root.Position = UDim2.new(0.5, 0, 0, (TOP + h / 2) * f)
+	end
+	fit:GetPropertyChangedSignal("Scale"):Connect(layout)
+	local function watchCam()
+		local cam = workspace.CurrentCamera
+		if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
+	end
+	watchCam()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function() watchCam(); layout() end)
+	layout()
+end
+
+-- перекрасить окно под лавку: ленточка, узор и низ градиента
+local function tintShell(root: Frame, accent: Color3)
+	local header = root:FindFirstChild("Header")
+	local ribbon = header and header:FindFirstChild("Ribbon")
+	if ribbon and ribbon:IsA("Frame") then ribbon.BackgroundColor3 = accent end
+	local pattern = root:FindFirstChild("Pattern")
+	if pattern and pattern:IsA("ImageLabel") then pattern.ImageColor3 = accent end
+	local grad = root:FindFirstChildOfClass("UIGradient")
+	if grad then grad.Color = ColorSequence.new(Theme.color.sheet, accent:Lerp(Theme.color.sheetLow, 0.72)) end
 end
 
 function Panels.robuxBuy(id: string, button: TextButton?)
@@ -1735,6 +1780,7 @@ local BOARD_FOOT = 46
 -- ряд по центру без полосы, больше — полоса снизу и прокрутка.
 local BOARD_CARD_W = 120
 local BOARD_GAP = 8
+local BOARD_PAD = 6
 local BOARD_SCROLL_RESERVE = 14 -- снизу под ползунок, чтобы не лез на BUY
 
 -- Что показывает прилавок. Цены берутся из общего прайс-листа, остатки —
@@ -2160,39 +2206,13 @@ local function boardTargetIndex(cards: { any }): number
 end
 
 function Panels.board(): (Frame, (string) -> (), () -> ())
-	local root = Widgets.studs({
-		Name = "Board",
-		Size = UDim2.fromScale(0.82, 0.62),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Visible = false,
-	})
-	Widgets.outline(3).Parent = root
-	create("UISizeConstraint", { MinSize = BOARD_MIN, MaxSize = BOARD_MAX, Parent = root })
-
-	local header = Widgets.header({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 60),
-		BackgroundColor3 = Theme.color.shop, Parent = root,
-	})
-	local well = Widgets.inset({
-		Name = "Well", Glyph = "bag", MaxTextSize = 30, IconColor = Theme.color.onColor,
-		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
-	})
-	local title = Widgets.label({
-		Text = "", Size = UDim2.new(1, -130, 1, -6), Position = UDim2.fromOffset(62, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
-		TextColor3 = Theme.color.onColor, Parent = header,
-	})
-	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(48, 42),
-		Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
-		MaxTextSize = 28, Accent = Theme.color.danger, Parent = header,
-	})
-
-	local body = create("Frame", {
-		Name = "Inner", Size = UDim2.new(1, -16, 1, -70), Position = UDim2.fromOffset(8, 64),
-		BackgroundTransparency = 1, Parent = root,
-	}, { Widgets.padding(6) })
+	-- тот же каркас, что у окон книги (shell): светлая плита с узором,
+	-- заголовок на кромке, крестик в углу
+	local root, body, header = shell("SHOP", "bag", Theme.color.shop, true)
+	root.Name = "Board"
+	fitWindow(root, BOARD_MAX.X, BOARD_MAX.Y)
+	local title = header:FindFirstChild("Title") :: TextLabel
+	local close = header:FindFirstChild("Close") :: TextButton
 
 	-- Строка листается вбок, а не растягивает карточки под своё число:
 	-- гир (девять вещей) иначе резал бы каждую до полоски. Карточки
@@ -2219,7 +2239,14 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		ScrollBarImageColor3 = Theme.color.studLine,
 		ScrollBarImageTransparency = 0.2,
 		Parent = body,
-	}, { rowLayout })
+	}, {
+		rowLayout,
+		-- поля: обводка карточек лежит СНАРУЖИ рамки, и у левого и верхнего
+		-- края ряда её срезало (владелец по кадру TRAIL SHOP)
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, BOARD_PAD), PaddingRight = UDim.new(0, BOARD_PAD),
+		}),
+	})
 	local foot = Widgets.card({
 		Name = "Foot", Size = UDim2.new(1, 0, 0, BOARD_FOOT), Position = UDim2.new(0, 0, 1, -BOARD_FOOT),
 		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
@@ -2251,9 +2278,13 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		if not id then return end
 		local spec = boardSpec(id, State.get())
 		if not spec then return end
-		header.BackgroundColor3 = spec.accent
-		local glyph = well:FindFirstChildWhichIsA("TextLabel")
-		if glyph then glyph.Text = spec.glyph end
+		tintShell(root, spec.accent)
+		local badge = header:FindFirstChild("Badge")
+		local icon = Icons.get(spec.glyph)
+		if badge and badge:IsA("ImageLabel") and icon then
+			badge.Image = icon.id
+			badge.ImageColor3 = icon.color
+		end
 		title.Text = spec.title
 		footLbl.Text = spec.foot
 
@@ -2400,7 +2431,7 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 		-- (CanvasSize короче окна, Roblox сам не рисует ползунок). Не
 		-- влезли — по левому краю, и вот тогда виден и сам ползунок.
 		local total = n * BOARD_CARD_W + math.max(0, n - 1) * BOARD_GAP
-		local avail = row.AbsoluteSize.X
+		local avail = row.AbsoluteSize.X - 2 * BOARD_PAD
 		rowLayout.HorizontalAlignment = (total <= avail)
 			and Enum.HorizontalAlignment.Center
 			or Enum.HorizontalAlignment.Left
@@ -2643,41 +2674,13 @@ local FOOT_H = 56           -- подвал с итогом
 local SCELL = UDim2.new(0.235, 0, 0, 168)
 
 function Panels.market(): (Frame, () -> (), () -> ())
-	local root = Widgets.studs({
-		Name = "Market",
-		Size = UDim2.fromScale(0.86, 0.80),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Visible = false,
-	})
-	Widgets.outline(3).Parent = root
-	create("UISizeConstraint", { MinSize = SELL_MIN, MaxSize = SELL_MAX, Parent = root })
-
 	-- Рынок зовётся SELL и красный (владелец: «маркет переименуем как sell
-	-- и сделаем более красным, что там продаёшь растения»).
-	local header = Widgets.header({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 60),
-		BackgroundColor3 = Theme.color.danger, Parent = root,
-	})
-	Widgets.inset({
-		Name = "Well", Glyph = "money", MaxTextSize = 30, IconColor = Theme.color.onColor,
-		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
-	})
-	Widgets.label({
-		Text = "SELL", Size = UDim2.new(1, -300, 1, -6), Position = UDim2.fromOffset(62, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
-		TextColor3 = Theme.color.onColor, Parent = header,
-	})
-	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(48, 42),
-		Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
-		MaxTextSize = 28, Accent = Theme.color.danger, Parent = header,
-	})
-
-	local body = create("Frame", {
-		Name = "Inner", Size = UDim2.new(1, -16, 1, -70), Position = UDim2.fromOffset(8, 64),
-		BackgroundTransparency = 1, Parent = root,
-	}, { Widgets.padding(6) })
+	-- и сделаем более красным, что там продаёшь растения»). Каркас — shell,
+	-- как у окон книги.
+	local root, body, header = shell("SELL", "money", Theme.color.danger, true)
+	root.Name = "Market"
+	fitWindow(root, SELL_MAX.X, SELL_MAX.Y)
+	local close = header:FindFirstChild("Close") :: TextButton
 
 	----------------------------------------------------------------
 	-- Состояние

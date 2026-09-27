@@ -271,8 +271,9 @@ local function buildDock(gui: ScreenGui)
 	-- Сетка рюкзака над хотбаром: прозрачная пелена, строка заголовка
 	-- (закладка, подсказка, счётчик слотов, CLEAR SLOTS), слева столбик
 	-- закладок с подписями, справа сетка карточек.
-	local gridW = GRID_COLS * (CELL + CELL_GAP) - CELL_GAP + 24 + TABS_W
-	local gridH = GRID_ROWS * (CELL_H + CELL_GAP) - CELL_GAP + 24 + HEAD
+	-- + поля сетки (5 слева, 10 справа под полосу, 5 сверху, 6 снизу)
+	local gridW = GRID_COLS * (CELL + CELL_GAP) - CELL_GAP + 24 + TABS_W + 15
+	local gridH = GRID_ROWS * (CELL_H + CELL_GAP) - CELL_GAP + 24 + HEAD + 11
 	local panel = Widgets.card({
 		Name = "Quick", Size = UDim2.fromOffset(gridW, gridH),
 		Position = UDim2.new(0.5, 0, 0, -12), AnchorPoint = Vector2.new(0.5, 1),
@@ -281,6 +282,22 @@ local function buildDock(gui: ScreenGui)
 	})
 	local pStroke = panel:FindFirstChildOfClass("UIStroke")
 	if pStroke then pStroke.Transparency = 0.35 end
+	-- фон как у окон книги (27 сентября 2026; владелец: «рюкзак снизу —
+	-- так же, чтобы подходил к основной менюшке»): светлая плита, книзу
+	-- в цвет рюкзака, и узор искрами поверх
+	panel.BackgroundColor3 = Theme.color.sheet
+	panel.BackgroundTransparency = 0.04
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Theme.color.sheet, Theme.tone.bag:Lerp(Theme.color.sheetLow, 0.72)),
+		Parent = panel,
+	})
+	create("ImageLabel", {
+		Name = "Pattern", Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2),
+		BackgroundTransparency = 1, Image = "rbxassetid://95280571082509", ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(96, 96), ImageColor3 = Theme.tone.bag, ImageTransparency = 0.6,
+		ZIndex = 9, Parent = panel,
+	}, { Widgets.corner(Theme.corner) })
 	local header = create("Frame", {
 		Name = "Header", Size = UDim2.new(1, -24, 0, HEAD), Position = UDim2.fromOffset(12, 0),
 		BackgroundTransparency = 1, ZIndex = 10, Parent = panel,
@@ -356,6 +373,12 @@ local function buildDock(gui: ScreenGui)
 		create("UIGridLayout", {
 			CellSize = UDim2.fromOffset(CELL, CELL_H), CellPadding = UDim2.fromOffset(CELL_GAP, CELL_GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		-- поля: обводка карточек лежит снаружи их рамки, и у левого
+		-- и верхнего края сетки её срезало (владелец по кадру рюкзака)
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 6),
+			PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 10),
 		}),
 	})
 	local emptyLabel = Widgets.label({

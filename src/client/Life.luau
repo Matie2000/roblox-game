@@ -168,6 +168,15 @@ local function thinAxis(size: Vector3): Vector3
 end
 
 local BASES: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+-- ГДЕ МОДЕЛЬ СТОИТ НА САМОМ ДЕЛЕ — последняя поза, поставленная PivotTo
+-- (27 сентября 2026; владелец: «деревья на первой локации попадали»).
+-- Индекс пересобирается при стриминге раз в несколько секунд, и новая
+-- запись начинала с `at = base`, хотя дерево в этот миг было наклонено:
+-- `WorldPivot = at` врал о позе, PivotTo двигал детали на разницу, и она
+-- оставалась навсегда. Ошибка копилась с каждой пересборкой — к середине
+-- игры деревья луга уезжали на 10–16 студов вбок и вверх (замер: сервер
+-- −74.3/612.4 на земле, клиент −90.6/614.4 в пяти студах над ней).
+local AT: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
 
 local function entryFor(m: Instance): Entry?
 	if not m:IsA("Model") then
@@ -210,7 +219,9 @@ local function entryFor(m: Instance): Entry?
 		base = m:GetPivot()
 		BASES[m] = base
 	end
-	local centre = cf.Position
+	-- коробка снята с ТЕКУЩЕЙ позы; центр и основание нужны в базовой
+	local at = AT[m] or base
+	local centre = (base * at:Inverse() * CFrame.new(cf.Position)).Position
 	-- цена модели: PivotTo стоит по детали, и постройка у стены (мельница,
 	-- диафрагма) тянет столько же, сколько два десятка кустов
 	local parts = 0
@@ -237,7 +248,7 @@ local function entryFor(m: Instance): Entry?
 		big = big,
 		parts = parts,
 		base = base,
-		at = base,
+		at = at,
 		pos = centre,
 		foot = centre - Vector3.new(0, size.Y / 2, 0),
 		centre = centre,
@@ -497,6 +508,7 @@ local function step(dt: number)
 			e.model.WorldPivot = e.at
 			e.model:PivotTo(target)
 			e.at = target
+			AT[e.model] = target
 			moved += 1
 		end
 	end

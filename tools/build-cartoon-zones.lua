@@ -2041,8 +2041,14 @@ local function pathLine(z0, z1)
 	return sm
 end
 
-local function buildPath(parent, pts, th)
+-- lift: у чётных локаций дорожка на 0.12 выше (27 сентября 2026; владелец
+-- по кадрам: «стык дорожек багается — каша»). На шве плита одной локации
+-- и узел следующей лежали в одной плоскости (0.40 и 0.41) и мерцали двумя
+-- цветами; теперь одна плита чисто перекрывает другую, узла на шве нет.
+local function buildPath(parent, pts, th, lift)
+	lift = lift or 0
 	local m = model(parent, "Path")
+	m:SetAttribute("Lift", lift)
 	for i = 1, #pts - 1 do
 		local a, b = pts[i], pts[i + 1]
 		local d = b - a
@@ -2050,11 +2056,11 @@ local function buildPath(parent, pts, th)
 		local mid = (a + b) / 2
 		-- плита 0.7 в высоту: выше порога «плоское не помеха» (0.6)
 		-- в Zones.clutterAt — норы на дорожку не ложатся
-		local cf = CFrame.lookAt(mid, b) * CFrame.new(0, 0.05, 0)
+		local cf = CFrame.lookAt(mid, b) * CFrame.new(0, 0.05 + lift, 0)
 		local p = bevel(m, "Slab", V3(PATH_W, 0.7, len + 1.0), cf, th.path, { CanCollide = true })
 		p.CanQuery = true
 		if i > 1 then
-			local j = cyl(m, "Joint", PATH_W + 1.2, 0.7, CFrame.new(a.X, 0.06, a.Z), th.path, { CanCollide = true })
+			local j = cyl(m, "Joint", PATH_W + 1.2, 0.7, CFrame.new(a.X, 0.06 + lift, a.Z), th.path, { CanCollide = true })
 			j.CanQuery = true
 		end
 	end
@@ -2171,7 +2177,7 @@ local function buildZone(z, rng, report)
 			if p:IsA("BasePart") and p.Position.Z >= z0 and p.Position.Z < z1 then p:Destroy() end
 		end
 	end
-	if #pts >= 2 then buildPath(root, pts, th) end
+	if #pts >= 2 then buildPath(root, pts, th, (z.id % 2 == 0) and 0.12 or 0) end
 	local function pathX(zz)
 		for i = 1, #pts - 1 do
 			if zz >= pts[i].Z and zz <= pts[i + 1].Z then
@@ -2449,6 +2455,97 @@ function T.build(ids)
 		end
 	end
 	CHS:SetWaypoint("cartoon zones: after")
+	return table.concat(report, "\n")
+end
+
+-- ШВЫ ДОРОЖКИ (27 сентября 2026; владелец: «дорожки на территории с семечками
+-- не соединяются — должны состыковываться друг с другом»). Осевая каждой
+-- локации снималась со своих камней, и на границе конец одной и начало
+-- следующей стояли на разных X: 2–19 студов, на шве космос/небо 43.
+-- T.seams(): на каждом шве общий X = среднее двух концов, точки обеих
+-- осевых в SEAM_R студах от шва плавно (smoothstep) сводятся к нему,
+-- PathLine переписывается, дорожка локации строится заново (только модель
+-- Path, убранство не трогается), декор, на который наехала новая дорожка,
+-- сносится. Шов с океаном не трогается: мост лежит по концам джунглей
+-- и сакуры. Вход с базы сводится к X 0 — середине проёма.
+local SEAM_R = 110
+local function readLine(folder)
+	local pts = {}
+	local saved = folder and folder:GetAttribute("PathLine")
+	if saved then
+		for x, zz in string.gmatch(saved, "([-%d%.]+),([-%d%.]+)") do
+			table.insert(pts, V3(tonumber(x), 0, tonumber(zz)))
+		end
+	end
+	return pts
+end
+local function bend(pts, zSeam, dx)
+	for i, q in ipairs(pts) do
+		local d = math.abs(q.Z - zSeam)
+		if d < SEAM_R then
+			local t = 1 - d / SEAM_R
+			t = t * t * (3 - 2 * t)
+			pts[i] = V3(q.X + dx * t, 0, q.Z)
+		end
+	end
+end
+function T.seams()
+	CHS:SetWaypoint("path seams: before")
+	local lines, folders = {}, {}
+	for _, z in ipairs(Config.zones) do
+		folders[z.id] = zoneFolder(z)
+		lines[z.id] = readLine(folders[z.id])
+	end
+	local report = {}
+	-- вход с базы — к середине проёма
+	local first = lines[Config.zones[1].id]
+	if #first > 0 then
+		local dx = 0 - first[1].X
+		bend(first, first[1].Z, dx)
+		table.insert(report, string.format("вход: %.1f", dx))
+	end
+	for k = 1, #Config.zones - 1 do
+		local a, b = Config.zones[k], Config.zones[k + 1]
+		local la, lb = lines[a.id], lines[b.id]
+		if a.theme ~= "ocean" and b.theme ~= "ocean" and #la > 0 and #lb > 0 then
+			local ea, sb = la[#la], lb[1]
+			local mid = (ea.X + sb.X) / 2
+			bend(la, ea.Z, mid - ea.X)
+			bend(lb, sb.Z, mid - sb.X)
+			table.insert(report, string.format("%s|%s: %.1f → %.1f", a.theme, b.theme, ea.X - sb.X, 0))
+		end
+	end
+	local swept = 0
+	for _, z in ipairs(Config.zones) do
+		local f, pts = folders[z.id], lines[z.id]
+		local root = f and f:FindFirstChild("cartoon")
+		if root and #pts >= 2 then
+			local enc = {}
+			for _, q in ipairs(pts) do table.insert(enc, string.format("%.2f,%.2f", q.X, q.Z)) end
+			f:SetAttribute("PathLine", table.concat(enc, ";"))
+			local old = root:FindFirstChild("Path")
+			if old then old:Destroy() end
+			local m = buildPath(root, pts, THEMES[z.theme], (z.id % 2 == 0) and 0.12 or 0)
+			-- декор, на который наехала дорожка
+			local decor = root:FindFirstChild("Decor")
+			if decor then
+				local op = OverlapParams.new()
+				op.FilterType = Enum.RaycastFilterType.Include
+				op.FilterDescendantsInstances = { decor }
+				for _, slab in ipairs(m:GetChildren()) do
+					if slab:IsA("BasePart") then
+						for _, hit in ipairs(workspace:GetPartBoundsInBox(slab.CFrame + V3(0, 3, 0), slab.Size + V3(0, 6, 0), op)) do
+							local top = hit
+							while top.Parent and top.Parent ~= decor do top = top.Parent end
+							if top.Parent == decor then top:Destroy() swept += 1 end
+						end
+					end
+				end
+			end
+		end
+	end
+	CHS:SetWaypoint("path seams: after")
+	table.insert(report, "декора снесено с дорожки: " .. swept)
 	return table.concat(report, "\n")
 end
 

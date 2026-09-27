@@ -1176,15 +1176,8 @@ LAND.sakura = function(m, f, _rng, th)
 		cylY(m, "Ring", 3.4 - i * 0.35, 0.5, base * CFrame.new(0, y - 1 + i * 1.4, 0), gold)
 	end
 	blob(m, "Hoju", V3(1.8, 2.4, 1.8), base * CFrame.new(0, y + 8.6, 0), gold)
-	-- бонсай на уступе
-	local led = f * CFrame.new(28, 0, 12)
-	mk(m, "Ledge", V3(18, 12, 14), led * CFrame.new(0, 6, 0), th.stone)
-	mk(m, "Pot", V3(9, 3.4, 7), led * CFrame.new(0, 13.7, 0), th.dark)
-	mk(m, "Trunk", V3(2, 7, 2), led * CFrame.new(0, 18, 0) * CFrame.Angles(rad(8), 0, rad(14)), th.wood)
-	mk(m, "Branch", V3(7, 1.4, 1.4), led * CFrame.new(2.4, 21, 0) * CFrame.Angles(0, 0, rad(-12)), th.wood)
-	for i = 1, 3 do
-		blob(m, "Foliage", V3(9 - i, 3.4, 7 - i), led * CFrame.new((i - 2) * 3.4, 22.6 + i * 0.6, 0), C(255, 186, 216))
-	end
+	-- бонсая на белом уступе больше нет (27 сентября 2026; владелец по кадру:
+	-- «в сакуре этот блок непонятный — убрать вообще»)
 	-- каменный фонарь
 	local st = f * CFrame.new(14, 0, 22)
 	mk(m, "LanternBase", V3(6, 2.6, 6), st * CFrame.new(0, 1.3, 0), th.stone)

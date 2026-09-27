@@ -1173,6 +1173,42 @@ function Hud.start()
 	-- значит: за порогом. На базе перераскладка ни на что не влияет, и звонить
 	-- там незачем.
 	local beeped: { [number]: boolean } = {}
+	-- ОТКРЫТАЯ КАЛИТКА СВЕТИТСЯ КРАСНЫМ (27 сентября 2026; владелец: «таймер
+	-- справа снизу — красным контуром светиться, чтобы игрок понимал, что
+	-- у него открыто»): обводка плашки пульсирует красным и толщиной, над
+	-- кнопкой в огороде в это время прыгает стрелка (GateArrow).
+	local gateOpen = false
+	do
+		local lockStroke = lockBar:FindFirstChildOfClass("UIStroke")
+		local baseColor = lockStroke and lockStroke.Color
+		local baseThick = lockStroke and lockStroke.Thickness
+		local glow = create("UIStroke", {
+			Name = "OpenGlow", Color = Theme.color.danger, Thickness = 0, Transparency = 0.2,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false,
+		})
+		-- второй контур шире — «свечение» вокруг плашки; у UIStroke на одном
+		-- кадре работает один, поэтому свечение живёт на подложке-рамке
+		local halo = create("Frame", {
+			Name = "OpenHalo", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
+			ZIndex = 0, Parent = lockBar,
+		}, { Widgets.corner(Theme.corner), glow })
+		game:GetService("RunService").RenderStepped:Connect(function()
+			if not lockStroke then return end
+			if gateOpen and lockBar.Visible then
+				local k = 0.5 + 0.5 * math.sin(os.clock() * 6)
+				lockStroke.Color = Theme.color.danger
+				lockStroke.Thickness = 3 + 1.5 * k
+				glow.Enabled = true
+				glow.Thickness = 6 + 6 * k
+				glow.Transparency = 0.25 + 0.5 * k
+			else
+				lockStroke.Color = baseColor :: Color3
+				lockStroke.Thickness = baseThick :: number
+				glow.Enabled = false
+			end
+		end)
+		local _ = halo
+	end
 	task.spawn(function()
 		while gui.Parent do
 			local left = RESET_PERIOD - (workspace:GetServerTimeNow() % RESET_PERIOD)
@@ -1211,8 +1247,10 @@ function Hud.start()
 					lockValue.TextColor3 = Theme.color.danger
 					tint(Theme.color.danger)
 				end
+				gateOpen = not on
 			else
 				lockBar.Visible = false
+				gateOpen = false
 			end
 
 			local char = player.Character
