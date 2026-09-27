@@ -63,6 +63,7 @@ Theme.tone = {
 	bag = Color3.fromRGB(240, 140, 40), store = Color3.fromRGB(190, 130, 70),
 	plot = Color3.fromRGB(52, 192, 246), trail = Color3.fromRGB(176, 120, 255),
 	bike = Color3.fromRGB(64, 170, 240), lift = Color3.fromRGB(64, 170, 240), leaf = Color3.fromRGB(96, 186, 60),
+	seedling = Color3.fromRGB(226, 150, 70),
 	lock = Color3.fromRGB(150, 160, 180), bat = Color3.fromRGB(206, 148, 88),
 	shovel = Color3.fromRGB(150, 160, 180), sprinkler = Color3.fromRGB(80, 180, 240),
 	wateringcan = Color3.fromRGB(96, 196, 176), greenhouse = Color3.fromRGB(124, 200, 96),

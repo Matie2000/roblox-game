@@ -45,6 +45,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Audio = require(ReplicatedStorage.Shared.Audio)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
+local Juice = require(script.Parent.Juice)
 local Thumb = require(script.Parent.Thumb)
 local State = require(script.Parent.State)
 local Responsive = require(script.Parent.Responsive)
@@ -58,7 +59,7 @@ local N = 10
 local SLOT, GAP = 60, 6
 -- Полупрозрачность хотбара (владелец: «меню снизу полупрозрачное»):
 -- на неё гасятся плита слота, огранка, гнездо и сама миниатюра.
-local ALPHA = 0.3
+local ALPHA = 0            -- слоты теперь непрозрачные (27 сентября 2026)
 local LIFT = 8                       -- на сколько приподнят взятый в руки
 local GOLD = Color3.fromRGB(255, 208, 72)
 local DRAG_START = 10                -- пикселей до начала переноса
@@ -84,8 +85,11 @@ local CELL_ALPHA = 0.35
 -- зелёные и друг от друга не отличались (владелец: «смайлики не хорошо
 -- подобраны, надо подобрать семечку и растение»). Гир — по-прежнему бита.
 local TABS = {
-	{ id = "seed", glyph = "seed", thumb = { biome = 1, slot = 1, kind = "seed" }, label = "Seeds", accent = Theme.color.growing },
-	{ id = "plant", glyph = "leaf", thumb = { biome = 1, slot = 1, kind = "plant" }, label = "Plants", accent = Theme.color.money },
+	-- 27 сентября 2026: снова иконки, но СВОИ в стиле пака (семечко
+	-- с ростком — tools/ui-art.py, лист — из пака); снимки моделей
+	-- владелец счёл «не под стиль остальных картинок»
+	{ id = "seed", glyph = "seedling", label = "Seeds", accent = Theme.color.growing },
+	{ id = "plant", glyph = "leaf", label = "Plants", accent = Theme.color.money },
 	{ id = "gear", glyph = "bat", accent = Theme.color.danger, label = "Gear" },
 }
 
@@ -170,36 +174,42 @@ end
 ----------------------------------------------------------------
 -- Слот
 ----------------------------------------------------------------
+-- Слот под PS99 (27 сентября 2026; владелец: «слоты снизу не нравятся —
+-- поменяй»): светлая плитка с объёмом (градиент сверху вниз и тёмная
+-- полоса понизу, как у кнопок), толстая тёмная обводка, крупное
+-- скругление, номер — круглый жёлтый значок на углу, как счётчики PS99.
+-- Под курсором слот чуть подрастает.
 local function makeSlot(parent: Instance, index: number)
 	local x = (index - 1) * (SLOT + GAP)
 	local root = Widgets.card({
-		Name = "Slot" .. index, Size = UDim2.fromOffset(SLOT, SLOT),
-		Position = UDim2.fromOffset(x, LIFT), BackgroundColor3 = Theme.color.panel, Outline = 3,
-		BackgroundTransparency = ALPHA, Parent = parent,
-	}, { Widgets.edge(2), Widgets.sheen(0.34), Widgets.bevel(6) })
-	for _, c in ipairs(root:GetChildren()) do
-		if c:IsA("Frame") then c.BackgroundTransparency = 1 - (1 - c.BackgroundTransparency) * (1 - ALPHA) end
-		if c:IsA("UIStroke") then c.Transparency = ALPHA * 0.6 end
-	end
+		Name = "Slot" .. index, Size = UDim2.fromOffset(SLOT, SLOT), Radius = 14,
+		Position = UDim2.fromOffset(x, LIFT), BackgroundColor3 = Color3.fromRGB(255, 255, 255), Outline = 3.5,
+		Parent = parent,
+	}, {
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(0.8, Color3.fromRGB(214, 226, 255)),
+				ColorSequenceKeypoint.new(0.81, Color3.fromRGB(170, 186, 230)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 186, 230)),
+			}),
+		}),
+	})
 	local well = Widgets.inset({
-		Name = "Well", Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), Parent = root,
+		Name = "Well", Size = UDim2.new(1, -10, 1, -14), Position = UDim2.fromOffset(5, 4), Parent = root,
 	})
 	well.ClipsDescendants = true
-	well.BackgroundTransparency = ALPHA
-	for _, c in ipairs(well:GetChildren()) do
-		if c:IsA("Frame") then c.BackgroundTransparency = 1 - (1 - c.BackgroundTransparency) * (1 - ALPHA) end
-		if c:IsA("UIStroke") then c.Transparency = ALPHA * 0.6 end
-	end
-	-- Номер в уголке: тёмный чип, чтобы читался и на светлой миниатюре.
+	-- Номер: круглый жёлтый значок, налезающий на левый верхний угол
 	local chip = create("Frame", {
-		Name = "Chip", Size = UDim2.fromOffset(16, 14), Position = UDim2.fromOffset(2, 2),
-		BackgroundColor3 = Theme.color.ink, BackgroundTransparency = 0.25, BorderSizePixel = 0,
-		ZIndex = 3, Parent = root,
-	})
+		Name = "Chip", Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(-7, -7),
+		BackgroundColor3 = Color3.fromRGB(255, 196, 46), BorderSizePixel = 0,
+		ZIndex = 7, Parent = root,
+	}, { Widgets.corner(Widgets.PILL), Widgets.outline(2.5) })
 	Widgets.label({
 		Name = "Num", Text = index == 10 and "0" or tostring(index), Size = UDim2.fromScale(1, 1),
-		TextScaled = true, MaxTextSize = 12, Shadow = false, TextColor3 = Theme.color.onColor,
-		ZIndex = 4, Parent = chip,
+		TextScaled = true, MaxTextSize = 14, TextColor3 = Theme.color.onColor,
+		ZIndex = 8, Parent = chip,
 	})
 	-- Тень отката: тёмная плёнка снизу вверх и секунды.
 	local veil = create("Frame", {
@@ -222,6 +232,10 @@ local function makeSlot(parent: Instance, index: number)
 		Name = "Hit", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
 		AutoButtonColor = false, ZIndex = 6, Parent = root,
 	})
+	-- наведение: слот подрастает (масштаб своим UIScale — позицию ведёт такт)
+	local grow = Juice.scaleOf(root)
+	button.MouseEnter:Connect(function() Juice.tween(grow, 0.16, { Scale = 1.08 }, Enum.EasingStyle.Back) end)
+	button.MouseLeave:Connect(function() Juice.tween(grow, 0.14, { Scale = 1 }) end)
 	return { root = root, well = well, chip = chip, veil = veil, cool = cool, badge = badge, button = button,
 		key = nil, tool = nil, thumbKey = nil, x = x }
 end
@@ -782,7 +796,7 @@ function Hotbar.start(gui: ScreenGui)
 			local stroke = s.root:FindFirstChildOfClass("UIStroke")
 			if stroke then
 				stroke.Color = inHand and GOLD or Theme.color.ink
-				stroke.Thickness = inHand and 3.5 or 3
+				stroke.Thickness = inHand and 4.5 or 3.5
 			end
 			if tool and tool:GetAttribute("Gear") then
 				local id = tool:GetAttribute("Gear")

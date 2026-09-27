@@ -479,10 +479,12 @@ local function makeEventChip(parent: Instance)
 		BackgroundColor3 = Theme.color.panel, BackgroundTransparency = 0.15,
 		Visible = false, Parent = parent,
 	})
+	-- полоса-пилюля ВНУТРИ плиты (владелец: «золотая полоска не входит
+	-- в кубик»): квадратная во всю высоту торчала из скруглённых углов
 	local stripe = create("Frame", {
-		Name = "Stripe", Size = UDim2.new(0, 7, 1, 0), BackgroundColor3 = Theme.color.index,
-		BorderSizePixel = 0, Parent = bar,
-	})
+		Name = "Stripe", Size = UDim2.new(0, 6, 1, -16), Position = UDim2.fromOffset(7, 8),
+		BackgroundColor3 = Theme.color.index, BorderSizePixel = 0, Parent = bar,
+	}, { Widgets.corner(Widgets.PILL) })
 	local well = Widgets.inset({
 		Name = "Icon", Glyph = "seed", MaxTextSize = 24,
 		Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(14, 8), Parent = bar,
@@ -593,13 +595,15 @@ local function setChip(c: Frame, value: TextLabel, plus: boolean, text: string?)
 	value.Size = UDim2.new(1, -(STAT_H + pad), 1, 0)
 end
 
-local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame, TextButton?, Frame, Frame)
-	local box = Widgets.studs({
+-- БЕЗ ПЛИТ (27 сентября 2026; владелец: «не нравится, что в кубике —
+-- просто кроссовки и число, без белого фона; икс и плюсики остаются»):
+-- как у PS99 — крупная иконка и цифра в обводке прямо поверх мира.
+local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel, TextLabel, TextLabel, Frame, TextButton?, Frame, Frame, TextButton?, TextButton)
+	local box = create("Frame", {
 		Name = "Stats", Size = UDim2.fromOffset(STAT_W, STAT_H * 3 + 24),
 		Position = UDim2.new(0, 12, 1, -12), AnchorPoint = Vector2.new(0, 1),
-		Parent = parent,
+		BackgroundTransparency = 1, Parent = parent,
 	})
-	Widgets.outline(3).Parent = box
 
 	local list = create("Frame", {
 		Name = "List", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = box,
@@ -611,24 +615,30 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 		}),
 	})
 
-	local plusBtn: TextButton? = nil
+	-- у каждой строки СВОЙ плюсик: раньше оба писались в одну переменную,
+	-- наружу уходил плюсик денег, и он открывал скорость, а плюсик скорости
+	-- не делал ничего
+	local pluses: { [string]: TextButton } = {}
 	local function row(order: number, glyph: string, text: string, accent: Color3, plus: boolean?): TextLabel
-		local card = Widgets.card({
+		local card = create("Frame", {
 			Name = glyph, LayoutOrder = order, Size = UDim2.fromOffset(STAT_W - 16, STAT_H),
-			BackgroundColor3 = Theme.color.panelLight, Outline = 2.5, Parent = list,
+			BackgroundTransparency = 1, Parent = list,
 		})
 		Widgets.inset({
-			Name = "Well", Glyph = glyph, MaxTextSize = 24,
-			Size = UDim2.fromOffset(STAT_H - 8, STAT_H - 8), Position = UDim2.fromOffset(4, 4), Parent = card,
+			Name = "Well", Glyph = glyph, MaxTextSize = 28,
+			Size = UDim2.fromOffset(STAT_H + 4, STAT_H + 4), Position = UDim2.new(0, -2, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5), Parent = card,
 		})
 		local value = Widgets.label({
 			Name = "Value", Text = text,
-			Size = UDim2.new(1, plus and -(STAT_H + 44) or -(STAT_H + 8), 1, 0), Position = UDim2.fromOffset(STAT_H + 2, 0),
-			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 22,
+			Size = UDim2.new(1, plus and -(STAT_H + 44) or -(STAT_H + 8), 1, 0), Position = UDim2.fromOffset(STAT_H + 4, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 28,
 			TextColor3 = accent, Parent = card,
 		})
+		local stroke = value:FindFirstChildOfClass("UIStroke")
+		if stroke then stroke.Thickness = 3.4 end
 		if plus then
-			plusBtn = Widgets.button({
+			pluses[glyph] = Widgets.button({
 				Text = "+", Size = UDim2.fromOffset(32, 30), Position = UDim2.new(1, -38, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5), MaxTextSize = 24, Accent = accent, Parent = card,
 			})
@@ -661,7 +671,13 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 	-- множителя нет, чипа нет, и строка занимает всю ширину.
 	local speedChip = chip(speed.Parent, true)
 	local incomeChip = chip(income.Parent, false)
-	return box, speed, money, income, slow, plusBtn, speedChip, incomeChip
+	-- по самой цифре денег тоже можно кликнуть: прозрачная кнопка поверх
+	-- иконки и числа (плюсик остаётся своим)
+	local moneyHit = create("TextButton", {
+		Name = "Hit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false,
+		Size = UDim2.new(1, -44, 1, 0), ZIndex = 2, Parent = money.Parent,
+	})
+	return box, speed, money, income, slow, pluses.speed, speedChip, incomeChip, pluses.money, moneyHit
 end
 
 ----------------------------------------------------------------
@@ -756,8 +772,8 @@ function Hud.start()
 	local gardenBook = makeBook(gui, {
 		title = "GARDEN", glyph = "plot", accent = Theme.book.garden.accent, side = 1, tabs = {
 			{ glyph = "seed", label = "Growing", sub = "0 / 3", panel = Panels.growing },
-			{ glyph = "bag", label = "Seeds", sub = "0 / 5", thumb = { biome = 1, slot = 1, kind = "seed" }, panel = Panels.backpack },
-			{ glyph = "store", label = "Plants", sub = "$ 0", thumb = { biome = 1, slot = 1, kind = "plant" }, panel = Panels.storage },
+			{ glyph = "seedling", label = "Seeds", sub = "0 / 5", panel = Panels.backpack },
+			{ glyph = "leaf", label = "Plants", sub = "$ 0", panel = Panels.storage },
 			{ glyph = "plot", label = "Garden", panel = Panels.garden },
 		},
 	})
@@ -776,11 +792,29 @@ function Hud.start()
 	end
 
 	-- множитель рядом со скоростью это уже купленная ступень, на старте нулевая
-	local statsBox, speedValue, moneyValue, incomeValue, slowStrip, speedPlus, speedChip, incomeChip = makeStats(gui, "0")
+	local statsBox, speedValue, moneyValue, incomeValue, slowStrip, speedPlus, speedChip, incomeChip, moneyPlus, moneyHit = makeStats(gui, "0")
 	-- «+» у счётчика скорости открывает книгу MENU на ступенях за Robux
+	-- «+» у скорости — вкладка Speed (ступени x2…x32 за Robux); деньги
+	-- (и «+», и сама цифра) — SHOP, прокрученный к полке MONEY
 	if speedPlus then
 		speedPlus.Activated:Connect(function() hook:Invoke("MENU", 3) end)
 	end
+	local function openShopMoney()
+		hook:Invoke("MENU", 1)
+		-- после пружинки открытия (0.3 с): пока окно растёт, координаты врут
+		task.delay(0.32, function()
+			local shelf = menuBook.panels[1] and menuBook.panels[1]:FindFirstChild("Shelf_MONEY", true)
+			local scroll = shelf and shelf:FindFirstAncestorWhichIsA("ScrollingFrame")
+			if not (shelf and scroll and shelf:IsA("GuiObject")) then return end
+			-- CanvasPosition в пикселях разметки, AbsolutePosition — экрана:
+			-- масштаб HUD берётся с самой полки (в разметке она 30)
+			local k = math.max(0.1, shelf.AbsoluteSize.Y / 30)
+			local y = (shelf.AbsolutePosition.Y - scroll.AbsolutePosition.Y) / k + scroll.CanvasPosition.Y - 6
+			TweenService:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CanvasPosition = Vector2.new(0, math.max(0, y)) }):Play()
+		end)
+	end
+	if moneyPlus then moneyPlus.Activated:Connect(openShopMoney) end
+	moneyHit.Activated:Connect(openShopMoney)
 	local toast = makeToasts(gui)
 	local banner = makeBanner(gui)
 	local tickEventChip = makeEventChip(gui)

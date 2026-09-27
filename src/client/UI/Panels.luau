@@ -67,6 +67,8 @@ Panels.count = Seeds.count   -- очки и счётчики, целиком: 44
 Panels.biomeGlyph = BIOME_GLYPH
 
 local MIN_PANEL = Vector2.new(300, 230)
+-- узор фона окна: белые искры и точки (tools/ui-art.py), цвет — ImageColor3
+local PATTERN = "rbxassetid://95280571082509"
 local MAX_PANEL = Vector2.new(820, 520)
 
 -- Coloured header, black outline, close button. Returns the root and the body.
@@ -95,10 +97,20 @@ local function shell(title: string, glyph: string, accent: Color3, wide: boolean
 		Widgets.outline(Theme.sheetOutline),
 		create("UIGradient", {
 			Rotation = 90,
-			Color = ColorSequence.new(Theme.color.sheet, Theme.color.sheetLow),
+			-- книзу плита уходит в цвет окна: у каждого своё настроение
+			Color = ColorSequence.new(Theme.color.sheet, accent:Lerp(Theme.color.sheetLow, 0.72)),
 		}),
 	})
 	create("UISizeConstraint", { MinSize = min or MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL, Parent = root })
+	-- узор искрами и точками по всей плите, в тон окна (владелец: «очень
+	-- пустой задний фон, просто белый — что-то добавь»); свой UICorner,
+	-- иначе квадратные углы плитки торчали бы из скруглённой рамки
+	create("ImageLabel", {
+		Name = "Pattern", Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2),
+		BackgroundTransparency = 1, Image = PATTERN, ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(96, 96), ImageColor3 = accent,
+		ImageTransparency = 0.6, ZIndex = 1, Parent = root,
+	}, { Widgets.corner(Theme.sheetCorner - 2) })
 
 	-- шапка — прозрачная полоса под заголовком: в неё панели кладут
 	-- счётчики и кнопки (GROW ALL, +1 SLOT), и её ищут по имени Header
@@ -258,7 +270,7 @@ function Panels.shop(): Frame
 		order += 1
 		-- заголовок полки как «SPEED» на референсе: голубой, по центру
 		Widgets.label({
-			Text = title, LayoutOrder = order, Size = UDim2.new(1, -10, 0, 30),
+			Name = "Shelf_" .. title, Text = title, LayoutOrder = order, Size = UDim2.new(1, -10, 0, 30),
 			TextScaled = true, MaxTextSize = 26,
 			TextColor3 = Theme.color.index, Parent = list,
 		})
@@ -1514,7 +1526,7 @@ end
 -- они читались бы кашей, и непонятно, что из этого несёшь в лавку.
 function Panels.backpack(): Frame
 	return itemPanel({
-		title = "SEEDS", glyph = "bag", accent = Theme.color.storage, thumb = { biome = 1, slot = 1, kind = "seed" },
+		title = "SEEDS", glyph = "seedling", accent = Theme.color.storage,
 		badgeWidth = 90,
 		badge = function(snap) return ("%d / %d"):format(snap.bagUsed or 0, snap.bagSize or 0) end,
 		list = function(snap) return snap.backpack end,
@@ -1526,7 +1538,7 @@ end
 -- Отсюда растение можно и взять в слоты, и пересадить обратно на грядку.
 function Panels.storage(): Frame
 	return itemPanel({
-		title = "PLANTS", glyph = "store", accent = Theme.color.money, thumb = { biome = 1, slot = 1, kind = "plant" },
+		title = "PLANTS", glyph = "leaf", accent = Theme.color.money,
 		badgeWidth = 200, badgeColor = Theme.color.money,
 		-- У склада своего счётчика заполнения не было вовсе: игрок узнавал
 		-- о потолке только отказом при сборе урожая. Теперь оба числа рядом,
