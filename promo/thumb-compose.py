@@ -51,6 +51,13 @@ LAYOUTS = {
         ("<div class='tag'><div class='name'>GOLDEN SAKURA <span class='chip'>COLOSSAL</span></div>"
          "<div class='val'>$36K<span class='per'>/s</span></div></div>", 0.03, 0.30, 0.3, -5),
     ],
+    # та же обложка, перерисованная по кадру scene-grow-giant
+    "hf_grow": [
+        ("<div class='title' style='font-size:118px'>GROW GIANT</div>"
+         "<div class='title' style='font-size:118px;color:#ffd23a;margin-left:40px'>PLANTS!</div>", 0.535, 0.06, 0.44, 3),
+        ("<div class='tag'><div class='name'>GOLDEN SAKURA <span class='chip'>COLOSSAL</span></div>"
+         "<div class='val'>$36K<span class='per'>/s</span></div></div>", 0.03, 0.30, 0.3, -5),
+    ],
     # обложка 1: бег домой с семечком
     "thumb1": [
         ("<div class='title'>RUN HOME</div><div class='sub'>before it sprouts!</div>", 0.03, 0.05, 0.42, -4),
