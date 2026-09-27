@@ -336,15 +336,19 @@ local function rebuild(plot, rng)
 		end
 	end
 	-- обод: два длинных, передний целый, задний из двух кусков вокруг выемки
+	-- обод ТВЁРДЫЙ (27 сентября 2026; владелец: «бортики вокруг огорода —
+	-- физическими, чтобы наступал, а не проваливался»); 1.8 в высоту —
+	-- гуманоид перешагивает сам
+	local RIM_SOLID = { CanCollide = true }
 	local rimT, rimH = 2.6 * K, 2.2 * K
 	local rimY = FLOOR_TOP + rimH / 2 + 0.3
 	for _, side in ipairs({ -1, 1 }) do
-		bevel(decor, "Rim", V3(soilLen + 2 * rimT, rimH, rimT), at(c.X, rimY, c.Z + side * (soilHalfZ + rimT / 2)), PAL.rim)
+		bevel(decor, "Rim", V3(soilLen + 2 * rimT, rimH, rimT), at(c.X, rimY, c.Z + side * (soilHalfZ + rimT / 2)), PAL.rim, RIM_SOLID)
 	end
-	bevel(decor, "Rim", V3(rimT, rimH, soilHalfZ * 2 + 2 * rimT), at(c.X + s * (soilLen / 2 + rimT / 2), rimY, c.Z), PAL.rim)
+	bevel(decor, "Rim", V3(rimT, rimH, soilHalfZ * 2 + 2 * rimT), at(c.X + s * (soilLen / 2 + rimT / 2), rimY, c.Z), PAL.rim, RIM_SOLID)
 	local rimLen = soilHalfZ + rimT - NOTCH_R
 	for _, side in ipairs({ -1, 1 }) do
-		bevel(decor, "Rim", V3(rimT, rimH, rimLen), at(c.X - s * (soilLen / 2 + rimT / 2), rimY, c.Z + side * (NOTCH_R + rimLen / 2)), PAL.rim)
+		bevel(decor, "Rim", V3(rimT, rimH, rimLen), at(c.X - s * (soilLen / 2 + rimT / 2), rimY, c.Z + side * (NOTCH_R + rimLen / 2)), PAL.rim, RIM_SOLID)
 	end
 	for k = 1, 2 do
 		bevel(decor, "Divider", V3(2.4 * K, 0.5 * K, soilHalfZ * 2), at(gx - s * (END_WALK + k * tierLen), soilTop + 0.5 * K / 2 - 0.05, c.Z), PAL.divider)
@@ -451,6 +455,48 @@ local function rebuild(plot, rng)
 	box(lock, "Ring", V3(0.16, 16 * K, 16 * K), padCF * CFrame.new(0.32, 0, 0), Color3.new(1, 1, 1), { Shape = Enum.PartType.Cylinder, Material = NE, Transparency = 0.7 })
 	box(lock, "Pad", V3(0.2, 11.5 * K, 11.5 * K), padCF * CFrame.new(0.5, 0, 0), C(120, 124, 132), { Shape = Enum.PartType.Cylinder, Material = NE, Transparency = 0.25 })
 	lock:SetAttribute("Spot", padAt)
+	-- МЕСТО КНОПКИ ОФОРМЛЕНО (27 сентября 2026; владелец: «место, где надо
+	-- нажимать кнопку, слишком пустое»): по бокам выемки два столбика
+	-- с красными фонарями, на стене над кнопкой табличка со значком замка.
+	-- Всё проходимо; стрелку над кнопкой при открытой калитке рисует клиент
+	-- (GateArrow).
+	do
+		local deco = Instance.new("Model") deco.Name = "LockDecor" deco.Parent = lock
+		local STONE, CREAM, RED, RED_D, GOLD = C(214, 206, 196), C(246, 238, 222), C(226, 56, 56), C(160, 34, 40), C(255, 206, 70)
+		local L = 1.6 -- в 1.6 раза: мельче с огорода 180×108 читалось крапом
+		for _, side in ipairs({ -1, 1 }) do
+			local px, pz = bx + s * 4.6, c.Z + side * (NOTCH_R + 4.2)
+			blob(deco, "PostBase", V3(2.8, 1.4, 2.8) * L, at(px, FLOOR_TOP + 0.5 * L, pz), STONE)
+			box(deco, "PostPole", V3(8 * L, 1.1 * L, 1.1 * L), CFrame.new(px, FLOOR_TOP + 5 * L, pz) * CFrame.Angles(0, 0, rad(90)), CREAM, { Shape = Enum.PartType.Cylinder })
+			bevel(deco, "Lantern", V3(2.2, 2.6, 2.2) * L, at(px, FLOOR_TOP + 10 * L, pz), RED)
+			box(deco, "LanternGlow", V3(1.4, 1.8, 2.3) * L, at(px, FLOOR_TOP + 10 * L, pz), C(255, 214, 150), { Material = NE })
+			box(deco, "LanternGlow", V3(2.3, 1.8, 1.4) * L, at(px, FLOOR_TOP + 10 * L, pz), C(255, 214, 150), { Material = NE })
+			blob(deco, "LanternCap", V3(3.0, 1.0, 3.0) * L, at(px, FLOOR_TOP + 11.7 * L, pz), RED_D)
+			blob(deco, "LanternKnob", V3(0.9, 0.9, 0.9) * L, at(px, FLOOR_TOP + 12.4 * L, pz), GOLD)
+			for j = 1, 3 do
+				local a = j * 2.1
+				blob(deco, "Bush", V3(2.6, 2.0, 2.6), at(px + math.cos(a) * 2.6, FLOOR_TOP + 0.8, pz + math.sin(a) * 2.6), C(90, 200, 80))
+			end
+		end
+		local plateY = padTop + 17
+		bevel(deco, "LockPlate", V3(1.0, 11, 11), at(bx + s * 1.0, plateY, c.Z), CREAM)
+		local inner = bevel(deco, "LockPlateIn", V3(1.1, 9, 9), at(bx + s * 1.05, plateY, c.Z), RED)
+		blob(deco, "PlateKnob", V3(1.6, 1.6, 1.6), at(bx + s * 1.1, plateY + 6.2, c.Z), GOLD)
+		-- значок замка на красной вставке, лицом внутрь огорода
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = s > 0 and Enum.NormalId.Right or Enum.NormalId.Left
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		gui.Parent = inner
+		local img = Instance.new("ImageLabel")
+		img.BackgroundTransparency = 1
+		img.Size = UDim2.fromScale(0.66, 0.66)
+		img.Position = UDim2.fromScale(0.5, 0.5)
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Image = "rbxassetid://75201843163864"
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Parent = gui
+	end
 
 	-- ЩИТ: собирается ЦЕЛИКОМ от W/D (26 сентября 2026: огороды ×1.5 —
 	-- прежний строитель трогал только стену с калиткой, а три глухие стены

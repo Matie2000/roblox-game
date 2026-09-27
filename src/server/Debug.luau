@@ -545,8 +545,17 @@ function COMMANDS.knowall(player, biome)
 			n += 1
 		end
 	end
+	-- секреты тоже (владелец: «открой весь индекс»); на награду за индекс
+	-- они не влияют — там считаются только слоты 1–8
+	local sec = 0
+	for slot = 9, 10 do
+		if Seeds.info(biome, slot) then
+			data.known[("%d:%d"):format(biome, slot)] = true
+			sec += 1
+		end
+	end
 	Profile.push(player)
-	return ("known %d species of biome %d"):format(n, biome)
+	return ("known %d species + %d secrets of biome %d"):format(n, sec, biome)
 end
 
 function COMMANDS.claimindex(player, biome)

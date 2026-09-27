@@ -32,6 +32,9 @@ Theme.color = {
 	textDim    = Color3.fromRGB(196, 200, 214),
 	onColor    = Color3.fromRGB(255, 255, 255),
 	tile       = Color3.fromRGB( 52, 168, 240),   -- синяя плитка товара с лучами
+	-- купленное / недоступное в лавках: светло-серая плитка, лучи на ней
+	-- видны (было panelLight — почти белая, и владелец решил, что лучи стоят)
+	tileDone   = Color3.fromRGB(164, 172, 194),
 
 	shop       = Color3.fromRGB( 74, 214,  58),
 	index      = Color3.fromRGB( 52, 192, 246),

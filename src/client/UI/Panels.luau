@@ -1789,115 +1789,199 @@ local BOARD_SCROLL_RESERVE = 14 -- снизу под ползунок, чтоб�
 --
 -- state: "buy" — можно купить, "poor" — не хватает денег, "owned" — уже
 -- твоё, "locked" — сначала предыдущее, "maxed" — потолок.
--- КАРТИНКА ТРЕЙЛА (владелец: «иконки трейлов не нравятся — фотографии
--- реальных трейлов»): маленькая сцена во вьюпорт — тёмная фигурка бегуна
--- и лента за спиной, как её рисует Trails.luau: тот же цвет, к хвосту
--- светлеет, тает и сужается; поверх — искры в характере ступени (пыль,
--- искры, иней, угли, бездна). Trail-инстанс во вьюпорте не рисуется,
--- лента собрана из плоских неоновых пластин по волне.
+-- КАРТИНКА ТРЕЙЛА — мультяшная заставка (27 сентября 2026; владелец: «в трейл
+-- шопе заставки так себе — придумай новые; в гирях красиво, видно, что
+-- будет»). Во вьюпорте ни Trail, ни частицы не рисуются, поэтому всё — детали:
+-- цветной кроссовок в прыжке (+X — вперёд), за ним три закрученные ленты
+-- трубками в цветах трейла (к хвосту тоньше и светлее) и КРУПНЫЕ приметы
+-- ступени: облачка пыли, звёзды, снежинки, языки пламени, чёрная дыра,
+-- огненное крыло, голова кометы, нимб с крыльями. Сцена в плоскости XY,
+-- камера Thumb смотрит с +Z.
 local function trailPicture(spec): Model
 	local m = Instance.new("Model")
 	m.Name = "Trail_" .. tostring(spec.id)
-	local function part(size, cf, color, mat, shape)
+	local SP, NE = Enum.Material.SmoothPlastic, Enum.Material.Neon
+	local function part(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?, mat: Enum.Material?): Part
 		local p = Instance.new("Part")
 		p.Size, p.CFrame, p.Color = size, cf, color
-		p.Material = mat or Enum.Material.SmoothPlastic
+		p.Material = mat or SP
 		p.Shape = shape or Enum.PartType.Block
 		p.Anchored, p.CanCollide, p.CastShadow = true, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		p.Parent = m
 		return p
 	end
-	local INK = Color3.fromRGB(34, 38, 48)
-	-- бегун: голова, тело, ноги в шаге
-	part(Vector3.new(1.1, 1.1, 1.1), CFrame.new(3.2, 3.2, 0), INK, nil, Enum.PartType.Ball)
-	part(Vector3.new(1.2, 1.7, 0.8), CFrame.new(3.2, 1.9, 0), INK)
-	part(Vector3.new(0.45, 1.3, 0.45), CFrame.new(3.6, 0.6, 0) * CFrame.Angles(0, 0, math.rad(-25)), INK)
-	part(Vector3.new(0.45, 1.3, 0.45), CFrame.new(2.8, 0.6, 0) * CFrame.Angles(0, 0, math.rad(30)), INK)
-	local light = spec.color:Lerp(Color3.new(1, 1, 1), 0.55)
-	local n = 14
-	for i = 0, n - 1 do
-		local t = i / (n - 1)
-		local x = 2.3 - t * 9.5
-		local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t)
-		local h = 1.9 * (1 - 0.72 * t)
-		local p = part(Vector3.new(0.72, h, 0.14), CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.cos(t * 5.2) * 0.35), spec.color:Lerp(light, t), Enum.Material.Neon)
-		p.Transparency = 0.1 + 0.62 * t
+	-- эллипсоид: Ball рисует шар по наименьшей стороне, поэтому перья
+	-- и крылышки — блок с мешем-сферой
+	local function egg(size: Vector3, cf: CFrame, color: Color3)
+		local p = part(size, cf, color)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		return p
 	end
-	local r = Random.new(spec.id * 77)
-	for k = 1, 10 do
-		local t = r:NextNumber(0.1, 1)
-		local x = 2.0 - t * 9.5
-		local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t) + r:NextNumber(-1.2, 1.2)
-		local z = r:NextNumber(-0.6, 0.6)
-		local s = r:NextNumber(0.22, 0.42)
-		if spec.id == 1 then
-			part(Vector3.new(s * 1.6, s * 1.2, s * 1.6), CFrame.new(x, y - 0.8, z), spec.color, nil, Enum.PartType.Ball).Transparency = 0.35
-		elseif spec.id == 2 then
-			part(Vector3.new(s, s, s), CFrame.new(x, y, z), Color3.fromRGB(255, 236, 140), Enum.Material.Neon, Enum.PartType.Ball)
-		elseif spec.id == 3 then
-			part(Vector3.new(s, s, s), CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(236, 250, 255), Enum.Material.Neon)
-		elseif spec.id == 4 then
-			part(Vector3.new(s, s * 1.4, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 90, 40), Enum.Material.Neon, Enum.PartType.Ball)
-		elseif spec.id == 5 then
-			part(Vector3.new(s, s, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(60, 20, 90) or Color3.fromRGB(220, 170, 255), Enum.Material.Neon, Enum.PartType.Ball)
-		elseif spec.id == 6 then
-			-- феникс: огненные перья — вытянутые пластинки под углом, золото и красное
-			part(Vector3.new(s * 2.2, s * 0.6, 0.12), CFrame.new(x, y, z) * CFrame.Angles(0, 0, r:NextNumber(-0.9, 0.9)),
-				(k % 2 == 0) and Color3.fromRGB(255, 200, 70) or Color3.fromRGB(240, 70, 30), Enum.Material.Neon, Enum.PartType.Block).Transparency = 0.15
-		elseif spec.id == 7 then
-			-- комета: ледяная крошка и звёздная пыль, бело-бирюзовая с лиловым
-			part(Vector3.new(s, s, s), CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(45)),
-				(k % 3 == 0) and Color3.fromRGB(200, 160, 255) or Color3.fromRGB(230, 250, 255), Enum.Material.Neon, Enum.PartType.Block)
-		else
-			-- нимб: золотые звёздочки и кремовые искры
-			part(Vector3.new(s, s, s), CFrame.new(x, y, z), (k % 2 == 0) and Color3.fromRGB(255, 200, 70) or Color3.fromRGB(255, 244, 210), Enum.Material.Neon, Enum.PartType.Ball)
+	local function ball(d: number, pos: Vector3, color: Color3, mat: Enum.Material?)
+		return part(Vector3.new(d, d, d), CFrame.new(pos), color, Enum.PartType.Ball, mat)
+	end
+	-- цилиндр от a до b (ось цилиндра — локальная X)
+	local function tube(a: Vector3, b: Vector3, d: number, color: Color3, mat: Enum.Material?)
+		local len = (b - a).Magnitude
+		if len < 0.01 then return end
+		part(Vector3.new(len, d, d), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0), color, Enum.PartType.Cylinder, mat)
+	end
+	local W = Color3.new(1, 1, 1)
+	local main = spec.color
+	local light = main:Lerp(W, 0.55)
+	local deep = main:Lerp(Color3.new(0, 0, 0), 0.3)
+	local id = spec.id
+
+	-- ленты: три трубки волной от пятки кроссовка назад
+	local streaks = {
+		{ dy = 0.95, col = main, d = 1.15, ph = 0.0 },
+		{ dy = 0.0, col = light, d = 1.35, ph = 0.9 },
+		{ dy = -0.95, col = deep, d = 1.0, ph = 1.8 },
+	}
+	if id == 5 then
+		streaks[2].col = Color3.fromRGB(40, 14, 70)
+	end
+	for _, s in ipairs(streaks) do
+		local prev: Vector3? = nil
+		local n = 12
+		for i = 0, n do
+			local t = i / n
+			local x = -1.8 - t * 7.4
+			local y = 1.3 + s.dy * (1 - 0.35 * t) + math.sin(t * 5.4 + s.ph) * 0.55 * t
+			local p = Vector3.new(x, y, -0.2 - math.abs(s.dy) * 0.1)
+			local d = s.d * (1 - 0.78 * t)
+			local c = s.col:Lerp(W, 0.5 * t)
+			ball(d, p, c)
+			if prev then tube(prev, p, d, c) end
+			prev = p
 		end
 	end
-	if spec.id == 5 then
-		-- бездна: тёмная сердцевина ленты
-		for i = 0, 6 do
-			local t = i / 6
-			local x = 2.0 - t * 8
-			local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t)
-			part(Vector3.new(0.5, 0.7 * (1 - 0.6 * t), 0.2), CFrame.new(x, y, 0.1), Color3.fromRGB(40, 12, 70), Enum.Material.Neon).Transparency = 0.2 + 0.5 * t
-		end
-	elseif spec.id == 6 then
-		-- феникс: пылающее тело за спиной и два крыла-клина, взмахнувшие
-		-- вверх-назад (камера смотрит с +Z: бегун в профиль, крылья видны
-		-- в плоскости XY; клин повёрнут на 90° по Y — высокая грань к плечу,
-		-- остриё назад)
-		part(Vector3.new(1.8, 1.8, 1.8), CFrame.new(2.0, 2.1, 0.3), Color3.fromRGB(255, 150, 40), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.45
-		for i, tilt in ipairs({ 32, 12 }) do
-			local w = Instance.new("WedgePart")
-			w.Size = Vector3.new(0.14, 1.5 - 0.3 * i, 3.0 - 0.5 * i)
-			w.CFrame = CFrame.new(1.0, 2.5 + 0.5 * (2 - i), 0.25 - 0.5 * i) * CFrame.Angles(0, 0, math.rad(tilt)) * CFrame.Angles(0, math.rad(90), 0)
-			w.Color, w.Material = (i == 1) and Color3.fromRGB(255, 130, 30) or Color3.fromRGB(240, 70, 30), Enum.Material.Neon
-			w.Transparency = 0.3
-			w.Anchored, w.CanCollide, w.CastShadow = true, false, false
-			w.Parent = m
-		end
-	elseif spec.id == 7 then
-		-- комета: светящаяся голова за спиной и лиловая кайма под лентой
-		part(Vector3.new(1.7, 1.7, 1.7), CFrame.new(2.0, 2.0, 0.3), Color3.fromRGB(235, 250, 255), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.3
-		part(Vector3.new(2.6, 2.6, 2.6), CFrame.new(2.0, 2.0, 0.5), Color3.fromRGB(180, 140, 255), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.75
-		for i = 0, 8 do
-			local t = i / 8
-			local x = 2.0 - t * 9
-			local y = 1.9 + math.sin(t * 5.2) * 0.55 * (0.4 + t) - 0.9
-			part(Vector3.new(0.9, 0.5 * (1 - 0.5 * t), 0.2), CFrame.new(x, y, 0.15), Color3.fromRGB(150, 110, 240), Enum.Material.Neon, Enum.PartType.Block).Transparency = 0.35 + 0.5 * t
-		end
-	elseif spec.id == 8 then
-		-- нимб над головой: кольцо из неоновых бусин и полупрозрачный диск
-		for i = 0, 11 do
-			local a = i / 12 * math.pi * 2
-			part(Vector3.new(0.22, 0.22, 0.22), CFrame.new(3.2 + math.cos(a) * 0.75, 4.15, math.sin(a) * 0.75), Color3.fromRGB(255, 220, 110), Enum.Material.Neon, Enum.PartType.Ball)
-		end
-		part(Vector3.new(0.06, 1.5, 1.5), CFrame.new(3.2, 4.15, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 232, 150), Enum.Material.Neon, Enum.PartType.Cylinder).Transparency = 0.6
-		part(Vector3.new(2.4, 2.4, 2.4), CFrame.new(2.0, 2.0, 0.4), Color3.fromRGB(255, 232, 150), Enum.Material.Neon, Enum.PartType.Ball).Transparency = 0.7
+
+	-- кроссовок: гладкий, из эллипсоидов (блочный читался коробкой) —
+	-- подошва, верх в цвет трейла, носок, пятка, шнурки, молния на боку
+	local shoeCol = id == 5 and Color3.fromRGB(120, 70, 200) or main
+	local shoe = CFrame.new(1.9, 1.4, 0.3) * CFrame.Angles(0, 0, math.rad(12))
+	local SS = 1.35
+	local function at(x: number, y: number, z: number): CFrame
+		return shoe * CFrame.new(x * SS, y * SS, z * SS)
 	end
-	m.WorldPivot = CFrame.new()
-	local box = m:GetBoundingBox()
-	m.WorldPivot = CFrame.new(box.Position)
+	part(Vector3.new(4.4, 0.55, 1.9) * SS, at(0.1, -0.95, 0), W)
+	egg(Vector3.new(1.3, 0.62, 1.95) * SS, at(2.1, -0.95, 0), W)
+	egg(Vector3.new(1.1, 0.62, 1.95) * SS, at(-2.0, -0.95, 0), W)
+	part(Vector3.new(4.5, 0.22, 1.92) * SS, at(0.1, -1.28, 0), Color3.fromRGB(70, 74, 92))
+	egg(Vector3.new(3.6, 1.9, 1.8) * SS, at(-0.3, -0.1, 0), shoeCol)
+	egg(Vector3.new(2.2, 1.3, 1.75) * SS, at(1.3, -0.4, 0), shoeCol)
+	egg(Vector3.new(0.9, 1.5, 1.82) * SS, at(-1.75, -0.05, 0), deep)
+	egg(Vector3.new(1.6, 0.9, 1.5) * SS, at(-0.6, 0.75, 0), W)
+	for k = 0, 2 do
+		egg(Vector3.new(0.3, 0.25, 1.45) * SS, at(-0.1 + k * 0.5, 0.55 - k * 0.12, 0), W)
+	end
+	part(Vector3.new(1.5, 0.32, 0.1) * SS, at(-0.4, -0.05, 0.9) * CFrame.Angles(0, 0, math.rad(25)), W)
+
+	local r = Random.new(id * 131)
+	local function around(k: number): Vector3
+		local t = (k - 0.5) / 6
+		return Vector3.new(-2.5 - t * 8, 1.3 + r:NextNumber(-2.4, 2.6), 0.6)
+	end
+	-- ПРИМЕТЫ СТУПЕНИ
+	if id == 1 then
+		-- пыль: облачка из трёх-четырёх шаров
+		for k = 1, 6 do
+			local c = around(k)
+			local s = r:NextNumber(0.9, 1.4)
+			for j = 0, 3 do
+				ball(s * (1 - j * 0.15), c + Vector3.new(j * 0.55 * s, math.sin(j * 2) * 0.3 * s, 0), main:Lerp(W, 0.3 + j * 0.1))
+			end
+		end
+	elseif id == 2 or id == 8 then
+		-- звёзды-искры: крест из двух ромбов и квадрат в центре
+		for k = 1, 6 do
+			local c = around(k)
+			local s = r:NextNumber(1.2, 2.0)
+			local col = (k % 2 == 0) and Color3.fromRGB(255, 226, 90) or Color3.fromRGB(255, 180, 40)
+			part(Vector3.new(s * 0.28, s, 0.2), CFrame.new(c), col)
+			part(Vector3.new(s, s * 0.28, 0.2), CFrame.new(c), col)
+			part(Vector3.new(s * 0.4, s * 0.4, 0.22), CFrame.new(c) * CFrame.Angles(0, 0, math.rad(45)), W)
+		end
+	elseif id == 3 then
+		-- снежинки: три перекрещенные спицы и шарик в центре
+		for k = 1, 6 do
+			local c = around(k)
+			local s = r:NextNumber(1.3, 2.1)
+			for a = 0, 2 do
+				part(Vector3.new(s, 0.22, 0.2), CFrame.new(c) * CFrame.Angles(0, 0, math.rad(a * 60)), Color3.fromRGB(236, 250, 255))
+				for side = -1, 1, 2 do
+					part(Vector3.new(0.35 * s, 0.16, 0.18), CFrame.new(c) * CFrame.Angles(0, 0, math.rad(a * 60))
+						* CFrame.new(side * 0.32 * s, 0, 0) * CFrame.Angles(0, 0, math.rad(45 * side)), Color3.fromRGB(200, 236, 255))
+				end
+			end
+			ball(0.35 * s, c, W)
+		end
+	elseif id == 4 or id == 6 then
+		-- языки пламени: капли из шаров снизу вверх, красный → жёлтый
+		-- язык пламени: вытянутая капля, внутри вторая жёлтая, остриё чуть
+		-- назад (шары стопкой читались снеговиками)
+		for k = 1, 6 do
+			local c = around(k)
+			local s = r:NextNumber(1.0, 1.5)
+			local lean = CFrame.Angles(0, 0, math.rad(18))
+			egg(Vector3.new(1.3 * s, 2.3 * s, 0.5), CFrame.new(c) * lean, Color3.fromRGB(236, 60, 34))
+			egg(Vector3.new(0.9 * s, 1.6 * s, 0.5), CFrame.new(c + Vector3.new(0, -0.25 * s, 0.12)) * lean, Color3.fromRGB(255, 140, 40))
+			egg(Vector3.new(0.5 * s, 0.9 * s, 0.5), CFrame.new(c + Vector3.new(0, -0.45 * s, 0.24)) * lean, Color3.fromRGB(255, 226, 90))
+			-- острый кончик пламени, загнут назад
+			egg(Vector3.new(0.55 * s, 1.5 * s, 0.45), CFrame.new(c) * lean * CFrame.new(0, 1.35 * s, 0) * CFrame.Angles(0, 0, math.rad(22)), Color3.fromRGB(236, 60, 34))
+		end
+		if id == 6 then
+			-- огненное крыло веером над кроссовком
+			for j = 0, 4 do
+				local a = math.rad(70 + j * 22)
+				local col = ({ Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 170, 50), Color3.fromRGB(255, 120, 40), Color3.fromRGB(240, 70, 30), Color3.fromRGB(200, 40, 30) })[j + 1]
+				egg(Vector3.new(4.2 - j * 0.35, 0.9, 0.25), CFrame.new(0.6, 2.8, -0.1) * CFrame.Angles(0, 0, a) * CFrame.new(2.0, 0, 0), col)
+			end
+		end
+	elseif id == 5 then
+		-- бездна: чёрная дыра — диск с кольцами и звёзды
+		local c = Vector3.new(-6.5, 2.0, 0.4)
+		local rings = { { 3.6, Color3.fromRGB(178, 110, 250) }, { 2.8, Color3.fromRGB(120, 60, 200) }, { 2.0, Color3.fromRGB(60, 20, 110) }, { 1.3, Color3.fromRGB(12, 6, 20) } }
+		for j, rr in ipairs(rings) do
+			part(Vector3.new(0.2, rr[1], rr[1]), CFrame.new(c + Vector3.new(0, 0, j * 0.06)) * CFrame.Angles(0, math.rad(90), 0), rr[2], Enum.PartType.Cylinder)
+		end
+		for k = 1, 8 do
+			local p = around(k)
+			local s = r:NextNumber(0.35, 0.7)
+			part(Vector3.new(s, s, 0.2), CFrame.new(p) * CFrame.Angles(0, 0, math.rad(45)), (k % 2 == 0) and W or Color3.fromRGB(230, 190, 255))
+		end
+	elseif id == 7 then
+		-- комета: ледяная голова с сиянием и звёздная крошка
+		local c = Vector3.new(-5.6, 3.4, 0.5)
+		ball(3.0, c, Color3.fromRGB(190, 236, 255))
+		ball(2.2, c + Vector3.new(0.3, 0.2, 0.5), W)
+		for j = 1, 5 do
+			tube(c, c + Vector3.new(-3.2 - j * 0.3, -1.4 + j * 0.55, -0.3), 0.9 - j * 0.1, Color3.fromRGB(150, 220, 255):Lerp(W, j * 0.1))
+		end
+		for k = 1, 6 do
+			local p = around(k)
+			local s = r:NextNumber(0.4, 0.8)
+			part(Vector3.new(s, s, 0.2), CFrame.new(p) * CFrame.Angles(0, 0, math.rad(45)), (k % 3 == 0) and Color3.fromRGB(200, 160, 255) or W)
+		end
+	end
+	if id == 8 then
+		-- нимб над кроссовком: кольцо золотых бусин и два белых крылышка
+		local c = Vector3.new(1.0, 4.4, 0.3)
+		for j = 0, 13 do
+			local a = j / 14 * math.pi * 2
+			ball(0.55, c + Vector3.new(math.cos(a) * 1.8, math.sin(a) * 0.6, math.sin(a) * 0.4), Color3.fromRGB(255, 214, 70))
+		end
+		for side = -1, 1, 2 do
+			for j = 0, 2 do
+				egg(Vector3.new(2.4 - j * 0.5, 0.7, 0.2), CFrame.new(1.0 + side * 1.2, 1.9 + j * 0.35, 1.2)
+					* CFrame.Angles(0, 0, math.rad(side * (25 + j * 18))) * CFrame.new(side * 1.0, 0, 0), W)
+			end
+		end
+	end
 	return m
 end
 
@@ -2301,7 +2385,7 @@ function Panels.board(): (Frame, (string) -> (), () -> ())
 			local cell = Widgets.tile({
 				LayoutOrder = i,
 				Size = UDim2.new(0, BOARD_CARD_W, 1, -BOARD_SCROLL_RESERVE),
-				BackgroundColor3 = dead and Theme.color.panelLight or Theme.color.tile,
+				BackgroundColor3 = dead and Theme.color.tileDone or Theme.color.tile,
 				Outline = card.state == "buy" and 4 or 3, Parent = row,
 			})
 			-- КАРТИНКА ТОВАРА, если у него есть модель (велосипеды: владелец —

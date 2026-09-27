@@ -17,7 +17,7 @@ local GateArrow = {}
 local player = Players.LocalPlayer
 local RED = Color3.fromRGB(236, 44, 52)
 local RED_DARK = Color3.fromRGB(170, 20, 30)
-local SIZE = 1 -- множитель: кнопка ~14 в диаметре, стрелка ~9 в ширину и ~11 в высоту
+local SIZE = 2 -- множитель: стрелка ~18 в ширину и ~22 в высоту (владелец: «в два раза больше»)
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, class: string?): BasePart
 	local p = Instance.new((class or "Part") :: any) :: BasePart
@@ -83,6 +83,7 @@ GateArrow._build = build
 
 function GateArrow.start()
 	local arrow: Model? = nil
+	local pulseModel: Model? = nil
 	local anchor: Vector3? = nil
 	local nextLook = 0
 	RunService.RenderStepped:Connect(function()
@@ -104,18 +105,41 @@ function GateArrow.start()
 				arrow:Destroy()
 				arrow = nil
 			end
+			if pulseModel then
+				pulseModel:Destroy()
+				pulseModel = nil
+			end
 			return
 		end
 		if not arrow then
 			arrow = build()
 			arrow.Parent = workspace
+			-- расходящийся круг под кнопкой — отдельной деталью вне модели,
+			-- иначе белая обводка Highlight легла бы и на него
+			local holder = Instance.new("Model")
+			holder.Name = "GateArrowPulse"
+			holder.Parent = workspace
+			local pulse = part(holder, "GateArrowPulse", Vector3.new(0.12, 8, 8), CFrame.new(), RED)
+			pulse.Shape = Enum.PartType.Cylinder
+			pulse.Material = Enum.Material.Neon
+			pulseModel = holder
 		end
 		-- прыжок: быстрый подскок и мягкое падение (abs синуса), вращение
 		-- вокруг вертикали
 		local t = os.clock()
-		local hop = math.abs(math.sin(t * 3.2)) * 3.2
-		local cf = CFrame.new(anchor + Vector3.new(0, 3 + hop, 0)) * CFrame.Angles(0, t * 2.2, 0)
+		local hop = math.abs(math.sin(t * 3.2)) * 3.2 * SIZE
+		local cf = CFrame.new(anchor + Vector3.new(0, 3 * SIZE + hop, 0)) * CFrame.Angles(0, t * 2.2, 0)
 		;(arrow :: Model):PivotTo(cf)
+		-- круг на полу: красное кольцо расходится от кнопки и тает, раз
+		-- в 1.1 с — зовёт встать именно сюда
+		local ring = pulseModel and pulseModel:FindFirstChild("GateArrowPulse") :: BasePart?
+		if ring then
+			local k = (t % 1.1) / 1.1
+			local d = 8 + 18 * k
+			ring.Size = Vector3.new(0.12, d, d)
+			ring.CFrame = CFrame.new((anchor :: Vector3) + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			ring.Transparency = 0.25 + 0.75 * k
+		end
 	end)
 end
 
