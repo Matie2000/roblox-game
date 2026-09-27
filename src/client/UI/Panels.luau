@@ -178,7 +178,15 @@ local function scroller(parent: Instance, props: { [string]: any }?): ScrollingF
 	p.CanvasSize = UDim2.new()
 	p.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	p.Parent = parent
-	return create("ScrollingFrame", p)
+	-- поля внутри прокрутки: обводка карточек лежит СНАРУЖИ их рамки,
+	-- и у верхнего и левого края её срезало (владелец: «обрезаны края
+	-- во всех менюшках»); справа ещё место под полосу прокрутки
+	return create("ScrollingFrame", p, {
+		create("UIPadding", {
+			PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 6),
+			PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 10),
+		}),
+	})
 end
 
 ----------------------------------------------------------------

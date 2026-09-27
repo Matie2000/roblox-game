@@ -254,14 +254,25 @@ function Juice.idle(gui: GuiObject, amp: number?)
 	idles[gui] = { amp or 5, math.random() * 6.28 }
 end
 
+-- лучи в CanvasGroup: каждый поворот перерисовывает группу, поэтому
+-- 20 Гц (глазу хватает при 9°/с), а в телефонном режиме (lite) — стоят
+local Options: any = nil
+pcall(function() Options = require(script.Parent.Parent.Options) end)
+local function lite(): boolean
+	local ok, v = pcall(function() return Options and Options.get("lite") end)
+	return ok and v == true
+end
+
 local acc = 0
 RunService.RenderStepped:Connect(function(dt)
 	acc += dt
-	if acc < 1 / 30 then return end
+	if acc < 1 / 20 then return end
 	acc = 0
 	local now = os.clock()
-	for g, speed in spins do
-		if g.Parent then g.Rotation = (now * speed) % 360 end
+	if not lite() then
+		for g, speed in spins do
+			if g.Parent then g.Rotation = (now * speed) % 360 end
+		end
 	end
 	for g, a in idles do
 		-- наведение крутит ту же иконку твином: пока он идёт, покой ждёт

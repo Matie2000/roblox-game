@@ -193,17 +193,39 @@ local function makeBook(parent: Instance, book: Book)
 
 	-- Книга — окно по центру: обложки нет, окно и есть сама панель
 	-- (тёмная плита в студах с цветной шапкой), закладки над ним.
+	-- Книга живёт в тех же «базовых» пикселях 1280×720, что и весь HUD
+	-- (Responsive: один множитель на экран), и сама подбирает размер под
+	-- то, что осталось между кнопками сверху и слотами снизу (27 сентября
+	-- 2026; владелец: «меню не оптимизировано под все устройства»). Прежние
+	-- доли экрана с минимумом 640×400 на телефоне вылезали за край
+	-- и ложились под слоты.
 	local root = create("Frame", {
-		Name = book.title .. "Book", Size = UDim2.fromScale(0.86, 0.76),
-		-- сдвинута вниз на сорок: над ней закладки, а над ними таймер
-		Position = UDim2.new(0.5, 0, 0.5, 40), AnchorPoint = Vector2.new(0.5, 0.5),
+		Name = book.title .. "Book", Size = UDim2.fromOffset(860, 470),
+		Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1, Visible = false, ZIndex = 6, Parent = parent,
-	}, {
-		-- потолок ширины — прежний потолок широкой панели (880) плюс поля:
-		-- панели свёрстаны под него, на 1180 карточки рюкзака расползались
-		-- в полтора раза
-		create("UISizeConstraint", { MinSize = Vector2.new(640, 400), MaxSize = Vector2.new(940, 580) }),
 	})
+	local fit = Responsive.attach(root)
+	-- сверху: таймер с кнопками (~68) и ряд закладок с запасом на подъём (~72);
+	-- снизу: слоты хотбара (~96)
+	local TOP, BOTTOM = 140, 96
+	local function layout()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local f = math.max(0.3, fit.Scale)
+		local bw, bh = vp.X / f, vp.Y / f
+		local w = math.clamp(bw - 60, 560, 900)
+		local h = math.clamp(bh - TOP - BOTTOM, 300, 480)
+		root.Size = UDim2.fromOffset(w, h)
+		root.Position = UDim2.new(0.5, 0, 0, (TOP + h / 2) * f)
+	end
+	fit:GetPropertyChangedSignal("Scale"):Connect(layout)
+	local function watchCam()
+		local cam = workspace.CurrentCamera
+		if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
+	end
+	watchCam()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function() watchCam(); layout() end)
+	layout()
 	local pages = create("Frame", {
 		Name = "Pages", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 7, Parent = root,
 	})
@@ -251,7 +273,6 @@ local function makeBook(parent: Instance, book: Book)
 		root.Visible = true
 		spine.Visible = false
 		pick(i)
-		Juice.pop(root)
 	end
 	local function closeBook()
 		if not root.Visible then return end
@@ -635,8 +656,10 @@ local function makeStats(parent: Instance, speedText: string): (Frame, TextLabel
 			TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 28,
 			TextColor3 = accent, Parent = card,
 		})
+		-- обводка 5: при 3.4 в кружках 9, 6, 0 просвечивал мир (владелец:
+		-- «в девятках, шестёрках осталась беленькая часть»)
 		local stroke = value:FindFirstChildOfClass("UIStroke")
-		if stroke then stroke.Thickness = 3.4 end
+		if stroke then stroke.Thickness = 5 end
 		if plus then
 			pluses[glyph] = Widgets.button({
 				Text = "+", Size = UDim2.fromOffset(32, 30), Position = UDim2.new(1, -38, 0.5, 0),
