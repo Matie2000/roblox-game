@@ -17,6 +17,7 @@ local EventCatalog = require(ReplicatedStorage.Shared.EventCatalog)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 local Juice = require(script.Parent.Juice)
+local Thumb = require(script.Parent.Thumb)
 local Panels = require(script.Parent.Panels)
 local Responsive = require(script.Parent.Responsive)
 local State = require(script.Parent.State)
@@ -151,7 +152,7 @@ end
 -- В закрытом состоянии от книги на экране только корешок у края —
 -- вертикальная плашка с иконкой и словом; он и открывает книгу.
 -- Открыта всегда одна: открытие второй закрывает первую.
-type Tab = { glyph: string, label: string, sub: string?, panel: () -> Frame }
+type Tab = { glyph: string, label: string, sub: string?, thumb: { biome: number, slot: number, kind: string }?, panel: () -> Frame }
 type Book = { title: string, glyph: string, accent: Color3, side: number, tabs: { Tab } }
 
 local TAB_H = 50          -- квадрат закладки; активный на шесть крупнее
@@ -208,13 +209,16 @@ local function makeBook(parent: Instance, book: Book)
 	})
 	-- закладки: объёмные квадраты своего цвета, активная — с белой
 	-- обводкой и чуть выше, как кнопки-вкладки World/Limited на референсе
+	-- ряд закладок прижат ВПРАВО (27 сентября 2026): слева на кромке окна
+	-- теперь сидит крупный заголовок с иконкой, справа из угла торчит
+	-- крестик — ему оставлено место
 	local tabs = create("Frame", {
-		Name = "Tabs", Size = UDim2.new(1, -30, 0, TAB_H + 14), Position = UDim2.new(0, 14, 0, -(TAB_H + 6)),
+		Name = "Tabs", Size = UDim2.new(1, -110, 0, TAB_H + 14), Position = UDim2.new(0, 14, 0, -(TAB_H + 6)),
 		BackgroundTransparency = 1, ZIndex = 5, Parent = root,
 	}, {
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
-			HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
@@ -292,7 +296,15 @@ local function makeBook(parent: Instance, book: Book)
 			Accent = Theme.tone[tab.glyph] or accent, ZIndex = 5, Parent = slot,
 		})
 		local icon = Icons.get(tab.glyph)
-		if icon then
+		-- Seeds и Plants — настоящие модели, семечко яблони и яблоня, как
+		-- в быстром рюкзаке (владелец: «рюкзак на семечку, сундучок на
+		-- растение, чтобы было понятно»)
+		local vp = tab.thumb and Thumb.make(btn, tab.thumb.biome, tab.thumb.slot, tab.thumb.kind, { small = true, zIndex = 6 })
+		if vp then
+			vp.Name = "Glyph"
+			vp.Size = UDim2.new(1, -6, 1, -8)
+			vp.Position = UDim2.fromOffset(3, 1)
+		elseif icon then
 			create("ImageLabel", {
 				Name = "Glyph", Image = icon.id, ImageColor3 = Theme.color.onColor,
 				BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
@@ -744,8 +756,8 @@ function Hud.start()
 	local gardenBook = makeBook(gui, {
 		title = "GARDEN", glyph = "plot", accent = Theme.book.garden.accent, side = 1, tabs = {
 			{ glyph = "seed", label = "Growing", sub = "0 / 3", panel = Panels.growing },
-			{ glyph = "bag", label = "Seeds", sub = "0 / 5", panel = Panels.backpack },
-			{ glyph = "store", label = "Plants", sub = "$ 0", panel = Panels.storage },
+			{ glyph = "bag", label = "Seeds", sub = "0 / 5", thumb = { biome = 1, slot = 1, kind = "seed" }, panel = Panels.backpack },
+			{ glyph = "store", label = "Plants", sub = "$ 0", thumb = { biome = 1, slot = 1, kind = "plant" }, panel = Panels.storage },
 			{ glyph = "plot", label = "Garden", panel = Panels.garden },
 		},
 	})

@@ -114,6 +114,9 @@ function Widgets.studLayer(alpha: number?): ImageLabel
 		Image = STUD_TEXTURE, ScaleType = Enum.ScaleType.Tile,
 		TileSize = UDim2.fromOffset(STUD_TILE, STUD_TILE),
 		ImageTransparency = alpha or Theme.studAlpha, ZIndex = 0,
+		-- студы сняты везде (27 сентября 2026; владелец: «не нравится, что
+		-- оно в стад-текстуре»); слой остаётся пустым — его ищут по имени
+		Visible = false,
 	})
 end
 

@@ -18,12 +18,16 @@ Theme.fontIcon = Enum.Font.SourceSansBold
 
 Theme.color = {
 	ink        = Color3.fromRGB( 10,  10,  14),   -- обводка блоков и текста
-	panel      = Color3.fromRGB( 44,  47,  60),   -- плита окна и карточки
-	panelDeep  = Color3.fromRGB( 34,  36,  47),   -- глубже: слот, дорожка полосы, погашенное
-	panelLight = Color3.fromRGB( 58,  62,  78),   -- светлее: строка, выбранное
-	stud       = Color3.fromRGB( 44,  47,  60),
+	-- СВЕТЛЫЕ плиты под PS99 (27 сентября 2026; владелец: «более мультяшный
+	-- дизайн, без студ-текстуры»); до этого 44,47,60 / 34,36,47 / 58,62,78
+	panel      = Color3.fromRGB(226, 232, 248),   -- карточки в окне
+	panelDeep  = Color3.fromRGB(198, 206, 230),   -- глубже: слот, дорожка полосы, погашенное
+	panelLight = Color3.fromRGB(240, 244, 255),   -- светлее: строка, выбранное
+	stud       = Color3.fromRGB(246, 248, 255),   -- плиты HUD
+	sheet      = Color3.fromRGB(255, 255, 255),   -- окно: верх
+	sheetLow   = Color3.fromRGB(226, 234, 255),   -- окно: низ
 	studLine   = Color3.fromRGB( 70,  74,  92),
-	well       = Color3.fromRGB( 34,  36,  47),   -- поле ввода
+	well       = Color3.fromRGB(214, 220, 238),   -- поле ввода
 	text       = Color3.fromRGB(255, 255, 255),
 	textDim    = Color3.fromRGB(196, 200, 214),
 	onColor    = Color3.fromRGB(255, 255, 255),
@@ -95,7 +99,9 @@ Theme.rarity = {
 -- графитово-серебряная, чтобы читалась (чёрный с чёрной обводкой невидим)
 Theme.rarityInk = setmetatable({ Secret = Color3.fromRGB(176, 170, 190) }, { __index = Theme.rarity })
 
-Theme.corner = 6
+Theme.corner = 10         -- было 6: под PS99 углы мягче
+Theme.sheetCorner = 18    -- окно
+Theme.sheetOutline = 5    -- окно: толстая тёмная обводка
 Theme.stud = 26
 Theme.outline = 3
 Theme.gap = 8

@@ -74,38 +74,78 @@ local MAX_PANEL = Vector2.new(820, 520)
 -- ячейка сжимается до шестидесяти, и кнопка в ней перестаёт быть тач-целью.
 local ITEM_PANEL = Vector2.new(420, 320)
 
-local function shell(title: string, glyph: string, accent: Color3, wide: boolean?, min: Vector2?): (Frame, Frame, Frame)
-	-- Окно референса: тёмная плита в студах с чёрной обводкой, сверху
-	-- цветная глянцевая шапка с крупным белым заголовком и красным
-	-- крестиком, тело — прямо на плите.
-	local root = Widgets.studs({
+local function shell(title: string, glyph: string, accent: Color3, wide: boolean?, min: Vector2?, thumb: { [string]: any }?): (Frame, Frame, Frame)
+	-- Окно под PS99 (27 сентября 2026; владелец по кадру Exclusive Shop:
+	-- «сделай более мультяшный дизайн менюшки, без студ-текстуры, вот такое
+	-- плюс-минус»): светлая плита с толстой тёмной обводкой и крупным
+	-- скруглением, заголовок крупными белыми буквами в обводке СИДИТ НА
+	-- ВЕРХНЕЙ КРОМКЕ, иконка налезает на левый угол, красный квадрат-
+	-- крестик торчит из правого. Плита не режет своих детей — иначе
+	-- заголовок и крестик срезало бы по кромке; прокрутки режут сами.
+	-- Цвет шапки (accent) остался полоской под заголовком.
+	local root = create("Frame", {
 		Name = "Panel",
 		Size = UDim2.fromScale(wide and 0.78 or 0.66, 0.66),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Theme.color.sheet, BorderSizePixel = 0,
 		Visible = false,
+	}, {
+		Widgets.corner(Theme.sheetCorner),
+		Widgets.outline(Theme.sheetOutline),
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Theme.color.sheet, Theme.color.sheetLow),
+		}),
 	})
-	Widgets.outline(3).Parent = root
 	create("UISizeConstraint", { MinSize = min or MIN_PANEL, MaxSize = wide and Vector2.new(880, 520) or MAX_PANEL, Parent = root })
 
-	local header = Widgets.header({
-		Name = "Header", Size = UDim2.new(1, 0, 0, 60),
-		BackgroundColor3 = accent, Parent = root,
+	-- шапка — прозрачная полоса под заголовком: в неё панели кладут
+	-- счётчики и кнопки (GROW ALL, +1 SLOT), и её ищут по имени Header
+	local header = create("Frame", {
+		Name = "Header", Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1,
+		BackgroundColor3 = accent, ZIndex = 2, Parent = root,
 	})
-	Widgets.inset({
-		Name = "Well", Glyph = glyph, MaxTextSize = 30, IconColor = Theme.color.onColor,
-		Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(12, 10), Parent = header,
+	-- цветная ленточка под заголовком: прежняя шапка в одну полоску
+	create("Frame", {
+		Name = "Ribbon", Size = UDim2.new(1, -24, 0, 6), Position = UDim2.new(0, 12, 1, -8),
+		BackgroundColor3 = accent, BorderSizePixel = 0, Parent = header,
+	}, { Widgets.corner(Widgets.PILL) })
+	local icon = Icons.get(glyph)
+	-- SEEDS и PLANTS — настоящие модели в углу (семечко яблони и яблоня):
+	-- рюкзак и сундук из набора иконок читались не тем (владелец)
+	local vp = thumb and Thumb.make(header, thumb.biome, thumb.slot, thumb.kind, { small = true, zIndex = 4 })
+	if vp then
+		vp.Name = "Badge"
+		vp.Size = UDim2.fromOffset(70, 70)
+		vp.Position = UDim2.fromOffset(-20, -36)
+		vp.Rotation = -8
+	elseif icon then
+		create("ImageLabel", {
+			Name = "Badge", Image = icon.id, ImageColor3 = icon.color, BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(-20, -34),
+			Rotation = -10, ZIndex = 4, Parent = header,
+		})
+	else
+		Widgets.inset({
+			Name = "Well", Glyph = glyph, MaxTextSize = 34, Size = UDim2.fromOffset(56, 56),
+			Position = UDim2.fromOffset(-12, -26), ZIndex = 4, Parent = header,
+		})
+	end
+	local titleLabel = Widgets.label({
+		Name = "Title", Text = title, Size = UDim2.new(1, -190, 0, 56), Position = UDim2.fromOffset(58, -30),
+		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 46,
+		TextColor3 = Theme.color.onColor, Rotation = -1.5, ZIndex = 4, Parent = header,
 	})
-	Widgets.label({
-		Text = title, Size = UDim2.new(1, -130, 1, -6), Position = UDim2.fromOffset(62, 0),
-		TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, MaxTextSize = 36,
-		TextColor3 = Theme.color.onColor, Parent = header,
-	})
+	local stroke = titleLabel:FindFirstChildOfClass("UIStroke")
+	if stroke then stroke.Thickness = 4.5 end
 	local close = Widgets.button({
-		Name = "Close", Text = "X", Size = UDim2.fromOffset(48, 42),
-		Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
-		MaxTextSize = 28, Accent = Theme.color.danger, Parent = header,
+		Name = "Close", Text = "X", Size = UDim2.fromOffset(52, 52),
+		Position = UDim2.new(1, 18, 0, -18), AnchorPoint = Vector2.new(1, 0),
+		MaxTextSize = 34, Accent = Theme.color.danger, ZIndex = 5, Parent = header,
 	})
+	local rim = close:FindFirstChildOfClass("UIStroke")
+	if rim then rim.Thickness = 4 end
 	close.Activated:Connect(function() root.Visible = false end)
 
 	local body = create("Frame", {
@@ -1180,7 +1220,7 @@ local CELL_PAD = UDim2.new(0.0125, 0, 0, 12)
 local BTN_Y, BTN_H = 136, 44
 
 local function itemPanel(cfg: { [string]: any }): Frame
-	local root, body, header = shell(cfg.title, cfg.glyph, cfg.accent, false, ITEM_PANEL)
+	local root, body, header = shell(cfg.title, cfg.glyph, cfg.accent, false, ITEM_PANEL, cfg.thumb)
 	local badge = Widgets.label({
 		Name = "Count", Text = "", Size = UDim2.fromOffset(cfg.badgeWidth, 26),
 		Position = UDim2.new(1, -(cfg.badgeWidth + 72), 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
@@ -1188,11 +1228,12 @@ local function itemPanel(cfg: { [string]: any }): Frame
 		Parent = header,
 	})
 
-	-- Внизу полоса со счётчиком нижних слотов. В шапке ей места нет: там уже
-	-- стоят счётчик и крестик, и на узкой панели третья плашка налезет
-	-- на заголовок.
+	-- ВВЕРХУ полоса со счётчиком нижних слотов и сортировкой (27 сентября
+	-- 2026; владелец: «сортировка должна быть сверху, а под ней уже то,
+	-- что у тебя есть»). В шапке ей места нет: там уже стоят счётчик
+	-- и крестик, и на узкой панели третья плашка налезет на заголовок.
 	local strip = Widgets.card({
-		Name = "Hotbar", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34),
+		Name = "Hotbar", Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 0),
 		BackgroundColor3 = Theme.color.panelLight, Outline = 3, Parent = body,
 	}, { Widgets.edge(2) })
 	-- подпись SLOTS берёт всё, что остаётся слева от кнопок (RIGHT ниже:
@@ -1261,7 +1302,7 @@ local function itemPanel(cfg: { [string]: any }): Frame
 		Accent = Theme.color.danger, Parent = strip,
 	})
 
-	local list = scroller(body, { Size = UDim2.new(1, 0, 1, -40) })
+	local list = scroller(body, { Size = UDim2.new(1, 0, 1, -40), Position = UDim2.fromOffset(0, 40) })
 	create("UIGridLayout", {
 		CellSize = CELL, CellPadding = CELL_PAD,
 		SortOrder = Enum.SortOrder.LayoutOrder, Parent = list,
@@ -1473,7 +1514,7 @@ end
 -- они читались бы кашей, и непонятно, что из этого несёшь в лавку.
 function Panels.backpack(): Frame
 	return itemPanel({
-		title = "SEEDS", glyph = "bag", accent = Theme.color.storage,
+		title = "SEEDS", glyph = "bag", accent = Theme.color.storage, thumb = { biome = 1, slot = 1, kind = "seed" },
 		badgeWidth = 90,
 		badge = function(snap) return ("%d / %d"):format(snap.bagUsed or 0, snap.bagSize or 0) end,
 		list = function(snap) return snap.backpack end,
@@ -1485,7 +1526,7 @@ end
 -- Отсюда растение можно и взять в слоты, и пересадить обратно на грядку.
 function Panels.storage(): Frame
 	return itemPanel({
-		title = "PLANTS", glyph = "store", accent = Theme.color.money,
+		title = "PLANTS", glyph = "store", accent = Theme.color.money, thumb = { biome = 1, slot = 1, kind = "plant" },
 		badgeWidth = 200, badgeColor = Theme.color.money,
 		-- У склада своего счётчика заполнения не было вовсе: игрок узнавал
 		-- о потолке только отказом при сборе урожая. Теперь оба числа рядом,
