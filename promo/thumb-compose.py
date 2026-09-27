@@ -97,6 +97,15 @@ LAYOUTS = {
             ("#b04dff", "#fff", "x4", 0.405, -4), ("#ff6a1a", "#fff", "x6", 0.565, 5),
             ("#5ddf3a", "#fff", "x10", 0.715, -4), ("#2a1640", "#fff", "x25", 0.87, 6)]
     ],
+    # сакура с шестью мутациями (сцена M, после перерисовки): только маленькие
+    # иксы над кронами, без заголовка (владелец: «не очень много текста»)
+    "hf_mut": [
+        ("<div class='mxs' style='background:%s'>%s</div>" % (bg, t), fx, fy, 0.07, rot)
+        for bg, t, fx, fy, rot in [
+            ("#ffc83a", "x1.5", 0.105, 0.22, -5), ("#ff6a1a", "x3", 0.285, 0.28, 4),
+            ("#5ab8ff", "x4", 0.415, 0.30, -4), ("#b04dff", "x6", 0.575, 0.30, 5),
+            ("#5ddf3a", "x10", 0.705, 0.29, -4), ("#2a1640", "x25", 0.855, 0.24, 6)]
+    ],
     # понравившаяся обложка GROW, доработанная под рекламу: взрыв NEW GAME
     "hf_grow_ad": [
         ("<div class='title' style='font-size:118px'>GROW GIANT</div>"
@@ -166,6 +175,9 @@ html, body { width: %(w)dpx; height: %(h)dpx; background: transparent; overflow:
 .mx { display: inline-block; color: #fff; border: 6px solid #000; border-radius: 14px; padding: 0 16px;
   font-size: 58px; line-height: 70px; white-space: nowrap; -webkit-text-stroke: 7px #000; paint-order: stroke fill;
   box-shadow: 5px 7px 0 rgba(0,0,0,.55); }
+.mxs { display: inline-block; color: #fff; border: 4px solid #000; border-radius: 10px; padding: 0 10px;
+  font-size: 38px; line-height: 46px; white-space: nowrap; -webkit-text-stroke: 5px #000; paint-order: stroke fill;
+  box-shadow: 3px 5px 0 rgba(0,0,0,.5); }
 .leg { color: #ffd23a; font-size: 34px; line-height: 1; letter-spacing: 1px; white-space: nowrap;
   -webkit-text-stroke: 6px #000; paint-order: stroke fill; transform: rotate(-3deg); }
 """

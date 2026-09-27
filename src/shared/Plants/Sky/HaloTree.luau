@@ -56,9 +56,19 @@ function M.plant(m)
 		{ 7, -3, 11, 18, 12, 17, CL_D },
 	}, 0, 0)
 	part(m, BALL, V3(30, 5, 28), CFrame.new(0, cy - 9, 0), CL_D)
+	K.dressTree(m, { G = G, base = base, H = 24, d = 6.2, cc = V3(0, cy, 0), skin = skin,
+		bark = { col = BK, colD = BK_D, colL = BK:Lerp(T.WHITE, 0.45) }, kind = "cloud", cloud = { CL, CL_L },
+		hi = CL_L, lo = CL_D, bloom = { GD_L, T.WHITE }, metal = GD, ribbon = GD, roof = GD, seed = 1.7 })
+	-- малые нимбы кружат вокруг кроны
+	for k = 1, 3 do
+		local hcf = CFrame.new(V3(0, cy, 0) + T.dir(k * 2.1 + 0.4, 0.1 + (k % 2) * 0.2) * 25) * CFrame.Angles(rad(15 * k), 0, rad(-12))
+		T.hoop(m, hcf, 2.6, 10, 0.8, GD_L)
+		local c2 = part(m, BALL, V3(1.2, 1.2, 1.2), hcf, C(255, 250, 220), NEON)
+		c2.Transparency = 0.2
+	end
 	-- перья-листья по коже, золотые бусины между ними
 	local r = Random.new(55)
-	for i = 1, many(34, 16) do
+	for i = 1, many(44, 22) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.3, 1.2)
 		local dir = T.dir(a, e)
 		local at = V3(0, cy, 0) + dir * (skin(dir) - 0.4)

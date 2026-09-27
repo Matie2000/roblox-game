@@ -281,4 +281,159 @@ function Kit.seedPad(m)
 	T.dew(m, CFrame.new(-4, 0.8, 3.4), 1.0)
 end
 
+-- НАРЯД ДЕРЕВА НЕБА (27 сентября 2026; владелец: «в последней локации мало
+-- деталей у деревьев»). Общий слой для четырёх деревьев неба поверх их
+-- ствола и кроны: кора гребнями по поясам, сучки, дупло со светом лицом
+-- к зрителю, лента по стволу, скворечник; по кроне — пучки листьев
+-- (leaf) или облачные бугры (cloud), блики сверху и тень снизу, нити
+-- с цветами и бусиной, колокольчики, облачка у кроны; у комля облачный
+-- мох, трава и цветы. o: G, base, H, d, cc, skin, bark{col,colD,colL},
+-- kind ("leaf"|"cloud"), leaf{A,B,V}, cloud{A,B}, hi, lo, bloom{A,B},
+-- metal, ribbon, house, roof, drift (V3), seed
+function Kit.dressTree(m, o)
+	local seed = o.seed or 5
+	local r = Random.new(math.floor(seed * 1000))
+	local base, H, d, G = o.base, o.H, o.d, o.G
+	local bark = o.bark
+	local metal = o.metal or Kit.GOLD
+	local function onTrunk(t, th, rr)
+		return T.surf(base * CFrame.new(0, H * t, 0), d * (rr or 0.5), 0, th)
+	end
+	-- кора: продольные гребни поясами
+	local bands = 5
+	for j = 1, bands do
+		local F = base * CFrame.new(0, H * (0.08 + 0.84 * (j - 0.5) / bands), 0)
+		local bl = H / bands
+		local np = many(7, 4)
+		for k = 1, np do
+			local th = k / np * math.pi * 2 + j * 0.62
+			local hj = ((k * 7 + j * 3) % 5 - 2) * bl * 0.06
+			part(m, BALL, V3(d * 0.14, bl * (1.0 + (k % 3) * 0.16), d * 0.15), T.surf(F, d * 0.475, hj, th), (k % 3 == 0) and bark.colL or bark.colD, SP)
+		end
+	end
+	-- сучки
+	for k = 1, 2 do
+		local th = rad(20 + k * 140)
+		part(m, BALL, V3(d * 0.3, d * 0.34, d * 0.34), onTrunk(0.3 + k * 0.22, th, 0.44), bark.colD, SP)
+		part(m, BALL, V3(d * 0.12, d * 0.14, d * 0.14), onTrunk(0.3 + k * 0.22, th, 0.58), T.INK, SP)
+	end
+	-- дупло лицом к зрителю, в нём тёплый свет
+	local hf = onTrunk(0.26, rad(70), 0.42)
+	part(m, BALL, V3(d * 0.22, d * 0.5, d * 0.34), hf, C(70, 58, 84), SP)
+	local gl = part(m, BALL, V3(d * 0.12, d * 0.3, d * 0.2), hf * CFrame.new(d * 0.06, -d * 0.04, 0), o.glow or Kit.GOLD, NEON)
+	gl.Transparency = 0.25
+	for k = 0, 3 do
+		local a = k * math.pi / 2
+		part(m, BALL, V3(d * 0.2, d * (0.3 - (k % 2) * 0.18), d * (0.12 + (k % 2) * 0.16)), T.surf(base * CFrame.new(0, H * 0.26 + math.sin(a) * d * 0.25, 0), d * 0.46, 0, rad(70) + math.cos(a) * 0.34), bark.colL, SP)
+	end
+	-- лента по стволу спиралью
+	if o.ribbon then
+		local n = many(12, 8)
+		local pts = {}
+		for i = 0, n do
+			local t = i / n
+			local th = t * math.pi * 3 + 0.5
+			pts[#pts + 1] = (base * CFrame.new(math.cos(th) * d * 0.53, H * (0.14 + t * 0.66), math.sin(th) * d * 0.53)).Position
+		end
+		T.rope(m, pts, 0.8, 0.8, o.ribbon, o.ribbon2 or o.ribbon)
+	end
+	-- скворечник на стволе
+	if o.house ~= false then
+		local hb = onTrunk(0.62, rad(118), 0.5) * CFrame.new(2.0, 0, 0)
+		part(m, BLOCK, V3(3.2, 3.6, 3.2), hb, o.houseCol or Kit.CREAM, SP)
+		for s = -1, 1, 2 do
+			part(m, BLOCK, V3(4.0, 0.5, 2.6), hb * CFrame.new(0, 2.3, s * 0.95) * CFrame.Angles(s * rad(40), 0, 0), o.roof or metal, SP)
+		end
+		part(m, BALL, V3(0.4, 1.2, 1.2), hb * CFrame.new(1.62, 0.3, 0), T.INK, SP)
+		part(m, CYL, V3(1.2, 0.3, 0.3), hb * CFrame.new(2.1, -0.7, 0), bark.colD, SP)
+		part(m, BLOCK, V3(2.2, 0.6, 1.0), hb * CFrame.new(-1.2, -1.9, 0), bark.colD, SP)
+		part(m, BALL, V3(0.3, 0.7, 0.7), hb * CFrame.new(1.62, 1.3, 0), o.roof or metal, SP)
+	end
+	-- облачный мох у комля, трава и цветы
+	for k = 1, 2 do
+		local a = rad(60 + k * 150)
+		Kit.puff(m, base.Position + V3(math.cos(a) * d * 0.62, 1.4, math.sin(a) * d * 0.62), 1.3, math.floor(seed * 30) + k)
+	end
+	T.grassRing(m, G, 6, 4.5, 7.5, Kit.MINT_D, Kit.GRASS, seed + 0.3)
+	local bloom = o.bloom or { Kit.ROSE, Kit.LAVENDER }
+	T.scatter(m, G, 7, 5.0, 8.2, function(at, a, i)
+		local h = 1.8 + (i % 3) * 0.6
+		part(m, BALL, V3(0.4, h, 0.4), CFrame.new(at + V3(0, h / 2, 0)), Kit.GRASS_D, SP)
+		local col = (i % 2 == 0) and bloom[1] or (bloom[2] or bloom[1])
+		T.flower(m, T.face(at + V3(0, h, 0), a, rad(30)), 5, 1.1, 0.8, col, col:Lerp(C(255, 255, 255), 0.35), 0.7, Kit.GOLD, 10)
+	end, seed + 2.2)
+	-- КРОНА
+	local cc, skin = o.cc, o.skin
+	if o.kind == "cloud" then
+		local cl = o.cloud or { Kit.CLOUD, C(255, 255, 255) }
+		for i = 1, many(28, 15) do
+			local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.2, 1.25)
+			local dir = T.dir(a, e)
+			local at = cc + dir * (skin(dir) - 0.7)
+			local sz = 3 + r:NextNumber(0, 2.4)
+			part(m, BALL, V3(sz, sz * 0.7, sz * 0.9), T.faceAlong(at, dir) * CFrame.Angles(0, r:NextNumber(0, 3), 0), (i % 2 == 0) and cl[1] or cl[2], SP)
+			if i % 4 == 0 then
+				part(m, BALL, V3(0.9, 0.9, 0.9), CFrame.new(at + dir * (sz * 0.35 + 0.2)), metal, SP)
+			end
+		end
+	else
+		local lf = o.leaf
+		local drift = o.drift or V3()
+		for i = 1, many(o.sprays or 24, 13) do
+			local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.3, 1.15)
+			local dir = T.dir(a, e)
+			local tang = V3(-math.sin(a), 0, math.cos(a)) * r:NextNumber(-0.6, 0.6)
+			local sd = (dir * 0.75 + tang + V3(0, -0.25, 0) + drift * 0.4).Unit
+			local at = cc + dir * (skin(dir) - 1.3)
+			T.spray(m, at, sd, 4, o.leafLen or 4.8, o.leafWid or 2.3, lf.A, lf.B, lf.V, i * 7 + math.floor(seed * 10))
+		end
+	end
+	-- блики сверху, тень снизу
+	for k = 1, many(5, 3) do
+		local dir = T.dir(k * 2.3 + seed, 0.7 + (k % 3) * 0.2)
+		local at = cc + dir * (skin(dir) - 0.5)
+		part(m, BALL, V3(9 - k, 2.2, 7 - k * 0.6), T.faceAlong(at, dir), o.hi, SP)
+	end
+	for k = 1, many(4, 2) do
+		local dir = T.dir(k * 1.9 + 0.7 + seed, -0.45)
+		local at = cc + dir * (skin(dir) - 0.5)
+		part(m, BALL, V3(10, 2.4, 8), T.faceAlong(at, dir), o.lo, SP)
+	end
+	-- нити с цветами и бусиной на конце
+	local ns = many(o.strands or 9, 5)
+	local drift = o.drift or V3()
+	for k = 1, ns do
+		local a = k / ns * math.pi * 2 + seed
+		local dir = T.dir(a, -0.25 - (k % 3) * 0.1)
+		local from = cc + dir * (skin(dir) - 1.0)
+		local len = 7 + (k % 3) * 3
+		local p1 = from + V3(dir.X * 1.2, -len * 0.5, dir.Z * 1.2) + drift * 1.2
+		local p2 = from + V3(dir.X * 1.6, -len, dir.Z * 1.6) + drift * 2.6
+		T.rope(m, { from, p1, p2 }, 0.35, 0.3, o.vine or Kit.GRASS_D, o.vine or Kit.GRASS_D)
+		for q = 1, 3 do
+			local t = q / 3.5
+			local p = (t < 0.5) and from:Lerp(p1, t * 2) or p1:Lerp(p2, t * 2 - 1)
+			part(m, BALL, V3(1.3, 1.1, 1.3), CFrame.new(p), (q % 2 == 0) and bloom[1] or (bloom[2] or bloom[1]), SP)
+		end
+		part(m, BALL, V3(1.1, 1.1, 1.1), CFrame.new(p2 - V3(0, 0.4, 0)), metal, SP)
+	end
+	-- колокольчики на нитях
+	for k = 1, 2 do
+		local dir = T.dir(k * 3.1 + 1.2 + seed, -0.15)
+		local from = cc + dir * (skin(dir) - 0.8)
+		local bell = from + V3(dir.X * 1.5, -6.5, dir.Z * 1.5)
+		T.rod(m, from, bell + V3(0, 1.4, 0), 0.25, C(236, 236, 244))
+		part(m, BALL, V3(2.4, 2.2, 2.4), CFrame.new(bell + V3(0, 0.4, 0)), metal, SP)
+		part(m, CYL, V3(0.5, 2.8, 2.8), CFrame.new(bell - V3(0, 0.5, 0)) * CFrame.Angles(0, 0, rad(90)), metal:Lerp(C(120, 90, 40), 0.2), SP)
+		part(m, BALL, V3(0.7, 0.7, 0.7), CFrame.new(bell - V3(0, 1.1, 0)), C(255, 250, 230), SP)
+		part(m, BALL, V3(0.9, 0.9, 0.9), CFrame.new(bell + V3(0, 1.7, 0)), metal, SP)
+	end
+	-- облачка у кроны
+	for k = 1, many(3, 2) do
+		local dir = T.dir(k * 2.1 + seed * 1.3, -0.05 + (k % 2) * 0.15)
+		local at = cc + dir * (skin(dir) + 1.4)
+		Kit.puff(m, at, 2.4 + (k % 2) * 0.6, math.floor(seed * 20) + k)
+	end
+end
+
 return Kit

@@ -22,7 +22,7 @@ Volcano.order = {
 	{ slot = 4, seed = "CinderSeed",  plant = "CinderFlower" },
 	{ slot = 5, seed = "SulfurSeed",  plant = "SulfurBloom" },
 	{ slot = 6, seed = "MagmaSeed",   plant = "MagmaVine" },
-	{ slot = 7, seed = "PhoenixSeed", plant = "PhoenixTree" },
+	{ slot = 7, seed = "FlameLilySeed", plant = "FlameLily" },
 	{ slot = 8, seed = "CoreSeed",    plant = "HeartOfFire" },
 }
 
@@ -277,29 +277,41 @@ function Volcano.seeds.MagmaSeed(m)
 	T.motes(m, V3(0, 9, 0), 4, 5, LAVA_L, 5, 0.5)
 end
 
-function Volcano.seeds.PhoenixSeed(m)
+function Volcano.seeds.FlameLilySeed(m)
 	T.seedPad(m, ASH, ASH_D, 12)
-	local GD, GD_L = C(255, 200, 70), C(255, 236, 150)
-	-- гнездо из веток с перьями, в нём золотое яйцо в огненных трещинах,
-	-- по яйцу золотые пятна, огоньки на перьях
-	for i = 1, many(14, 7) do
-		local a = i * 0.45
-		part(m, BALL, V3(2.0, 1.4, 7), CFrame.new(math.cos(a) * 5.4, 2.2, math.sin(a) * 5.4) * CFrame.Angles(0, -a + rad(90) + (i % 2) * 0.5, rad((i % 2) * 20 - 10)), (i % 2 == 0) and C(120, 84, 56) or C(90, 60, 40))
+	-- луковица огненной лилии: чешуи внахлёст в три ряда, в щелях светятся
+	-- жилы лавы, из макушки росток с огненными кончиками и бутон-язычок,
+	-- у донца корешки в пепел
+	local B, B_D, B_L = C(214, 120, 90), C(170, 80, 60), C(240, 170, 130)
+	local c = V3(0, 6.6, 0)
+	part(m, BALL, V3(10, 9, 10), CFrame.new(c), B_D)
+	for k = 1, many(7, 4) do
+		local a = k / 7 * math.pi * 2 + 0.2
+		lava(m, BALL, V3(0.6, 4.4, 0.6), CFrame.new(c + V3(math.cos(a) * 4.5, -0.4, math.sin(a) * 4.5)) * CFrame.Angles(0, -a, rad(8)), (k % 2 == 0) and LAVA or LAVA_L)
 	end
-	part(m, BALL, V3(11, 3, 11), CFrame.new(0, 1.6, 0), C(90, 60, 40))
-	for i = 1, many(6, 3) do
-		local a = i * 1.05 + 0.3
-		local pf = CFrame.new(math.cos(a) * 5.6, 3.6, math.sin(a) * 5.6) * CFrame.Angles(0, -a, rad(-40))
-		part(m, BALL, V3(1.6, 5, 0.6), pf * CFrame.new(0, 2.4, 0), (i % 2 == 0) and C(255, 120, 40) or C(255, 190, 60))
-		part(m, BALL, V3(0.4, 4.6, 0.7), pf * CFrame.new(0, 2.4, 0), C(255, 240, 150))
-		lava(m, BALL, V3(0.8, 1.4, 0.6), pf * CFrame.new(0, 5.2, 0), LAVA_L)
+	for row = 1, 3 do
+		local n = many(7, 5)
+		for i = 1, n do
+			local a = i / n * math.pi * 2 + row * 0.45
+			local rr = 4.7 - row * 1.0
+			local sc = CFrame.new(V3(math.cos(a) * rr, c.Y - 2.4 + row * 2.0, math.sin(a) * rr)) * CFrame.Angles(0, -a + rad(90), 0) * CFrame.Angles(rad(14 + row * 8), 0, 0)
+			part(m, BALL, V3(3.6 - row * 0.4, 5.4 - row * 0.6, 1.6), sc, (i % 2 == 0) and B or B_L)
+		end
 	end
-	local cf = CFrame.new(0, 8.4, 0) * CFrame.Angles(0, rad(20), rad(-6))
-	T.kernel(m, cf, 9.5, 12, 9.5, GD, GD_L, C(220, 160, 40))
-	T.speckle(m, cf, 9.5, 12, 9.5, 8, 1.2, { C(220, 160, 40) }, 7, { -0.5, 0.5 })
-	cracks(m, cf, 9.5, 12, 9.5, 5, 8, false)
-	local g = part(m, BALL, V3(3, 3, 3), cf * CFrame.new(0, 0, 0), LAVA_L, NEON)
-	g.Transparency = 0.5
+	for k = 1, many(5, 3) do
+		local a = k * 1.25 + 0.4
+		T.cyl(m, V3(math.cos(a) * 2, 2.6, math.sin(a) * 2), V3(math.cos(a) * 4.6, 0.7, math.sin(a) * 4.6), 0.6, C(236, 220, 190), 0.2)
+	end
+	local top = c + V3(0, 4.4, 0)
+	for k = 1, 3 do
+		local a = k * 2.1
+		local lf = CFrame.new(top) * CFrame.Angles(0, -a + rad(90), 0) * CFrame.Angles(rad(62), 0, 0)
+		T.leaf(m, lf, 5.6, 1.6, C(110, 150, 62), C(150, 190, 84))
+		lava(m, BALL, V3(0.9, 0.9, 1.6), lf * CFrame.new(0, 0, -5.4), (k % 2 == 0) and LAVA or LAVA_L)
+	end
+	part(m, BALL, V3(1.8, 3.2, 1.8), CFrame.new(top + V3(0, 1.8, 0)), C(220, 50, 40))
+	part(m, BALL, V3(1.3, 2.2, 1.3), CFrame.new(top + V3(0, 3.4, 0)), C(255, 150, 40))
+	lava(m, BALL, V3(0.8, 1.6, 0.8), CFrame.new(top + V3(0, 4.6, 0)), LAVA_L)
 	embers(m, 0.6, 3, 5.2, 5.6, 2.6)
 	T.motes(m, V3(0, 10, 0), 5, 5, LAVA_L, 8, 0.5)
 end
@@ -695,140 +707,155 @@ function Volcano.plants.MagmaVine(m)
 	smoke(m, V3(5, G + 3, 6), 4, 0.8)
 end
 
-function Volcano.plants.PhoenixTree(m)
-	local G = T.mound(m, 10, ASH, ASH_D)
-	local TR, TR_D = C(120, 60, 40), C(80, 40, 30)
-	local FL, FL_L, FL_D = C(255, 140, 40), C(255, 220, 90), C(230, 70, 30)
-	local GD, GD_L = C(255, 200, 70), C(255, 236, 150)
-	-- ДЕРЕВО-ФЕНИКС: обугленный ствол с золотыми обручами, в развилке
-	-- гнездо с углями, а крона — сама птица: тело, грудь, голова с клювом,
-	-- гребнем из язычков огня и золотым глазом, два распахнутых крыла
-	-- из трёх рядов перьев (тёмные маховые → светлые кроющие, золотые
-	-- кончики) и хвост из пяти длинных перьев с золотыми «глазками»;
-	-- по телу языки пламени, у подножия опавшие перья и угли
-	local base = CFrame.new(0, G - 1, 0) * CFrame.Angles(rad(2), 0, rad(-3))
-	local top = T.trunk(m, base, 22, 6.2, TR, TR_D, 4)
-	for i = 1, 3 do
-		part(m, CYL, V3(1.2, 7.2, 7.2), base * CFrame.new(0, 4 + i * 5, 0) * UP, GD)
-		part(m, CYL, V3(0.5, 7.6, 7.6), base * CFrame.new(0, 4.4 + i * 5, 0) * UP, GD_L)
-		for k = 1, many(4, 2) do
-			local a = k * 1.57 + i
-			part(m, BALL, V3(1.0, 1.0, 1.0), base * CFrame.new(math.cos(a) * 3.8, 4 + i * 5, math.sin(a) * 3.8), (k % 2 == 0) and LAVA or GD_L)
+-- ОГНЕННАЯ ЛИЛИЯ (27 сентября 2026; владелец: «Феникс не нравится —
+-- фигуру феникса сложно повторить, возьми другое растение»). Глориоза:
+-- лепестки гнутся вверх языками пламени — у горла тёмно-красные, дальше
+-- оранжевые, волнистая жёлтая кромка, светящиеся кончики; тычинки веером
+-- со светящимися пыльниками. Три цветка на гнутых стеблях из-за базальтовой
+-- глыбы с лавовыми трещинами, листья-ленты, бутоны-язычки; позади «факелы»
+-- книфофии (колос поникших трубочек: сверху красные, снизу жёлтые),
+-- спереди лавовая лужица с пузырями, у подножия угли и искры.
+local P1, P2, P3, P4 = C(196, 28, 40), C(244, 78, 40), C(255, 150, 40), C(255, 222, 72)
+
+local function flameFlower(m, at, yaw, pitch, s)
+	local F = T.face(at, yaw, pitch)
+	local edge = Common.detail >= 0.6
+	local cols = { P1, P2, P3, P4 }
+	local wids = { 3.4, 3.9, 3.2, 1.9 }
+	for p = 1, 6 do
+		local pa = p / 6 * math.pi * 2
+		local rd = V3(math.cos(pa), 0, math.sin(pa))
+		local td = V3(-math.sin(pa), 0, math.cos(pa))
+		local path = {
+			rd * 0.9 + V3(0, 0.4, 0),
+			rd * 3.0 + V3(0, 1.4, 0),
+			rd * 4.4 + V3(0, 3.8, 0),
+			rd * 4.3 + V3(0, 6.4, 0),
+			rd * 3.1 + V3(0, 8.4, 0),
+		}
+		local wp = {}
+		for k, q in ipairs(path) do
+			local w = td * math.sin(k * 1.7 + p) * 0.5
+			wp[k] = (F * CFrame.new((q + w) * s)).Position
 		end
-	end
-	for i, s in ipairs({ { 1, 0.3 }, { -0.9, 0.5 }, { 0.2, -1 }, { -0.4, -0.8 } }) do
-		local to = top + V3(s[1] * 7, 4, s[2] * 7)
-		T.limb(m, top - V3(0, 2, 0), to, 2.4, TR_D)
-		for k = 1, many(2, 1) do
-			local at = (top - V3(0, 2, 0)):Lerp(to, (k + 1) / 4)
-			local pf = CFrame.new(at) * CFrame.Angles(0, i + k, rad(-50))
-			part(m, BALL, V3(1.2, 0.4, 4.4), pf * CFrame.new(0, 0, -2.2), (k % 2 == 0) and FL or GD)
-			part(m, BALL, V3(0.3, 0.5, 3.8), pf * CFrame.new(0, 0.2, -2.2), GD_L)
-		end
-	end
-	-- гнездо с углями
-	for k = 1, many(12, 6) do
-		local a = k * 0.52
-		part(m, BALL, V3(1.6, 1.0, 5.4), CFrame.new(top + V3(math.cos(a) * 4.4, -0.4 + (k % 2) * 0.7, math.sin(a) * 4.4)) * CFrame.Angles(0, -a + rad(90), rad((k % 2) * 16 - 8)), (k % 2 == 0) and TR or TR_D)
-	end
-	lava(m, BALL, V3(4.4, 1.6, 4.4), CFrame.new(top + V3(0, 0.2, 0)), LAVA)
-	lava(m, BALL, V3(2.2, 1.2, 2.0), CFrame.new(top + V3(1.4, 0.8, -0.8)), LAVA_L)
-	-- ПТИЦА: тело сидит в гнезде, лицом к зрителю (+Z)
-	local bc = CFrame.new(top + V3(0, 9, 0))
-	local body = part(m, BALL, V3(11, 13, 10), bc, FL)
-	part(m, BALL, V3(8, 9, 5.4), bc * CFrame.new(0, -1, 4.2), FL_L)
-	part(m, BALL, V3(9.4, 7, 7), bc * CFrame.new(0, -5, -0.6), FL_D)
-	-- перья груди
-	for k = 1, many(9, 5) do
-		local a = (k / 9 - 0.5) * 2.2
-		part(m, BALL, V3(2.4, 3.4, 1.0), bc * CFrame.new(math.sin(a) * 3.4, -2 + math.cos(a) * 1.2 - (k % 2) * 1.4, 5.0) * CFrame.Angles(0, 0, rad(-a * 20)), (k % 2 == 0) and FL_L or C(255, 236, 170))
-	end
-	-- шея и голова
-	local hd = bc * CFrame.new(0, 9.6, 1.6) * CFrame.Angles(rad(-8), 0, 0)
-	T.cyl(m, (bc * CFrame.new(0, 4, 1)).Position, hd.Position, 4.6, FL, 0.8)
-	part(m, BALL, V3(6.6, 6.2, 6.4), hd, FL_L)
-	part(m, BALL, V3(4.6, 3.4, 3.4), hd * CFrame.new(0, -1.2, 2.6), C(255, 236, 170))
-	-- клюв: два клина остриём к зрителю
-	for s = -1, 1, 2 do
-		Common.wedge(m, V3(1.9, 2.4, 4.2), hd * CFrame.new(0, -0.5, 4.4) * CFrame.Angles(0, (s > 0) and rad(90) or rad(-90), 0), GD)
-	end
-	part(m, BALL, V3(1.6, 1.0, 1.2), hd * CFrame.new(0, 0.9, 3.2), GD_L)
-	-- глаза
-	for s = -1, 1, 2 do
-		part(m, BALL, V3(2.0, 2.0, 1.2), hd * CFrame.new(s * 2.2, 0.9, 2.6), T.WHITE)
-		part(m, BALL, V3(1.1, 1.1, 0.9), hd * CFrame.new(s * 2.4, 0.9, 3.2), C(60, 30, 20))
-		part(m, BALL, V3(0.45, 0.45, 0.5), hd * CFrame.new(s * 2.7, 1.3, 3.5), T.WHITE)
-		lava(m, BALL, V3(2.6, 0.7, 1.0), hd * CFrame.new(s * 2.2, 2.3, 2.4) * CFrame.Angles(0, 0, rad(s * -18)), GD)
-	end
-	-- гребень из язычков огня
-	for k = 1, many(5, 3) do
-		local h = 6.5 - math.abs(k - 3) * 1.4
-		local f = lava(m, BALL, V3(1.8, h, 1.4), hd * CFrame.new((k - 3) * 1.5, 3.4 + h * 0.4, -0.4 - math.abs(k - 3) * 0.5) * CFrame.Angles(rad(-12), 0, rad((k - 3) * 9)), (k % 2 == 0) and FL_L or FL)
-		f.Transparency = 0.08
-	end
-	-- КРЫЛЬЯ: три ряда перьев веером
-	local function wing(sgn)
-		local wf = bc * CFrame.new(sgn * 5, 3.4, -0.6) * CFrame.Angles(0, rad(sgn * -22), 0)
-		for row = 1, 3 do
-			local n = many(8 - row, math.max(3, 6 - row))
-			for k = 1, n do
-				local t = (k - 0.5) / n
-				local ang = rad(-32 + t * 104)
-				local len = (16 - row * 3.4) * (0.62 + 0.55 * math.sin(t * math.pi))
-				local col = (row == 1) and FL_D or ((row == 2) and FL or FL_L)
-				local ff = wf * CFrame.Angles(0, 0, sgn * ang) * CFrame.new(sgn * (3.4 + len / 2), 0, -row * 0.55 + 1.2)
-				part(m, BALL, V3(len, 2.8 - row * 0.35, 1.0), ff, col)
-				part(m, BALL, V3(len * 0.62, 0.9, 1.2), ff * CFrame.new(sgn * -len * 0.1, 0.4, 0.25), (row == 3) and C(255, 236, 170) or FL_L)
-				local tip = part(m, BALL, V3(1.7, 1.5, 1.2), ff * CFrame.new(sgn * len * 0.5, 0, 0.1), GD)
-				if row == 3 then
-					tip.Color = T.C(255, 236, 150)
-				end
-				if k % 2 == 0 and row == 1 then
-					local fl = lava(m, BALL, V3(1.2, 3.4, 1.0), ff * CFrame.new(sgn * len * 0.42, 1.6, 0), FL_L)
-					fl.Transparency = 0.15
+		local out = F:VectorToWorldSpace(rd)
+		for k = 1, 4 do
+			local a, b = wp[k], wp[k + 1]
+			local cf = CFrame.lookAt(a:Lerp(b, 0.5), b, out)
+			local len = (b - a).Magnitude + 0.9 * s
+			local pc = part(m, BALL, V3(wids[k] * s, 0.7 * s, len), cf, cols[k], (k == 4) and NEON or nil)
+			if k == 4 then pc.Transparency = 0.08 end
+			if edge and (k == 2 or k == 3) then
+				for sd = -1, 1, 2 do
+					part(m, BALL, V3(0.55 * s, 0.5 * s, len * 0.8), cf * CFrame.new(sd * wids[k] * 0.44 * s, 0.05 * s, 0) * CFrame.Angles(0, 0, sd * rad(20)), P4)
 				end
 			end
 		end
-		-- плечо
-		part(m, BALL, V3(6, 5.4, 5), wf * CFrame.new(sgn * 1.4, 0.6, 0.6), FL)
-		part(m, BALL, V3(4, 3.4, 3.6), wf * CFrame.new(sgn * 2.2, 2.2, 1.4), FL_L)
 	end
-	wing(1)
-	wing(-1)
-	-- ХВОСТ: пять длинных перьев вниз-назад с золотыми глазками
-	for k = 1, many(5, 5) do
-		local sp = (k - 3) / 2
-		local tf = bc * CFrame.new(sp * 5.4, -6.0, -1.4) * CFrame.Angles(rad(34 + math.abs(sp) * 10), rad(sp * 34), rad(sp * -32))
-		local len = 22 - math.abs(sp) * 4.5
-		part(m, BALL, V3(2.6, len, 1.0), tf * CFrame.new(0, -len / 2, 0), (k % 2 == 0) and FL or FL_D)
-		part(m, BALL, V3(1.0, len * 0.7, 1.2), tf * CFrame.new(0, -len / 2, 0.3), FL_L)
-		for j = 1, many(3, 2) do
-			local y = -len * (0.28 + j * 0.2)
-			part(m, BALL, V3(3.4, 2.0, 1.1), tf * CFrame.new(0, y, 0.1) * CFrame.Angles(0, 0, rad((j % 2 == 0) and 12 or -12)), (j % 2 == 0) and FL_L or FL)
-		end
-		part(m, BALL, V3(3.4, 3.4, 1.2), tf * CFrame.new(0, -len - 1, 0.2), GD)
-		part(m, BALL, V3(1.8, 1.8, 1.4), tf * CFrame.new(0, -len - 1, 0.5), GD_L)
-		local em = lava(m, BALL, V3(1.0, 2.2, 1.0), tf * CFrame.new(0, -len - 3.4, 0.2), FL_L)
-		em.Transparency = 0.2
+	-- чашечка и горло со светом
+	part(m, BALL, V3(3.2 * s, 1.6 * s, 3.2 * s), F * CFrame.new(0, -0.3 * s, 0), C(96, 124, 56))
+	local throat = lava(m, BALL, V3(2.2 * s, 1.4 * s, 2.2 * s), F * CFrame.new(0, 0.6 * s, 0), LAVA_L)
+	-- тычинки веером в стороны, пыльники светятся
+	for k = 1, many(6, 4) do
+		local a = (k + 0.5) / 6 * math.pi * 2
+		local p0 = (F * CFrame.new(0, 0.9 * s, 0)).Position
+		local p1 = (F * CFrame.new(math.cos(a) * 6.2 * s, 2.4 * s, math.sin(a) * 6.2 * s)).Position
+		T.rod(m, p0, p1, 0.28 * s, C(214, 206, 96))
+		lava(m, BALL, V3(0.55 * s, 0.55 * s, 1.5 * s), T.look(p1, p1 - p0), (k % 2 == 0) and LAVA or LAVA_L)
 	end
-	-- языки пламени по спине и лампа
-	for i = 1, many(10, 5) do
-		local a = i * 0.63
-		local f = lava(m, BALL, V3(1.8, 4.4 + (i % 3), 1.4), bc * CFrame.new(math.cos(a) * 4.4, 4 + (i % 3) * 1.6, math.sin(a) * 4.4 - 1) * CFrame.Angles(0, -a, rad((i % 2) * 16 - 8)), (i % 2 == 0) and FL_L or FL)
-		f.Transparency = 0.15
-	end
-	T.glow(body, C(255, 160, 60), 24, 0.9)
-	-- опавшие перья и искры у подножия
-	for i = 1, many(10, 5) do
-		local a = i * 0.63 + 0.4
-		local pf = CFrame.new(math.cos(a) * (6 + (i % 2) * 2), G + 0.8, math.sin(a) * (6 + (i % 2) * 2)) * CFrame.Angles(0, -a, rad(20))
-		part(m, BALL, V3(1.6, 0.5, 5), pf, (i % 2 == 0) and FL or GD)
-		part(m, BALL, V3(0.4, 0.6, 4.4), pf * CFrame.new(0, 0.2, 0), FL_L)
-		for k = 1, 3 do
-			part(m, BALL, V3(0.7, 0.35, 1.4), pf * CFrame.new((k % 2 == 0) and 0.7 or -0.7, 0.15, -1.6 + k * 0.9) * CFrame.Angles(0, (k % 2 == 0) and rad(-30) or rad(30), 0), (i % 2 == 0) and FL_L or GD_L)
+	-- пестик, отогнутый вбок
+	local q0 = (F * CFrame.new(0, 1.0 * s, 0)).Position
+	local q1 = (F * CFrame.new(1.4 * s, 5.2 * s, -0.8 * s)).Position
+	T.rod(m, q0, q1, 0.32 * s, C(120, 170, 70))
+	part(m, BALL, V3(0.8 * s, 0.8 * s, 0.8 * s), CFrame.new(q1), C(170, 210, 90))
+	return throat
+end
+
+-- «факел» книфофии: стебель и колос поникших трубочек
+local function torch(m, at, h, seed)
+	T.rod(m, at, at + V3(0, h, 0), 0.9, C(96, 124, 56))
+	local rows = many(7, 4)
+	for j = 1, rows do
+		local t = (j - 1) / math.max(1, rows - 1)
+		local y = h + 0.6 + t * 5.2
+		local col = (t > 0.66) and P1 or ((t > 0.33) and P2 or P4)
+		local n = many(6, 4)
+		for i = 1, n do
+			local a = i / n * math.pi * 2 + j * 0.5 + seed
+			local rr = 1.1 - t * 0.4
+			local cf = CFrame.new(at + V3(math.cos(a) * rr, y, math.sin(a) * rr)) * CFrame.Angles(0, -a + rad(90), 0) * CFrame.Angles(rad(-55 + t * 25), 0, 0)
+			part(m, BALL, V3(0.6, 0.6, 1.8), cf * CFrame.new(0, 0, -0.6), col)
 		end
 	end
-	floor(m, G, 1.8, { sparks = 12 })
+	lava(m, BALL, V3(1.0, 1.6, 1.0), CFrame.new(at + V3(0, h + 6.4, 0)), P3)
+end
+
+function Volcano.plants.FlameLily(m)
+	local G = T.mound(m, 10, ASH, ASH_D)
+	local ST, ST_D = C(96, 124, 56), C(70, 92, 42)
+	local LF, LF_L = C(110, 150, 62), C(150, 190, 84)
+	-- базальтовая глыба в трещинах лавы
+	local rocks = {
+		{ V3(-1.5, G + 2.4, -3.4), V3(12, 6.4, 9.6) },
+		{ V3(5, G + 1.7, -1.6), V3(8, 4.6, 7) },
+		{ V3(-6.4, G + 1.3, 1.4), V3(6.4, 3.6, 5.6) },
+	}
+	for i, rk in ipairs(rocks) do
+		local cf = CFrame.new(rk[1]) * CFrame.Angles(0, i * 0.9, rad(4 * i))
+		part(m, BALL, rk[2], cf, (i % 2 == 0) and ROCK or ROCK_D)
+		part(m, BALL, rk[2] * V3(0.62, 0.36, 0.62), cf * CFrame.new(0, rk[2].Y * 0.3, 0), ROCK_L)
+		cracks(m, cf, rk[2].X, rk[2].Y, rk[2].Z, 2, 30 + i)
+	end
+	-- лавовая лужица спереди: обод из камней, пузыри
+	local pool = V3(4.8, G + 0.45, 5.6)
+	lava(m, CYL, V3(0.5, 7.6, 7.6), CFrame.new(pool) * UP, LAVA)
+	local nr = many(9, 6)
+	for i = 1, nr do
+		local a = i / nr * math.pi * 2
+		part(m, BALL, V3(2.2, 1.2, 1.8), CFrame.new(pool + V3(math.cos(a) * 4.1, 0.35, math.sin(a) * 4.1)) * CFrame.Angles(0, -a, 0), (i % 2 == 0) and ROCK_D or OB)
+	end
+	bubbles(m, pool + V3(0, 0.1, 0), 5, 2.6, 7)
+	-- стебли: из-за глыбы, гнутые, листья-ленты парами
+	local stems = {
+		{ V3(-1.6, G + 1, -4.8), V3(-4.5, G + 15, -3), V3(-7.5, G + 25, 0.5), rad(135), rad(26), 1.3 },
+		{ V3(1.2, G + 1, -5.2), V3(2.5, G + 18, -4.2), V3(3.2, G + 30, -1.5), rad(90), rad(18), 1.45 },
+		{ V3(0.2, G + 1, -4.2), V3(4.5, G + 11, -1), V3(8.4, G + 18.5, 2.4), rad(40), rad(34), 1.2 },
+	}
+	local glowAt
+	for si, st in ipairs(stems) do
+		local pts = {}
+		for k = 0, 4 do
+			local t = k / 4
+			pts[#pts + 1] = st[1]:Lerp(st[2], t):Lerp(st[2]:Lerp(st[3], t), t)
+		end
+		T.taper(m, pts, 1.9, 1.0, ST, ST_D)
+		for k = 1, many(6, 3) do
+			local t = 0.15 + k * 0.11
+			local at = pts[1]:Lerp(pts[3], t * 1.4)
+			local a = k * 2.3 + si
+			local lf = CFrame.new(at) * CFrame.Angles(0, -a + rad(90), 0) * CFrame.Angles(rad(22), 0, 0)
+			T.leaf(m, lf, 8.2, 3.2, (k % 2 == 0) and LF or LF_L, ST_D)
+			lava(m, BALL, V3(0.7, 0.6, 1.2), lf * CFrame.new(0, 0.3, -8.0), LAVA_L)
+		end
+		local th = flameFlower(m, st[3], st[4], st[5], st[6])
+		if si == 2 then glowAt = th end
+		-- бутон-язычок на коротком цветоносе
+		local bb = st[2]:Lerp(st[3], 0.55) + V3(1.6, 1.4, 1.2)
+		T.rod(m, st[2]:Lerp(st[3], 0.5), bb, 0.45, ST)
+		part(m, BALL, V3(1.6, 2.8, 1.6), CFrame.new(bb + V3(0, 1.2, 0)), (si % 2 == 0) and P1 or P2)
+		lava(m, BALL, V3(0.9, 1.8, 0.9), CFrame.new(bb + V3(0, 2.8, 0)), P4)
+	end
+	T.glow(glowAt, LAVA_L, 20, 0.7)
+	-- розетка листьев у земли
+	T.rosette(m, V3(0, G + 0.6, -3.2), 10, 8, 3.0, LF, LF_L, rad(-14), 0.4, true)
+	-- факелы книфофии позади и по бокам
+	for k, a in ipairs({ rad(205), rad(250), rad(300), rad(335) }) do
+		if k <= many(4, 3) then
+			torch(m, V3(math.cos(a) * 7.6, G, math.sin(a) * 7.6), 9 + (k % 3) * 2.5, k)
+		end
+	end
+	floor(m, G, 7.1, { embers = 6, sparks = 10 })
+	smoke(m, pool + V3(-1, 1, 0), 3, 0.6)
 end
 
 function Volcano.plants.HeartOfFire(m)

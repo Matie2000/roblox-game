@@ -77,15 +77,34 @@ function M.plant(m)
 		{ -1, 10, 3, 24, 14, 22, LV_L },
 		{ 9, -3, 13, 22, 14, 20, LV_D },
 	}, 40, 5, LV_L, LV_D, 99)
+	K.dressTree(m, { G = G, base = base, H = 28, d = 8, cc = V3(0, cy, 0), skin = skin,
+		bark = { col = BK, colD = BK_D, colL = GD_L }, kind = "leaf", leaf = { A = LV_L, B = LV, V = LV_D },
+		sprays = 34, strands = 12, hi = LV_L:Lerp(T.WHITE, 0.3), lo = LV_D, bloom = { K.ROSE, T.WHITE }, metal = GD,
+		roof = C(255, 120, 120), houseCol = T.WHITE, seed = 4.1 })
+	-- качели с сука на двух верёвках
+	for s = -1, 1, 2 do
+		T.rod(m, V3(-8 + s * 1.7, cy - 8, 9), V3(-8 + s * 1.7, G + 6.4, 9), 0.35, C(236, 226, 200))
+	end
+	part(m, T.BLOCK, V3(5.2, 0.7, 2.0), CFrame.new(-8, G + 6, 9), BK_D)
+	part(m, BALL, V3(4.6, 0.8, 1.6), CFrame.new(-8, G + 6.6, 9), K.ROSE)
+	-- парящие островки с деревцами и облачками
+	for k, p in ipairs({ V3(-24, cy - 3, 8), V3(23, cy + 7, -4) }) do
+		local ty = K.islet(m, p, 4.2, 3.2, nil, nil, K.MINT, 30 + k)
+		T.cyl(m, V3(p.X, ty, p.Z), V3(p.X, ty + 4, p.Z), 0.8, BK_D)
+		part(m, BALL, V3(5, 4, 5), CFrame.new(p.X, ty + 5.4, p.Z), LV)
+		part(m, BALL, V3(3, 2.4, 3), CFrame.new(p.X + 1, ty + 6.8, p.Z - 0.6), LV_L)
+		part(m, BALL, V3(1.2, 1.2, 1.2), CFrame.new(p.X - 1.6, ty + 5.2, p.Z + 2), FRUITS[k * 2])
+		K.puff(m, p + V3(0, -4.5, 0), 1.6, 40 + k)
+	end
 	-- плоды всех цветов и цветы по коже
 	local r = Random.new(99)
-	for i = 1, many(18, 9) do
+	for i = 1, many(28, 15) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 1.0)
 		local dir = T.dir(a, e)
 		local col = FRUITS[(i % 6) + 1]
 		T.fruitOnSkin(m, V3(0, cy, 0), skin, dir, 3.4, col, col:Lerp(T.WHITE, 0.4), BK_D)
 	end
-	for i = 1, many(12, 6) do
+	for i = 1, many(20, 11) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.2, 1.2)
 		local dir = T.dir(a, e)
 		local at = V3(0, cy, 0) + dir * (skin(dir) - 0.3)

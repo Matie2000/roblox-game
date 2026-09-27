@@ -72,9 +72,13 @@ function M.plant(m)
 		{ 0, 7, 2, 18, 10, 16, LV_L },
 		{ 8, -2, 9, 16, 10, 14, LV_D },
 	}, 34, 4.4, LV_L, LV_D, 71)
+	K.dressTree(m, { G = G, base = base, H = 24, d = 6, cc = cc, skin = skin,
+		bark = { col = BK, colD = BK_D, colL = BK:Lerp(T.WHITE, 0.45) }, kind = "leaf", leaf = { A = LV_L, B = LV, V = LV_D },
+		hi = LV_L:Lerp(T.WHITE, 0.3), lo = LV_D, bloom = { K.ROSE, K.AZURE }, metal = K.GOLD, ribbon = K.LAVENDER,
+		roof = K.AZURE, drift = V3(1.5, 0, 0), seed = 3.3 })
 	-- ленты летят с кроны в +X
 	local r = Random.new(71)
-	for i = 1, many(14, 7) do
+	for i = 1, many(20, 11) do
 		local a, e = r:NextNumber(-1.2, 1.2), r:NextNumber(-0.3, 0.9)
 		local dir = T.dir(a, e)
 		local from = cc + dir * (skin(dir) - 0.5)

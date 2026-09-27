@@ -54,9 +54,12 @@ function M.plant(m)
 		{ 7, -3, 11, 18, 12, 17, CL_D },
 	}, 30, 4.4, C(200, 240, 220), C(170, 220, 200), 61)
 	part(m, BALL, V3(30, 5, 28), CFrame.new(0, cy - 9, 0), CL_D)
+	K.dressTree(m, { G = G, base = base, H = 22, d = 6, cc = V3(0, cy, 0), skin = skin,
+		bark = { col = BK, colD = BK_D, colL = BK:Lerp(T.WHITE, 0.45) }, kind = "cloud", cloud = { CL, CL_L },
+		hi = CL_L, lo = CL_D, bloom = { ST, ST_L }, metal = ST, ribbon = ST_L, roof = ST, houseCol = T.WHITE, seed = 2.9 })
 	-- звёзды-плоды по коже на черешках
 	local r = Random.new(61)
-	for _ = 1, many(14, 7) do
+	for _ = 1, many(24, 13) do
 		local a, e = r:NextNumber(0, math.pi * 2), r:NextNumber(-0.5, 1.0)
 		local dir = T.dir(a, e)
 		local root = V3(0, cy, 0) + dir * (skin(dir) - 0.6)
