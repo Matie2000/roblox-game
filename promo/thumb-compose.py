@@ -73,6 +73,45 @@ LAYOUTS = {
         ("<svg viewBox='0 0 160 160' width='160' height='160'><polygon points='80.0,2.0 96.0,20.1 119.0,12.5 123.8,36.2 147.5,41.0 139.9,64.0 158.0,80.0 139.9,96.0 147.5,119.0 123.8,123.8 119.0,147.5 96.0,139.9 80.0,158.0 64.0,139.9 41.0,147.5 36.2,123.8 12.5,119.0 20.1,96.0 2.0,80.0 20.1,64.0 12.5,41.0 36.2,36.2 41.0,12.5 64.0,20.1' fill='#fff' stroke='#000'"
          " stroke-width='7' stroke-linejoin='round'/><g fill='none' stroke='#e6232a' stroke-width='9' stroke-linecap='round'><path d='M58 50 Q70 66 54 70'/><path d='M102 50 Q90 66 106 70'/><path d='M58 110 Q70 94 54 90'/><path d='M102 110 Q90 94 106 90'/></g></svg>", 0.763, 0.532, 0.0834, 8),
     ],
+    # 27 сентября 2026 — реклама (Ads Manager, плитки 16:9) из сцен AdStage
+    # замок-секрет (сцена A)
+    "ad_castle": [
+        ("<div class='title'>FIND</div><div class='title' style='color:#c77dff'>SECRETS!</div>", 0.03, 0.05, 0.4, -4),
+        ("<div class='tag'><div class='name'>CASTLE IN THE CLOUDS <span class='chip'>SECRET</span></div>"
+         "<div class='val'>1 in 18,360</div></div>", 0.55, 0.70, 0.42, -3),
+    ],
+    # лестница размеров, золотая сакура (сцена B)
+    "ad_sizes": [
+        ("<div class='title'>GROW IT</div><div class='title' style='color:#ffd23a'>HUGE!</div>", 0.03, 0.05, 0.4, -4),
+        ("<div class='mx' style='background:#8fd14f'>TINY</div>", 0.13, 0.50, 0.12, -6),
+        ("<div class='mx' style='background:#e6232a;font-size:64px'>COLOSSAL x6</div>", 0.60, 0.66, 0.3, -4),
+    ],
+    # ряд мутаций на подсолнухах (сцена C)
+    "ad_mut": [
+        ("<div class='title' style='font-size:112px;text-align:center'>6 MUTATIONS</div>"
+         "<div class='sub' style='font-size:64px;text-align:center'>up to x25 money!</div>", 0.24, 0.03, 0.52, 0),
+    ] + [
+        ("<div class='mx' style='background:%s;color:%s'>%s</div>" % (bg, fg, t), fx, 0.66, 0.1, rot)
+        for bg, fg, t, fx, rot in [
+            ("#ffc83a", "#fff", "x1.5", 0.075, -5), ("#5ab8ff", "#fff", "x3", 0.24, 4),
+            ("#b04dff", "#fff", "x4", 0.405, -4), ("#ff6a1a", "#fff", "x6", 0.565, 5),
+            ("#5ddf3a", "#fff", "x10", 0.715, -4), ("#2a1640", "#fff", "x25", 0.87, 6)]
+    ],
+    # понравившаяся обложка GROW, доработанная под рекламу: взрыв NEW GAME
+    "hf_grow_ad": [
+        ("<div class='title' style='font-size:118px'>GROW GIANT</div>"
+         "<div class='title' style='font-size:118px;color:#ffd23a;margin-left:40px'>PLANTS!</div>", 0.535, 0.06, 0.44, 3),
+        ("<div class='tag'><div class='name'>GOLDEN SAKURA <span class='chip'>COLOSSAL</span></div>"
+         "<div class='val'>$36K<span class='per'>/s</span></div></div>", 0.03, 0.30, 0.3, -5),
+        ("<svg viewBox='0 0 260 260' width='230' height='230'><polygon points='%s' fill='#e6232a' stroke='#000'"
+         " stroke-width='9' stroke-linejoin='round'/><text x='130' y='122' text-anchor='middle' font-family='Arial Black'"
+         " font-size='50' fill='#fff' stroke='#000' stroke-width='7' paint-order='stroke'>NEW</text>"
+         "<text x='130' y='176' text-anchor='middle' font-family='Arial Black' font-size='44' fill='#ffd23a'"
+         " stroke='#000' stroke-width='7' paint-order='stroke'>GAME!</text></svg>"
+         % " ".join("%.1f,%.1f" % (130 + (124 if i % 2 == 0 else 98) * __import__('math').cos(i * 3.14159 / 12),
+                                   130 + (124 if i % 2 == 0 else 98) * __import__('math').sin(i * 3.14159 / 12))
+                    for i in range(24)), 0.025, 0.03, 0.13, -10),
+    ],
     # обложка 1: бег домой с семечком
     "thumb1": [
         ("<div class='title'>RUN HOME</div><div class='sub'>before it sprouts!</div>", 0.03, 0.05, 0.42, -4),
@@ -124,6 +163,9 @@ html, body { width: %(w)dpx; height: %(h)dpx; background: transparent; overflow:
   padding: 4px 18px; font-size: 44px; line-height: 52px; letter-spacing: 2px; box-shadow: 4px 6px 0 rgba(0,0,0,.5); }
 .price { color: #ffd23a; font-size: 44px; line-height: 1; white-space: nowrap;
   -webkit-text-stroke: 7px #000; paint-order: stroke fill; }
+.mx { display: inline-block; color: #fff; border: 6px solid #000; border-radius: 14px; padding: 0 16px;
+  font-size: 58px; line-height: 70px; white-space: nowrap; -webkit-text-stroke: 7px #000; paint-order: stroke fill;
+  box-shadow: 5px 7px 0 rgba(0,0,0,.55); }
 .leg { color: #ffd23a; font-size: 34px; line-height: 1; letter-spacing: 1px; white-space: nowrap;
   -webkit-text-stroke: 6px #000; paint-order: stroke fill; transform: rotate(-3deg); }
 """
