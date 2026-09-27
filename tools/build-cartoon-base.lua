@@ -555,8 +555,9 @@ local function lamp(parent, pos, side)
 	cyl(m, "Pole", 1.0, h, CFrame.new(pos + V3(0, h / 2, 0)), iron)
 	blob(m, "Arm", V3(3.2, 0.7, 0.7), CFrame.new(pos + V3(-side * 1.3, h - 0.3, 0)), iron)
 	blob(m, "Cup", V3(2.4, 1.0, 2.4), CFrame.new(pos + V3(-side * 2.4, h - 0.9, 0)), iron)
-	local g = blob(m, "Glow", V3(2.0, 2.0, 2.0), CFrame.new(pos + V3(-side * 2.4, h - 1.9, 0)), C(255, 236, 170))
-	g.Material = Enum.Material.Neon
+	-- шар НЕ светится (27 сентября 2026; владелец: «фонарики на территории
+	-- с огородами пусть будут, просто пусть не светятся»): тёплый пластик
+	blob(m, "Glow", V3(2.0, 2.0, 2.0), CFrame.new(pos + V3(-side * 2.4, h - 1.9, 0)), C(255, 230, 160))
 	return m
 end
 

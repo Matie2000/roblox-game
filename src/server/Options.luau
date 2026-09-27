@@ -39,6 +39,7 @@ local KIND = {
 	plotTags = "flag",       -- таблички над чужими огородами
 	tutorialDone = "flag",   -- обучение на входе показано и закрыто
 	lite = "flag",           -- «телефонный» режим графики (выбор устройства при входе)
+	sky = "number",          -- небо за картой: 0 день, 0.5 мягкие облака, 1 ночь
 }
 
 function Options.set(player: Player, name: any, value: any): boolean

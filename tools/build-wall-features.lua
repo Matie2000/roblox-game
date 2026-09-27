@@ -744,6 +744,7 @@ LAND.meadow = function(m, f, rng, th)
 		blob(w, "Tip", V3(2.2, 2.2, 2), arm * CFrame.new(0.8, 26.4, 1.2), th.emblem)
 	end
 	w.PrimaryPart = w:FindFirstChild("Hub")
+	w:SetAttribute("HasHub", true) -- Life крутит только когда ось приехала (стриминг)
 	-- двор: телега с сеном, мешки, жернов, бочки, забор
 	mk(m, "Cart", V3(9, 3.4, 6), f * CFrame.new(-16, 3.2, 14), wood)
 	mk(m, "CartSide", V3(9, 2.4, 0.8), f * CFrame.new(-16, 5.4, 11.2), wood)
@@ -1015,6 +1016,7 @@ LAND.ocean = function(m, f, _rng, th)
 	-- линза: светлый шар в золотой оправе
 	cylY(b, "LensRing", 4.2, 0.5, hub, C(246, 200, 84))
 	b.PrimaryPart = core
+	b:SetAttribute("HasHub", true)
 	-- причал: сваи из воды, настил над самой водой, кнехты, канат
 	for i = 1, 5 do
 		cylY(m, "Pile", 1.5, 4.2, f * CFrame.new(-18 + i * 4.4, 2.1, 27), th.wood)
@@ -1656,6 +1658,7 @@ LAND.cosmos = function(m, f, _rng, th)
 			* CFrame.Angles(0, 0, a), th.accent, { mat = NEON, alpha = 0.3 })
 	end
 	rot.PrimaryPart = iris
+	rot:SetAttribute("HasHub", true)
 	cylZ(m, "Glow", 8, 0.6, f * CFrame.new(0, 15, 16.2), th.accent, { mat = NEON, alpha = 0.25 })
 	for k = -1, 1, 2 do
 		-- ПОЛОСА В РАМЕ ПЛАВНИКА (22 сентября 2026, владелец: «и тут две
@@ -1684,6 +1687,7 @@ LAND.cosmos = function(m, f, _rng, th)
 			{ mat = NEON, alpha = 0.35 + i * 0.12 })
 	end
 	pl.PrimaryPart = core
+	pl:SetAttribute("HasHub", true)
 	-- ШЛЮЗ СТАНЦИИ ПОДРОБНЕЕ (26 сентября 2026; владелец: «больше деталей
 	-- большим декорациям в космосе — очень редкая и дальняя локация»):
 	-- обшивка панелями со швами и заклёпками, иллюминаторы в рамках,
@@ -2973,6 +2977,9 @@ function T.build(list)
 					local z = z0 + L * frac
 					local lm = place(lands, "Landmark", side, z, 10, LAND[zone.theme], 1.55, sink)
 					if lm then
+						-- постройка приезжает к игроку ЦЕЛИКОМ: по кускам ось мельницы
+						-- опаздывала, и клиент крутил её вокруг чужой точки
+						pcall(function() lm.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end)
 						claim(side, z, 30)
 						landN += 1
 						local lcf, lsize = lm:GetBoundingBox()

@@ -100,7 +100,7 @@ local function defaults()
 		-- Настройки. Клиентского хранилища в Roblox нет вообще, третьего
 		-- пути не существует: либо профиль, либо настройки не переживают
 		-- перезаход.
-		options = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false, lite = false },
+		options = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false, lite = false, sky = 0 },
 		-- Введённые коды. Словарь, а не массив: поиск без перебора, дубль
 		-- невозможен по построению. Значение — когда ввели.
 		codes = {},

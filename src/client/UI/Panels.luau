@@ -989,6 +989,9 @@ function Panels.settings(): Frame
 	-- Телефонный пресет (17 сентября 2026): то, что ставит выбор устройства
 	-- при входе; здесь его можно включить и выключить руками.
 	toggle(row(7, "LITE GRAPHICS", "Phone preset: no bloom, no far effects"), "lite", Theme.color.index)
+	-- небо за картой: день, мягкие облака, ночь (27 сентября 2026)
+	steps(row(8, "SKY", "Background behind the map"), "sky",
+		{ { "DAY", 0 }, { "SOFT", 0.5 }, { "NIGHT", 1 } }, Theme.color.garden)
 
 	----------------------------------------------------------------
 	-- Коды: секция ВНИЗУ того же списка, а не вкладка

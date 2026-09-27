@@ -30,7 +30,33 @@ local Options = {}
 -- в apply: пост-эффекты света, частицы чужих грядок, светляки, чужие
 -- ленты трейлов. Выбор устройства при входе — UI/DevicePrompt, он ставит
 -- lite вместе с detail и shadows пресетом (Options.preset).
-local DEFAULTS = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false, lite = false }
+local DEFAULTS = { sfx = 1, music = 0.7, shadows = true, detail = 1, names = true, plotTags = true, tutorialDone = false, lite = false, sky = 0 }
+
+-- НЕБО ЗА КАРТОЙ (27 сентября 2026; владелец: «в настройках — сменить
+-- бэкграунд с дня на ночь, и тучи тоже»): только скайбокс, у себя на
+-- клиенте (правка Lighting с клиента не реплицируется); свет мира тот же.
+-- 0 — день с пухлыми облаками (как в месте), 0.5 — мягкие перистые
+-- облака (Creator Store «cartoon skybox background clouds»), 1 — ночь
+-- (Creator Store «Cartoon Night Skybox»).
+local SKY_SETS = {
+	soft = { Bk = "rbxassetid://6295671271", Dn = "rbxassetid://6295671382", Ft = "rbxassetid://6295671136",
+		Lf = "rbxassetid://6295670996", Rt = "rbxassetid://6295671509", Up = "rbxassetid://6295671667" },
+	night = { Bk = "rbxassetid://846340701", Dn = "rbxassetid://846347863", Ft = "rbxassetid://846340701",
+		Lf = "rbxassetid://846346308", Rt = "rbxassetid://846346308", Up = "rbxassetid://846347761" },
+}
+local skyDay: { [string]: string }? = nil
+local function setSky(v: any)
+	local sky = game:GetService("Lighting"):FindFirstChildOfClass("Sky")
+	if not sky then return end
+	if not skyDay then
+		skyDay = { Bk = sky.SkyboxBk, Dn = sky.SkyboxDn, Ft = sky.SkyboxFt, Lf = sky.SkyboxLf, Rt = sky.SkyboxRt, Up = sky.SkyboxUp }
+	end
+	local n = tonumber(v) or 0
+	local set = (n >= 0.75 and SKY_SETS.night) or (n >= 0.25 and SKY_SETS.soft) or skyDay
+	if not set then return end
+	sky.SkyboxBk, sky.SkyboxDn, sky.SkyboxFt = set.Bk, set.Dn, set.Ft
+	sky.SkyboxLf, sky.SkyboxRt, sky.SkyboxUp = set.Lf, set.Rt, set.Up
+end
 local live = table.clone(DEFAULTS)
 
 -- Кто читает detail: Vines, Held и Harvest спрашивают через Options.detail().
@@ -164,6 +190,8 @@ local function apply(name: string)
 		Lighting.GlobalShadows = live.shadows and shadowsWere or false
 	elseif name == "names" then
 		names(live.names)
+	elseif name == "sky" then
+		setSky(live.sky)
 	end
 	-- detail никуда не «применяется»: его каждый кадр спрашивают сами
 	-- рисовальщики, и лишнего прохода по миру тут не нужно.
