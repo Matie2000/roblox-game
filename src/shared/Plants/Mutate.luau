@@ -58,6 +58,21 @@ local TEX = {
 	gas = "rbxassetid://10034873151",        -- ядовитый дым 8×8 loop (радиация)
 	disc = "rbxassetid://5726444189",        -- аккреционный диск чёрной дыры (тень)
 	void = "rbxassetid://11372606236",       -- чёрные размашистые пряди 4×4 (тень)
+	-- третий проход (26 сентября 2026) — те же id, что в FX.T
+	sparkChain = "rbxassetid://12781856168", -- цепочка искр (лента кольца)
+	iceShards = "rbxassetid://12788947795",  -- ледяные осколки (лента)
+	plasmaWave = "rbxassetid://14050886838", -- плазменные волны (лента)
+	lightning = "rbxassetid://115065503335017", -- белая ветвистая молния на прозрачном
+	flames = "rbxassetid://9035800962",      -- языки пламени (лента)
+	chev = "rbxassetid://14051022203",       -- шевроны «»»» — бегут вдоль ленты
+	energy = "rbxassetid://11624551967",     -- прядь с бликами (лента)
+	wideBar = "rbxassetid://3517446796",     -- широкая мягкая полоса (луч)
+	sigil = "rbxassetid://564938805",        -- магический круг (плоский, на земле)
+	bubbles = "rbxassetid://11861733639",    -- пузыри 8×8 флипбук
+	fbRing = "rbxassetid://12800314611",     -- расходящиеся кольца, флипбук 4×4
+	galaxy = "rbxassetid://12389944306",     -- спиральная галактика
+	star4 = "rbxassetid://15268038689",      -- жирная четырёхлучевая звезда
+	flare = "rbxassetid://14032952906",      -- линза-блик
 }
 
 local SPHERE, DISC, BOX = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShape.Box
@@ -101,6 +116,12 @@ local LOOK = {
 		},
 		pool = { color = C(255, 196, 60) },
 		-- без лампы и контура: золото и алмаз частые, лампы им не по бюджету
+		-- ТРЕТИЙ ПРОХОД: золотой обруч из искр медленно бежит вокруг кроны
+		-- и три мягких луча сверху — «на дерево светит солнце»
+		rings = {
+			{ r = 1.08, y = 0.55, tilt = 12, tex = "sparkChain", color = C(255, 220, 90), width = 0.05, speed = 0.7, alpha = 0.15, glow = 0.9 },
+		},
+		rays = { count = 3, color = C(255, 226, 140), width = 0.26, alpha = 0.72 },
 	},
 	diamond = {
 		fx = {
@@ -131,6 +152,18 @@ local LOOK = {
 				size = 0.05, size2 = 0.01, alpha = 0.0, spin = 90 },
 		},
 		pool = { color = C(100, 175, 255), glow = 0.5 },
+		-- ТРЕТИЙ ПРОХОД: два ледяных обруча наискось (осколки и шевроны
+		-- навстречу), ледяные осколки кружат, морозный круг на земле
+		rings = {
+			{ r = 1.1, y = 0.45, tilt = 18, tex = "iceShards", color = C(150, 215, 255), width = 0.06, speed = 0.6, alpha = 0.1, glow = 0.7 },
+			{ r = 0.95, y = 0.78, tilt = -24, tex = "chev", color = C(110, 180, 255), width = 0.035, speed = -0.9, alpha = 0.2, glow = 0.6 },
+		},
+		extra = {
+			{ name = "Shards", tex = "star4", color = C(170, 225, 255), color2 = C(90, 150, 255), glow = 0.6, bright = 1.4,
+				rate = 6, life = 2.2, speed = 0.05, drag = 0.4, spread = 60,
+				size = 0.07, sizeMid = 0.1, size2 = 0.0, alpha = 0.1, spin = 200 },
+		},
+		sigil = { color = C(120, 200, 255), size = 1.0, alpha = 0.35, glow = 0.7 },
 	},
 	plasma = {
 		fx = {
@@ -152,6 +185,14 @@ local LOOK = {
 		pool = { color = C(210, 90, 255) },
 		outline = { color = C(230, 110, 255), alpha = 0.35 },
 		light = { color = C(226, 86, 226), range = 16, brightness = 0.9 },
+		-- ТРЕТИЙ ПРОХОД: плазменный обруч волной и обруч-молния наискось,
+		-- молнии бьют дугами по кроне, лиловый круг на земле
+		rings = {
+			{ r = 1.08, y = 0.5, tilt = 25, tex = "plasmaWave", color = C(235, 120, 255), width = 0.08, speed = 1.4, alpha = 0.15, glow = 0.8 },
+			{ r = 1.2, y = 0.35, tilt = -35, tex = "lightning", color = C(255, 190, 255), width = 0.05, speed = 3.0, alpha = 0.0, glow = 1 },
+		},
+		bolts = { count = 5, color = C(245, 170, 255), width = 0.045 },
+		sigil = { color = C(200, 90, 255), size = 1.0, alpha = 0.3, glow = 0.9 },
 	},
 	molten = {
 		fx = {
@@ -181,6 +222,18 @@ local LOOK = {
 		pool = { color = C(255, 110, 20), glow = 0.7 },
 		outline = { color = C(255, 130, 40), alpha = 0.25 },
 		light = { color = C(255, 120, 30), range = 18, brightness = 1.1 },
+		-- ТРЕТИЙ ПРОХОД: огненный обруч у низа кроны, стена огня по кругу
+		-- у подножия и лавовый круг на земле
+		rings = {
+			{ r = 1.1, y = 0.18, tilt = 0, tex = "flames", color = C(255, 140, 40), width = 0.1, speed = 1.2, alpha = 0.1, glow = 1 },
+			{ r = 0.9, y = 0.7, tilt = 20, tex = "sparkChain", color = C(255, 180, 60), width = 0.04, speed = -1.0, alpha = 0.2, glow = 1 },
+		},
+		extra = {
+			{ name = "FireRing", zone = "ring", tex = "flame", color = C(255, 170, 50), color2 = C(255, 60, 10), bright = 1.8,
+				rate = 26, life = 0.9, speed = 0.03, up = 0.08, spread = 8,
+				size = 0.12, size2 = 0.03, alpha = 0.1, alpha2 = 0.3, spin = 0 },
+		},
+		sigil = { color = C(255, 100, 20), size = 1.05, alpha = 0.25, glow = 1 },
 	},
 	radioactive = {
 		fx = {
@@ -208,6 +261,22 @@ local LOOK = {
 		pool = { color = C(150, 245, 60) },
 		outline = { color = C(170, 255, 90), alpha = 0.15 },
 		light = { color = C(150, 240, 70), range = 20, brightness = 1.2 },
+		-- ТРЕТИЙ ПРОХОД: АТОМ — три орбиты крест-накрест бегут навстречу,
+		-- токсичные пузыри лопаются по кроне, расходящиеся кольца, круг на земле
+		rings = {
+			{ r = 1.12, y = 0.5, tilt = 60, yaw = 0, tex = "chev", color = C(160, 255, 80), width = 0.045, speed = 1.1, alpha = 0.05, glow = 0.9 },
+			{ r = 1.12, y = 0.5, tilt = 60, yaw = 120, tex = "chev", color = C(190, 255, 110), width = 0.045, speed = -1.1, alpha = 0.05, glow = 0.9 },
+			{ r = 1.12, y = 0.5, tilt = 60, yaw = 240, tex = "chev", color = C(130, 240, 60), width = 0.045, speed = 1.3, alpha = 0.05, glow = 0.9 },
+		},
+		extra = {
+			{ name = "Bubbles", tex = "bubbles", fb = 8, fbRate = 30, color = C(170, 255, 90), glow = 0.7, bright = 1.3,
+				rate = 5, life = 1.6, speed = 0.03, up = 0.02, spread = 40,
+				size = 0.09, size2 = 0.12, alpha = 0.1, alpha2 = 0.2, spin = 20 },
+			{ name = "Rings", zone = "core", tex = "fbRing", fb = 4, fbRate = 12, color = C(150, 255, 80), glow = 1, bright = 1.4,
+				rate = 0.8, life = 1.3, speed = 0.0, spread = 0,
+				size = 0.5, size2 = 0.9, alpha = 0.3, alpha2 = 0.5, spin = 0, zoff = 1 },
+		},
+		sigil = { color = C(150, 255, 70), size = 1.05, alpha = 0.3, glow = 1 },
 	},
 	shadow = {
 		fx = {
@@ -249,6 +318,24 @@ local LOOK = {
 		pillar = { color = C(140, 60, 255), height = 1.4, width = 0.14 },
 		outline = { color = C(170, 90, 255), alpha = 0.0 },
 		light = { color = C(140, 60, 255), range = 24, brightness = 1.4 },
+		-- ТРЕТИЙ ПРОХОД — «прям вау»: три тёмные орбиты энергии вокруг кроны
+		-- с разным наклоном и скоростью, фиолетовые молнии по кроне, большая
+		-- галактика кружит над деревом, звёзды-кресты вспыхивают, тёмный
+		-- магический круг на земле
+		rings = {
+			{ r = 1.15, y = 0.55, tilt = 70, yaw = 0, tex = "energy", color = C(170, 90, 255), width = 0.06, speed = 1.6, alpha = 0.05, glow = 0.9 },
+			{ r = 1.25, y = 0.45, tilt = 70, yaw = 60, tex = "energy", color = C(110, 50, 230), width = 0.05, speed = -1.2, alpha = 0.1, glow = 0.8 },
+			{ r = 1.35, y = 0.35, tilt = 12, yaw = 0, tex = "lightning", color = C(200, 140, 255), width = 0.05, speed = 3.2, alpha = 0.0, glow = 1 },
+		},
+		bolts = { count = 5, color = C(190, 120, 255), width = 0.05 },
+		extra = {
+			{ name = "Galaxy", zone = "top", flat = true, center = true, tex = "galaxy", color = C(170, 110, 255), color2 = C(90, 40, 200), glow = 0.8, bright = 1.3,
+				rate = 0.35, life = 5, speed = 0.001, spread = 0,
+				size = 0.8, size2 = 0.9, alpha = 0.55, alpha2 = 0.35, spin = 40, spinOne = true, zoff = 0.2 },
+			{ name = "Crosses", tex = "star4", color = C(220, 180, 255), color2 = C(140, 70, 255), glow = 1, bright = 2.2,
+				rate = 5, life = 0.8, speed = 0.0, size = 0.0, sizeMid = 0.13, size2 = 0.0, alpha = 0.0, spin = 90 },
+		},
+		sigil = { color = C(150, 70, 255), size = 1.15, alpha = 0.25, glow = 1 },
 	},
 }
 
@@ -385,6 +472,133 @@ local function pillar(mast, spec, S)
 	core.Parent = mast
 end
 
+-- ТРЕТИЙ ПРОХОД (26 сентября 2026; владелец: «кардинально переработать
+-- мутации — больше эффектов, детальнее, красивее»). Частицы гаснут
+-- и рождаются, а глазу нужна ещё ФОРМА, которая держится: обручи-орбиты
+-- вокруг кроны, молнии по кроне, лучи сверху, магический круг на земле.
+-- Всё — ленты Beam на аттачментах кроны: массы нет, габарит модели
+-- не растёт, движение даёт TextureSpeed (сервер ничего не тикает).
+--
+-- Обруч — рецепт GlintRing норы: ДВЕ полуокружности Безье по двум
+-- аттачментам, CurveSize ∓4/3·ρ. Контрольные точки идут по RightVector
+-- аттачмента, поэтому у наклонённого обруча аттачментам ставится рама:
+-- Right — касательная, Up — нормаль обруча.
+local function ringBeams(host: BasePart, center: Vector3, radius: number, normal: Vector3, spec, S: number, idx: number)
+	local u = normal:Cross(Vector3.new(0, 0, 1))
+	if u.Magnitude < 0.1 then u = normal:Cross(Vector3.new(1, 0, 0)) end
+	u = u.Unit
+	local v = normal:Cross(u).Unit
+	local atts = {}
+	for k = 0, 1 do
+		local a = Instance.new("Attachment")
+		a.Name = "MutRingAtt" .. idx .. "_" .. k
+		local pos = center + u * ((k == 0) and -radius or radius)
+		a.CFrame = CFrame.fromMatrix(pos, v, normal)
+		a.Parent = host
+		atts[k] = a
+	end
+	local bend = radius * 4 / 3
+	local w = (spec.width or 0.04) * S
+	for k = 0, 1 do
+		local b = Instance.new("Beam")
+		b.Name = "MutRing" .. idx
+		b.Attachment0, b.Attachment1 = atts[k], atts[1 - k]
+		local sign = k == 0 and -1 or 1
+		b.CurveSize0, b.CurveSize1 = sign * bend, -sign * bend
+		b.Segments = 16
+		b.Color = ColorSequence.new(spec.color)
+		b.Width0, b.Width1 = w, w
+		b.Texture = TEX[spec.tex or "chev"]
+		b.TextureMode = Enum.TextureMode.Wrap
+		b.TextureLength = math.max(w * 2.2, 1)
+		b.TextureSpeed = spec.speed or 0.8
+		b.LightEmission = spec.glow or 0.8
+		b.LightInfluence = 0
+		b.Brightness = 1.4
+		b.ZOffset = 0.2
+		b.Transparency = NumberSequence.new(spec.alpha or 0.1)
+		b.Parent = host
+	end
+end
+
+-- Молнии по кроне: короткие дуги между точками на коже эллипсоида кроны,
+-- выгнутые наружу (Right аттачмента — наружная нормаль), текстура бежит —
+-- разряд «течёт». Точки — от сида по коробке, одинаковые при пересборке.
+local function boltBeams(host: BasePart, hx: number, hy: number, hz: number, spec, S: number, seed: number)
+	local rng = Random.new(seed)
+	local w = (spec.width or 0.04) * S
+	for i = 1, spec.count or 4 do
+		local a0 = rng:NextNumber(0, math.pi * 2)
+		local a1 = a0 + rng:NextNumber(0.7, 1.4) * (rng:NextNumber() < 0.5 and -1 or 1)
+		local y0, y1 = rng:NextNumber(-0.5, 0.6), rng:NextNumber(-0.5, 0.6)
+		local atts = {}
+		for k, pair in ipairs({ { a0, y0 }, { a1, y1 } }) do
+			local ang, yy = pair[1], pair[2]
+			local ring = math.sqrt(math.max(0, 1 - yy * yy))
+			local p = Vector3.new(math.cos(ang) * hx * ring, yy * hy, math.sin(ang) * hz * ring) * 1.02
+			local n = Vector3.new(p.X / (hx * hx), p.Y / (hy * hy), p.Z / (hz * hz))
+			n = n.Magnitude > 1e-6 and n.Unit or Vector3.new(0, 1, 0)
+			local up = math.abs(n.Y) > 0.95 and Vector3.new(1, 0, 0) or Vector3.new(0, 1, 0)
+			local a = Instance.new("Attachment")
+			a.Name = "MutBoltAtt" .. i .. "_" .. k
+			a.CFrame = CFrame.fromMatrix(p, n, n:Cross(up).Unit:Cross(n).Unit)
+			a.Parent = host
+			atts[k] = a
+		end
+		local b = Instance.new("Beam")
+		b.Name = "MutBolt"
+		b.Attachment0, b.Attachment1 = atts[1], atts[2]
+		local c = (atts[1].Position - atts[2].Position).Magnitude * rng:NextNumber(0.25, 0.5)
+		b.CurveSize0, b.CurveSize1 = c, -c
+		b.Segments = 12
+		b.Color = ColorSequence.new(spec.color)
+		b.Width0, b.Width1 = w, w * 0.6
+		b.Texture = TEX.lightning
+		b.TextureMode = Enum.TextureMode.Stretch
+		b.TextureSpeed = rng:NextNumber(2.5, 4.5)
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.Brightness = 2
+		b.FaceCamera = true
+		b.ZOffset = 0.5
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.5, 0.05), NumberSequenceKeypoint.new(1, 0.6),
+		})
+		b.Parent = host
+	end
+end
+
+-- Лучи сверху (золото): мягкие широкие ленты из точки над кроной к её
+-- макушке, веером — «на дерево светит солнце».
+local function rayBeams(host: BasePart, crownH: number, hx: number, hz: number, spec, S: number)
+	local top = Instance.new("Attachment")
+	top.Name = "MutRayTop"
+	top.Position = Vector3.new(0, crownH / 2 + S * 0.55, 0)
+	top.Parent = host
+	for i = 1, spec.count or 3 do
+		local ang = (i - 1) / (spec.count or 3) * math.pi * 2 + 0.4
+		local a = Instance.new("Attachment")
+		a.Name = "MutRayEnd" .. i
+		a.Position = Vector3.new(math.cos(ang) * hx * 0.55, crownH * 0.15, math.sin(ang) * hz * 0.55)
+		a.Parent = host
+		local b = Instance.new("Beam")
+		b.Name = "MutRay"
+		b.Attachment0, b.Attachment1 = top, a
+		b.Color = ColorSequence.new(spec.color)
+		b.Width0, b.Width1 = S * spec.width * 0.25, S * spec.width
+		b.Texture = TEX.wideBar
+		b.TextureMode = Enum.TextureMode.Stretch
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.FaceCamera = true
+		b.ZOffset = -0.5
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, spec.alpha or 0.7), NumberSequenceKeypoint.new(1, 0.95),
+		})
+		b.Parent = host
+	end
+end
+
 -- opts.lights — можно ли ставить лампу, контур и столб (на грядке да,
 -- в руках нет); opts.particles = false — без эффектов вовсе; opts.rate —
 -- множитель частоты (колоссальное дерево втрое выше, искр ему нужно
@@ -475,7 +689,21 @@ function Mutate.apply(model: Model, id: string?, opts: any?): Model
 		return p
 	end
 
-	for _, spec in ipairs(look.fx) do
+	local layers = table.clone(look.fx)
+	for _, spec in ipairs(look.extra or {}) do table.insert(layers, spec) end
+	-- магический круг на земле: один большой плоский знак медленно кружит
+	-- и дышит прозрачностью; в руках (без лужи) его нет
+	if look.sigil and opts.pool ~= false then
+		local crownW = math.max(size.X, size.Z)
+		-- Size частицы на деле рисуется крупнее заказанного: круг «в крону»
+		-- вышел втрое шире дерева и лёг на соседей (снимок 27 сентября 2026)
+		local frac = look.sigil.size * crownW / S * 0.4
+		table.insert(layers, { name = "Sigil", zone = "base", flat = true, center = true, tex = "sigil",
+			color = look.sigil.color, glow = look.sigil.glow or 0.9, bright = 1.3,
+			rate = 0.45, life = 5, speed = 0.0005, spread = 0,
+			size = frac * 0.96, size2 = frac, alpha = 0.9, alpha2 = look.sigil.alpha or 0.3, spin = 18, spinOne = true, zoff = 0.2 })
+	end
+	for _, spec in ipairs(layers) do
 		local z = spec.zone or "crown"
 		local s = spec
 		if z == "ring" then
@@ -494,6 +722,18 @@ function Mutate.apply(model: Model, id: string?, opts: any?): Model
 
 	if look.pool and opts.pool ~= false then
 		pool(zone("base"), look.pool, S, k, locked)
+	end
+
+	-- обручи-орбиты — везде, где полный набор (и на грядке, и в руках):
+	-- это главный силуэт мутации, по нему её узнают издали
+	if look.rings then
+		local crown = zone("crown")
+		local half = math.max(size.X, size.Z) / 2
+		for i, r in ipairs(look.rings) do
+			local n = (CFrame.Angles(0, math.rad(r.yaw or 0), 0) * CFrame.Angles(math.rad(r.tilt or 0), 0, 0)).UpVector
+			local cy = (r.y - 0.5) * crownH
+			ringBeams(crown, Vector3.new(0, cy, 0), half * r.r, n, r, S, i)
+		end
 	end
 
 	-- Лампа, контур и столб — только на грядке (opts.lights): в руках это
@@ -522,6 +762,13 @@ function Mutate.apply(model: Model, id: string?, opts: any?): Model
 		end
 		if look.pillar then
 			pillar(zone("crown"), look.pillar, S)
+		end
+		if look.bolts then
+			local seed = math.floor((cx * 7.31 + cz * 3.17) % 100000)
+			boltBeams(zone("crown"), size.X / 2, crownH / 2, size.Z / 2, look.bolts, S, seed)
+		end
+		if look.rays then
+			rayBeams(zone("crown"), crownH, size.X / 2, size.Z / 2, look.rays, S)
 		end
 	end
 	return model

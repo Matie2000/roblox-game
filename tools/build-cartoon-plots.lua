@@ -452,12 +452,15 @@ local function rebuild(plot, rng)
 	box(lock, "Pad", V3(0.2, 11.5 * K, 11.5 * K), padCF * CFrame.new(0.5, 0, 0), C(120, 124, 132), { Shape = Enum.PartType.Cylinder, Material = NE, Transparency = 0.25 })
 	lock:SetAttribute("Spot", padAt)
 
-	-- ЩИТ: три детали стены с калиткой заново, остальные не трогаем
+	-- ЩИТ: собирается ЦЕЛИКОМ от W/D (26 сентября 2026: огороды ×1.5 —
+	-- прежний строитель трогал только стену с калиткой, а три глухие стены
+	-- и потолок жили в месте по старому размеру)
 	local shield = plot:FindFirstChild("Shield")
-	if shield then
-		for _, p in ipairs(shield:GetChildren()) do
-			if p:IsA("BasePart") and math.abs(p.Position.X - gx) < 1 then p:Destroy() end
-		end
+	if not shield then
+		shield = Instance.new("Folder"); shield.Name = "Shield"; shield.Parent = plot
+	end
+	do
+		shield:ClearAllChildren()
 		-- щит до 148 (22 сентября 2026: колоссальное 82, у неба ×1.28 — 105,
 		-- секрет ещё ×1.3 — 136; прежние 85·K = 68 упирали его в потолок);
 		-- остальные стены щита в месте подняты до той же отметки правкой места
@@ -472,6 +475,11 @@ local function rebuild(plot, rng)
 		wall(V3(1, top - 2, zspan), at(gx, (top + 2) / 2, z0 + zspan / 2))
 		wall(V3(1, top - 2, zspan), at(gx, (top + 2) / 2, z1 - zspan / 2))
 		wall(V3(1, top - lintel, zspan), at(gx, (top + lintel) / 2, c.Z))
+		local bx = c.X - s * W / 2
+		wall(V3(1, top - 2, D), at(bx, (top + 2) / 2, c.Z))
+		wall(V3(W, top - 2, 1), at(c.X, (top + 2) / 2, z0))
+		wall(V3(W, top - 2, 1), at(c.X, (top + 2) / 2, z1))
+		wall(V3(W + 1, 2, D + 1), at(c.X, top + 1, c.Z))
 	end
 
 	-- МЕЛОЧЬ СНАРУЖИ — свой набор у каждого огорода

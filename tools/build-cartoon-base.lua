@@ -1468,7 +1468,7 @@ local function root()
 end
 
 local function isBase(p)
-	return p.Position.Z < FRONT_Z + 8 and p.Position.Z > -10
+	return p.Position.Z < FRONT_Z + 8 and p.Position.Z > Z0 - 20
 end
 
 function T.clear()
@@ -1855,21 +1855,45 @@ function T.build(opts)
 		-- стен — сверху это читалось аллеей из одинаковых капель.
 		local taken = {} -- { x, z, r }
 		local function take(x, z, r) table.insert(taken, { x, z, r }) end
-		pond(tr, V3(204, G, 232), 11, 8, rng) take(204, 232, 20)
-		bench(tr, V3(-70, G, 152), 0, rng) take(-70, 152, 7)
-		bench(tr, V3(100, G, 290), 3.14, rng) take(100, 290, 7)
-		flowerbed(tr, V3(126, G, 154), 0, rng) take(126, 154, 8)
-		flowerbed(tr, V3(-60, G, 292), 0.3, rng) take(-60, 292, 8)
-		signpost(tr, V3(-26, G, 60), rng) take(-26, 60, 4)
-		signpost(tr, V3(40, G, 404), rng) take(40, 404, 4)
+		-- Постоянное — ОТ РЯДОВ ОГОРОДОВ, а не числами: огороды росли ×1.5
+		-- (26 сентября 2026), и пруд с изгородями по старым координатам
+		-- оказались бы внутри огородов. rows — центры рядов по Z, gaps — середины
+		-- проходов между рядами, px — середина огорода по X, ox — наружная
+		-- кромка огорода (без газона)
+		local rowSet, rows, PD, PW, PX = {}, {}, 72, 120, 120
+		for _, p in ipairs(MAP.Plots:GetChildren()) do
+			local c = p:GetAttribute("Center")
+			if c then
+				local key = math.floor(c.Z + 0.5)
+				if not rowSet[key] then rowSet[key] = true; table.insert(rows, c.Z) end
+				PD, PW, PX = p:GetAttribute("Depth") or PD, p:GetAttribute("Width") or PW, math.abs(c.X)
+			end
+		end
+		table.sort(rows)
+		local gaps = {}
+		for i = 1, #rows - 1 do gaps[i] = (rows[i] + rows[i + 1]) / 2 end
+		local ox = PX + PW / 2
+		local g1, g2 = gaps[1] or 150, gaps[2] or gaps[1] or 290
+		local zLast = (rows[#rows] or 360) + PD / 2
+		pond(tr, V3(PX + 50, G, g2), 11, 8, rng) take(PX + 50, g2, 20)
+		bench(tr, V3(-PX + 30, G, g1), 0, rng) take(-PX + 30, g1, 7)
+		bench(tr, V3(PX - 50, G, g2), 3.14, rng) take(PX - 50, g2, 7)
+		flowerbed(tr, V3(PX + 6, G, g1), 0, rng) take(PX + 6, g1, 8)
+		flowerbed(tr, V3(-PX + 90, G, g2), 0.3, rng) take(-PX + 90, g2, 8)
+		signpost(tr, V3(-26, G, Z0 + 24), rng) take(-26, Z0 + 24, 4)
+		signpost(tr, V3(40, G, zLast + 8), rng) take(40, zLast + 8, 4)
 		-- изгороди за огородами (между огородом и стеной), не у всех: не зеркально
-		for _, h in ipairs({ { -186, 52, -186, 116 }, { 186, 190, 186, 254 }, { -186, 330, -186, 394 }, { 186, 56, 186, 110 } }) do
-			hedge(tr, V3(h[1], G, h[2]), V3(h[3], G, h[4]), rng)
-			for z = h[2], h[4], 8 do take(h[1], z, 4) end
+		local hx = (ox + 9 + HALF) / 2
+		for _, h in ipairs({ { -1, 1, -0.45, 0.15 }, { 1, 2, -0.3, 0.3 }, { -1, 3, -0.2, 0.4 }, { 1, 1, 0.05, 0.45 } }) do
+			local rz = rows[h[2]] or rows[#rows] or 200
+			local za, zb = rz + h[3] * PD, rz + h[4] * PD
+			hedge(tr, V3(h[1] * hx, G, za), V3(h[1] * hx, G, zb), rng)
+			for z = za, zb, 8 do take(h[1] * hx, z, 4) end
 		end
 		-- клумбы и фонари вдоль аллеи вперемешку
-		for _, z in ipairs({ 86, 226, 364 }) do flowerbed(tr, V3(-22, G, z), 0, rng) end
-		for _, z in ipairs({ 150, 300, 400 }) do flowerbed(tr, V3(22, G, z), 0, rng) end
+		for _, z in ipairs(rows) do flowerbed(tr, V3(-22, G, z + 2), 0, rng) end
+		for _, z in ipairs(gaps) do flowerbed(tr, V3(22, G, z - 4), 0, rng) end
+		flowerbed(tr, V3(22, G, zLast + 4), 0, rng)
 
 		local rects = {}
 		for _, p in ipairs(MAP.Plots:GetChildren()) do
@@ -1956,9 +1980,13 @@ function T.build(opts)
 				end
 			end
 		end
-		-- фонари вдоль аллеи: слева пять, справа четыре, шаг разный
-		for _, z in ipairs({ 70, 132, 196, 268, 340 }) do lamp(tr, V3(-17, G, z), -1) end
-		for _, z in ipairs({ 100, 176, 240, 318 }) do lamp(tr, V3(17, G, z), 1) end
+		-- фонари вдоль аллеи: слева на один больше, чем справа, шаг гуляет;
+		-- от задней стены до площади (длину базы задаёт Layout)
+		local lz0, lz1 = Z0 + 34, ZMAX - 18
+		local nl = math.max(4, math.floor((lz1 - lz0) / 64 + 0.5))
+		local lrng = Random.new(515)
+		for i = 0, nl do lamp(tr, V3(-17, G, lz0 + (lz1 - lz0) * i / nl + lrng:NextNumber(-6, 6)), -1) end
+		for i = 0, nl - 1 do lamp(tr, V3(17, G, lz0 + (lz1 - lz0) * (i + 0.5) / nl + lrng:NextNumber(-6, 6)), 1) end
 		-- крупного дерева у площади больше нет (владелец: «убери это дерево,
 		-- которое одно» — оно стояло на площади перед левой доской лидеров)
 		table.insert(report, string.format("убранство: %d групп, %d деревьев, пруд, 9 фонарей", groups, count))
