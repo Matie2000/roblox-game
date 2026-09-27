@@ -16,6 +16,7 @@ local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local EventCatalog = require(ReplicatedStorage.Shared.EventCatalog)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
+local Juice = require(script.Parent.Juice)
 local Panels = require(script.Parent.Panels)
 local Responsive = require(script.Parent.Responsive)
 local State = require(script.Parent.State)
@@ -177,11 +178,17 @@ local function makeBook(parent: Instance, book: Book)
 	})
 	local spineIcon = Icons.get(book.glyph)
 	if spineIcon then
-		create("ImageLabel", {
+		local glyph = create("ImageLabel", {
 			Name = "Glyph", Image = spineIcon.id, ImageColor3 = Theme.color.onColor, BackgroundTransparency = 1,
 			ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(1, -16, 1, -14), Position = UDim2.fromOffset(8, 6), Parent = spine,
 		})
+		-- иконка корешка чуть покачивается и в покое: кнопка живая
+		Juice.idle(glyph, 5)
 	end
+	-- наведение: подрастает, иконка кивает, сбоку подпись (владелец:
+	-- «навожусь на книжечку — вылазит и показывается, что это»)
+	local spineTip = book.title:sub(1, 1) .. book.title:sub(2):lower()
+	Juice.hover(spine, { tip = spineTip, side = left and "right" or "left", scale = 1.1 })
 
 	-- Книга — окно по центру: обложки нет, окно и есть сама панель
 	-- (тёмная плита в студах с цветной шапкой), закладки над ним.
@@ -216,6 +223,7 @@ local function makeBook(parent: Instance, book: Book)
 	local panels: { Frame } = {}
 	local active = 0
 
+	local juicy: { any } = {}
 	local function pick(i: number)
 		active = i
 		for k, panel in ipairs(panels) do panel.Visible = (k == i) end
@@ -225,7 +233,11 @@ local function makeBook(parent: Instance, book: Book)
 			btn.BackgroundColor3 = on and tone or tone:Lerp(Theme.color.panelDeep, 0.55)
 			local rim = btn:FindFirstChildOfClass("UIStroke")
 			if rim then rim.Color = on and Theme.color.onColor or Theme.color.ink end
-			btn.Size = UDim2.fromOffset(on and TAB_W + 6 or TAB_W, on and TAB_H + 6 or TAB_H)
+			-- активная ВИСИТ поднятой и крупнее (владелец: «нажимаешь — она
+			-- вверх такая висит»); размер не меняется, её слот держит место
+			if juicy[k] then juicy[k]:setActive(on) end
+			local slot = btn.Parent
+			if slot and slot:IsA("GuiObject") then slot.ZIndex = on and 7 or 5 end
 			btn.ZIndex = on and 7 or 5
 		end
 	end
@@ -235,6 +247,7 @@ local function makeBook(parent: Instance, book: Book)
 		root.Visible = true
 		spine.Visible = false
 		pick(i)
+		Juice.pop(root)
 	end
 	local function closeBook()
 		if not root.Visible then return end
@@ -267,9 +280,16 @@ local function makeBook(parent: Instance, book: Book)
 
 		-- ЗАКЛАДКА — ОДНА ИКОНКА, без слов. Подпись и подстрочник остаются
 		-- в дереве невидимыми: по ним paint() обновляет счётчики.
+		-- закладка стоит в своём слоте: слот держит место в раскладке,
+		-- а сама кнопка внутри может подниматься и расти, не толкая соседей
+		local slot = create("Frame", {
+			Name = "Slot" .. i, LayoutOrder = i, Size = UDim2.fromOffset(TAB_W + 6, TAB_H + 6),
+			BackgroundTransparency = 1, ZIndex = 5, Parent = tabs,
+		})
 		local btn = Widgets.button({
-			Name = "Tab" .. i, LayoutOrder = i, Text = "", Size = UDim2.fromOffset(TAB_W, TAB_H),
-			Accent = Theme.tone[tab.glyph] or accent, ZIndex = 5, Parent = tabs,
+			Name = "Tab" .. i, Text = "", Size = UDim2.fromOffset(TAB_W, TAB_H),
+			Position = UDim2.new(0.5, 0, 1, 0), AnchorPoint = Vector2.new(0.5, 1),
+			Accent = Theme.tone[tab.glyph] or accent, ZIndex = 5, Parent = slot,
 		})
 		local icon = Icons.get(tab.glyph)
 		if icon then
@@ -293,6 +313,12 @@ local function makeBook(parent: Instance, book: Book)
 		btn.Activated:Connect(function()
 			pick(i)
 		end)
+		-- подпись снизу берёт живой текст: у Speed он «x4 Speed» и меняется
+		local labelObj = btn:FindFirstChild("Label")
+		juicy[i] = Juice.hover(btn, {
+			tip = function() return labelObj and labelObj:IsA("TextLabel") and labelObj.Text or tab.label end,
+			side = "below", lift = 5, scale = 1.08, activeLift = 8, activeScale = 1.1,
+		})
 		buttons[i] = btn
 	end
 	-- закладка по умолчанию — первая, но страницы до открытия спрятаны:
@@ -636,6 +662,8 @@ function Hud.start()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
+	-- слой подписей при наведении — поверх всего HUD
+	Juice.attach(gui)
 
 	local timerValue, timerBar = makeTimer(gui)
 	-- КНОПКА «К КИОСКАМ» слева от таймера (владелец, сентябрь 2026): один
@@ -674,9 +702,11 @@ function Hud.start()
 		return btn
 	end
 	local tpShops = tpButton("ToShops", "SHOPS", "store", Theme.color.shop, -(TP_W + 26), "shops")
+	Juice.hover(tpShops, { tip = "Teleport to the shops", side = "below", scale = 1.06 })
 	-- GARDEN — СПРАВА от таймера, к своей калитке (владелец: «слева SHOPS,
 	-- справа GARDEN, с теми же правилами»)
 	local tpGarden = tpButton("ToGarden", "GARDEN", "plot", Theme.color.garden, 214 + 26, "garden")
+	Juice.hover(tpGarden, { tip = "Teleport to your garden", side = "below", scale = 1.06 })
 	local function tpPaint()
 		local ch = player.Character
 		local carrying = ch ~= nil and ch:GetAttribute("CarryBiome") ~= nil

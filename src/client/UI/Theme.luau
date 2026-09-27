@@ -68,9 +68,9 @@ Theme.tone = {
 Theme.mutation = {
 	{ id = "none",        label = "None",        color = Color3.fromRGB(196, 202, 214) },
 	{ id = "golden",      label = "Golden",      color = Color3.fromRGB(250, 190,  56) },
+	{ id = "molten",      label = "Molten",      color = Color3.fromRGB(250, 104,  52) },
 	{ id = "diamond",     label = "Diamond",     color = Color3.fromRGB( 96, 210, 250) },
 	{ id = "plasma",      label = "Plasma",      color = Color3.fromRGB(226,  86, 226) },
-	{ id = "molten",      label = "Molten",      color = Color3.fromRGB(250, 104,  52) },
 	{ id = "radioactive", label = "Radioactive", color = Color3.fromRGB(186, 246,  74) },
 	{ id = "shadow",      label = "Shadow",      color = Color3.fromRGB(160, 160, 184) },
 }

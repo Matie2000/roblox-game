@@ -2487,6 +2487,7 @@ function Panels.daily(): Frame
 				-- у забранного и лучи, и студы приглушены: плитка спит
 				for _, layer in ipairs({ "Rays", "Studs" }) do
 					local l = cell:FindFirstChild(layer)
+					if l and l:IsA("CanvasGroup") then l = l:FindFirstChild("Spin") end
 					if l and l:IsA("ImageLabel") then l.ImageTransparency = 0.85 end
 				end
 			end

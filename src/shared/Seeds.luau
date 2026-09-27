@@ -164,9 +164,13 @@ Seeds.mutations = {
 	-- на 30»): none 110 000 → 140 000, шесть мутаций ×2/3, пропорции те же
 	{ id = "none",        label = "None",        weight = 140000, mult = 1,   color = Color3.fromRGB(196, 202, 214) },
 	{ id = "golden",      label = "Golden",      weight =  31227, mult = 1.5, color = Color3.fromRGB(250, 190,  56) },
-	{ id = "diamond",     label = "Diamond",     weight =  15644, mult = 3,   color = Color3.fromRGB( 96, 210, 250) },
-	{ id = "plasma",      label = "Plasma",      weight =   7216, mult = 4,   color = Color3.fromRGB(226,  86, 226) },
-	{ id = "molten",      label = "Molten",      weight =   3608, mult = 6,   color = Color3.fromRGB(250, 104,  52) },
+	-- Molten переехал на вторую ступень (27 сентября 2026; владелец по витрине
+	-- манго: «Молтон не очень интересный — сделаем вторым по редкости,
+	-- дальше Даймонд, Плазма, Радиоактив, Шэдоу»): ступени (вес и икс)
+	-- остались на местах, поменялись только мутации на них
+	{ id = "molten",      label = "Molten",      weight =  15644, mult = 3,   color = Color3.fromRGB(250, 104,  52) },
+	{ id = "diamond",     label = "Diamond",     weight =   7216, mult = 4,   color = Color3.fromRGB( 96, 210, 250) },
+	{ id = "plasma",      label = "Plasma",      weight =   3608, mult = 6,   color = Color3.fromRGB(226,  86, 226) },
 	{ id = "radioactive", label = "Radioactive", weight =   1698, mult = 10,  color = Color3.fromRGB(186, 246,  74) },
 	-- тень 0.205 % → 0.10 % (15 сентября 2026, владелец: «Shadow 0.21, а
 	-- радиоактивная 0.28 — пусть тень 0.1»); разница ушла в none

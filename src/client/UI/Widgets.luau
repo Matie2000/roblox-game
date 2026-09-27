@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Audio = require(game:GetService("ReplicatedStorage").Shared.Audio)
 local Icons = require(game:GetService("ReplicatedStorage").Shared.Icons)
 local Theme = require(script.Parent.Theme)
+local Juice = require(script.Parent.Juice)
 
 local Widgets = {}
 
@@ -98,7 +99,7 @@ local function rounded(frame: GuiObject, radius: number?)
 	if r <= 0 then return frame end
 	if not frame:FindFirstChildOfClass("UICorner") then Widgets.corner(r).Parent = frame end
 	for _, c in ipairs(frame:GetChildren()) do
-		if (c:IsA("Frame") or c:IsA("ImageLabel")) and FACET[c.Name] and not c:FindFirstChildOfClass("UICorner") then
+		if (c:IsA("Frame") or c:IsA("ImageLabel") or c:IsA("CanvasGroup")) and FACET[c.Name] and not c:FindFirstChildOfClass("UICorner") then
 			Widgets.corner(r).Parent = c
 		end
 	end
@@ -116,13 +117,32 @@ function Widgets.studLayer(alpha: number?): ImageLabel
 	})
 end
 
--- Слой лучей (солнце из центра) поверх цветной плитки
-function Widgets.rays(alpha: number?): ImageLabel
-	return create("ImageLabel", {
-		Name = "Rays", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-		Image = RAYS_TEXTURE, ScaleType = Enum.ScaleType.Stretch,
-		ImageTransparency = alpha or Theme.raysAlpha, ZIndex = 0,
+-- Слой лучей (солнце из центра) поверх цветной плитки. Лучи медленно
+-- КРУТЯТСЯ (27 сентября 2026; владелец: «лучи на карточках пусть не быстро
+-- проворачиваются»): квадратная картинка «Spin» крупнее плитки вращается
+-- внутри CanvasGroup — повёрнутые детали ClipsDescendants не режет,
+-- а группа режет всё. Квадрат считается в долях от плитки, а не пикселях:
+-- UIScale HUD умножил бы пиксели второй раз.
+function Widgets.rays(alpha: number?): CanvasGroup
+	local group = create("CanvasGroup", {
+		Name = "Rays", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
 	})
+	local spin = create("ImageLabel", {
+		Name = "Spin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1.5, 1.5), BackgroundTransparency = 1,
+		Image = RAYS_TEXTURE, ScaleType = Enum.ScaleType.Stretch,
+		ImageTransparency = alpha or Theme.raysAlpha, ZIndex = 0, Parent = group,
+	})
+	local function fit()
+		local sz = group.AbsoluteSize
+		if sz.X <= 0 or sz.Y <= 0 then return end
+		local m = math.max(sz.X, sz.Y) * 1.5
+		spin.Size = UDim2.fromScale(m / sz.X, m / sz.Y)
+	end
+	group:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	Juice.spin(spin, 9)
+	return group
 end
 
 -- Плита в студах: тёмная заливка, студы поверх, скругление
@@ -291,16 +311,24 @@ end
 
 -- Press feedback that never changes Size: inside a UIListLayout a resize
 -- reflows the column and the button slides out from under the finger.
+-- Вне раскладки кнопка ещё и чуть подрастает под курсором и сжимается
+-- на нажатии (владелец: «каждая кнопочка при наведении чуть меняется»);
+-- в раскладке — только заливка: масштаб переложил бы соседей. Кнопку,
+-- которую ведёт Juice.hover (закладки, корешки), не трогаем: у неё свой.
 local function pressable(button: GuiButton, fill: Frame)
 	local base = fill.BackgroundTransparency
 	local function to(alpha: number, time: number)
 		TweenService:Create(fill, TweenInfo.new(time, Enum.EasingStyle.Quad), { BackgroundTransparency = alpha }):Play()
 	end
+	local function grow(k: number, time: number, style: Enum.EasingStyle?)
+		if button:GetAttribute("Juiced") or Juice.inLayout(button) then return end
+		Juice.tween(Juice.scaleOf(button), time, { Scale = k }, style)
+	end
 	button.Activated:Connect(function() Audio.play("ui_click") end)
-	button.MouseEnter:Connect(function() to(base + 0.12, 0.1) end)
-	button.MouseLeave:Connect(function() to(base, 0.1) end)
-	button.MouseButton1Down:Connect(function() to(base - 0.18, 0.05) end)
-	button.MouseButton1Up:Connect(function() to(base + 0.12, 0.08) end)
+	button.MouseEnter:Connect(function() to(base + 0.12, 0.1); grow(1.05, 0.16, Enum.EasingStyle.Back) end)
+	button.MouseLeave:Connect(function() to(base, 0.1); grow(1, 0.14) end)
+	button.MouseButton1Down:Connect(function() to(base - 0.18, 0.05); grow(0.94, 0.06) end)
+	button.MouseButton1Up:Connect(function() to(base + 0.12, 0.08); grow(1.05, 0.12, Enum.EasingStyle.Back) end)
 end
 
 -- Кнопка меню: цветной блок, иконка слева, подпись
