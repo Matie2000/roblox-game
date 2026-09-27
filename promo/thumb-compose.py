@@ -58,6 +58,21 @@ LAYOUTS = {
         ("<div class='tag'><div class='name'>GOLDEN SAKURA <span class='chip'>COLOSSAL</span></div>"
          "<div class='val'>$36K<span class='per'>/s</span></div></div>", 0.03, 0.30, 0.3, -5),
     ],
+    # кража, перерисованная (scene-steal.lua): пузырь HEY!! закрывает
+    # иероглифы, которые оказались нарисованы у нуба
+    "hf_steal": [
+        ("<div class='title'>STEAL...</div><div class='sub' style='margin-left:70px'>or get stolen!</div>", 0.03, 0.045, 0.42, -4),
+        ("<div class='tag'><div class='name'>DIAMOND HEART <span class='chip'>LEGENDARY</span></div>"
+         "<div class='val'>$64K<span class='per'>/s</span></div></div>", 0.215, 0.39, 0.26, -5),
+        ("<svg viewBox='0 0 330 240' width='330' height='240'>"
+         "<path d='M138 168 L150 232 L196 172 Z' fill='#fff' stroke='#000' stroke-width='9' stroke-linejoin='round'/>"
+         "<ellipse cx='168' cy='98' rx='154' ry='88' fill='#fff' stroke='#000' stroke-width='9'/>"
+         "<path d='M142 170 L152 214 L190 172 Z' fill='#fff'/>"
+         "<text x='168' y='126' text-anchor='middle' font-family='Arial Black' font-size='82' fill='#e6232a'"
+         " stroke='#000' stroke-width='7' paint-order='stroke'>HEY!!</text></svg>", 0.6625, 0.423, 0.172, 0),
+        ("<svg viewBox='0 0 160 160' width='160' height='160'><polygon points='80.0,2.0 96.0,20.1 119.0,12.5 123.8,36.2 147.5,41.0 139.9,64.0 158.0,80.0 139.9,96.0 147.5,119.0 123.8,123.8 119.0,147.5 96.0,139.9 80.0,158.0 64.0,139.9 41.0,147.5 36.2,123.8 12.5,119.0 20.1,96.0 2.0,80.0 20.1,64.0 12.5,41.0 36.2,36.2 41.0,12.5 64.0,20.1' fill='#fff' stroke='#000'"
+         " stroke-width='7' stroke-linejoin='round'/><g fill='none' stroke='#e6232a' stroke-width='9' stroke-linecap='round'><path d='M58 50 Q70 66 54 70'/><path d='M102 50 Q90 66 106 70'/><path d='M58 110 Q70 94 54 90'/><path d='M102 110 Q90 94 106 90'/></g></svg>", 0.763, 0.532, 0.0834, 8),
+    ],
     # обложка 1: бег домой с семечком
     "thumb1": [
         ("<div class='title'>RUN HOME</div><div class='sub'>before it sprouts!</div>", 0.03, 0.05, 0.42, -4),
